@@ -18,7 +18,10 @@ IntraPress turns WordPress into an intranet in which everyone sees exactly the c
 - WordPress 6.7 or newer
 - PHP 8.3 or newer
 
-Development also needs Composer, Node.js 22.13 or newer and Docker.
+That is all you need to use IntraPress. Only if you want to work on its code, you also need:
+
+- Composer for the coding standards, PHPStan and the unit tests
+- Node.js 22.13 or newer and Docker for the integration tests and Plugin Check, which run in [wp-env](https://developer.wordpress.org/block-editor/reference-guides/packages/packages-env/), the official test environment of WordPress
 
 ## Installation
 
