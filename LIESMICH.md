@@ -2,6 +2,13 @@
 
 # IntraPress
 
+[![CI](https://github.com/RamonKaes/intrapress/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/RamonKaes/intrapress/actions/workflows/ci.yml)
+[![Status: frühe Entwicklung](https://img.shields.io/badge/status-early%20development-orange)](#intrapress)
+[![WordPress 6.7+](https://img.shields.io/badge/WordPress-6.7%2B-21759b?logo=wordpress&logoColor=white)](#voraussetzungen)
+[![PHP 8.3+](https://img.shields.io/badge/PHP-8.3%2B-777bb4?logo=php&logoColor=white)](#voraussetzungen)
+[![PHPStan level max](https://img.shields.io/badge/PHPStan-level%20max-2a5ea7)](phpstan.neon.dist)
+[![License: GPL-2.0-or-later](https://img.shields.io/badge/license-GPL--2.0--or--later-blue)](LICENSE)
+
 IntraPress macht aus WordPress ein Intranet, in dem alle genau die Inhalte ihrer Standorte, Abteilungen und Gremien sehen.
 
 > **Status:** frühe Entwicklung. Version 0.1.0 ist nur das Grundgerüst und hat noch keine Funktionen für Benutzer. IntraPress ist ein Arbeitstitel.
