@@ -1,0 +1,291 @@
+<?php
+/**
+ * Reads the source of the plugin for the guards.
+ *
+ * @package IntraPress
+ */
+
+namespace IntraPress\Tests\Support;
+
+use FilesystemIterator;
+use PhpToken;
+use RecursiveDirectoryIterator;
+use RecursiveIteratorIterator;
+
+/**
+ * Finds breaches of rules that neither PHPCS nor PHPStan knows. It reads tokens, not text, so
+ * comments, strings, line breaks and upper or lower case do not hide anything from it.
+ *
+ * Not seen: functions called through a variable or `call_user_func()`.
+ */
+final class Source_Audit {
+
+	/**
+	 * Functions that fire a hook.
+	 */
+	private const FIRING = array( 'do_action', 'do_action_ref_array', 'do_action_deprecated', 'apply_filters', 'apply_filters_ref_array', 'apply_filters_deprecated' );
+
+	/**
+	 * Functions and classes that talk to another server.
+	 */
+	private const OUTGOING = '/^(wp_(safe_)?remote_(get|post|head|request)|download_url|curl_(multi_)?init|fsockopen|pfsockopen|stream_socket_client|wp_http|wp_oembed_get)$/';
+
+	/**
+	 * Returns the PHP files that are part of the plugin.
+	 *
+	 * @return array<string, string> Path from the root of the plugin to the source.
+	 */
+	public static function sources(): array {
+		$root  = dirname( __DIR__, 2 );
+		$files = glob( $root . '/*.php' );
+		foreach ( new RecursiveIteratorIterator( new RecursiveDirectoryIterator( $root . '/includes', FilesystemIterator::SKIP_DOTS ) ) as $file ) {
+			if ( 'php' === $file->getExtension() ) {
+				$files[] = $file->getPathname();
+			}
+		}
+		sort( $files );
+
+		$sources = array();
+		foreach ( $files as $file ) {
+			$sources[ substr( $file, strlen( $root ) + 1 ) ] = (string) file_get_contents( $file );
+		}
+
+		return $sources;
+	}
+
+	/**
+	 * Returns the tokens that mean something, without white space and comments.
+	 *
+	 * @param string $source PHP source.
+	 * @return PhpToken[]
+	 */
+	private static function tokens( string $source ): array {
+		return array_values( array_filter( PhpToken::tokenize( $source ), static fn ( PhpToken $token ): bool => ! $token->isIgnorable() ) );
+	}
+
+	/**
+	 * Finds the calls of functions, and `new` with a class.
+	 *
+	 * @param string $source PHP source.
+	 * @return array<int, array{name: string, line: int, position: int, arguments: array<int, PhpToken[]>}>
+	 */
+	private static function calls( string $source ): array {
+		$tokens = self::tokens( $source );
+		$calls  = array();
+		foreach ( $tokens as $index => $token ) {
+			$previous = $tokens[ $index - 1 ] ?? null;
+			if ( ! $token->is( array( T_STRING, T_NAME_FULLY_QUALIFIED ) ) || '(' !== ( $tokens[ $index + 1 ]->text ?? '' )
+				|| ( null !== $previous && $previous->is( array( T_OBJECT_OPERATOR, T_NULLSAFE_OBJECT_OPERATOR, T_DOUBLE_COLON, T_FUNCTION ) ) ) ) {
+				continue;
+			}
+
+			$arguments = array( array() );
+			$depth     = 0;
+			$count     = count( $tokens );
+			for ( $at = $index + 2; $at < $count; $at++ ) {
+				$text = $tokens[ $at ]->text;
+				if ( 0 === $depth && ')' === $text ) {
+					break;
+				}
+				if ( 0 === $depth && ',' === $text ) {
+					$arguments[] = array();
+					continue;
+				}
+				if ( in_array( $text, array( '(', '[', '{', '#[', '{$', '${' ), true ) ) {
+					++$depth;
+				} elseif ( in_array( $text, array( ')', ']', '}' ), true ) ) {
+					--$depth;
+				}
+				$arguments[ count( $arguments ) - 1 ][] = $tokens[ $at ];
+			}
+
+			$calls[] = array(
+				'name'      => strtolower( ltrim( $token->text, '\\' ) ),
+				'line'      => $token->line,
+				'position'  => $token->pos,
+				'arguments' => array_values( array_filter( $arguments ) ),
+			);
+		}
+
+		return $calls;
+	}
+
+	/**
+	 * Tells whether a file does something before it checks that WordPress runs.
+	 *
+	 * @param string $source PHP source.
+	 * @param string $guard  Constant the file has to ask for.
+	 * @return bool
+	 */
+	public static function runs_directly( string $source, string $guard = 'ABSPATH' ): bool {
+		$tokens = self::tokens( $source );
+		$count  = count( $tokens );
+		for ( $at = 0; $at < $count; $at++ ) {
+			// Only the namespace and imports may stand before the check.
+			if ( $tokens[ $at ]->is( array( T_NAMESPACE, T_USE ) ) ) {
+				while ( $at < $count && ';' !== $tokens[ $at ]->text ) {
+					++$at;
+				}
+				continue;
+			}
+			$start = implode( '', array_map( static fn ( PhpToken $token ): string => $token->text, array_slice( $tokens, $at, 7 ) ) );
+
+			return "defined('$guard')||exit;" !== $start;
+		}
+
+		return true;
+	}
+
+	/**
+	 * Finds hooks with a callback that others cannot remove, because it has no name.
+	 *
+	 * @param string $source PHP source.
+	 * @return int[] Lines.
+	 */
+	public static function unnamed_callbacks( string $source ): array {
+		$lines = array();
+		foreach ( self::calls( $source ) as $call ) {
+			if ( ! in_array( $call['name'], array( 'add_action', 'add_filter' ), true ) ) {
+				continue;
+			}
+			foreach ( $call['arguments'][1] ?? array() as $token ) {
+				if ( $token->is( array( T_FUNCTION, T_FN, T_ELLIPSIS ) ) ) {
+					$lines[] = $call['line'];
+					break;
+				}
+			}
+		}
+
+		return $lines;
+	}
+
+	/**
+	 * Finds requests to other servers.
+	 *
+	 * @param string $source PHP source.
+	 * @return string[] Name and line.
+	 */
+	public static function outgoing_requests( string $source ): array {
+		$found = array();
+		foreach ( self::calls( $source ) as $call ) {
+			if ( 1 === preg_match( self::OUTGOING, $call['name'] ) ) {
+				$found[] = $call['name'] . ', line ' . $call['line'];
+			}
+		}
+
+		return $found;
+	}
+
+	/**
+	 * Finds the hooks a source fires.
+	 *
+	 * @param string $source PHP source.
+	 * @return array<int, array{name: ?string, line: int, problem: string}> The name is null if it is not written out.
+	 */
+	public static function hooks( string $source ): array {
+		$hooks = array();
+		foreach ( self::calls( $source ) as $call ) {
+			if ( ! in_array( $call['name'], self::FIRING, true ) ) {
+				continue;
+			}
+			$first = $call['arguments'][0] ?? array();
+			$name  = 1 === count( $first ) && $first[0]->is( T_CONSTANT_ENCAPSED_STRING ) ? substr( $first[0]->text, 1, -1 ) : null;
+
+			$hooks[] = array(
+				'name'    => $name,
+				'line'    => $call['line'],
+				'problem' => self::hook_problem( $name, self::comment_before( $source, $call['position'] ), count( $call['arguments'] ) - 1 ),
+			);
+		}
+
+		return $hooks;
+	}
+
+	/**
+	 * Returns the docblock above the statement at a position.
+	 *
+	 * @param string $source   PHP source.
+	 * @param int    $position Position in the statement.
+	 * @return string Empty if there is none.
+	 */
+	private static function comment_before( string $source, int $position ): string {
+		$comment = '';
+		foreach ( PhpToken::tokenize( $source ) as $token ) {
+			if ( $token->pos >= $position ) {
+				break;
+			}
+			if ( $token->is( T_DOC_COMMENT ) ) {
+				$comment = $token->text;
+			} elseif ( in_array( $token->text, array( ';', '{', '}' ), true ) ) {
+				$comment = '';
+			}
+		}
+
+		return $comment;
+	}
+
+	/**
+	 * Says what is wrong with a fired hook.
+	 *
+	 * @param ?string $name      Name, or null if it is not written out.
+	 * @param string  $comment   Docblock above the statement.
+	 * @param int     $arguments Number of values handed to the callbacks.
+	 * @return string Empty if all is well.
+	 */
+	private static function hook_problem( ?string $name, string $comment, int $arguments ): string {
+		if ( null === $name ) {
+			return 'the name is not written out';
+		}
+		if ( ! str_starts_with( $name, 'intrapress_' ) ) {
+			return 1 === preg_match( '/This (action|filter) is documented in wp-/', $comment ) ? '' : 'not ours, and no note where WordPress documents it';
+		}
+		if ( 1 !== preg_match( '/@since\s+\d+\.\d+\.\d+/', $comment ) ) {
+			return 'no @since';
+		}
+		$described = preg_match_all( '/^\s*\*\s*@param\s/m', $comment );
+
+		return $described === $arguments ? '' : "$described @param for $arguments values";
+	}
+
+	/**
+	 * Finds classes, functions, methods, properties and constants that do not say since when they exist.
+	 *
+	 * @param string $source PHP source.
+	 * @return string[] Kind, name and line.
+	 */
+	public static function without_since( string $source ): array {
+		$found   = array();
+		$comment = '';
+		$braces  = 0;
+		$parens  = 0;
+		$tokens  = array_values( array_filter( PhpToken::tokenize( $source ), static fn ( PhpToken $token ): bool => ! $token->is( array( T_WHITESPACE, T_COMMENT ) ) ) );
+		foreach ( $tokens as $index => $token ) {
+			$next = $tokens[ $index + 1 ] ?? null;
+			$name = null;
+			if ( $token->is( T_DOC_COMMENT ) ) {
+				$comment = $token->text;
+				continue;
+			}
+
+			if ( $token->is( array( T_CLASS, T_INTERFACE, T_TRAIT, T_ENUM ) ) && null !== $next && $next->is( T_STRING ) ) {
+				$name = $next->text;
+			} elseif ( $braces <= 1 && $token->is( array( T_FUNCTION, T_CONST ) ) && null !== $next && ! in_array( $next->text, array( '(', '&' ), true ) ) {
+				$name = $next->text;
+			} elseif ( 1 === $braces && 0 === $parens && $token->is( T_VARIABLE ) ) {
+				$name = $token->text;
+			}
+			if ( null !== $name && 1 !== preg_match( '/@since\s+\d+\.\d+\.\d+/', $comment ) ) {
+				$found[] = "$name, line {$token->line}";
+			}
+
+			// A statement ends the reach of a docblock.
+			if ( null !== $name || in_array( $token->text, array( ';', '{', '}' ), true ) ) {
+				$comment = '';
+			}
+			$braces += in_array( $token->text, array( '{', '{$', '${' ), true ) ? 1 : ( '}' === $token->text ? -1 : 0 );
+			$parens += '(' === $token->text ? 1 : ( ')' === $token->text ? -1 : 0 );
+		}
+
+		return $found;
+	}
+}

@@ -42,6 +42,9 @@ npm run env:start
 - Never show or reveal content to people outside its audience, on any path: pages,
   search, REST API, feeds, emails and files. A change that affects who sees what needs a
   test for the people who must not see it.
+- New routes, post types, hooks and files are checked by guards that read them from the
+  plugin. A red guard is answered in the code, not by loosening the guard. What is checked
+  and what is open stands in [docs/review.md](docs/review.md).
 - No requests to external services and no tracking.
 - Do not build what WordPress already brings.
 - Code, comments and documentation are in English. Every file, class, method, function,

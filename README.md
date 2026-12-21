@@ -37,6 +37,8 @@ wp plugin activate intrapress
 | --- | --- |
 | `intrapress.php` | Plugin header, constants and start |
 | `includes/` | Classes in the namespace `IntraPress` |
+| `docs/` | [Hooks](docs/hooks.md) and the [review matrix](docs/review.md) |
+| `tests/support/` | Shared code of the guards |
 | `tests/unit/` | Tests without WordPress |
 | `tests/integration/` | Tests with the WordPress test suite |
 | `.github/workflows/` | Continuous integration |
@@ -45,9 +47,7 @@ The autoloader follows the WordPress file names: `IntraPress\Audience\Rule_Set` 
 
 ## Hooks
 
-| Action | When |
-| --- | --- |
-| `intrapress_loaded` | IntraPress is loaded, during `plugins_loaded` |
+The hooks for other plugins are described in [docs/hooks.md](docs/hooks.md).
 
 ## Development
 

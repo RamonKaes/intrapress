@@ -6,6 +6,8 @@
 	backupGlobals="false"
 	colors="true"
 	beStrictAboutOutputDuringTests="true"
+	failOnRisky="true"
+	failOnWarning="true"
 	convertDeprecationsToExceptions="true"
 	executionOrder="random"
 	resolveDependencies="true"
