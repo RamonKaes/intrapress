@@ -1,0 +1,21 @@
+* text=auto eol=lf
+
+# Kept out of the release archive, which `npm run build:archive` builds with `git archive`.
+/.editorconfig               export-ignore
+/.gitattributes              export-ignore
+/.github                     export-ignore
+/.gitignore                  export-ignore
+/.wp-env.json                export-ignore
+/.wp-env.test.json           export-ignore
+/LIESMICH.md                 export-ignore
+/README.md                   export-ignore
+/composer.json               export-ignore
+/composer.lock               export-ignore
+/package-lock.json           export-ignore
+/package.json                export-ignore
+/phpcs.xml.dist              export-ignore
+/phpstan.neon.dist           export-ignore
+/phpunit-multisite.xml.dist  export-ignore
+/phpunit-unit.xml.dist       export-ignore
+/phpunit.xml.dist            export-ignore
+/tests                       export-ignore

@@ -1,0 +1,63 @@
+🇩🇪 [Deutsche Version](LIESMICH.md)
+
+# IntraPress
+
+IntraPress turns WordPress into an intranet in which everyone sees exactly the content of their locations, departments and committees.
+
+> **Status:** early development. Version 0.1.0 is the foundation only and has no features for users yet. IntraPress is a working title.
+
+## Requirements
+
+- WordPress 6.7 or newer
+- PHP 8.3 or newer
+
+Development also needs Composer, Node.js 22.13 or newer and Docker.
+
+## Installation
+
+Put this folder into `wp-content/plugins/` under the name `intrapress` and activate the plugin:
+
+```bash
+wp plugin activate intrapress
+```
+
+## Structure
+
+| Path | Content |
+| --- | --- |
+| `intrapress.php` | Plugin header, constants and start |
+| `includes/` | Classes in the namespace `IntraPress` |
+| `tests/unit/` | Tests without WordPress |
+| `tests/integration/` | Tests with the WordPress test suite |
+| `.github/workflows/` | Continuous integration |
+
+The autoloader follows the WordPress file names: `IntraPress\Audience\Rule_Set` is in `includes/audience/class-rule-set.php`.
+
+## Hooks
+
+| Action | When |
+| --- | --- |
+| `intrapress_loaded` | IntraPress is loaded, during `plugins_loaded` |
+
+## Development
+
+```bash
+composer install
+npm install
+```
+
+| Command | Purpose |
+| --- | --- |
+| `composer lint` | WordPress Coding Standards and PHP compatibility |
+| `composer lint:fix` | Fix what can be fixed automatically |
+| `composer analyse` | PHPStan at the strictest level |
+| `composer test:unit` | Unit tests |
+| `npm run env:start` | Start the development site (http://localhost:8890) and the test site (http://localhost:8891) |
+| `npm run test:php` | Integration tests; they reset the database of the test site |
+| `npm run test:php:multisite` | Integration tests on a multisite |
+| `npm run plugin-check` | Plugin Check on the release archive of the last commit |
+| `npm run env:stop` | Stop both sites |
+
+## License
+
+[GPL-2.0-or-later](LICENSE)

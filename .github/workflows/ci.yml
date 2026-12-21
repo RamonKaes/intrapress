@@ -1,0 +1,116 @@
+# Checks every push to main and every pull request: coding standards, static analysis, unit
+# and integration tests, and Plugin Check on the release archive.
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+# A newer push cancels the run of the older one.
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+defaults:
+  run:
+    # The plugin folder must be called `intrapress`: it is the plugin slug and the text domain.
+    working-directory: intrapress
+
+jobs:
+  lint:
+    name: Coding standards and static analysis
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          path: intrapress
+      - uses: shivammathur/setup-php@eb7c497e18156a6bbabfef1d3a82760b9eda3962 # 2.40.0
+        with:
+          php-version: '8.3'
+          coverage: none
+      - uses: ramsey/composer-install@a8d0d959dab41457692a5e2041bd9b757a119e3f # 3.2.1
+        with:
+          working-directory: intrapress
+      - run: composer validate --strict
+      - run: composer lint
+      - run: composer analyse
+      - run: composer audit
+
+  unit:
+    name: Unit tests (PHP ${{ matrix.php }})
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        php: ['8.3', '8.4', '8.5', '8.6']
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          path: intrapress
+      - uses: shivammathur/setup-php@eb7c497e18156a6bbabfef1d3a82760b9eda3962 # 2.40.0
+        with:
+          php-version: ${{ matrix.php }}
+          coverage: none
+      - uses: ramsey/composer-install@a8d0d959dab41457692a5e2041bd9b757a119e3f # 3.2.1
+        with:
+          working-directory: intrapress
+      - run: composer test:unit
+
+  integration:
+    name: Integration (WP ${{ matrix.wp }}, PHP ${{ matrix.php }})
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        # The latest WordPress, and the oldest supported combination.
+        include:
+          - { wp: latest, php: '8.3' }
+          - { wp: latest, php: '8.4' }
+          - { wp: latest, php: '8.5' }
+          - { wp: '6.7', php: '8.3' }
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          path: intrapress
+      - uses: shivammathur/setup-php@eb7c497e18156a6bbabfef1d3a82760b9eda3962 # 2.40.0
+        with:
+          php-version: '8.3'
+          coverage: none
+      - uses: ramsey/composer-install@a8d0d959dab41457692a5e2041bd9b757a119e3f # 3.2.1
+        with:
+          working-directory: intrapress
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: intrapress/package-lock.json
+      - run: npm ci --no-audit --no-fund
+      - name: Start the test environment
+        run: |
+          if [ "${{ matrix.wp }}" = latest ]; then core=null; else core='"WordPress/WordPress#${{ matrix.wp }}"'; fi
+          echo "{ \"core\": $core, \"phpVersion\": \"${{ matrix.php }}\" }" > .wp-env.test.override.json
+          npm run env:test -- start
+      - run: npm run test:php
+      - run: npm run test:php:multisite
+
+  plugin-check:
+    name: Plugin Check
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          path: intrapress
+      - name: Build the release archive
+        run: npm run build:archive
+      # Checks exactly what would be published; warnings fail the run as well.
+      - uses: WordPress/plugin-check-action@10857da14b6c2246d15402b3e69f777edcf8c12e # v1.1.9
+        env:
+          WP_ENV_PHP_VERSION: '8.3'
+        with:
+          build-dir: intrapress/dist/intrapress
+          include-experimental: true
+          strict: true

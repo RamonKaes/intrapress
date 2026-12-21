@@ -1,0 +1,27 @@
+{
+	"name": "intrapress",
+	"version": "0.1.0",
+	"private": true,
+	"description": "Intranet for WordPress with audiences by location, department and committee.",
+	"author": "Ramon Kaes",
+	"license": "GPL-2.0-or-later",
+	"engines": {
+		"node": ">=22.13"
+	},
+	"devDependencies": {
+		"@wordpress/env": "^12.1.0"
+	},
+	"scripts": {
+		"env": "wp-env",
+		"env:test": "wp-env --config=.wp-env.test.json",
+		"env:start": "wp-env start && wp-env start --config=.wp-env.test.json",
+		"env:stop": "wp-env stop && wp-env stop --config=.wp-env.test.json",
+		"test:php": "wp-env run --config=.wp-env.test.json cli --env-cwd=wp-content/plugins/intrapress vendor/bin/phpunit",
+		"test:php:multisite": "wp-env run --config=.wp-env.test.json cli --env-cwd=wp-content/plugins/intrapress vendor/bin/phpunit -c phpunit-multisite.xml.dist",
+		"build:archive": "rm -rf dist && mkdir dist && git archive --format=tar --prefix=intrapress/ HEAD | tar -x -C dist",
+		"plugin-check": "npm run build:archive && wp-env run cli wp plugin check /var/www/html/wp-content/plugins/intrapress/dist/intrapress --include-experimental"
+	},
+	"overrides": {
+		"qs@6": "^6.16.1"
+	}
+}

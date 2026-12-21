@@ -1,0 +1,6 @@
+parameters:
+	level: max
+	paths:
+		- intrapress.php
+		- includes
+	treatPhpDocTypesAsCertain: false

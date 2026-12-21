@@ -1,0 +1,24 @@
+=== IntraPress ===
+Contributors: ramon-kaes
+Tags: intranet, employees, departments, locations, permissions
+Requires at least: 6.7
+Tested up to: 7.2
+Requires PHP: 8.3
+Stable tag: 0.1.0
+License: GPLv2 or later
+License URI: https://www.gnu.org/licenses/gpl-2.0.html
+
+An intranet in which everyone sees exactly the content of their locations, departments and committees.
+
+== Description ==
+
+IntraPress is in early development. This version is the foundation only and has no features for users yet.
+
+The goal is an intranet for organizations with one or many locations that keep their data on their own site: news, people, documents and emergency information, each shown to the audience it is meant for.
+
+IntraPress makes no requests to external services and does not track anyone.
+
+== Changelog ==
+
+= 0.1.0 =
+* Foundation of the plugin, without features for users.
