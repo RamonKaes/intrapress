@@ -65,6 +65,17 @@ npm install
 | `npm run plugin-check` | Plugin Check on the release archive of the last commit |
 | `npm run env:stop` | Stop both sites |
 
+## Help and contributing
+
+| Topic | Place |
+| --- | --- |
+| Discuss features, ask questions | [easyq.info](https://easyq.info/ask) |
+| Report a bug | [GitHub issues](https://github.com/RamonKaes/intrapress/issues/new/choose) |
+| Report a vulnerability | Privately, see [SECURITY.md](SECURITY.md) |
+| Contribute code | [CONTRIBUTING.md](CONTRIBUTING.md) |
+
+Everyone who takes part follows the [code of conduct](CODE_OF_CONDUCT.md).
+
 ## License
 
 [GPL-2.0-or-later](LICENSE)

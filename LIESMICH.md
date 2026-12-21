@@ -65,6 +65,17 @@ npm install
 | `npm run plugin-check` | Plugin Check auf dem Release-Archiv des letzten Commits |
 | `npm run env:stop` | Stoppt beide Sites |
 
+## Hilfe und Mitarbeit
+
+| Anliegen | Ort |
+| --- | --- |
+| Funktionen besprechen, Fragen stellen | [easyq.info](https://easyq.info/ask) |
+| Fehler melden | [GitHub Issues](https://github.com/RamonKaes/intrapress/issues/new/choose) |
+| Sicherheitslücke melden | Nicht öffentlich, siehe [SECURITY.md](SECURITY.md) |
+| Code beitragen | [CONTRIBUTING.md](CONTRIBUTING.md) |
+
+Für alle, die mitmachen, gilt der [Verhaltenskodex](CODE_OF_CONDUCT.md).
+
 ## Lizenz
 
 [GPL-2.0-or-later](LICENSE)

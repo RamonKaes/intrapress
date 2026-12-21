@@ -1,0 +1,11 @@
+blank_issues_enabled: false
+contact_links:
+  - name: Suggest or discuss a feature
+    url: https://easyq.info/ask
+    about: Features are discussed on easyq.info. Name IntraPress as the project and use the tag "feature-request".
+  - name: Ask a question
+    url: https://easyq.info/ask
+    about: Questions about setup and use are answered on easyq.info.
+  - name: Report a security vulnerability
+    url: https://github.com/RamonKaes/intrapress/security/advisories/new
+    about: Please report vulnerabilities privately, never in a public issue.

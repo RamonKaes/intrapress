@@ -1,0 +1,65 @@
+name: Bug report
+description: Something in IntraPress does not work as it should.
+labels: [bug]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Issues are for bugs only. Features and questions belong on [easyq.info](https://easyq.info/ask).
+
+        **Can someone see content that is not meant for them?** That is a security vulnerability. Please [report it privately](https://github.com/RamonKaes/intrapress/security/advisories/new) instead.
+
+        Issues are public: leave out names, addresses and internal content.
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to reproduce
+      description: What did you do, step by step?
+      placeholder: |
+        1. Go to …
+        2. Click …
+    validations:
+      required: true
+  - type: textarea
+    id: expected
+    attributes:
+      label: What did you expect to happen?
+    validations:
+      required: true
+  - type: textarea
+    id: actual
+    attributes:
+      label: What happened instead?
+      description: Include the exact error message, if there was one.
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: IntraPress version or commit
+    validations:
+      required: true
+  - type: input
+    id: wordpress
+    attributes:
+      label: WordPress version
+      description: Add "multisite" if it is one.
+    validations:
+      required: true
+  - type: input
+    id: php
+    attributes:
+      label: PHP version
+    validations:
+      required: true
+  - type: textarea
+    id: environment
+    attributes:
+      label: Theme and other plugins
+      description: Does the bug remain with a default theme and all other plugins deactivated?
+  - type: textarea
+    id: log
+    attributes:
+      label: Error log
+      description: Relevant lines from wp-content/debug.log, without personal data.
+      render: text
