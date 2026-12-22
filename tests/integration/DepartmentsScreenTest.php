@@ -116,7 +116,7 @@ final class DepartmentsScreenTest extends WP_UnitTestCase {
 	}
 
 	public function test_what_is_chosen_is_stored_and_shown_again(): void {
-		$hamburg = Locations::add( array(), array( 'post_title' => 'Hamburg <1>' ) );
+		$hamburg = Locations::add( array(), array( 'post_title' => 'Hamburg <b>1</b>' ) );
 		$munich  = Locations::add( array(), array( 'post_title' => 'Munich' ) );
 		$this->fill_in( 0, array( 'locations' => array( (string) $hamburg ) ) );
 		$term_id = wp_insert_term( 'Warehouse', Type::NAME, $_POST )['term_id'];
@@ -125,7 +125,7 @@ final class DepartmentsScreenTest extends WP_UnitTestCase {
 		ob_start();
 		Departments_Screen::show_fields( get_term( $term_id ) );
 		$html = (string) ob_get_clean();
-		$this->assertMatchesRegularExpression( "/value=\"$hamburg\" checked='checked' \/> Hamburg &lt;1&gt;/", $html );
+		$this->assertMatchesRegularExpression( "/value=\"$hamburg\" checked='checked' \/> Hamburg &lt;b&gt;1&lt;\/b&gt;/", $html );
 		$this->assertMatchesRegularExpression( "/value=\"$munich\" \/> Munich/", $html );
 		$this->assertSame( 1, substr_count( $html, 'checked=' ) );
 
