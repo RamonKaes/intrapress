@@ -53,6 +53,7 @@ WordPress 6.7, PHP 8.3 and MariaDB 5.5, the oldest combination. The unit tests r
 | Source files | – | ✓ | – | – | – | – | – | – | – | ✓ |
 | Hooks for others | – | – | – | – | – | – | – | – | – | ✓ |
 | Requests to other servers | – | ✓ | – | – | – | – | – | – | – | – |
+| Translations | – | – | – | – | – | – | – | partly | – | ✓ |
 | Tables, install, upgrade, uninstall | – | ✓ | partly | partly | partly | ✓ | partly | – | partly | ✓ |
 | Audit log | – | – | partly | partly | partly | partly | partly | – | ✓ | ✓ |
 | REST API | ✓ | ✓ | ✓ | partly | partly | partly | partly | – | partly | ✓ |
@@ -74,6 +75,13 @@ An entry that fits no row is a new row.
   not documented where they fire or in [hooks.md](hooks.md). The only hook hands on no value, so
   there is nothing yet that could be wrong in it.
 - **Requests to other servers:** `SourceGuardTest`. There are none, so no other question applies.
+- **Translations:** files that come with the plugin, so only two questions apply.
+  - Display: `TranslationGuardTest` takes the texts from the source and holds that each is translated, with the same
+    placeholders and all plural forms, and that none is left over. `TranslationsTest` has the language in the profile of
+    the user, the forms of German, and languages without a translation. Missing: whether a translation is right and
+    fits into its place, and a language from right to left.
+  - Core: WordPress loads the files just in time by `Domain Path`, and through the filter `lang_dir_for_domain` before
+    version 6.8. Language packs of translate.wordpress.org come first.
 - **Tables, install, upgrade, uninstall:** What is stored where, and the counterpart in WordPress
   for each event, stands in [data-model.md](data-model.md).
   - Audience, Display: it shows nothing.

@@ -32,3 +32,4 @@ No. Everything stays, so that you can install IntraPress again, unless you choos
 * Departments and positions.
 * Assignments of people.
 * Audit log of roles and settings.
+* German translation.

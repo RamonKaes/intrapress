@@ -1,0 +1,1658 @@
+msgid ""
+msgstr ""
+"Content-Transfer-Encoding: 8bit\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+"Language: de_DE\n"
+"Language-Team: German\n"
+"Last-Translator: Ramon Kaes\n"
+"MIME-Version: 1.0\n"
+"PO-Revision-Date: 2026-12-22T19:01:10+00:00\n"
+"POT-Creation-Date: 2026-12-22T18:59:36+00:00\n"
+"Plural-Forms: nplurals=2; plural=(n != 1);\n"
+"Project-Id-Version: IntraPress 0.1.0\n"
+"Report-Msgid-Bugs-To: https://wordpress.org/support/plugin/intrapress\n"
+"X-Domain: intrapress\n"
+"X-Generator: WP-CLI 3.0.1\n"
+
+#. Plugin Name of the plugin
+msgid "IntraPress"
+msgstr "IntraPress"
+
+#. Description of the plugin
+msgid "An intranet in which everyone sees exactly the content of their locations, departments and committees."
+msgstr "Ein Intranet, in dem jeder genau die Inhalte seiner Standorte, Abteilungen und Gremien sieht."
+
+#. Author of the plugin
+msgid "Ramon Kaes"
+msgstr "Ramon Kaes"
+
+#. Author URI of the plugin
+msgid "https://github.com/RamonKaes"
+msgstr "https://github.com/RamonKaes"
+
+msgid "Archive"
+msgstr "Archiv"
+
+msgid "Do not offer for new assignments"
+msgstr "Für neue Zuordnungen nicht mehr anbieten"
+
+msgid "For one that no longer exists. Whoever is assigned stays assigned until you transfer them or end it, and the history stays."
+msgstr "Für etwas, das es nicht mehr gibt. Wer zugeordnet ist, bleibt es, bis du die Person versetzt oder die Zuordnung beendest. Der Verlauf bleibt erhalten."
+
+msgid "Status"
+msgstr "Status"
+
+msgid "Archived"
+msgstr "Archiviert"
+
+msgid "Active"
+msgstr "Aktiv"
+
+#. translators: %s: name of a location.
+#, php-format
+msgid "%s (Draft)"
+msgstr "%s (Entwurf)"
+
+#. translators: %s: name of a location.
+#, php-format
+msgid "%s (Trash)"
+msgstr "%s (Papierkorb)"
+
+#. translators: %s: name of a department or position.
+#, php-format
+msgid "%s (Archived)"
+msgstr "%s (archiviert)"
+
+msgid "There is no such person on this site."
+msgstr "Diese Person gibt es auf dieser Website nicht."
+
+msgid "The assignment does not exist any more."
+msgstr "Die Zuordnung gibt es nicht mehr."
+
+msgid "Sorry, you are not allowed to do that."
+msgstr "Du bist leider nicht berechtigt, das zu tun."
+
+msgid "Enter the last day."
+msgstr "Gib den letzten Tag ein."
+
+msgid "Choose a department."
+msgstr "Wähle eine Abteilung."
+
+msgid "Choose a location."
+msgstr "Wähle einen Standort."
+
+msgid "There is no person with this username or email address on this site."
+msgstr "Auf dieser Website gibt es niemanden mit diesem Benutzernamen oder dieser E-Mail-Adresse."
+
+msgid "Sorry, you are not allowed to assign this person."
+msgstr "Du bist leider nicht berechtigt, diese Person zuzuordnen."
+
+#. translators: 1: assignment, such as "Sales, Hamburg", 2: period, such as "since January 1, 2027".
+#, php-format
+msgid "Somebody has changed this assignment in the meantime, so nothing was changed. It is now: %1$s, %2$s. The form has what you entered; send it again if you still want that."
+msgstr "Jemand hat diese Zuordnung inzwischen geändert, deshalb wurde nichts gespeichert. Sie lautet jetzt: %1$s, %2$s. Deine Eingaben stehen noch im Formular; sende es erneut ab, wenn du sie weiterhin übernehmen willst."
+
+msgid "Transfer Person"
+msgstr "Person versetzen"
+
+msgid "Transfer"
+msgstr "Versetzen"
+
+msgid "End Assignment"
+msgstr "Zuordnung beenden"
+
+msgid "Set Last Day"
+msgstr "Letzten Tag festlegen"
+
+msgid "Correct Assignment"
+msgstr "Zuordnung korrigieren"
+
+msgid "Save Correction"
+msgstr "Korrektur speichern"
+
+msgid "Delete Assignment"
+msgstr "Zuordnung löschen"
+
+msgid "Delete Permanently"
+msgstr "Endgültig löschen"
+
+msgid "Add Main Location"
+msgstr "Hauptstandort hinzufügen"
+
+msgid "Add Assignment"
+msgstr "Zuordnung hinzufügen"
+
+msgid "Enter where the person works from then on. The old assignment ends on the day before, if it does not end earlier, and stays in the list."
+msgstr "Gib ein, wo die Person von da an arbeitet. Die alte Zuordnung endet am Tag davor, falls sie nicht früher endet, und bleibt in der Liste."
+
+msgid "For somebody who leaves without a new assignment. It stays in the list."
+msgstr "Für jemanden, der ohne neue Zuordnung ausscheidet. Sie bleibt in der Liste."
+
+msgid "Only for mistakes. If the work of the person changes, transfer them instead, so that the past stays readable."
+msgstr "Nur bei Fehlern. Ändert sich die Aufgabe der Person, versetze sie stattdessen, damit die Vergangenheit nachvollziehbar bleibt."
+
+msgid "Only for an assignment that never existed. If it did, end it instead, so that it can still be said later who worked where. This cannot be undone."
+msgstr "Nur für eine Zuordnung, die es nie gab. Gab es sie, beende sie stattdessen, damit sich später noch sagen lässt, wer wo gearbeitet hat. Das lässt sich nicht rückgängig machen."
+
+msgid "The location at which the person has their place, whatever department they work in."
+msgstr "Der Standort, an dem die Person ihren Platz hat, egal in welcher Abteilung sie arbeitet."
+
+msgid "The department in which the person works, at which location, and as what."
+msgstr "Die Abteilung, in der die Person arbeitet, an welchem Standort und als was."
+
+msgid "Person"
+msgstr "Person"
+
+msgid "Username or email address."
+msgstr "Benutzername oder E-Mail-Adresse."
+
+msgid "So far"
+msgstr "Bisher"
+
+msgid "Assignment"
+msgstr "Zuordnung"
+
+msgid "First day"
+msgstr "Erster Tag"
+
+msgid "In the past, today or in the future."
+msgstr "In der Vergangenheit, heute oder in der Zukunft."
+
+msgid "Last day"
+msgstr "Letzter Tag"
+
+msgid "This day still counts."
+msgstr "Dieser Tag zählt noch mit."
+
+msgid "This day still counts. Leave it empty if the end is open."
+msgstr "Dieser Tag zählt noch mit. Lass das Feld leer, wenn das Ende offen ist."
+
+msgid "Cancel"
+msgstr "Abbrechen"
+
+msgid "— Select —"
+msgstr "— Auswählen —"
+
+msgid "Department"
+msgstr "Abteilung"
+
+msgid "Location"
+msgstr "Standort"
+
+msgid "All locations"
+msgstr "Alle Standorte"
+
+msgid "All locations is for somebody who works for the department wherever it is."
+msgstr "„Alle Standorte“ ist für jemanden, der überall für die Abteilung arbeitet, wo es sie gibt."
+
+msgid "Position"
+msgstr "Position"
+
+msgid "None"
+msgstr "Keine"
+
+msgid "Main task"
+msgstr "Hauptaufgabe"
+
+msgid "If another one is marked at the same time, the mark moves here. If none is, the one that began first is the main task."
+msgstr "Ist gleichzeitig eine andere markiert, wandert die Markierung hierher. Ist keine markiert, gilt die Aufgabe als Hauptaufgabe, die zuerst begonnen hat."
+
+msgid "(required)"
+msgstr "(erforderlich)"
+
+#. translators: %s: search terms.
+#, php-format
+msgid "Search results for: %s"
+msgstr "Suchergebnisse für: %s"
+
+#. translators: %s: name of a person.
+#, php-format
+msgid "Assignments of: %s"
+msgstr "Zuordnungen von: %s"
+
+#. translators: %d: user ID.
+#, php-format
+msgid "Unknown person (ID %d)"
+msgstr "Unbekannte Person (ID %d)"
+
+msgid "Period"
+msgstr "Zeitraum"
+
+msgid "Table ordered by Person."
+msgstr "Tabelle nach Person sortiert."
+
+msgid "Table ordered by first day."
+msgstr "Tabelle nach erstem Tag sortiert."
+
+msgctxt "assignments"
+msgid "All"
+msgstr "Alle"
+
+#. translators: 1: status, such as "Current", 2: number of assignments.
+#, php-format
+msgid "%1$s <span class=\"count\">(%2$s)</span>"
+msgstr "%1$s <span class=\"count\">(%2$s)</span>"
+
+msgid "Filter by department"
+msgstr "Nach Abteilung filtern"
+
+msgid "All departments"
+msgstr "Alle Abteilungen"
+
+msgid "Main locations only"
+msgstr "Nur Hauptstandorte"
+
+msgid "Filter by location"
+msgstr "Nach Standort filtern"
+
+msgid "Any location"
+msgstr "Beliebiger Standort"
+
+msgid "Assigned to all locations"
+msgstr "Allen Standorten zugeordnet"
+
+msgid "Filter by position"
+msgstr "Nach Position filtern"
+
+msgid "All positions"
+msgstr "Alle Positionen"
+
+msgid "Filter"
+msgstr "Filtern"
+
+msgid "Show all assignments"
+msgstr "Alle Zuordnungen anzeigen"
+
+msgid "No assignments found."
+msgstr "Keine Zuordnungen gefunden."
+
+#. translators: %s: name of a department.
+#, php-format
+msgid "%s — Main task"
+msgstr "%s — Hauptaufgabe"
+
+msgid "No position"
+msgstr "Keine Position"
+
+msgid "End"
+msgstr "Beenden"
+
+msgid "Correct"
+msgstr "Korrigieren"
+
+msgid "Delete"
+msgstr "Löschen"
+
+#. translators: 1: what the link does, such as "Transfer", 2: name of the person, 3: assignment.
+#, php-format
+msgid "%1$s: %2$s, %3$s"
+msgstr "%1$s: %2$s, %3$s"
+
+msgid "Assignments"
+msgstr "Zuordnungen"
+
+msgid "Assignment added."
+msgstr "Zuordnung hinzugefügt."
+
+msgid "Assignment corrected."
+msgstr "Zuordnung korrigiert."
+
+msgid "Person transferred. The list has the old assignment and the new one."
+msgstr "Person versetzt. In der Liste stehen die alte und die neue Zuordnung."
+
+msgid "Last day set."
+msgstr "Letzter Tag festgelegt."
+
+msgid "Assignment deleted."
+msgstr "Zuordnung gelöscht."
+
+msgid "Search People"
+msgstr "Personen suchen"
+
+msgid "Overview"
+msgstr "Übersicht"
+
+msgid "An assignment says in which department, at which location and in which position somebody works, and from when to when. A person can have several at the same time, such as Team Lead in Sales in Hamburg and Deputy in Sales in Munich."
+msgstr "Eine Zuordnung sagt, in welcher Abteilung, an welchem Standort und in welcher Position jemand arbeitet, und von wann bis wann. Eine Person kann mehrere gleichzeitig haben, zum Beispiel Teamleitung im Vertrieb in Hamburg und Vertretung im Vertrieb in München."
+
+msgid "The main location is where somebody has their place, whatever department they work in. Everybody has one at a time at most."
+msgstr "Der Hauptstandort ist der Ort, an dem jemand seinen Platz hat, egal in welcher Abteilung. Jeder hat höchstens einen zur selben Zeit."
+
+msgid "Everybody sees their own assignments in their profile."
+msgstr "Jeder sieht die eigenen Zuordnungen in seinem Profil."
+
+msgid "Transfer, End, Correct, Delete"
+msgstr "Versetzen, Beenden, Korrigieren, Löschen"
+
+msgid "Transfer: somebody changes department, location or position. The old assignment ends on the day before the new one begins, if it does not end earlier, and stays in the list."
+msgstr "Versetzen: Jemand wechselt Abteilung, Standort oder Position. Die alte Zuordnung endet am Tag vor Beginn der neuen, falls sie nicht früher endet, und bleibt in der Liste."
+
+msgid "End: somebody leaves without a new assignment. You can enter the last day in advance."
+msgstr "Beenden: Jemand scheidet ohne neue Zuordnung aus. Den letzten Tag kannst du im Voraus eingeben."
+
+msgid "Correct: something was entered wrongly. The old values are gone from the list then, and only the audit log still has them."
+msgstr "Korrigieren: Etwas wurde falsch eingegeben. Die alten Werte verschwinden dann aus der Liste und stehen nur noch im Änderungsprotokoll."
+
+msgid "Delete: the assignment never existed. If it did, end it, so that it can still be said later who worked where."
+msgstr "Löschen: Die Zuordnung gab es nie. Gab es sie, beende sie, damit sich später noch sagen lässt, wer wo gearbeitet hat."
+
+msgid "First and Last Day"
+msgstr "Erster und letzter Tag"
+
+msgid "Both days count. They begin and end at midnight at the location, or by the time zone of the site if the assignment is for all locations."
+msgstr "Beide Tage zählen mit. Sie beginnen und enden um Mitternacht am Standort. Gilt die Zuordnung für alle Standorte, zählt die Zeitzone der Website."
+
+msgid "You can enter assignments in advance. They begin by themselves."
+msgstr "Du kannst Zuordnungen im Voraus eingeben. Sie beginnen dann von selbst."
+
+msgid "Main Task"
+msgstr "Hauptaufgabe"
+
+msgid "Whoever has a task has exactly one main task. If none is marked, it is the one that began first. If you mark another one, the mark moves."
+msgstr "Wer eine Aufgabe hat, hat genau eine Hauptaufgabe. Ist keine markiert, ist es die, die zuerst begonnen hat. Markierst du eine andere, wandert die Markierung."
+
+msgid "For more information:"
+msgstr "Weitere Informationen:"
+
+msgid "Documentation on assignments"
+msgstr "Dokumentation zu Zuordnungen (englisch)"
+
+msgid "Filter assignments by status"
+msgstr "Zuordnungen nach Status filtern"
+
+msgid "Assignments list navigation"
+msgstr "Navigation der Zuordnungsliste"
+
+msgid "Assignments list"
+msgstr "Zuordnungsliste"
+
+#. translators: %s: number of people.
+#, php-format
+msgid "The search matches more than %s people. Please enter more of the name."
+msgstr "Die Suche trifft auf mehr als %s Personen zu. Bitte gib mehr vom Namen ein."
+
+msgid "(no name)"
+msgstr "(kein Name)"
+
+#. translators: 1: kind of object, such as "Location", 2: its name.
+#. translators: 1: name of a field, such as "Role", or what was done, 2: its value, or what it is about.
+#. translators: 1: name of the location, 2: reason, a whole sentence.
+#. translators: 1: name of the department or position, 2: reason, a whole sentence.
+#, php-format
+msgid "%1$s: %2$s"
+msgstr "%1$s: %2$s"
+
+#. translators: 1: kind of object, 2: its ID.
+#, php-format
+msgid "%1$s (ID %2$d)"
+msgstr "%1$s (ID %2$d)"
+
+#. translators: %s: name of a user.
+#, php-format
+msgid "Changes made by: %s"
+msgstr "Änderungen von: %s"
+
+#. translators: %s: name of a user.
+#, php-format
+msgid "Changes about: %s"
+msgstr "Änderungen über: %s"
+
+msgid "Change"
+msgstr "Änderung"
+
+msgid "About"
+msgstr "Betrifft"
+
+msgid "Made by"
+msgstr "Geändert von"
+
+msgid "Date"
+msgstr "Datum"
+
+msgid "Table ordered by Date."
+msgstr "Tabelle nach Datum sortiert."
+
+msgid "No entries found."
+msgstr "Keine Einträge gefunden."
+
+msgid "Filter by change"
+msgstr "Nach Änderung filtern"
+
+msgid "All changes"
+msgstr "Alle Änderungen"
+
+msgid "From"
+msgstr "Von"
+
+msgid "To"
+msgstr "Bis"
+
+msgid "Show all entries"
+msgstr "Alle Einträge anzeigen"
+
+msgid "Not recorded, because this is a protected area."
+msgstr "Nicht erfasst, weil dies ein geschützter Bereich ist."
+
+#. translators: 1: date, 2: time.
+#, php-format
+msgid "%1$s at %2$s"
+msgstr "%1$s um %2$s"
+
+msgid "Audit Log"
+msgstr "Änderungsprotokoll"
+
+msgid "The audit log shows who changed which rights and settings, and when. Nobody can change an entry."
+msgstr "Das Änderungsprotokoll zeigt, wer wann welche Rechte und Einstellungen geändert hat. Niemand kann einen Eintrag ändern."
+
+msgid "It does not record who reads what, and no IP addresses or browsers. In protected areas it records that something was changed, but not what."
+msgstr "Es erfasst nicht, wer was liest, und auch keine IP-Adressen oder Browser. In geschützten Bereichen hält es fest, dass etwas geändert wurde, aber nicht was."
+
+msgid "Finding Entries"
+msgstr "Einträge finden"
+
+msgid "Search for a name, username or email address to see the changes this person made and those about them. For a deleted account, search for its ID."
+msgstr "Suche nach einem Namen, einem Benutzernamen oder einer E-Mail-Adresse, um die Änderungen von dieser Person und über sie zu sehen. Bei einem gelöschten Konto suche nach dessen ID."
+
+msgid "Click a name in the list to see only the changes about this person, or only those made by them."
+msgstr "Klicke in der Liste auf einen Namen, um nur die Änderungen über diese Person oder nur die von ihr zu sehen."
+
+msgid "Deletion"
+msgstr "Löschung"
+
+msgid "If an account is deleted, its entries stay until then and show its ID instead of a name."
+msgstr "Wird ein Konto gelöscht, bleiben seine Einträge bis dahin erhalten und zeigen statt des Namens die ID."
+
+msgid "Documentation on the audit log"
+msgstr "Dokumentation zum Änderungsprotokoll (englisch)"
+
+msgid "Audit log navigation"
+msgstr "Navigation des Änderungsprotokolls"
+
+msgid "Audit log entries"
+msgstr "Einträge des Änderungsprotokolls"
+
+#. translators: %s: number of days.
+#, php-format
+msgid "Entries are deleted after %s days."
+msgstr "Einträge werden nach %s Tagen gelöscht."
+
+msgid "Change the period"
+msgstr "Zeitraum ändern"
+
+msgid "Departments"
+msgstr "Abteilungen"
+
+msgid "All locations, also future ones"
+msgstr "Alle Standorte, auch künftige"
+
+msgid "Where this department exists: at one location, such as a warehouse, at several or at all. Leave all boxes empty if you do not know it yet."
+msgstr "Wo es diese Abteilung gibt: an einem Standort, zum Beispiel ein Lager, an mehreren oder an allen. Lass alle Kästchen leer, wenn du es noch nicht weißt."
+
+msgid "Rights and content also hold for sub-departments"
+msgstr "Rechte und Inhalte gelten auch für Unterabteilungen"
+
+msgid "Whoever leads the department then leads its sub-departments as well, and what is meant for it reaches them too."
+msgstr "Wer die Abteilung leitet, leitet dann auch ihre Unterabteilungen, und was für sie bestimmt ist, erreicht auch diese."
+
+#. translators: %s: reason, a whole sentence.
+#, php-format
+msgid "%s The old value was kept."
+msgstr "%s Der alte Wert wurde beibehalten."
+
+msgid "On"
+msgstr "An"
+
+msgid "Off"
+msgstr "Aus"
+
+msgid "Not stated yet"
+msgstr "Noch nicht angegeben"
+
+#. translators: %d: ID of a location.
+#, php-format
+msgid "Deleted location (ID %d)"
+msgstr "Gelöschter Standort (ID %d)"
+
+msgid "Department added."
+msgstr "Abteilung hinzugefügt."
+
+msgid "Department deleted."
+msgstr "Abteilung gelöscht."
+
+msgid "Department updated."
+msgstr "Abteilung aktualisiert."
+
+msgid "Department not added. It needs a name that no other department with the same parent has. If it has one, somebody else was changing the organization in that moment: please try again."
+msgstr "Abteilung nicht hinzugefügt. Sie braucht einen Namen, den keine andere Abteilung mit derselben übergeordneten Abteilung hat. Hat sie einen, dann hat gerade jemand anderes die Organisation geändert: Bitte versuche es noch einmal."
+
+msgid "Department not updated. It needs a name, and a slug that no other department has."
+msgstr "Abteilung nicht aktualisiert. Sie braucht einen Namen und eine Titelform, die keine andere Abteilung hat."
+
+msgid "Departments deleted."
+msgstr "Abteilungen gelöscht."
+
+msgid "Departments are the divisions of your organization by the work they do, such as Sales or IT. Only administrators see this list."
+msgstr "Abteilungen gliedern deine Organisation nach Aufgaben, zum Beispiel Vertrieb oder IT. Nur Administratoren sehen diese Liste."
+
+msgid "A department can exist at one location, at several or at all. Sales in Hamburg and Sales in Munich are not two departments: people are assigned to Sales and to a location, and that is the local team."
+msgstr "Eine Abteilung kann es an einem Standort, an mehreren oder an allen geben. Vertrieb in Hamburg und Vertrieb in München sind nicht zwei Abteilungen: Personen werden dem Vertrieb und einem Standort zugeordnet, und das ist dann das lokale Team."
+
+msgid "Sub-departments are for real divisions of the work only, such as Inside Sales and Field Sales in Sales."
+msgstr "Unterabteilungen sind nur für eine echte fachliche Gliederung da, zum Beispiel Innendienst und Außendienst im Vertrieb."
+
+msgid "After you add a department, its parent, locations and inheritance stay chosen for the next one."
+msgstr "Nachdem du eine Abteilung hinzugefügt hast, bleiben übergeordnete Abteilung, Standorte und Vererbung für die nächste ausgewählt."
+
+msgid "Inheritance"
+msgstr "Vererbung"
+
+msgid "With inheritance, rights and content of a department also hold for its sub-departments. Switch it off for a department whose sub-departments work on their own."
+msgstr "Mit Vererbung gelten Rechte und Inhalte einer Abteilung auch für ihre Unterabteilungen. Schalte sie bei einer Abteilung aus, deren Unterabteilungen eigenständig arbeiten."
+
+msgid "So moving a department can change who may do what in it. The audit log records moves and switched inheritance."
+msgstr "Eine Abteilung zu verschieben kann deshalb ändern, wer darin was darf. Das Änderungsprotokoll hält fest, wenn eine Abteilung verschoben oder die Vererbung umgeschaltet wird."
+
+msgid "Departments have no Trash. One with sub-departments cannot be deleted: move or delete them first. One to which people are or were assigned cannot be deleted either, so that it can still be said later who worked where."
+msgstr "Für Abteilungen gibt es keinen Papierkorb. Eine Abteilung mit Unterabteilungen lässt sich nicht löschen: Verschiebe oder lösche diese zuerst. Auch eine Abteilung, der Personen zugeordnet sind oder waren, lässt sich nicht löschen, damit sich später noch sagen lässt, wer wo gearbeitet hat."
+
+msgid "Such a department has no link to delete it and no box to select it. If it no longer exists, archive it in its form: then it is not offered for new assignments, and the history stays."
+msgstr "Eine solche Abteilung hat keinen Link zum Löschen und kein Kästchen zum Auswählen. Gibt es sie nicht mehr, archiviere sie in ihrem Formular: Dann wird sie für neue Zuordnungen nicht mehr angeboten, und der Verlauf bleibt erhalten."
+
+msgid "Documentation on departments and positions"
+msgstr "Dokumentation zu Abteilungen und Positionen (englisch)"
+
+msgid "Save"
+msgstr "Speichern"
+
+msgid "Location Details"
+msgstr "Angaben zum Standort"
+
+msgid "Name of the location"
+msgstr "Name des Standorts"
+
+msgid "Draft"
+msgstr "Entwurf"
+
+msgid "A draft is a location in preparation."
+msgstr "Ein Entwurf ist ein Standort in Vorbereitung."
+
+msgid "Move to Trash"
+msgstr "In den Papierkorb verschieben"
+
+msgid "Delete permanently"
+msgstr "Endgültig löschen"
+
+msgid "&mdash; Select &mdash;"
+msgstr "&mdash; Auswählen &mdash;"
+
+#. translators: %s: name of the time zone, such as Europe/Berlin.
+#, php-format
+msgid "Same as the site (%s)"
+msgstr "Wie die Website (%s)"
+
+msgid "Choose a city in the same time zone. Times of this location are shown in it."
+msgstr "Wähle eine Stadt in derselben Zeitzone. Zeiten dieses Standorts werden darin angezeigt."
+
+#. translators: %s: number, 2 or higher.
+#, php-format
+msgid "Language %s"
+msgstr "Sprache %s"
+
+msgid "Main language"
+msgstr "Hauptsprache"
+
+msgid "&mdash; None &mdash;"
+msgstr "&mdash; Keine &mdash;"
+
+msgid "Languages people speak at this location. Save to add more of them."
+msgstr "Sprachen, die an diesem Standort gesprochen werden. Speichere, um weitere hinzuzufügen."
+
+msgid "A location needs a name. It stays a draft until it has one."
+msgstr "Ein Standort braucht einen Namen. Bis dahin bleibt er ein Entwurf."
+
+msgid "A location needs a name. The old one was kept."
+msgstr "Ein Standort braucht einen Namen. Der alte wurde beibehalten."
+
+msgid "Location saved."
+msgstr "Standort gespeichert."
+
+msgid "Location restored to an earlier revision."
+msgstr "Standort auf eine frühere Revision zurückgesetzt."
+
+msgid "Location saved as a draft."
+msgstr "Standort als Entwurf gespeichert."
+
+msgid "Only the name is required. The address can have as many lines as are usual in the country."
+msgstr "Nur der Name ist erforderlich. Die Adresse kann so viele Zeilen haben, wie in dem Land üblich sind."
+
+msgid "The first language is the main one. If a language or a country has no name but a code, the PHP extension intl is missing on the server."
+msgstr "Die erste Sprache ist die Hauptsprache. Steht bei einer Sprache oder einem Land ein Kürzel statt des Namens, fehlt auf dem Server die PHP-Erweiterung intl."
+
+msgid "Changes"
+msgstr "Änderungen"
+
+msgid "A new name or address changes nothing for the people of the location. Earlier versions are listed under Revisions."
+msgstr "Ein neuer Name oder eine neue Adresse ändert für die Personen des Standorts nichts. Frühere Fassungen stehen unter Revisionen."
+
+msgid "The audit log records when a location is added, changes its status or is deleted."
+msgstr "Das Änderungsprotokoll hält fest, wenn ein Standort hinzugefügt oder gelöscht wird oder seinen Status ändert."
+
+msgid "Name"
+msgstr "Name"
+
+msgid "Table ordered by Name."
+msgstr "Tabelle nach Name sortiert."
+
+#. translators: 1: time zone, such as Europe/Berlin, 2: the time there now.
+#, php-format
+msgid "%1$s, now %2$s"
+msgstr "%1$s, jetzt %2$s"
+
+msgid "All regions"
+msgstr "Alle Regionen"
+
+msgid "Filter by region"
+msgstr "Nach Region filtern"
+
+msgid "Filter by country"
+msgstr "Nach Land filtern"
+
+msgid "All countries"
+msgstr "Alle Länder"
+
+msgid "In use"
+msgstr "In Benutzung"
+
+#. translators: %s: number of locations.
+#, php-format
+msgid "%s location updated."
+msgid_plural "%s locations updated."
+msgstr[0] "%s Standort aktualisiert."
+msgstr[1] "%s Standorte aktualisiert."
+
+#. translators: %s: number of locations.
+#, php-format
+msgid "%s location not updated, somebody is editing it."
+msgid_plural "%s locations not updated, somebody is editing them."
+msgstr[0] "%s Standort nicht aktualisiert, weil ihn gerade jemand bearbeitet."
+msgstr[1] "%s Standorte nicht aktualisiert, weil sie gerade jemand bearbeitet."
+
+#. translators: %s: number of locations.
+#, php-format
+msgid "%s location permanently deleted."
+msgid_plural "%s locations permanently deleted."
+msgstr[0] "%s Standort endgültig gelöscht."
+msgstr[1] "%s Standorte endgültig gelöscht."
+
+#. translators: %s: number of locations.
+#, php-format
+msgid "%s location moved to the Trash."
+msgid_plural "%s locations moved to the Trash."
+msgstr[0] "%s Standort in den Papierkorb verschoben."
+msgstr[1] "%s Standorte in den Papierkorb verschoben."
+
+#. translators: %s: number of locations.
+#, php-format
+msgid "%s location restored from the Trash."
+msgid_plural "%s locations restored from the Trash."
+msgstr[0] "%s Standort aus dem Papierkorb wiederhergestellt."
+msgstr[1] "%s Standorte aus dem Papierkorb wiederhergestellt."
+
+#. translators: %s: number of locations.
+#, php-format
+msgid "%s location was not deleted."
+msgid_plural "%s locations were not deleted."
+msgstr[0] "%s Standort wurde nicht gelöscht."
+msgstr[1] "%s Standorte wurden nicht gelöscht."
+
+msgid "Regions group locations, for example by country or sales area, and can contain other regions. A location can be in several of them."
+msgstr "Regionen fassen Standorte zusammen, zum Beispiel nach Land oder Vertriebsgebiet, und können weitere Regionen enthalten. Ein Standort kann in mehreren sein."
+
+msgid "A region gives nobody rights. Deleting it keeps its locations."
+msgstr "Eine Region gibt niemandem Rechte. Wird sie gelöscht, bleiben ihre Standorte erhalten."
+
+msgid "Locations are the places at which people of your organization work. Only administrators see this list."
+msgstr "Standorte sind die Orte, an denen Personen deiner Organisation arbeiten. Nur Administratoren sehen diese Liste."
+
+msgid "A location without a time zone of its own uses that of the site."
+msgstr "Ein Standort ohne eigene Zeitzone verwendet die der Website."
+
+msgid "Moving a location to the Trash changes nothing for the people who are assigned to it. You can restore it with the status it had."
+msgstr "Kommt ein Standort in den Papierkorb, ändert das für die zugeordneten Personen nichts. Du kannst ihn mit seinem früheren Status wiederherstellen."
+
+msgid "A location to which people are or were assigned cannot be deleted permanently, so that it can still be said later who worked where. The same holds as long as a department exists there."
+msgstr "Ein Standort, dem Personen zugeordnet sind oder waren, lässt sich nicht endgültig löschen, damit sich später noch sagen lässt, wer wo gearbeitet hat. Das gilt auch, solange es dort eine Abteilung gibt."
+
+msgid "Documentation on locations"
+msgstr "Dokumentation zu Standorten (englisch)"
+
+msgid "Positions"
+msgstr "Positionen"
+
+msgid "Position added."
+msgstr "Position hinzugefügt."
+
+msgid "Position deleted."
+msgstr "Position gelöscht."
+
+msgid "Position updated."
+msgstr "Position aktualisiert."
+
+msgid "Position not added. It needs a name that no other position has."
+msgstr "Position nicht hinzugefügt. Sie braucht einen Namen, den keine andere Position hat."
+
+msgid "Position not updated. It needs a name, and a slug that no other position has."
+msgstr "Position nicht aktualisiert. Sie braucht einen Namen und eine Titelform, die keine andere Position hat."
+
+msgid "Positions deleted."
+msgstr "Positionen gelöscht."
+
+msgid "A position says what somebody is in a department at a location, such as Team Lead. The same person can be Team Lead in Hamburg and Deputy in Munich. Only administrators see this list."
+msgstr "Eine Position sagt, was jemand in einer Abteilung an einem Standort ist, zum Beispiel Teamleitung. Dieselbe Person kann in Hamburg Teamleitung und in München Vertretung sein. Nur Administratoren sehen diese Liste."
+
+msgid "A position by itself gives nobody rights."
+msgstr "Eine Position allein gibt niemandem Rechte."
+
+msgid "Positions have no Trash. One that somebody has or had cannot be deleted, so that it can still be said later who was what. It has no link to delete it and no box to select it. If it no longer exists, archive it in its form: then it is not offered for new assignments."
+msgstr "Für Positionen gibt es keinen Papierkorb. Eine Position, die jemand hat oder hatte, lässt sich nicht löschen, damit sich später noch sagen lässt, wer was war. Sie hat keinen Link zum Löschen und kein Kästchen zum Auswählen. Gibt es sie nicht mehr, archiviere sie in ihrem Formular: Dann wird sie für neue Zuordnungen nicht mehr angeboten."
+
+msgid "Days to keep entries of the audit log"
+msgstr "Aufbewahrung der Einträge im Änderungsprotokoll in Tagen"
+
+msgid "Days after which entries of the audit log are deleted."
+msgstr "Tage, nach denen Einträge des Änderungsprotokolls gelöscht werden."
+
+msgid "Delete the data together with the plugin"
+msgstr "Daten zusammen mit dem Plugin löschen"
+
+msgid "Audit log"
+msgstr "Änderungsprotokoll"
+
+msgid "Delete entries after"
+msgstr "Einträge löschen nach"
+
+msgid "Deleting the plugin"
+msgstr "Löschen des Plugins"
+
+msgid "Data of this site"
+msgstr "Daten dieser Website"
+
+msgid "Delete all data when the plugin is deleted"
+msgstr "Alle Daten löschen, wenn das Plugin gelöscht wird"
+
+msgid "This deletes all locations, regions, departments, positions and assignments, the audit log and these settings. It cannot be undone."
+msgstr "Das löscht alle Standorte, Regionen, Abteilungen, Positionen und Zuordnungen, das Änderungsprotokoll und diese Einstellungen. Es lässt sich nicht rückgängig machen."
+
+msgid "Without it everything stays in the database, and installing the plugin again brings it back. Deactivating the plugin never deletes anything."
+msgstr "Ohne diese Auswahl bleibt alles in der Datenbank und ist wieder da, wenn du das Plugin erneut installierst. Beim Deaktivieren des Plugins wird nie etwas gelöscht."
+
+msgid "The choice holds for this site only. Each site of the network has its own."
+msgstr "Die Auswahl gilt nur für diese Website. Jede Website des Netzwerks hat ihre eigene."
+
+msgid "Only users who may delete plugins can change this."
+msgstr "Nur wer Plugins löschen darf, kann das ändern."
+
+msgid "IntraPress Settings"
+msgstr "IntraPress-Einstellungen"
+
+#. translators: 1: smallest number of days, 2: largest number of days.
+#, php-format
+msgid "Entries of the audit log can be kept for %1$s to %2$s days."
+msgstr "Einträge des Änderungsprotokolls lassen sich %1$s bis %2$s Tage aufbewahren."
+
+msgid "days"
+msgstr "Tagen"
+
+msgid "A shorter period deletes older entries for good. The change itself is recorded."
+msgstr "Ein kürzerer Zeitraum löscht ältere Einträge endgültig. Die Änderung selbst wird protokolliert."
+
+msgid "IntraPress audit log"
+msgstr "Änderungsprotokoll von IntraPress"
+
+msgid "The table of the audit log is missing, so changes of rights are not recorded. IntraPress tries to create it again every hour, and at once if you deactivate and activate the plugin. The log of the server says why it failed."
+msgstr "Die Tabelle des Änderungsprotokolls fehlt, deshalb werden Änderungen von Rechten nicht erfasst. IntraPress versucht jede Stunde, sie neu anzulegen, und sofort, wenn du das Plugin deaktivierst und wieder aktivierst. Warum es fehlgeschlagen ist, steht im Protokoll des Servers."
+
+#. translators: 1: date, 2: time.
+#, php-format
+msgid "Entries are missing: a change could last not be recorded on %1$s at %2$s. The log of the server says why."
+msgstr "Es fehlen Einträge: Zuletzt konnte eine Änderung am %1$s um %2$s nicht erfasst werden. Der Grund steht im Protokoll des Servers."
+
+msgid "The audit log of IntraPress is complete"
+msgstr "Das Änderungsprotokoll von IntraPress ist vollständig"
+
+msgid "The audit log of IntraPress is not complete"
+msgstr "Das Änderungsprotokoll von IntraPress ist nicht vollständig"
+
+msgid "Every change of rights has to be recorded, so that it can be proven later who had which rights."
+msgstr "Jede Änderung von Rechten muss erfasst werden, damit sich später belegen lässt, wer welche Rechte hatte."
+
+msgid "Open the audit log"
+msgstr "Änderungsprotokoll öffnen"
+
+msgid "Departments, locations and positions in this organization, with the newest first."
+msgstr "Abteilungen, Standorte und Positionen in dieser Organisation, die neuesten zuerst."
+
+msgid "Manage assignments"
+msgstr "Zuordnungen verwalten"
+
+msgid "If something is wrong, tell those who manage the people in your organization."
+msgstr "Stimmt etwas nicht, sag denen Bescheid, die in deiner Organisation die Personen verwalten."
+
+msgid "No assignments"
+msgstr "Keine Zuordnungen"
+
+#. translators: %s: name of a person.
+#, php-format
+msgid "Assignments of %s"
+msgstr "Zuordnungen von %s"
+
+msgid "The assignments could not be read. The log of the server says why."
+msgstr "Die Zuordnungen konnten nicht gelesen werden. Der Grund steht im Protokoll des Servers."
+
+msgid "A main location cannot become a task in a department, nor the other way around. Add a new assignment."
+msgstr "Aus einem Hauptstandort kann keine Aufgabe in einer Abteilung werden und umgekehrt. Füge eine neue Zuordnung hinzu."
+
+msgid "A transfer changes the department, the location or the position."
+msgstr "Beim Versetzen ändert sich die Abteilung, der Standort oder die Position."
+
+msgid "The new assignment has to begin after the first day of the old one. If the old one was wrong from the start, correct it."
+msgstr "Die neue Zuordnung muss nach dem ersten Tag der alten beginnen. War die alte von Anfang an falsch, korrigiere sie."
+
+msgid "This assignment is over. Add a new one instead."
+msgstr "Diese Zuordnung ist beendet. Füge stattdessen eine neue hinzu."
+
+msgid "Somebody has changed this assignment in the meantime, so nothing was changed."
+msgstr "Jemand hat diese Zuordnung inzwischen geändert, deshalb wurde nichts geändert."
+
+msgid "The assignment could not be stored. The log of the server says why."
+msgstr "Die Zuordnung konnte nicht gespeichert werden. Der Grund steht im Protokoll des Servers."
+
+msgid "Main location"
+msgstr "Hauptstandort"
+
+#. translators: %d: ID of a department.
+#, php-format
+msgid "Deleted department (ID %d)"
+msgstr "Gelöschte Abteilung (ID %d)"
+
+#. translators: 1: name of a sub-department, 2: name of the department it belongs to.
+#, php-format
+msgid "%1$s (%2$s)"
+msgstr "%1$s (%2$s)"
+
+#. translators: %d: ID of a position.
+#, php-format
+msgid "Deleted position (ID %d)"
+msgstr "Gelöschte Position (ID %d)"
+
+msgid "IntraPress assignments"
+msgstr "IntraPress-Zuordnungen"
+
+msgid "Yes"
+msgstr "Ja"
+
+msgid "Open"
+msgstr "Offen"
+
+msgid "Departments, locations and positions in which the person works or worked."
+msgstr "Abteilungen, Standorte und Positionen, in denen die Person arbeitet oder gearbeitet hat."
+
+#. translators: %s: number of assignments.
+#, php-format
+msgid "%s assignment in IntraPress was kept, because it holds now or later and gives access to the intranet. It is deleted with the account."
+msgid_plural "%s assignments in IntraPress were kept, because they hold now or later and give access to the intranet. They are deleted with the account."
+msgstr[0] "%s Zuordnung in IntraPress wurde behalten, weil sie jetzt oder später gilt und Zugang zum Intranet gibt. Sie wird mit dem Konto gelöscht."
+msgstr[1] "%s Zuordnungen in IntraPress wurden behalten, weil sie jetzt oder später gelten und Zugang zum Intranet geben. Sie werden mit dem Konto gelöscht."
+
+msgid "IntraPress stores in which department, at which location and in which position somebody works, and from when to when. Ended assignments stay as long as the account exists, so that you can say later who worked where. If you have to delete them earlier, delete them in the list of assignments or with the tool to erase personal data."
+msgstr "IntraPress speichert, in welcher Abteilung, an welchem Standort und in welcher Position jemand arbeitet, und von wann bis wann. Beendete Zuordnungen bleiben, solange das Konto besteht, damit du später sagen kannst, wer wo gearbeitet hat. Musst du sie früher löschen, lösche sie in der Liste der Zuordnungen oder mit dem Werkzeug zum Löschen personenbezogener Daten."
+
+msgid "Suggested text:"
+msgstr "Textvorschlag:"
+
+msgid "We store in which departments, at which locations and in which positions you work and have worked, with the first and the last day. This decides what you can see in the intranet. You can see your assignments in your profile. They are deleted together with your account."
+msgstr "Wir speichern, in welchen Abteilungen, an welchen Standorten und in welchen Positionen du arbeitest und gearbeitet hast, mit dem ersten und dem letzten Tag. Davon hängt ab, was du im Intranet sehen kannst. Deine Zuordnungen siehst du in deinem Profil. Sie werden zusammen mit deinem Konto gelöscht."
+
+msgid "IntraPress: Assignments"
+msgstr "IntraPress: Zuordnungen"
+
+msgid "The first day is missing or is no day between 1900 and 2199."
+msgstr "Der erste Tag fehlt oder ist kein Tag zwischen 1900 und 2199."
+
+msgid "The last day is no day between 1900 and 2199. Leave it empty if the end is open."
+msgstr "Der letzte Tag ist kein Tag zwischen 1900 und 2199. Lass das Feld leer, wenn das Ende offen ist."
+
+msgid "The last day is before the first day."
+msgstr "Der letzte Tag liegt vor dem ersten."
+
+msgid "An assignment is the main task or not."
+msgstr "Eine Zuordnung ist entweder die Hauptaufgabe oder nicht."
+
+msgid "Without a department this is the main location of the person, so it needs a location."
+msgstr "Ohne Abteilung ist das der Hauptstandort der Person, deshalb braucht die Zuordnung einen Standort."
+
+msgid "A position needs a department."
+msgstr "Eine Position braucht eine Abteilung."
+
+msgid "The main location is no task, so it cannot be the main task."
+msgstr "Der Hauptstandort ist keine Aufgabe und kann deshalb nicht die Hauptaufgabe sein."
+
+msgid "The department is archived, so nobody new can be assigned to it."
+msgstr "Die Abteilung ist archiviert, deshalb kann ihr niemand mehr neu zugeordnet werden."
+
+msgid "The position is archived, so nobody new can be assigned to it."
+msgstr "Die Position ist archiviert, deshalb kann ihr niemand mehr neu zugeordnet werden."
+
+msgid "The location is a draft or in the Trash. Nobody new can be assigned to it until it is active."
+msgstr "Der Standort ist ein Entwurf oder im Papierkorb. Erst wenn er aktiv ist, kann ihm jemand neu zugeordnet werden."
+
+msgid "The department does not exist at this location. Choose another location, or add this one to the department first."
+msgstr "Die Abteilung gibt es an diesem Standort nicht. Wähle einen anderen Standort oder füge diesen zuerst der Abteilung hinzu."
+
+#. translators: %s: period, such as "since January 1, 2027".
+#, php-format
+msgid "The person already has a main location on some of these days: %s. Transfer or end that one instead."
+msgstr "Die Person hat an einigen dieser Tage schon einen Hauptstandort: %s. Versetze sie dort oder beende diese Zuordnung."
+
+#. translators: %s: period, such as "since January 1, 2027".
+#, php-format
+msgid "The person already has the same assignment on some of these days: %s."
+msgstr "Die Person hat an einigen dieser Tage schon dieselbe Zuordnung: %s."
+
+#. translators: %s: day in the future.
+#, php-format
+msgid "from %s"
+msgstr "ab %s"
+
+#. translators: %s: day in the past, or today.
+#, php-format
+msgid "since %s"
+msgstr "seit %s"
+
+#. translators: 1: first day, 2: last day.
+#, php-format
+msgid "%1$s to %2$s"
+msgstr "%1$s bis %2$s"
+
+msgid "The department does not exist."
+msgstr "Die Abteilung gibt es nicht."
+
+msgid "The position does not exist."
+msgstr "Die Position gibt es nicht."
+
+msgid "The location does not exist."
+msgstr "Den Standort gibt es nicht."
+
+msgid "The database did not answer, so nothing was changed. The log of the server says why."
+msgstr "Die Datenbank hat nicht geantwortet, deshalb wurde nichts geändert. Der Grund steht im Protokoll des Servers."
+
+msgctxt "assignment"
+msgid "Current"
+msgstr "Aktuell"
+
+msgctxt "assignment"
+msgid "Upcoming"
+msgstr "Künftig"
+
+msgctxt "assignment"
+msgid "Ended"
+msgstr "Beendet"
+
+#. translators: 1: name of a field, such as "Role", 2: its new value, 3: its old value.
+#, php-format
+msgid "%1$s: %2$s (before: %3$s)"
+msgstr "%1$s: %2$s (vorher: %3$s)"
+
+#. translators: %s: key of a field.
+#, php-format
+msgid "The field %s does not accept this kind of value."
+msgstr "Das Feld %s nimmt diese Art von Wert nicht an."
+
+msgid "A change needs values, and only those of the fields its action lists."
+msgstr "Eine Änderung braucht Werte, und zwar nur die der Felder, die ihre Aktion nennt."
+
+#. translators: %d: user ID.
+#, php-format
+msgid "Deleted user (ID %d)"
+msgstr "Gelöschter Benutzer (ID %d)"
+
+#. translators: %d: user ID.
+#, php-format
+msgid "User (ID %d)"
+msgstr "Benutzer (ID %d)"
+
+msgid "The change is about this person"
+msgstr "Die Änderung betrifft diese Person"
+
+msgid "This person made the change"
+msgstr "Diese Person hat die Änderung gemacht"
+
+msgid "This person made the change, and it is about them"
+msgstr "Diese Person hat die Änderung gemacht und ist selbst betroffen"
+
+msgid "Changes of rights and settings."
+msgstr "Änderungen von Rechten und Einstellungen."
+
+msgid "Details"
+msgstr "Details"
+
+msgid "Part of the person"
+msgstr "Beteiligung der Person"
+
+#. translators: 1: number of entries, 2: number of days.
+#, php-format
+msgid "%1$s entry of the IntraPress audit log was kept, as proof of who changed rights. It holds the user ID only: once the account is deleted, it no longer shows a name. Entries are deleted after %2$s days."
+msgid_plural "%1$s entries of the IntraPress audit log were kept, as proof of who changed rights. They hold the user ID only: once the account is deleted, they no longer show a name. Entries are deleted after %2$s days."
+msgstr[0] "%1$s Eintrag im Änderungsprotokoll von IntraPress wurde behalten, als Nachweis, wer Rechte geändert hat. Er enthält nur die Benutzer-ID: Ist das Konto gelöscht, zeigt er keinen Namen mehr. Einträge werden nach %2$s Tagen gelöscht."
+msgstr[1] "%1$s Einträge im Änderungsprotokoll von IntraPress wurden behalten, als Nachweis, wer Rechte geändert hat. Sie enthalten nur die Benutzer-ID: Ist das Konto gelöscht, zeigen sie keinen Namen mehr. Einträge werden nach %2$s Tagen gelöscht."
+
+msgid "IntraPress records changes of rights and of its own settings in an audit log. Depending on your country, you may have to agree on it with the representatives of the employees."
+msgstr "IntraPress erfasst Änderungen von Rechten und der eigenen Einstellungen in einem Änderungsprotokoll. Je nach Land musst du es vielleicht mit der Vertretung der Beschäftigten vereinbaren."
+
+#. translators: %s: number of days.
+#, php-format
+msgid "When rights on this site change, we record the time, who made the change, whom it is about, and the values before and after, so that we can prove who had which rights and why. We do not record what anyone reads, nor IP addresses or browsers. The entries are deleted after %s days. If an account is deleted, the entries about it stay until then, without the name."
+msgstr "Ändern sich Rechte auf dieser Website, erfassen wir den Zeitpunkt, wer die Änderung gemacht hat, wen sie betrifft und die Werte davor und danach. So können wir belegen, wer welche Rechte hatte und warum. Wir erfassen nicht, was jemand liest, und auch keine IP-Adressen oder Browser. Die Einträge werden nach %s Tagen gelöscht. Wird ein Konto gelöscht, bleiben die Einträge darüber bis dahin ohne den Namen erhalten."
+
+msgid "The audit log could not be read. The log of the server says why."
+msgstr "Das Änderungsprotokoll konnte nicht gelesen werden. Der Grund steht im Protokoll des Servers."
+
+msgid "Role added"
+msgstr "Rolle hinzugefügt"
+
+msgid "Role removed"
+msgstr "Rolle entfernt"
+
+msgid "Super Admin privileges granted"
+msgstr "Super-Admin-Rechte erteilt"
+
+msgid "Super Admin privileges removed"
+msgstr "Super-Admin-Rechte entzogen"
+
+msgid "Setting changed"
+msgstr "Einstellung geändert"
+
+msgid "Location added"
+msgstr "Standort hinzugefügt"
+
+msgid "Status of a location changed"
+msgstr "Status eines Standorts geändert"
+
+msgid "Location deleted"
+msgstr "Standort gelöscht"
+
+msgid "Department added"
+msgstr "Abteilung hinzugefügt"
+
+msgid "Department changed"
+msgstr "Abteilung geändert"
+
+msgid "Department deleted"
+msgstr "Abteilung gelöscht"
+
+msgid "Position added"
+msgstr "Position hinzugefügt"
+
+msgid "Position deleted"
+msgstr "Position gelöscht"
+
+msgid "Assignment added"
+msgstr "Zuordnung hinzugefügt"
+
+msgid "Assignment changed"
+msgstr "Zuordnung geändert"
+
+msgid "Assignment deleted"
+msgstr "Zuordnung gelöscht"
+
+msgid "Role"
+msgstr "Rolle"
+
+msgid "Super Admin"
+msgstr "Super-Admin"
+
+msgid "Parent Department"
+msgstr "Übergeordnete Abteilung"
+
+msgid "Delete all data with the plugin"
+msgstr "Alle Daten mit dem Plugin löschen"
+
+msgid "Trash"
+msgstr "Papierkorb"
+
+#. translators: %d: ID of a department, location or position.
+#, php-format
+msgid "ID %d"
+msgstr "ID %d"
+
+msgid "No"
+msgstr "Nein"
+
+msgid "User"
+msgstr "Benutzer"
+
+msgid "Setting"
+msgstr "Einstellung"
+
+msgid "Not logged in"
+msgstr "Nicht angemeldet"
+
+msgid "WP-CLI"
+msgstr "WP-CLI"
+
+msgid "Scheduled task"
+msgstr "Geplante Aufgabe"
+
+msgid "Somebody else is changing the organization right now, so nothing was changed. Please try again."
+msgstr "Jemand anderes ändert gerade die Organisation, deshalb wurde nichts geändert. Bitte versuche es noch einmal."
+
+msgid "A location cannot be deleted while people are or were assigned to it or a department exists there. It can stay in the Trash."
+msgstr "Ein Standort lässt sich nicht löschen, solange ihm Personen zugeordnet sind oder waren oder es dort eine Abteilung gibt. Er kann im Papierkorb bleiben."
+
+msgid "Groups of locations, such as countries or sales areas."
+msgstr "Gruppen von Standorten, zum Beispiel Länder oder Vertriebsgebiete."
+
+msgid "Places at which people of the organization work."
+msgstr "Orte, an denen Personen der Organisation arbeiten."
+
+msgctxt "post type general name"
+msgid "Locations"
+msgstr "Standorte"
+
+msgctxt "post type singular name"
+msgid "Location"
+msgstr "Standort"
+
+msgctxt "admin menu"
+msgid "Organization"
+msgstr "Organisation"
+
+msgctxt "add new from admin bar"
+msgid "Location"
+msgstr "Standort"
+
+msgid "Add Location"
+msgstr "Standort hinzufügen"
+
+msgid "Edit Location"
+msgstr "Standort bearbeiten"
+
+msgid "New Location"
+msgstr "Neuer Standort"
+
+msgid "View Location"
+msgstr "Standort ansehen"
+
+msgid "View Locations"
+msgstr "Standorte ansehen"
+
+msgid "Search Locations"
+msgstr "Standorte suchen"
+
+msgid "No locations found."
+msgstr "Keine Standorte gefunden."
+
+msgid "No locations found in Trash."
+msgstr "Keine Standorte im Papierkorb gefunden."
+
+msgid "Locations"
+msgstr "Standorte"
+
+msgid "Filter locations list"
+msgstr "Standortliste filtern"
+
+msgid "Locations list navigation"
+msgstr "Navigation der Standortliste"
+
+msgid "Locations list"
+msgstr "Standortliste"
+
+msgid "Location added."
+msgstr "Standort hinzugefügt."
+
+msgid "Location reverted to draft."
+msgstr "Standort auf Entwurf zurückgesetzt."
+
+msgid "Location moved to the Trash."
+msgstr "Standort in den Papierkorb verschoben."
+
+msgid "Location updated."
+msgstr "Standort aktualisiert."
+
+msgctxt "taxonomy general name"
+msgid "Regions"
+msgstr "Regionen"
+
+msgctxt "taxonomy singular name"
+msgid "Region"
+msgstr "Region"
+
+msgid "Search Regions"
+msgstr "Regionen suchen"
+
+msgid "Popular Regions"
+msgstr "Beliebte Regionen"
+
+msgid "All Regions"
+msgstr "Alle Regionen"
+
+msgid "Parent Region"
+msgstr "Übergeordnete Region"
+
+msgid "Parent Region:"
+msgstr "Übergeordnete Region:"
+
+msgid "The name is how it appears in the intranet."
+msgstr "So erscheint der Name im Intranet."
+
+msgid "Assign a parent region to create a hierarchy. Europe, for example, could be the parent of Northern Europe and Southern Europe."
+msgstr "Wähle eine übergeordnete Region, um eine Hierarchie zu bilden. Europa könnte zum Beispiel über Nordeuropa und Südeuropa stehen."
+
+msgid "A note for those who manage regions."
+msgstr "Eine Notiz für diejenigen, die Regionen verwalten."
+
+msgid "Edit Region"
+msgstr "Region bearbeiten"
+
+msgid "View Region"
+msgstr "Region ansehen"
+
+msgid "Update Region"
+msgstr "Region aktualisieren"
+
+msgid "Add Region"
+msgstr "Region hinzufügen"
+
+msgid "New Region Name"
+msgstr "Name der neuen Region"
+
+msgid "No regions found."
+msgstr "Keine Regionen gefunden."
+
+msgid "No regions"
+msgstr "Keine Regionen"
+
+msgid "Regions list navigation"
+msgstr "Navigation der Regionenliste"
+
+msgid "Regions list"
+msgstr "Regionenliste"
+
+msgctxt "regions"
+msgid "Most Used"
+msgstr "Häufig genutzt"
+
+msgid "&larr; Go to Regions"
+msgstr "&larr; Zu den Regionen"
+
+msgid "Address"
+msgstr "Adresse"
+
+msgid "Country"
+msgstr "Land"
+
+msgid "Time zone"
+msgstr "Zeitzone"
+
+msgid "Languages"
+msgstr "Sprachen"
+
+msgid "Address, with line breaks."
+msgstr "Adresse mit Zeilenumbrüchen."
+
+msgid "Country as a code of ISO 3166-1, such as DE. Empty for none."
+msgstr "Land als Kürzel nach ISO 3166-1, zum Beispiel DE. Leer für keines."
+
+msgid "Name of the time zone, such as Europe/Berlin. Empty for that of the site."
+msgstr "Name der Zeitzone, zum Beispiel Europe/Berlin. Leer für die der Website."
+
+msgid "Languages spoken there, the main one first, as language tags such as de or zh-Hans."
+msgstr "Sprachen, die dort gesprochen werden, die Hauptsprache zuerst, als Sprachkürzel wie de oder zh-Hans."
+
+#. translators: %s: number of characters.
+#, php-format
+msgid "The address has to be text of at most %s characters."
+msgstr "Die Adresse muss ein Text mit höchstens %s Zeichen sein."
+
+msgid "The country is not known."
+msgstr "Das Land ist nicht bekannt."
+
+msgid "The time zone is not known."
+msgstr "Die Zeitzone ist nicht bekannt."
+
+#. translators: %s: number of languages.
+#, php-format
+msgid "One of the languages is not known, or there are more than %s."
+msgstr "Eine der Sprachen ist nicht bekannt, oder es sind mehr als %s."
+
+msgid "Whether nobody new can be assigned."
+msgstr "Ob niemand mehr neu zugeordnet werden kann."
+
+msgid "Departments of the organization with their sub-departments."
+msgstr "Abteilungen der Organisation mit ihren Unterabteilungen."
+
+msgctxt "taxonomy general name"
+msgid "Departments"
+msgstr "Abteilungen"
+
+msgctxt "taxonomy singular name"
+msgid "Department"
+msgstr "Abteilung"
+
+msgid "Search Departments"
+msgstr "Abteilungen suchen"
+
+msgid "All Departments"
+msgstr "Alle Abteilungen"
+
+msgid "Parent Department:"
+msgstr "Übergeordnete Abteilung:"
+
+msgid "For example Sales. Do not add a team at one location, such as Sales Hamburg: it is the department Sales together with the location Hamburg, and you choose both when you assign people."
+msgstr "Zum Beispiel Vertrieb. Lege kein Team eines einzelnen Standorts an, wie Vertrieb Hamburg: Das ist die Abteilung Vertrieb zusammen mit dem Standort Hamburg, und beides wählst du, wenn du Personen zuordnest."
+
+msgid "Leave it empty. WordPress fills it in, and it is shown nowhere."
+msgstr "Lass das Feld leer. WordPress füllt es aus, und es wird nirgends angezeigt."
+
+msgid "Only for a real division of the work, such as Field Sales in Sales."
+msgstr "Nur für eine echte fachliche Gliederung, zum Beispiel Außendienst im Vertrieb."
+
+msgid "A note for those who manage departments."
+msgstr "Eine Notiz für diejenigen, die Abteilungen verwalten."
+
+msgid "Edit Department"
+msgstr "Abteilung bearbeiten"
+
+msgid "View Department"
+msgstr "Abteilung ansehen"
+
+msgid "Update Department"
+msgstr "Abteilung aktualisieren"
+
+msgid "Add Department"
+msgstr "Abteilung hinzufügen"
+
+msgid "New Department Name"
+msgstr "Name der neuen Abteilung"
+
+msgid "No departments found."
+msgstr "Keine Abteilungen gefunden."
+
+msgid "No departments"
+msgstr "Keine Abteilungen"
+
+msgid "Departments list navigation"
+msgstr "Navigation der Abteilungsliste"
+
+msgid "Departments list"
+msgstr "Abteilungsliste"
+
+msgid "&larr; Go to Departments"
+msgstr "&larr; Zu den Abteilungen"
+
+msgid "A department cannot be put under itself, one of its sub-departments or a department that does not exist."
+msgstr "Eine Abteilung lässt sich nicht sich selbst, einer ihrer Unterabteilungen oder einer Abteilung unterordnen, die es nicht gibt."
+
+msgid "The department was not moved, because somebody else is changing the organization right now. Please try again."
+msgstr "Die Abteilung wurde nicht verschoben, weil gerade jemand anderes die Organisation ändert. Bitte versuche es noch einmal."
+
+msgid "Positions people have in their department, such as team lead."
+msgstr "Positionen, die Personen in ihrer Abteilung haben, zum Beispiel Teamleitung."
+
+msgctxt "taxonomy general name"
+msgid "Positions"
+msgstr "Positionen"
+
+msgctxt "taxonomy singular name"
+msgid "Position"
+msgstr "Position"
+
+msgid "Search Positions"
+msgstr "Positionen suchen"
+
+msgid "All Positions"
+msgstr "Alle Positionen"
+
+msgid "For example Team Lead. Leave out department and location: you choose them when you assign people."
+msgstr "Zum Beispiel Teamleitung. Lass Abteilung und Standort weg: Beides wählst du, wenn du Personen zuordnest."
+
+msgid "A note for those who manage positions."
+msgstr "Eine Notiz für diejenigen, die Positionen verwalten."
+
+msgid "Edit Position"
+msgstr "Position bearbeiten"
+
+msgid "View Position"
+msgstr "Position ansehen"
+
+msgid "Update Position"
+msgstr "Position aktualisieren"
+
+msgid "Add Position"
+msgstr "Position hinzufügen"
+
+msgid "New Position Name"
+msgstr "Name der neuen Position"
+
+msgid "No positions found."
+msgstr "Keine Positionen gefunden."
+
+msgid "No positions"
+msgstr "Keine Positionen"
+
+msgid "Positions list navigation"
+msgstr "Navigation der Positionsliste"
+
+msgid "Positions list"
+msgstr "Positionsliste"
+
+msgid "&larr; Go to Positions"
+msgstr "&larr; Zu den Positionen"
+
+msgid "IDs of the locations the department exists at. Only 0 for all locations, also future ones; an empty list as long as it is not known."
+msgstr "IDs der Standorte, an denen es die Abteilung gibt. Nur 0 für alle Standorte, auch künftige; eine leere Liste, solange es nicht bekannt ist."
+
+msgid "Whether rights and content of the department also hold for its sub-departments."
+msgstr "Ob Rechte und Inhalte der Abteilung auch für ihre Unterabteilungen gelten."
+
+msgid "One of the locations does not exist."
+msgstr "Einen der Standorte gibt es nicht."
+
+msgid "Inheritance is either on or off."
+msgstr "Die Vererbung ist entweder an oder aus."
+
+msgid "Has sub-departments"
+msgstr "Hat Unterabteilungen"
+
+msgid "People are or were assigned"
+msgstr "Personen sind oder waren zugeordnet"
+
+msgid "Cannot be deleted now"
+msgstr "Lässt sich gerade nicht löschen"
+
+msgid "A department with sub-departments cannot be deleted. Move or delete them first."
+msgstr "Eine Abteilung mit Unterabteilungen lässt sich nicht löschen. Verschiebe oder lösche diese zuerst."
+
+msgid "A position cannot be deleted while people are or were assigned to it."
+msgstr "Eine Position lässt sich nicht löschen, wenn ihr Personen zugeordnet sind oder waren."
+
+msgid "A department cannot be deleted while people are or were assigned to it."
+msgstr "Eine Abteilung lässt sich nicht löschen, wenn ihr Personen zugeordnet sind oder waren."
+
+msgid "The assignments could not be read, so nothing was deleted."
+msgstr "Die Zuordnungen konnten nicht gelesen werden, deshalb wurde nichts gelöscht."
+
+msgid "Somebody else is changing the organization right now, so nothing was deleted. Please try again."
+msgstr "Jemand anderes ändert gerade die Organisation, deshalb wurde nichts gelöscht. Bitte versuche es noch einmal."
+
+msgid "The ID of the assignment that ends on the day before this one begins, if it does not end earlier. Fields that are not given are taken from it."
+msgstr "Die ID der Zuordnung, die am Tag vor Beginn dieser endet, falls sie nicht früher endet. Nicht angegebene Felder werden von ihr übernommen."
+
+msgid "Unique identifier for the assignment."
+msgstr "Eindeutige Kennung der Zuordnung."
+
+msgid "Required to be true, as assignments do not support trashing."
+msgstr "Muss true sein, da es für Zuordnungen keinen Papierkorb gibt."
+
+msgid "The page number requested is larger than the number of pages available."
+msgstr "Die angeforderte Seitenzahl ist größer als die Anzahl der verfügbaren Seiten."
+
+msgid "Invalid assignment ID."
+msgstr "Ungültige Zuordnungs-ID."
+
+msgid "The person has no assignment with this ID that could be replaced."
+msgstr "Die Person hat keine Zuordnung mit dieser ID, die sich ersetzen ließe."
+
+msgid "An assignment stays with its person. Delete it and add a new one."
+msgstr "Eine Zuordnung bleibt bei ihrer Person. Lösche sie und füge eine neue hinzu."
+
+#. translators: %s: force=true.
+#, php-format
+msgid "Assignments do not support trashing. Set '%s' to delete, or set the last day to end one."
+msgstr "Für Zuordnungen gibt es keinen Papierkorb. Setze zum Löschen „%s“ oder lege den letzten Tag fest, um eine zu beenden."
+
+msgid "The ID of the person. It cannot be changed later."
+msgstr "Die ID der Person. Sie lässt sich später nicht ändern."
+
+msgid "The ID of the department, or 0 if this is the main location of the person."
+msgstr "Die ID der Abteilung oder 0, wenn dies der Hauptstandort der Person ist."
+
+msgid "The ID of the location, or 0 for all locations."
+msgstr "Die ID des Standorts oder 0 für alle Standorte."
+
+msgid "The ID of the position, or 0 for none."
+msgstr "Die ID der Position oder 0 für keine."
+
+msgid "Whether it is marked as the main task. If several are at the same time, the one that began last counts, and if none is, the one that began first."
+msgstr "Ob sie als Hauptaufgabe markiert ist. Sind es mehrere zugleich, zählt die, die zuletzt begonnen hat, und ist es keine, die, die zuerst begonnen hat."
+
+msgid "The first day, such as 2027-07-01, by the clock at the location."
+msgstr "Der erste Tag, zum Beispiel 2027-07-01, nach der Uhr am Standort."
+
+msgid "The last day, which still counts. An empty text if the end is open."
+msgstr "Der letzte Tag, der noch mitzählt. Ein leerer Text, wenn das Ende offen ist."
+
+msgid "The moment from which it holds, as GMT."
+msgstr "Der Zeitpunkt, ab dem sie gilt, in GMT."
+
+msgid "The moment from which it no longer holds, as GMT, or null if the end is open."
+msgstr "Der Zeitpunkt, ab dem sie nicht mehr gilt, in GMT, oder null, wenn das Ende offen ist."
+
+msgid "Whether it holds now, later or no longer."
+msgstr "Ob sie jetzt, später oder nicht mehr gilt."
+
+msgid "Limit results to people whose name contains this. For those who may list users, also whose username or email address contains it."
+msgstr "Ergebnisse auf Personen beschränken, deren Name das enthält. Für alle, die Benutzer auflisten dürfen, auch auf solche, deren Benutzername oder E-Mail-Adresse es enthält."
+
+msgid "Limit results to a person."
+msgstr "Ergebnisse auf eine Person beschränken."
+
+msgid "Limit results to a department, without its sub-departments, or 0 for the main locations."
+msgstr "Ergebnisse auf eine Abteilung ohne ihre Unterabteilungen beschränken, oder 0 für die Hauptstandorte."
+
+msgid "Limit results to a location, or 0 for those for all locations."
+msgstr "Ergebnisse auf einen Standort beschränken, oder 0 für die Zuordnungen zu allen Standorten."
+
+msgid "Limit results to a position, or 0 for those without one."
+msgstr "Ergebnisse auf eine Position beschränken, oder 0 für die Zuordnungen ohne Position."
+
+msgid "Limit results to assignments that hold now, later or no longer."
+msgstr "Ergebnisse auf Zuordnungen beschränken, die jetzt, später oder nicht mehr gelten."
+
+msgid "Sort by the name of the person or by the first day."
+msgstr "Nach dem Namen der Person oder nach dem ersten Tag sortieren."
+
+msgid "Order sort attribute ascending or descending."
+msgstr "Aufsteigend oder absteigend sortieren."
+
+msgid "Unique identifier for the entry."
+msgstr "Eindeutige Kennung des Eintrags."
+
+msgid "Sorry, you are not allowed to read the audit log."
+msgstr "Du bist leider nicht berechtigt, das Änderungsprotokoll zu lesen."
+
+msgid "The kind and the ID of an object belong together."
+msgstr "Die Art und die ID eines Objekts gehören zusammen."
+
+msgid "Invalid entry ID."
+msgstr "Ungültige Eintrags-ID."
+
+msgid "The date of the change, in the site's timezone."
+msgstr "Das Datum der Änderung in der Zeitzone der Website."
+
+msgid "The date of the change, as GMT."
+msgstr "Das Datum der Änderung in GMT."
+
+msgid "The ID of the user who made the change, or 0 if nobody was logged in."
+msgstr "Die ID des Benutzers, der die Änderung gemacht hat, oder 0, wenn niemand angemeldet war."
+
+msgid "How the change was made."
+msgstr "Wie die Änderung gemacht wurde."
+
+msgid "What was changed."
+msgstr "Was geändert wurde."
+
+msgid "The kind of object the change is about."
+msgstr "Die Art des Objekts, das die Änderung betrifft."
+
+msgid "The ID of the object, or 0 if it has none."
+msgstr "Die ID des Objekts oder 0, wenn es keine hat."
+
+msgid "The ID of the user the change is about, or 0."
+msgstr "Die ID des Benutzers, den die Änderung betrifft, oder 0."
+
+msgid "The values before and after, by field. Empty in protected areas."
+msgstr "Die Werte davor und danach, nach Feld. In geschützten Bereichen leer."
+
+msgid "The name of the field."
+msgstr "Der Name des Feldes."
+
+msgid "The value before the change, or null for none."
+msgstr "Der Wert vor der Änderung oder null für keinen."
+
+msgid "The value after the change, or null for none."
+msgstr "Der Wert nach der Änderung oder null für keinen."
+
+msgid "Limit results to changes made by or about users whose name contains this, or whose ID it is. For users you may list, also whose username or email address contains it."
+msgstr "Ergebnisse auf Änderungen von Benutzern oder über Benutzer beschränken, deren Name das enthält oder deren ID es ist. Bei Benutzern, die du auflisten darfst, zählen auch Benutzername und E-Mail-Adresse."
+
+msgid "Limit results to changes made by a user, or 0 for those without one."
+msgstr "Ergebnisse auf Änderungen eines Benutzers beschränken, oder 0 für die ohne Benutzer."
+
+msgid "Limit results to changes about a user, or 0 for those about none."
+msgstr "Ergebnisse auf Änderungen über einen Benutzer beschränken, oder 0 für die, die niemanden betreffen."
+
+msgid "Limit results to an action."
+msgstr "Ergebnisse auf eine Aktion beschränken."
+
+msgid "Limit results to an object, together with its ID."
+msgstr "Ergebnisse auf ein Objekt beschränken, zusammen mit dessen ID."
+
+msgid "Limit results to an object, together with its kind."
+msgstr "Ergebnisse auf ein Objekt beschränken, zusammen mit dessen Art."
+
+msgid "Limit results to changes after a given ISO8601 compliant date."
+msgstr "Ergebnisse auf Änderungen nach einem Datum gemäß ISO 8601 beschränken."
+
+msgid "Limit results to changes before a given ISO8601 compliant date."
+msgstr "Ergebnisse auf Änderungen vor einem Datum gemäß ISO 8601 beschränken."
+
+msgid "A location needs a name."
+msgstr "Ein Standort braucht einen Namen."
+
+msgid "It could not be found out whether the location is in use, so it was not deleted."
+msgstr "Es ließ sich nicht feststellen, ob der Standort in Benutzung ist, deshalb wurde er nicht gelöscht."
+
+msgid "A name is required."
+msgstr "Ein Name ist erforderlich."
+
+msgid "The assignments could not be read."
+msgstr "Die Zuordnungen konnten nicht gelesen werden."
+
+msgid "The text is not valid UTF-8."
+msgstr "Der Text ist kein gültiges UTF-8."
+
+#. translators: %s: number of characters.
+#, php-format
+msgid "The text is longer than %s characters."
+msgstr "Der Text ist länger als %s Zeichen."

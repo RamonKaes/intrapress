@@ -50,7 +50,8 @@ npm run env:start
 - Code, comments and documentation are in English. Every file, class, method, function,
   property, constant and hook has a docblock with `@since`.
 - Translatable strings use the text domain `intrapress`, whole sentences and a translator
-  comment for every placeholder.
+  comment for every placeholder. After changing texts run `npm run i18n` and translate them
+  in `languages`. If you do not speak German, say so in the pull request.
 - A change to `README.md` is made in its German translation `LIESMICH.md` as well. If you
   do not speak German, say so in the pull request.
 
