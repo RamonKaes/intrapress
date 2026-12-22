@@ -76,7 +76,7 @@ final class Entry {
 	}
 
 	/**
-	 * Writes values as text.
+	 * Writes values as text. What is not UTF-8 in a value is replaced, so that the entry is not lost.
 	 *
 	 * @since 0.1.0
 	 *
@@ -84,7 +84,7 @@ final class Entry {
 	 * @return string Empty for none.
 	 */
 	public static function encode( array $values ): string {
-		return array() === $values ? '' : (string) wp_json_encode( $values );
+		return array() === $values ? '' : (string) wp_json_encode( $values, JSON_INVALID_UTF8_SUBSTITUTE );
 	}
 
 	/**

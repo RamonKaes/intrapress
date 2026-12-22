@@ -145,13 +145,13 @@ final class AuditLogTest extends WP_UnitTestCase {
 
 	public function test_a_long_or_broken_role_does_not_lose_the_entry(): void {
 		Log_Data::clear();
-		$this->assertTrue( Log::record( Action::User_Role_Added, 7, array(), array( 'role' => str_repeat( 'x', 70000 ) ) ) );
+		$this->assertTrue( Log::record( Action::User_Role_Added, 7, array(), array( 'role' => str_repeat( 'ü', 70000 ) ) ) );
 		$this->assertTrue( Log::record( Action::User_Role_Added, 7, array(), array( 'role' => "ro\xC3\x28le" ) ) );
 		$this->assertTrue( Log::record( Action::User_Role_Added, 7, array(), array( 'role' => 'Rédaction 🗞' ) ) );
 
 		$rows = Log_Data::rows();
-		$this->assertSame( 191, strlen( json_decode( $rows[0]['new_values'], true )['role'] ) );
-		$this->assertNotSame( '', $rows[1]['new_values'] );
+		$this->assertSame( str_repeat( 'ü', 191 ), json_decode( $rows[0]['new_values'], true )['role'] );
+		$this->assertMatchesRegularExpression( '/^ro.+le$/u', json_decode( $rows[1]['new_values'], true )['role'] );
 		$this->assertSame( 'Rédaction 🗞', json_decode( $rows[2]['new_values'], true )['role'] );
 	}
 

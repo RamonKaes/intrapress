@@ -60,7 +60,7 @@ enum Field: string {
 	public function normalize( mixed $value ): string|int|bool|null {
 		return match ( $this ) {
 			// WordPress does not limit the names of roles, but nothing longer than the key of a meta is one.
-			self::Role                           => is_string( $value ) && '' !== $value ? substr( wp_check_invalid_utf8( $value, true ), 0, 191 ) : null,
+			self::Role                           => is_string( $value ) && '' !== $value ? mb_substr( $value, 0, 191 ) : null,
 			self::Super_Admin, self::Delete_Data => is_bool( $value ) ? $value : null,
 			self::Retention_Days                 => is_int( $value ) ? $value : null,
 		};
