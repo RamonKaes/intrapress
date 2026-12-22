@@ -11,7 +11,7 @@
 
 IntraPress macht aus WordPress ein Intranet, in dem alle genau die Inhalte ihrer Standorte, Abteilungen und Gremien sehen.
 
-> **Status:** frühe Entwicklung. Version 0.1.0 ist das Grundgerüst, mit Standorten, Regionen, Abteilungen, Positionen, Zuweisungen von Personen und einem Protokoll der Rechte. Inhalte für bestimmte Standorte gibt es noch nicht. IntraPress ist ein Arbeitstitel.
+> **Status:** frühe Entwicklung. Version 0.1.0 ist das Grundgerüst, mit Standorten, Regionen, Abteilungen, Positionen, Zuordnungen von Personen und einem Protokoll der Rechte. Inhalte für bestimmte Standorte gibt es noch nicht. IntraPress ist ein Arbeitstitel.
 
 ## Voraussetzungen
 
@@ -41,21 +41,25 @@ Was wo gespeichert ist, steht in [docs/data-model.md](docs/data-model.md) (auf E
 
 ## Standorte und Regionen
 
-Unter **Organization > Locations** erfassen Administratoren die Orte, an denen gearbeitet wird, mit Adresse, Land, Zeitzone und Sprachen. **Regions** fassen sie zusammen, zum Beispiel nach Land oder Vertriebsgebiet. Alle anderen sehen davon bisher nichts. Ein Standort, dem jemals Personen zugeordnet waren oder an dem es eine Abteilung gibt, kann in den Papierkorb, aber nicht endgültig gelöscht werden. So lässt sich auch später sagen, wer wo gearbeitet hat. Mehr dazu in [docs/locations.md](docs/locations.md) (auf Englisch).
+Unter **Organisation > Standorte** erfassen Administratoren die Orte, an denen gearbeitet wird, mit Adresse, Land, Zeitzone und Sprachen. **Regionen** fassen sie zusammen, zum Beispiel nach Land oder Vertriebsgebiet. Alle anderen sehen davon bisher nichts. Ein Standort, dem jemals Personen zugeordnet waren oder an dem es eine Abteilung gibt, kann in den Papierkorb, aber nicht endgültig gelöscht werden. So lässt sich auch später sagen, wer wo gearbeitet hat. Mehr dazu in [docs/locations.md](docs/locations.md) (auf Englisch).
 
 Die Namen der Länder und Sprachen kommen aus der PHP-Erweiterung `intl`, die auch WordPress empfiehlt. Ohne sie siehst du Kürzel wie `DE`.
 
 ## Abteilungen und Positionen
 
-Unter **Organization > Departments** erfassen Administratoren die Bereiche der Organisation mit ihren Unterabteilungen. Eine Abteilung gibt es an einem Standort, an mehreren oder an allen. Ein Team vor Ort, etwa der Vertrieb in Hamburg, ist keine eigene Abteilung, sondern die Abteilung Vertrieb zusammen mit dem Standort Hamburg. **Positions** sagen, was jemand in einer Abteilung ist, zum Beispiel Teamleitung. Alle anderen sehen von Abteilungen und Positionen bisher nichts. Waren jemals Personen zugeordnet, lassen sie sich nicht löschen, aber archivieren. Mehr dazu in [docs/departments.md](docs/departments.md) (auf Englisch).
+Unter **Organisation > Abteilungen** erfassen Administratoren die Bereiche der Organisation mit ihren Unterabteilungen. Eine Abteilung gibt es an einem Standort, an mehreren oder an allen. Ein Team vor Ort, etwa der Vertrieb in Hamburg, ist keine eigene Abteilung, sondern die Abteilung Vertrieb zusammen mit dem Standort Hamburg. **Positions** sagen, was jemand in einer Abteilung ist, zum Beispiel Teamleitung. Alle anderen sehen von Abteilungen und Positionen bisher nichts. Waren jemals Personen zugeordnet, lassen sie sich nicht löschen, aber archivieren. Mehr dazu in [docs/departments.md](docs/departments.md) (auf Englisch).
 
-## Zuweisungen
+## Zuordnungen
 
-Unter **Organization > Assignments** legen Administratoren fest, wer in welcher Abteilung, an welchem Standort und in welcher Position arbeitet, und von wann bis wann. Jemand kann mehrere Zuweisungen gleichzeitig haben, zum Beispiel Teamleitung im Vertrieb in Hamburg und Stellvertretung im Vertrieb in München; eine davon ist die Hauptaufgabe. Eine Versetzung kannst du im Voraus eintragen: Die alte Zuweisung endet am Tag vor dem Beginn der neuen und bleibt lesbar. Die Tage gelten nach der Zeitzone des Standorts. Alle sehen in ihrem Profil die eigenen Zuweisungen, aber nicht die der anderen. Gelöscht werden sie zusammen mit dem Benutzerkonto. Mehr dazu in [docs/assignments.md](docs/assignments.md) (auf Englisch).
+Unter **Organisation > Zuordnungen** legen Administratoren fest, wer in welcher Abteilung, an welchem Standort und in welcher Position arbeitet, und von wann bis wann. Jemand kann mehrere Zuordnungen gleichzeitig haben, zum Beispiel Teamleitung im Vertrieb in Hamburg und Stellvertretung im Vertrieb in München; eine davon ist die Hauptaufgabe. Eine Versetzung kannst du im Voraus eintragen: Die alte Zuordnung endet am Tag vor dem Beginn der neuen und bleibt lesbar. Die Tage gelten nach der Zeitzone des Standorts. Alle sehen in ihrem Profil die eigenen Zuordnungen, aber nicht die der anderen. Gelöscht werden sie zusammen mit dem Benutzerkonto. Mehr dazu in [docs/assignments.md](docs/assignments.md) (auf Englisch).
 
-## Protokoll
+## Änderungsprotokoll
 
-Unter **Werkzeuge > Audit Log** sehen Administratoren, wer wann welche Rolle vergeben oder entzogen, einen Standort, eine Abteilung oder eine Position angelegt oder gelöscht, eine Abteilung verschoben, eine Zuweisung oder eine Einstellung geändert hat. Lesen wird nie protokolliert, IP-Adressen und Browser auch nicht. Einträge werden nach einem Jahr gelöscht; einen anderen Zeitraum wählst du unter **Einstellungen > IntraPress**. Mehr dazu in [docs/audit-log.md](docs/audit-log.md) (auf Englisch).
+Unter **Werkzeuge > Änderungsprotokoll** sehen Administratoren, wer wann welche Rolle vergeben oder entzogen, einen Standort, eine Abteilung oder eine Position angelegt oder gelöscht, eine Abteilung verschoben, eine Zuordnung oder eine Einstellung geändert hat. Lesen wird nie protokolliert, IP-Adressen und Browser auch nicht. Einträge werden nach einem Jahr gelöscht; einen anderen Zeitraum wählst du unter **Einstellungen > IntraPress**. Mehr dazu in [docs/audit-log.md](docs/audit-log.md) (auf Englisch).
+
+## Sprachen
+
+Die Texte im Code sind englisch, eine deutsche Übersetzung mit „du“ liegt dem Plugin bei. Die Verwaltung erscheint in der Sprache, die im Profil des Benutzers steht, oder in der Sprache der Website, wenn dort keine gewählt ist. Deutsch mit „Sie“, Deutsch für Österreich und Deutsch für die Schweiz bekommen dieselbe Übersetzung. Eine Sprache muss in WordPress installiert sein, bevor man sie wählen kann: Das erledigt ein Administrator unter **Einstellungen > Allgemein > Sprache der Website** oder mit `wp language core install de_DE`.
 
 ## Aufbau
 
@@ -64,7 +68,8 @@ Unter **Werkzeuge > Audit Log** sehen Administratoren, wer wann welche Rolle ver
 | `intrapress.php` | Plugin-Header, Konstanten und Start |
 | `uninstall.php` | Läuft, wenn das Plugin gelöscht wird |
 | `includes/` | Klassen im Namensraum `IntraPress` |
-| `docs/` | [Datenmodell](docs/data-model.md), [Standorte](docs/locations.md), [Abteilungen](docs/departments.md), [Zuweisungen](docs/assignments.md), [Protokoll](docs/audit-log.md), [Hooks](docs/hooks.md) und die [Prüfmatrix](docs/review.md), alle auf Englisch |
+| `languages/` | Übersetzungen, geschrieben von `npm run i18n` |
+| `docs/` | [Datenmodell](docs/data-model.md), [Standorte](docs/locations.md), [Abteilungen](docs/departments.md), [Zuordnungen](docs/assignments.md), [Protokoll](docs/audit-log.md), [Hooks](docs/hooks.md) und die [Prüfmatrix](docs/review.md), alle auf Englisch |
 | `tests/support/` | Gemeinsamer Code der Wachen |
 | `tests/unit/` | Tests ohne WordPress |
 | `tests/integration/` | Tests mit der WordPress-Testsuite |
@@ -94,6 +99,7 @@ npm install
 | `npm run test:php` | Integrationstests; sie setzen die Datenbank der Testsite zurück |
 | `npm run test:php:multisite` | Integrationstests auf einer Multisite |
 | `npm run plugin-check` | Plugin Check auf dem Release-Archiv des letzten Commits |
+| `npm run i18n` | Aktualisiert die Übersetzungsdateien in `languages`, wenn sich Texte geändert haben. Danach übersetzt du das Neue in der PO-Datei und startest den Befehl noch einmal. |
 | `npm run measure` | Vergleicht auf der Entwicklungssite Tabellen mit den Strukturen von WordPress, etwa zwei Minuten; siehe [docs/data-model.md](docs/data-model.md#measurement) |
 | `npm run measure:audit-log` | Dasselbe für das Protokoll, mit `-- 100000 1000000` etwa drei Minuten |
 | `npm run measure:assignments` | Fragt mit 5.000 Personen ab, wer wo arbeitet, weniger als eine Minute |

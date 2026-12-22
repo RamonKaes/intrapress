@@ -1,0 +1,101 @@
+<?php
+/**
+ * Tests for loading the translations.
+ *
+ * @package IntraPress
+ */
+
+namespace IntraPress\Tests\Integration;
+
+use WP_Textdomain_Registry;
+use WP_Translation_Controller;
+use WP_UnitTestCase;
+
+/**
+ * Covers which language the plugin speaks. Whether every text is translated is held by
+ * `TranslationGuardTest`.
+ *
+ * @covers \IntraPress\Translations
+ */
+final class TranslationsTest extends WP_UnitTestCase {
+
+	/**
+	 * Registry of WordPress before the test.
+	 *
+	 * @var WP_Textdomain_Registry
+	 */
+	private WP_Textdomain_Registry $registry;
+
+	public function set_up(): void {
+		parent::set_up();
+		$this->registry = $GLOBALS['wp_textdomain_registry'];
+		$this->forget();
+	}
+
+	public function tear_down(): void {
+		$this->forget();
+		$GLOBALS['wp_textdomain_registry'] = $this->registry;
+		WP_Translation_Controller::get_instance()->set_locale( get_locale() );
+		set_current_screen( 'front' );
+		parent::tear_down();
+	}
+
+	/**
+	 * Makes WordPress look for the translations again. The new registry does not know `Domain Path`,
+	 * as in WordPress before 6.8.
+	 */
+	private function forget(): void {
+		unload_textdomain( 'intrapress' );
+		unset( $GLOBALS['l10n_unloaded']['intrapress'] );
+		$GLOBALS['wp_textdomain_registry'] = new WP_Textdomain_Registry();
+	}
+
+	/**
+	 * Languages of a user with the text they see.
+	 *
+	 * @return array<string, array{string, string}>
+	 */
+	public function languages(): array {
+		return array(
+			'German'          => array( 'de_DE', 'Abteilungen' ),
+			'formal German'   => array( 'de_DE_formal', 'Abteilungen' ),
+			'Austrian German' => array( 'de_AT', 'Abteilungen' ),
+			'Swiss German'    => array( 'de_CH', 'Abteilungen' ),
+			'English'         => array( 'en_US', 'Departments' ),
+			'French'          => array( 'fr_FR', 'Departments' ),
+		);
+	}
+
+	/**
+	 * The language comes from the profile.
+	 *
+	 * @dataProvider languages
+	 *
+	 * @param string $locale Language in the profile.
+	 * @param string $text   Expected text.
+	 */
+	public function test_the_admin_speaks_the_language_of_the_user( string $locale, string $text ): void {
+		wp_set_current_user( self::factory()->user->create( array( 'locale' => $locale ) ) );
+		set_current_screen( 'dashboard' );
+
+		$this->assertSame( $locale, determine_locale() );
+		$this->assertSame( $text, __( 'Departments', 'intrapress' ) );
+	}
+
+	public function test_the_site_keeps_its_language_outside_of_the_admin(): void {
+		wp_set_current_user( self::factory()->user->create( array( 'locale' => 'de_DE' ) ) );
+
+		$this->assertSame( 'Departments', __( 'Departments', 'intrapress' ) );
+	}
+
+	public function test_domain_path_leads_to_the_translations(): void {
+		$header = get_file_data( \IntraPress\PLUGIN_FILE, array( 'path' => 'Domain Path' ) );
+
+		$this->assertFileExists( \IntraPress\PLUGIN_DIR . $header['path'] . '/intrapress-de_DE.l10n.php' );
+	}
+
+	public function test_other_domains_are_left_alone(): void {
+		$this->assertFalse( apply_filters( 'lang_dir_for_domain', false, 'other', 'de_DE' ) ); // phpcs:ignore WordPress.NamingConventions.PrefixAllGlobals.NonPrefixedHooknameFound -- Hook of WordPress.
+		$this->assertSame( '/other-de_AT.mo', apply_filters( 'load_textdomain_mofile', '/other-de_AT.mo', 'other' ) ); // phpcs:ignore WordPress.NamingConventions.PrefixAllGlobals.NonPrefixedHooknameFound -- Hook of WordPress.
+	}
+}

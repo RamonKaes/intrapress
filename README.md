@@ -57,6 +57,10 @@ Under **Organization > Assignments**, administrators say who works in which depa
 
 Under **Tools > Audit Log**, administrators see who gave or took which role, added or deleted a location, department or position, moved a department, changed an assignment or a setting, and when. Reading is never recorded, nor are IP addresses or browsers. Entries are deleted after a year; you can choose another period under **Settings > IntraPress**. More in [docs/audit-log.md](docs/audit-log.md).
 
+## Languages
+
+The source is in English, and a German translation (informal "du") comes with the plugin. The admin speaks the language in the profile of each user, or that of the site if none is chosen there. Formal, Austrian and Swiss German get the same translation. A language has to be installed in WordPress before it can be chosen: an administrator does that under **Settings > General > Site Language**, or with `wp language core install de_DE`.
+
 ## Structure
 
 | Path | Content |
@@ -64,6 +68,7 @@ Under **Tools > Audit Log**, administrators see who gave or took which role, add
 | `intrapress.php` | Plugin header, constants and start |
 | `uninstall.php` | Runs when the plugin is deleted |
 | `includes/` | Classes in the namespace `IntraPress` |
+| `languages/` | Translations, written by `npm run i18n` |
 | `docs/` | [Data model](docs/data-model.md), [locations](docs/locations.md), [departments](docs/departments.md), [assignments](docs/assignments.md), [audit log](docs/audit-log.md), [hooks](docs/hooks.md) and the [review matrix](docs/review.md) |
 | `tests/support/` | Shared code of the guards |
 | `tests/unit/` | Tests without WordPress |
@@ -94,6 +99,7 @@ npm install
 | `npm run test:php` | Integration tests; they reset the database of the test site |
 | `npm run test:php:multisite` | Integration tests on a multisite |
 | `npm run plugin-check` | Plugin Check on the release archive of the last commit |
+| `npm run i18n` | Update the translation files in `languages` after texts have changed. Then translate what is new in the PO file and run it again. |
 | `npm run measure` | Compare tables with the structures of WordPress on the development site, about two minutes; see [docs/data-model.md](docs/data-model.md#measurement) |
 | `npm run measure:audit-log` | The same for the audit log, about three minutes with `-- 100000 1000000` |
 | `npm run measure:assignments` | Ask who works where with 5,000 people, less than a minute |

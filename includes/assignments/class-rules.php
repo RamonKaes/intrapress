@@ -256,11 +256,13 @@ final class Rules {
 	public static function period( Assignment $assignment ): string {
 		$first = Days::text( $assignment->first_day );
 		if ( null === $assignment->last_day ) {
-			return Status::Future === $assignment->status( time() )
+			if ( Status::Future === $assignment->status( time() ) ) {
 				/* translators: %s: day in the future. */
-				? sprintf( __( 'from %s', 'intrapress' ), $first )
-				/* translators: %s: day in the past, or today. */
-				: sprintf( __( 'since %s', 'intrapress' ), $first );
+				return sprintf( __( 'from %s', 'intrapress' ), $first );
+			}
+
+			/* translators: %s: day in the past, or today. */
+			return sprintf( __( 'since %s', 'intrapress' ), $first );
 		}
 
 		/* translators: 1: first day, 2: last day. */
