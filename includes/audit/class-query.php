@@ -65,7 +65,7 @@ final class Query {
 		$order  = $newest_first ? 'DESC' : 'ASC';
 		$source = self::from( $filters );
 
-		// phpcs:disable WordPress.DB.DirectDatabaseQuery, WordPress.DB.PreparedSQL.InterpolatedNotPrepared, WordPress.DB.PreparedSQL.NotPrepared -- A table of the plugin; from() is prepared, and the order is one of two words.
+		// phpcs:disable WordPress.DB.DirectDatabaseQuery, WordPress.DB.PreparedSQL.InterpolatedNotPrepared, WordPress.DB.PreparedSQL.NotPrepared, PluginCheck.Security.DirectDB.UnescapedDBParameter -- A table of the plugin; from() is prepared, and the order is one of two words.
 		$found['total'] = (int) $wpdb->get_var( 'SELECT COUNT(*) FROM ' . $source );
 		// Compared before it becomes part of a statement: the number of a page can be larger than any the database knows.
 		$offset = ( $page - 1 ) * $per_page;
