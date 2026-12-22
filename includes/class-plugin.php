@@ -23,6 +23,9 @@ final class Plugin {
 	 * @since 0.1.0
 	 */
 	public function register(): void {
+		Database\Installer::register();
+		Database\Network::register();
+
 		/**
 		 * Fires when IntraPress is loaded, so that other plugins can connect to it.
 		 *

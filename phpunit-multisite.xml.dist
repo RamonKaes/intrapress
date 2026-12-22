@@ -20,4 +20,9 @@
 			<directory suffix="Test.php">tests/integration</directory>
 		</testsuite>
 	</testsuites>
+	<groups>
+		<exclude>
+			<group>ms-excluded</group>
+		</exclude>
+	</groups>
 </phpunit>

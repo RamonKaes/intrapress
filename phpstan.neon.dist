@@ -2,5 +2,6 @@ parameters:
 	level: max
 	paths:
 		- intrapress.php
+		- uninstall.php
 		- includes
 	treatPhpDocTypesAsCertain: false
