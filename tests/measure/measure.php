@@ -11,13 +11,13 @@
  * @package IntraPress
  */
 
-use IntraPress\Database\Schema;
+use IntraPress\Tests\Measure\Bench;
 use IntraPress\Tests\Measure\People;
 use IntraPress\Tests\Measure\Rows;
 use IntraPress\Tests\Measure\Rules;
 use IntraPress\Tests\Measure\Stock;
 
-foreach ( array( 'stock', 'rows', 'people', 'rules' ) as $intrapress_file ) {
+foreach ( array( 'bench', 'stock', 'rows', 'people', 'rules' ) as $intrapress_file ) {
 	require_once __DIR__ . "/class-$intrapress_file.php";
 }
 
@@ -26,34 +26,10 @@ foreach ( array( 'stock', 'rows', 'people', 'rules' ) as $intrapress_file ) {
 	// The reference holds the whole organization in memory.
 	add_filter( 'admin_memory_limit', static fn (): string => '1G' );
 	wp_raise_memory_limit();
-	require_once ABSPATH . 'wp-admin/includes/upgrade.php';
 
-	$before = $wpdb->base_prefix;
-	$prefix = 'intrapress_measure_';
-	$drop   = static function () use ( $wpdb, $prefix ): void {
-		foreach ( $wpdb->get_col( $wpdb->prepare( 'SHOW TABLES LIKE %s', $wpdb->esc_like( $prefix ) . '%' ) ) as $table ) {
-			$wpdb->query( "DROP TABLE $table" );
-		}
-	};
-	$drop();
-	$wpdb->set_prefix( $prefix );
-	wp_cache_flush();
-	register_shutdown_function(
-		static function () use ( $drop, $wpdb, $before ): void {
-			$drop();
-			$wpdb->set_prefix( $before );
-			wp_cache_flush();
-		}
-	);
-
+	$prefix  = Bench::open();
 	$charset = $wpdb->get_charset_collate();
-	foreach ( array_filter( explode( ';', wp_get_db_schema( 'blog' ) . wp_get_db_schema( 'global' ) ), 'trim' ) as $statement ) {
-		$wpdb->query( $statement );
-	}
-	// The definition the plugin has, and those of tables it does not have, or not yet.
-	foreach ( Schema::definitions( $prefix, $charset ) as $statement ) {
-		$wpdb->query( $statement );
-	}
+	// Tables the plugin does not have, or not yet.
 	foreach (
 		array(
 			'committee_members' => 'id bigint(20) unsigned NOT NULL auto_increment, committee_id bigint(20) unsigned NOT NULL, user_id bigint(20) unsigned NOT NULL, duty varchar(20) NOT NULL, starts_at datetime NOT NULL, ends_at datetime default NULL, PRIMARY KEY (id), UNIQUE KEY membership (committee_id,user_id,starts_at), KEY user_id (user_id)',
@@ -97,8 +73,7 @@ foreach ( array( 'stock', 'rows', 'people', 'rules' ) as $intrapress_file ) {
 
 	mt_srand( 7 );
 	$persons = array_map( static fn (): int => mt_rand( 1, Stock::PEOPLE ), range( 1, 100 ) );
-	$failed  = false;
-	WP_CLI::log( 'Server: ' . $wpdb->get_var( 'SELECT VERSION()' ) . ', WordPress ' . get_bloginfo( 'version' ) . ', PHP ' . PHP_VERSION . ', buffer pool ' . size_format( $wpdb->get_var( 'SELECT @@innodb_buffer_pool_size' ) ) );
+	$bench   = new Bench();
 
 	foreach ( $sizes as $size ) {
 		$new  = $stock->grow( $size );
@@ -119,7 +94,7 @@ foreach ( array( 'stock', 'rows', 'people', 'rules' ) as $intrapress_file ) {
 		foreach ( array( 'rules table, people tables', 'taxonomy, people tables', 'post meta, user meta' ) as $name ) {
 			$pairs[ $name ][1]->store( $new );
 		}
-		$wpdb->query( 'ANALYZE TABLE ' . implode( ',', $wpdb->get_col( $wpdb->prepare( 'SHOW TABLES LIKE %s', $wpdb->esc_like( $prefix ) . '%' ) ) ) );
+		Bench::analyze();
 
 		// Contents whose reach is asked for: none that addresses everyone, since that needs no query.
 		$contents = array();
@@ -182,71 +157,11 @@ foreach ( array( 'stock', 'rows', 'people', 'rules' ) as $intrapress_file ) {
 			$reference['people of a department'][] = array( array_slice( $unit, 0, 20 ), count( $unit ) );
 		}
 
-		$table = array();
 		foreach ( $questions as $question => $variants ) {
-			$times   = array();
-			$read    = array();
-			$answers = array();
-			// Each variant has the database to itself for ten rounds that warm up and 50 that count, as
-			// a site would have only one of them, and later once more in the opposite order. A variant
-			// that still takes more than 100 ms after three rounds is asked 10 times instead of 50.
-			foreach ( array( array_keys( $variants ), array_reverse( array_keys( $variants ) ) ) as $half => $order ) {
-				foreach ( $order as $name ) {
-					$rounds = 50;
-					for ( $step = -10; $step < $rounds; $step++ ) {
-						$round = $half * 50 + $step;
-						$index = $step < 0 ? $half * 50 - $step : $round;
-						wp_cache_flush();
-						wp_load_alloptions();
-						$wpdb->query( 'FLUSH STATUS' );
-						$start  = hrtime( true );
-						$answer = $variants[ $name ]( $index );
-						$time   = ( hrtime( true ) - $start ) / 1e6;
-						$rows   = array_sum( array_column( $wpdb->get_results( "SHOW SESSION STATUS WHERE Variable_name LIKE 'Handler_read%'", ARRAY_A ), 'Value' ) );
-						if ( -8 === $step && $time > 100 ) {
-							$step   = -1;
-							$rounds = 10;
-						} elseif ( $step >= 0 ) {
-							$times[ $name ][]           = $time;
-							$read[ $name ][]            = $rows;
-							$answers[ $round ][ $name ] = $answer;
-						}
-					}
-				}
-			}
-
-			foreach ( $answers as $round => $given ) {
-				$expected = $reference[ $question ][ $round ] ?? reset( $given );
-				foreach ( $given as $name => $answer ) {
-					if ( $answer !== $expected ) {
-						$failed = true;
-						WP_CLI::warning( "$question, round $round: $name gives another answer." );
-					}
-				}
-			}
-			foreach ( array_keys( $variants ) as $name ) {
-				$values = $times[ $name ];
-				sort( $values );
-				sort( $read[ $name ] );
-				$half    = (int) ceil( count( $values ) * 0.5 ) - 1;
-				$most    = (int) ceil( count( $values ) * 0.95 ) - 1;
-				$table[] = array(
-					'question' => $question,
-					'variant'  => $name,
-					'p50 ms'   => number_format( $values[ $half ], 1 ),
-					'p95 ms'   => number_format( $values[ $most ], 1 ),
-					'max ms'   => number_format( end( $values ), 1 ),
-					'rows p50' => $read[ $name ][ $half ],
-					'rows p95' => $read[ $name ][ $most ],
-				);
-			}
+			$bench->compare( $question, $variants, $reference[ $question ] );
 		}
-		WP_CLI::log( "\n$size contents, " . array_sum( array_map( 'count', $stock->rules ) ) . ' rules' );
-		WP_CLI\Utils\format_items( 'table', $table, array_keys( $table[0] ) );
+		$bench->report( "$size contents, " . array_sum( array_map( 'count', $stock->rules ) ) . ' rules' );
 	}
 
-	if ( $failed ) {
-		WP_CLI::error( 'The variants do not agree.' );
-	}
-	WP_CLI::success( 'All variants gave the same answers, and those of the reference.' );
+	$bench->finish();
 } )( array() === $args ? array( 50000 ) : array_map( 'intval', $args ) );

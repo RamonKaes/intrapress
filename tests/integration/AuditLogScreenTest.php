@@ -1,0 +1,347 @@
+<?php
+/**
+ * Tests for the screens.
+ *
+ * @package IntraPress
+ */
+
+namespace IntraPress\Tests\Integration;
+
+use IntraPress\Admin\Audit_Log_Screen;
+use IntraPress\Admin\Settings_Screen;
+use IntraPress\Admin\Site_Health;
+use IntraPress\Audit\Retention;
+use IntraPress\Capabilities;
+use IntraPress\Options;
+use IntraPress\Tests\Support\Log_Data;
+use IntraPress\Tests\Support\Query_Count;
+use IntraPress\User_Options;
+use WP_UnitTestCase;
+
+/**
+ * Covers the audit log under Tools, the settings, and the test in Site Health.
+ *
+ * @covers \IntraPress\Admin\Audit_Log_Screen
+ * @covers \IntraPress\Admin\Audit_Log_List_Table
+ * @covers \IntraPress\Admin\Settings_Screen
+ * @covers \IntraPress\Admin\Site_Health
+ */
+final class AuditLogScreenTest extends WP_UnitTestCase {
+
+	private const SCREEN = 'tools_page_intrapress-audit-log';
+
+	/**
+	 * User who reads the log.
+	 *
+	 * @var int
+	 */
+	private int $reader;
+
+	public function set_up(): void {
+		parent::set_up();
+		require_once ABSPATH . 'wp-admin/includes/admin.php';
+		$this->reader = self::factory()->user->create(
+			array(
+				'role'         => 'administrator',
+				'display_name' => 'Rita Reader',
+			)
+		);
+		wp_set_current_user( $this->reader );
+		Log_Data::clear();
+		$GLOBALS['wp_settings_errors'] = array(); // phpcs:ignore WordPress.WP.GlobalVariablesOverride.Prohibited -- Those of other tests.
+	}
+
+	public function tear_down(): void {
+		$_GET                   = array();
+		$_REQUEST               = array();
+		$GLOBALS['menu']        = array(); // phpcs:ignore WordPress.WP.GlobalVariablesOverride.Prohibited -- As before the test.
+		$GLOBALS['submenu']     = array(); // phpcs:ignore WordPress.WP.GlobalVariablesOverride.Prohibited -- As before the test.
+		$GLOBALS['title']       = null; // phpcs:ignore WordPress.WP.GlobalVariablesOverride.Prohibited -- As before the test.
+		$GLOBALS['hook_suffix'] = null; // phpcs:ignore WordPress.WP.GlobalVariablesOverride.Prohibited -- As before the test.
+		set_current_screen( 'front' );
+		parent::tear_down();
+	}
+
+	/**
+	 * Shows the screen of the log.
+	 *
+	 * @param array<string, mixed> $query Parameters of the address.
+	 * @return string HTML.
+	 */
+	private function show( array $query = array() ): string {
+		$_GET                   = $query;
+		$_REQUEST               = $query;
+		$GLOBALS['hook_suffix'] = self::SCREEN; // phpcs:ignore WordPress.WP.GlobalVariablesOverride.Prohibited -- As wp-admin/admin.php sets it.
+		$GLOBALS['title']       = 'Audit Log'; // phpcs:ignore WordPress.WP.GlobalVariablesOverride.Prohibited -- As wp-admin/admin.php sets it.
+		set_current_screen( self::SCREEN );
+		Audit_Log_Screen::load();
+		ob_start();
+		Audit_Log_Screen::render();
+
+		return (string) ob_get_clean();
+	}
+
+	/**
+	 * Returns the cells of a column.
+	 *
+	 * @param string $html   HTML of the screen.
+	 * @param string $column Column.
+	 * @return string[] Text.
+	 */
+	private function cells( string $html, string $column ): array {
+		preg_match_all( "#<t[dh] class='[^']*\\b{$column}\\b[^']*column-{$column}[^']*'[^>]*>(.*?)</t[dh]>#s", $html, $cells );
+
+		return array_map( static fn ( string $cell ): string => trim( (string) preg_replace( '/Show more details$/', '', wp_strip_all_tags( str_replace( '<br />', ' | ', $cell ) ) ) ), $cells[1] );
+	}
+
+	public function test_only_who_may_read_the_log_has_it_in_the_menu(): void {
+		foreach ( array( 'administrator', 'editor' ) as $role ) {
+			$GLOBALS['submenu'] = array(); // phpcs:ignore WordPress.WP.GlobalVariablesOverride.Prohibited -- The menu of the next user.
+			wp_set_current_user( self::factory()->user->create( array( 'role' => $role ) ) );
+			Audit_Log_Screen::add_page();
+			$items = array_column( $GLOBALS['submenu']['tools.php'] ?? array(), 1, 2 );
+			$this->assertSame( 'administrator' === $role ? array( Audit_Log_Screen::PAGE => Capabilities::READ_AUDIT_LOG ) : array(), $items );
+		}
+	}
+
+	public function test_an_entry_is_shown_with_names_and_translated_values(): void {
+		update_option( 'timezone_string', 'Europe/Berlin' );
+		$anna = self::factory()->user->create( array( 'display_name' => 'Anna <b>Bold</b>' ) );
+		Log_Data::clear();
+		$entry = array(
+			'actor_id'   => $this->reader,
+			'user_id'    => $anna,
+			'old_values' => '{"role":"author"}',
+		);
+		Log_Data::add( $entry );
+		Log_Data::add( array( 'origin' => 'cli' ) + $entry );
+		Log_Data::add(
+			array(
+				'origin'      => 'cron',
+				'action'      => 'setting_changed',
+				'object_type' => 'setting',
+				'new_values'  => '',
+			)
+		);
+		Log_Data::add( array( 'user_id' => 987654 ) );
+		Log_Data::add(
+			array(
+				'object_type' => 'future_object',
+				'object_id'   => 5,
+				'new_values'  => '{"future":"<i>x</i>"}',
+			)
+		);
+
+		$html = $this->show( array( 'order' => 'asc' ) );
+		$this->assertSame( array( 'Role added | Role: Editor (before: Author)', 'Role added | Role: Editor (before: Author)', 'Setting changed | Not recorded, because this is a protected area.', 'Role added | Role: Editor', 'Role added | future: &lt;i&gt;x&lt;/i&gt;' ), $this->cells( $html, 'change' ) );
+		$this->assertSame( array( 'Anna Bold', 'Anna Bold', 'Setting', 'Deleted user (ID 987654)', 'future_object (ID 5)' ), $this->cells( $html, 'about' ) );
+		$this->assertSame( array( 'Rita Reader', 'Rita Reader | WP-CLI', 'Scheduled task', 'Not logged in', 'Not logged in' ), $this->cells( $html, 'by' ) );
+		$this->assertStringContainsString( wp_date( 'F j, Y' ), $this->cells( $html, 'date' )[0] );
+		$this->assertStringNotContainsString( '<b>', $html );
+	}
+
+	public function test_the_filters_of_the_address_limit_the_list(): void {
+		update_option( 'timezone_string', 'Europe/Berlin' );
+		$anna = self::factory()->user->create( array( 'display_name' => 'Anna Unique' ) );
+		Log_Data::clear();
+		$year = (int) gmdate( 'Y' );
+		// Half past midnight in Berlin on the 2nd is still the 1st in UTC.
+		Log_Data::add(
+			array(
+				'actor_id'   => $anna,
+				'user_id'    => 1,
+				'created_at' => "$year-01-01 23:30:00",
+			)
+		);
+		Log_Data::add(
+			array(
+				'user_id'    => $anna,
+				'action'     => 'user_role_removed',
+				'created_at' => "$year-01-02 23:30:00",
+			)
+		);
+
+		$changes = fn ( array $query ): array => array_map( static fn ( string $cell ): string => explode( ' | ', $cell )[0], $this->cells( $this->show( $query ), 'change' ) );
+		$this->assertSame( array( 'Role removed', 'Role added' ), $changes( array() ) );
+		$this->assertSame( array( 'Role added' ), $changes( array( 'change' => 'user_role_added' ) ) );
+		$this->assertSame( array( 'Role added' ), $changes( array( 'by' => (string) $anna ) ) );
+		$this->assertSame( array( 'Role removed' ), $changes( array( 'about' => (string) $anna ) ) );
+		$this->assertSame( array( 'Role removed', 'Role added' ), $changes( array( 's' => 'Unique' ) ) );
+		$this->assertSame( array(), $changes( array( 's' => 'nobody has this name' ) ) );
+		$this->assertSame( array( 'Role removed' ), $changes( array( 'from' => "$year-01-03" ) ) );
+		$this->assertSame( array( 'Role added' ), $changes( array( 'to' => "$year-01-02" ) ) );
+		$this->assertSame(
+			array( 'Role added' ),
+			$changes(
+				array(
+					'from' => "$year-01-02",
+					'to'   => "$year-01-02",
+				)
+			)
+		);
+	}
+
+	public function test_a_filter_is_said_kept_and_can_be_left(): void {
+		$html = $this->show(
+			array(
+				'about'  => (string) $this->reader,
+				'by'     => '987654',
+				's'      => 'x<y',
+				'change' => 'setting_changed',
+				'from'   => '2026-01-01',
+			)
+		);
+
+		$this->assertStringContainsString( 'Changes about: Rita Reader', $html );
+		$this->assertStringContainsString( 'Changes made by: Deleted user (ID 987654)', $html );
+		$this->assertStringContainsString( '<input type="hidden" name="about" value="' . $this->reader . '" />', $html );
+		$this->assertStringContainsString( "value=\"setting_changed\" selected='selected'", $html );
+		$this->assertStringContainsString( 'id="intrapress-from" value="2026-01-01"', $html );
+		$this->assertStringContainsString( 'Show all entries', $html );
+		$this->assertStringContainsString( 'No entries found.', $html );
+		$this->assertStringNotContainsString( 'Show all entries', $this->show() );
+	}
+
+	/**
+	 * Returns values an address can have.
+	 *
+	 * @return array<string, array{mixed}>
+	 */
+	public function data_malformed(): array {
+		return array(
+			'a list'        => array( array( 'x' ) ),
+			'a nested list' => array( array( array( 'x' => 'y' ) ) ),
+			'text'          => array( 'x' ),
+			'negative'      => array( '-1' ),
+			'huge number'   => array( '99999999999999999999' ),
+			'no such day'   => array( '2026-02-30' ),
+			'far day'       => array( '9999-12-31' ),
+			'not UTF-8'     => array( "\xC3\x28" ),
+			'null byte'     => array( "a\0b" ),
+			'search signs'  => array( "%_'\"\\" ),
+			'long text'     => array( str_repeat( 'x', 70000 ) ),
+		);
+	}
+
+	/**
+	 * What makes no sense is left out, without an error.
+	 *
+	 * @dataProvider data_malformed
+	 *
+	 * @param mixed $value Value.
+	 */
+	public function test_malformed_values_do_no_harm( mixed $value ): void {
+		global $wpdb, $EZSQL_ERROR; // phpcs:ignore WordPress.NamingConventions.ValidVariableName -- WordPress collects the errors of the database there.
+		$errors = count( (array) $EZSQL_ERROR ); // phpcs:ignore WordPress.NamingConventions.ValidVariableName
+		// WordPress itself expects text for these.
+		$names = is_array( $value ) ? array( 'change', 'from', 'to', 'by', 'about' ) : array( 'change', 'from', 'to', 'by', 'about', 's', 'order', 'orderby', 'paged' );
+		foreach ( $names as $name ) {
+			$this->assertStringContainsString( 'No entries found.', $this->show( array( $name => wp_slash( $value ) ) ), $name );
+		}
+		$this->assertCount( $errors, (array) $EZSQL_ERROR ); // phpcs:ignore WordPress.NamingConventions.ValidVariableName
+	}
+
+	public function test_a_search_that_matches_too_many_says_so(): void {
+		global $wpdb;
+		for ( $count = 0; $count <= 100; $count++ ) {
+			$wpdb->insert( $wpdb->users, array( 'user_login' => "crowd$count" ) );
+		}
+		Log_Data::add();
+
+		$html = $this->show( array( 's' => 'crowd' ) );
+		$this->assertStringContainsString( 'matches more than 100 people', $html );
+		$this->assertStringContainsString( 'No entries found.', $html );
+	}
+
+	public function test_screen_options_and_help_are_there(): void {
+		$this->show();
+		$screen = get_current_screen();
+
+		$this->assertSame( User_Options::AUDIT_LOG_PER_PAGE, $screen->get_option( 'per_page', 'option' ) );
+		$this->assertCount( 3, $screen->get_help_tabs() );
+		$this->assertNotSame( '', $screen->get_help_sidebar() );
+		$this->assertSame( array( 'change', 'about', 'by', 'date' ), array_keys( get_column_headers( $screen ) ) );
+		$this->assertSame( User_Options::AUDIT_LOG_COLUMNS, "manage{$screen->id}columnshidden", 'The name the uninstall removes.' );
+	}
+
+	public function test_the_number_per_page_is_stored_within_the_limits_of_wordpress(): void {
+		$filter = static fn ( mixed $value ): mixed => apply_filters( 'set_screen_option_' . User_Options::AUDIT_LOG_PER_PAGE, false, User_Options::AUDIT_LOG_PER_PAGE, $value ); // phpcs:ignore WordPress.NamingConventions -- A hook of WordPress.
+		$this->assertSame( array( 5, 999, false, false, false ), array_map( $filter, array( '5', 999, 0, 1000, 'x' ) ) );
+
+		Log_Data::add();
+		Log_Data::add();
+		update_user_meta( $this->reader, User_Options::AUDIT_LOG_PER_PAGE, 1 );
+		$this->assertCount( 1, $this->cells( $this->show(), 'change' ) );
+	}
+
+	public function test_more_entries_need_no_more_queries(): void {
+		update_user_meta( $this->reader, User_Options::AUDIT_LOG_PER_PAGE, 200 );
+		$add = static function ( int $count ): void {
+			foreach ( self::factory()->user->create_many( $count ) as $id ) {
+				Log_Data::add(
+					array(
+						'actor_id' => $id,
+						'user_id'  => 1,
+					)
+				);
+			}
+		};
+
+		$add( 2 );
+		$few = Query_Count::of( fn (): string => $this->show() );
+		$add( 20 );
+		$this->assertSame( array(), Query_Count::grown( $few, Query_Count::of( fn (): string => $this->show() ) ) );
+	}
+
+	public function test_missing_entries_are_reported_on_the_screen_and_in_site_health(): void {
+		$health = static fn (): array => call_user_func( apply_filters( 'site_status_tests', array( 'direct' => array() ) )['direct']['intrapress_audit_log']['test'] ); // phpcs:ignore WordPress.NamingConventions.PrefixAllGlobals -- A hook of WordPress.
+		$this->assertSame( 'good', $health()['status'] );
+		$this->assertStringNotContainsString( 'notice-error', $this->show() );
+
+		update_option( Options::AUDIT_LOG_FAILED, time() );
+		$this->assertSame( 'critical', $health()['status'] );
+		$this->assertStringContainsString( 'Entries are missing', $this->show() );
+
+		delete_option( Options::AUDIT_LOG_FAILED );
+		update_option( Options::DB_VERSION, 1 );
+		$this->assertStringContainsString( 'table of the audit log is missing', $health()['description'] );
+		$this->assertStringContainsString( 'table of the audit log is missing', $this->show() );
+		$this->assertNull( Site_Health::add_test( null ), 'Another plugin may break the list.' );
+	}
+
+	public function test_a_wrong_period_is_refused_with_a_reason(): void {
+		update_option( Options::AUDIT_LOG_RETENTION_DAYS, ' 90 ' );
+		$this->assertSame( 90, Retention::days() );
+		$this->assertSame( array(), get_settings_errors() );
+
+		foreach ( array( '29', '3651', '', 'x', array( '90' ), null ) as $value ) {
+			update_option( Options::AUDIT_LOG_RETENTION_DAYS, $value );
+			$this->assertSame( 90, Retention::days(), 'The period stays.' );
+		}
+		$this->assertStringContainsString( '30 to 3,650 days', get_settings_errors()[0]['message'] );
+	}
+
+	public function test_the_settings_screen_has_the_current_period(): void {
+		update_option( Options::AUDIT_LOG_RETENTION_DAYS, 90 );
+		set_current_screen( 'settings_page_intrapress' );
+		$GLOBALS['title'] = 'IntraPress Settings'; // phpcs:ignore WordPress.WP.GlobalVariablesOverride.Prohibited -- As wp-admin/admin.php sets it.
+		Settings_Screen::add_fields();
+		ob_start();
+		Settings_Screen::render();
+		$html = (string) ob_get_clean();
+
+		$this->assertMatchesRegularExpression( '/<label for="intrapress_audit_log_retention_days">/', $html );
+		$this->assertMatchesRegularExpression( '/<input type="number"[^>]*value="90" min="30" max="3650"/', $html );
+	}
+
+	public function test_the_period_is_a_setting_of_the_rest_api(): void {
+		$GLOBALS['wp_rest_server'] = null;
+		$request                   = new \WP_REST_Request( 'POST', '/wp/v2/settings' );
+		$request->set_param( Options::AUDIT_LOG_RETENTION_DAYS, 60 );
+		$this->assertSame( 60, rest_do_request( $request )->get_data()[ Options::AUDIT_LOG_RETENTION_DAYS ] );
+
+		$request->set_param( Options::AUDIT_LOG_RETENTION_DAYS, 5 );
+		$this->assertSame( 400, rest_do_request( $request )->get_status() );
+		$GLOBALS['wp_rest_server'] = null;
+	}
+}

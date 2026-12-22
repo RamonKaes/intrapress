@@ -1,0 +1,385 @@
+<?php
+/**
+ * List of the audit log.
+ *
+ * @package IntraPress
+ * @since 0.1.0
+ */
+
+namespace IntraPress\Admin;
+
+use IntraPress\Audit\Action;
+use IntraPress\Audit\Entry;
+use IntraPress\Audit\Object_Type;
+use IntraPress\Audit\Origin;
+use IntraPress\Audit\People;
+use IntraPress\Audit\Query;
+use IntraPress\User_Options;
+use WP_List_Table;
+
+defined( 'ABSPATH' ) || exit;
+
+/**
+ * Lists the entries of the audit log, in the way of `WP_Comments_List_Table`, without anything to do to them.
+ *
+ * @since 0.1.0
+ */
+final class Audit_Log_List_Table extends WP_List_Table {
+
+	/**
+	 * What the address asks for.
+	 *
+	 * @since 0.1.0
+	 *
+	 * @var array{s: string, change: ?Action, from: string, to: string, by: ?int, about: ?int}
+	 */
+	private array $asked;
+
+	/**
+	 * Whether the search matches too many people.
+	 *
+	 * @since 0.1.0
+	 *
+	 * @var bool
+	 */
+	private bool $search_too_wide = false;
+
+	/**
+	 * Sets up the list.
+	 *
+	 * @since 0.1.0
+	 */
+	public function __construct() {
+		parent::__construct(
+			array(
+				'singular' => 'intrapress-audit-log-entry',
+				'plural'   => 'intrapress-audit-log-entries',
+			)
+		);
+
+		$this->asked = array(
+			's'      => trim( self::parameter( 's' ) ),
+			'change' => Action::tryFrom( self::parameter( 'change' ) ),
+			'from'   => self::day( 'from' ),
+			'to'     => self::day( 'to' ),
+			'by'     => self::id( 'by' ),
+			'about'  => self::id( 'about' ),
+		);
+	}
+
+	/**
+	 * Reads a parameter of the address.
+	 *
+	 * @since 0.1.0
+	 *
+	 * @param string $name Name.
+	 * @return string Empty if there is none, or something else than text.
+	 */
+	private static function parameter( string $name ): string {
+		// phpcs:ignore WordPress.Security.NonceVerification.Recommended, WordPress.Security.ValidatedSanitizedInput -- Nothing is changed; sanitized below.
+		$value = wp_unslash( $_GET[ $name ] ?? '' );
+
+		return is_string( $value ) ? sanitize_text_field( $value ) : '';
+	}
+
+	/**
+	 * Reads a day.
+	 *
+	 * @since 0.1.0
+	 *
+	 * @param string $name Name of the parameter.
+	 * @return string `Y-m-d`, or empty.
+	 */
+	private static function day( string $name ): string {
+		$value = self::parameter( $name );
+
+		return 1 === preg_match( '/^(\d{4})-(\d\d)-(\d\d)$/', $value, $part ) && checkdate( (int) $part[2], (int) $part[3], (int) $part[1] ) ? $value : '';
+	}
+
+	/**
+	 * Reads a user ID.
+	 *
+	 * @since 0.1.0
+	 *
+	 * @param string $name Name of the parameter.
+	 * @return ?int
+	 */
+	private static function id( string $name ): ?int {
+		$id = filter_var( self::parameter( $name ), FILTER_VALIDATE_INT, array( 'options' => array( 'min_range' => 1 ) ) );
+
+		return false === $id ? null : $id;
+	}
+
+	/**
+	 * Loads the entries of the page.
+	 *
+	 * @since 0.1.0
+	 */
+	public function prepare_items(): void {
+		$filters = array();
+		if ( null !== $this->asked['change'] ) {
+			$filters['action'] = $this->asked['change']->value;
+		}
+		if ( null !== $this->asked['by'] ) {
+			$filters['actor_id'] = $this->asked['by'];
+		}
+		if ( null !== $this->asked['about'] ) {
+			$filters['user_id'] = $this->asked['about'];
+		}
+		// Days are those of the site, and the last one belongs to the period.
+		if ( '' !== $this->asked['from'] ) {
+			$filters['from'] = get_gmt_from_date( $this->asked['from'] . ' 00:00:00' );
+		}
+		if ( '' !== $this->asked['to'] ) {
+			$filters['until'] = get_gmt_from_date( gmdate( 'Y-m-d', (int) strtotime( $this->asked['to'] . ' UTC' ) + DAY_IN_SECONDS ) . ' 00:00:00' );
+		}
+		if ( '' !== $this->asked['s'] ) {
+			$people                = People::search( $this->asked['s'] );
+			$this->search_too_wide = null === $people;
+			$filters['people']     = $people ?? array();
+		}
+
+		$per_page    = $this->get_items_per_page( User_Options::AUDIT_LOG_PER_PAGE );
+		$oldest      = 'asc' === self::parameter( 'order' );
+		$found       = Query::find( $filters, $this->get_pagenum(), $per_page, ! $oldest );
+		$this->items = $found['entries'];
+		People::prime( $found['entries'] );
+		$this->set_pagination_args(
+			array(
+				'total_items' => $found['total'],
+				'per_page'    => $per_page,
+			)
+		);
+	}
+
+	/**
+	 * Says for whom the list is limited.
+	 *
+	 * @since 0.1.0
+	 *
+	 * @return string Empty if it is not.
+	 */
+	public function subtitle(): string {
+		$parts = array();
+		if ( '' !== $this->asked['s'] ) {
+			/* translators: %s: search terms. */
+			$parts[] = sprintf( __( 'Search results for: %s', 'intrapress' ), $this->asked['s'] );
+		}
+		// By name only if somebody has the ID now, whoever had it before.
+		$now = current_time( 'mysql', true );
+		if ( null !== $this->asked['by'] ) {
+			/* translators: %s: name of a user. */
+			$parts[] = sprintf( __( 'Changes made by: %s', 'intrapress' ), People::name( $this->asked['by'], $now ) );
+		}
+		if ( null !== $this->asked['about'] ) {
+			/* translators: %s: name of a user. */
+			$parts[] = sprintf( __( 'Changes about: %s', 'intrapress' ), People::name( $this->asked['about'], $now ) );
+		}
+
+		return implode( wp_get_list_item_separator(), $parts );
+	}
+
+	/**
+	 * Says what is wrong with the search.
+	 *
+	 * @since 0.1.0
+	 *
+	 * @return string Empty if all is well.
+	 */
+	public function search_error(): string {
+		return $this->search_too_wide
+			/* translators: %s: number of people. */
+			? sprintf( __( 'The search matches more than %s people. Please enter more of the name.', 'intrapress' ), number_format_i18n( People::SEARCH_LIMIT ) )
+			: '';
+	}
+
+	/**
+	 * Returns the columns.
+	 *
+	 * @since 0.1.0
+	 *
+	 * @return array<string, string>
+	 */
+	public function get_columns(): array {
+		return array(
+			'change' => __( 'Change', 'intrapress' ),
+			'about'  => __( 'About', 'intrapress' ),
+			'by'     => __( 'Made by', 'intrapress' ),
+			'date'   => __( 'Date', 'intrapress' ),
+		);
+	}
+
+	/**
+	 * Returns the sortable columns. The newest entry comes first until somebody asks otherwise.
+	 *
+	 * @since 0.1.0
+	 *
+	 * @return array<string, array{0: string, 1: bool, 2: string, 3: string, 4: string}>
+	 */
+	protected function get_sortable_columns(): array {
+		return array(
+			'date' => array( 'date', false, __( 'Date', 'intrapress' ), __( 'Table ordered by Date.', 'intrapress' ), 'desc' ),
+		);
+	}
+
+	/**
+	 * Says that there is nothing to show.
+	 *
+	 * @since 0.1.0
+	 */
+	public function no_items(): void {
+		esc_html_e( 'No entries found.', 'intrapress' );
+	}
+
+	/**
+	 * Shows the filters above the list.
+	 *
+	 * @since 0.1.0
+	 *
+	 * @param string $which `top` or `bottom`.
+	 */
+	protected function extra_tablenav( $which ): void {
+		if ( 'top' !== $which ) {
+			return;
+		}
+
+		// Without the class `actions`, with which WordPress hides the filters on narrow screens.
+		echo '<div class="alignleft">';
+		// The person whose name was clicked stays chosen with the other filters.
+		foreach ( array( 'by', 'about' ) as $name ) {
+			if ( null !== $this->asked[ $name ] ) {
+				printf( '<input type="hidden" name="%1$s" value="%2$d" />', esc_attr( $name ), (int) $this->asked[ $name ] );
+			}
+		}
+
+		echo '<label for="intrapress-change" class="screen-reader-text">' . esc_html__( 'Filter by change', 'intrapress' ) . '</label><select name="change" id="intrapress-change">';
+		echo '<option value="">' . esc_html__( 'All changes', 'intrapress' ) . '</option>';
+		foreach ( Action::cases() as $action ) {
+			printf( '<option value="%1$s"%2$s>%3$s</option>', esc_attr( $action->value ), selected( $this->asked['change']?->value, $action->value, false ), esc_html( $action->label() ) );
+		}
+		echo '</select>';
+
+		foreach ( array(
+			'from' => __( 'From', 'intrapress' ),
+			'to'   => __( 'To', 'intrapress' ),
+		) as $name => $label ) {
+			printf( ' <span class="no-break"><label for="intrapress-%1$s">%2$s</label> <input type="date" name="%1$s" id="intrapress-%1$s" value="%3$s" /></span>', esc_attr( $name ), esc_html( $label ), esc_attr( $this->asked[ $name ] ) );
+		}
+
+		submit_button( __( 'Filter', 'intrapress' ), '', 'filter_action', false );
+		if ( array() !== array_filter( $this->asked ) ) {
+			printf( ' <a href="%1$s">%2$s</a>', esc_url( Audit_Log_Screen::url() ), esc_html__( 'Show all entries', 'intrapress' ) );
+		}
+		echo '</div>';
+	}
+
+	/**
+	 * Returns the name of a row for screen readers: the change and what it is about, without the button in the cell.
+	 *
+	 * @since 0.1.0
+	 *
+	 * @param Entry $item Entry.
+	 * @return string
+	 */
+	protected function get_primary_column_aria_label( $item ): string {
+		/* translators: 1: name of a field, such as "Role", or what was done, 2: its value, or what it is about. */
+		return sprintf( __( '%1$s: %2$s', 'intrapress' ), $item->action_label(), 0 === $item->user_id ? $item->object_label() : People::name( $item->user_id, $item->created_at ) );
+	}
+
+	/**
+	 * Returns what was done, with the values. On narrow screens a row shows only this until it is opened.
+	 *
+	 * @since 0.1.0
+	 *
+	 * @param Entry $entry Entry.
+	 * @return string
+	 */
+	protected function column_change( Entry $entry ): string {
+		$texts = $entry->descriptions();
+		if ( array() === $texts ) {
+			$texts = array( __( 'Not recorded, because this is a protected area.', 'intrapress' ) );
+		}
+
+		return '<strong>' . esc_html( $entry->action_label() ) . '</strong><br />' . implode( '<br />', array_map( 'esc_html', $texts ) );
+	}
+
+	/**
+	 * Returns what the change is about.
+	 *
+	 * @since 0.1.0
+	 *
+	 * @param Entry $entry Entry.
+	 * @return string
+	 */
+	protected function column_about( Entry $entry ): string {
+		$lines = array();
+		if ( 0 !== $entry->user_id ) {
+			$lines[] = self::person( 'about', $entry->user_id, $entry->created_at );
+		}
+		if ( Object_Type::User->value !== $entry->object_type ) {
+			$lines[] = esc_html(
+				0 === $entry->object_id
+					? $entry->object_label()
+					/* translators: 1: kind of object, 2: its ID. */
+					: sprintf( __( '%1$s (ID %2$d)', 'intrapress' ), $entry->object_label(), $entry->object_id )
+			);
+		}
+
+		return implode( '<br />', $lines );
+	}
+
+	/**
+	 * Returns who made the change, and how if it was not on the site.
+	 *
+	 * @since 0.1.0
+	 *
+	 * @param Entry $entry Entry.
+	 * @return string
+	 */
+	protected function column_by( Entry $entry ): string {
+		$lines = array();
+		if ( 0 !== $entry->actor_id ) {
+			$lines[] = self::person( 'by', $entry->actor_id, $entry->created_at );
+		}
+		if ( 0 === $entry->actor_id || Origin::Web->value !== $entry->origin ) {
+			$lines[] = esc_html( Origin::tryFrom( $entry->origin )?->label() ?? $entry->origin );
+		}
+
+		return implode( '<br />', $lines );
+	}
+
+	/**
+	 * Returns when the change was made.
+	 *
+	 * @since 0.1.0
+	 *
+	 * @param Entry $entry Entry.
+	 * @return string
+	 */
+	protected function column_date( Entry $entry ): string {
+		$time = (int) strtotime( $entry->created_at . ' UTC' );
+
+		return sprintf(
+			'<time datetime="%1$s">%2$s</time>',
+			esc_attr( gmdate( 'c', $time ) ),
+			esc_html(
+				/* translators: 1: date, 2: time. */
+				sprintf( __( '%1$s at %2$s', 'intrapress' ), (string) wp_date( Audit_Log_Screen::format( 'date_format' ), $time ), (string) wp_date( Audit_Log_Screen::format( 'time_format' ), $time ) )
+			)
+		);
+	}
+
+	/**
+	 * Returns the name of a person, with a link to their entries.
+	 *
+	 * @since 0.1.0
+	 *
+	 * @param string $filter     Parameter of the link.
+	 * @param int    $user_id    User ID.
+	 * @param string $created_at Time of the entry.
+	 * @return string
+	 */
+	private static function person( string $filter, int $user_id, string $created_at ): string {
+		return sprintf( '<a href="%1$s">%2$s</a>', esc_url( Audit_Log_Screen::url( array( $filter => $user_id ) ) ), esc_html( People::name( $user_id, $created_at ) ) );
+	}
+}

@@ -55,6 +55,28 @@ final class Table_Audit {
 	}
 
 	/**
+	 * Returns the keys of the user meta that belongs to the plugin.
+	 *
+	 * @return string[]
+	 */
+	public static function user_meta(): array {
+		global $wpdb;
+
+		return $wpdb->get_col( $wpdb->prepare( 'SELECT DISTINCT meta_key FROM %i WHERE meta_key LIKE %s ORDER BY meta_key', $wpdb->usermeta, '%intrapress%' ) );
+	}
+
+	/**
+	 * Returns the scheduled events of the current site that belong to the plugin.
+	 *
+	 * @return string[] Hooks.
+	 */
+	public static function events(): array {
+		$hooks = array_merge( array(), ...array_map( 'array_keys', array_values( _get_cron_array() ) ) );
+
+		return array_values( array_unique( array_filter( $hooks, static fn ( $hook ): bool => str_contains( (string) $hook, 'intrapress' ) ) ) );
+	}
+
+	/**
 	 * Describes columns and keys of tables, whatever their order: a column added later stands at
 	 * the end.
 	 *

@@ -15,8 +15,8 @@ use WP_REST_Server;
 /**
  * Takes the routes from the server, so that a new route is checked without being listed anywhere.
  *
- * Not seen: malformed values in the path, and code behind an object that does not exist, since
- * numbers in the path are filled in as 1.
+ * Not seen: code behind an object that does not exist. Numbers in the path are filled in as 1, or as
+ * the ID set for the route.
  */
 final class Rest_Audit {
 
@@ -47,10 +47,11 @@ final class Rest_Audit {
 	/**
 	 * Sets up the audit.
 	 *
-	 * @param WP_REST_Server $server          Server with the routes.
-	 * @param string         $route_namespace Namespace, such as `intrapress/v1`.
+	 * @param WP_REST_Server     $server          Server with the routes.
+	 * @param string             $route_namespace Namespace, such as `intrapress/v1`.
+	 * @param array<string, int> $ids             Route to the ID of an object that exists.
 	 */
-	public function __construct( private WP_REST_Server $server, private string $route_namespace ) {}
+	public function __construct( private WP_REST_Server $server, private string $route_namespace, private array $ids = array() ) {}
 
 	/**
 	 * Returns each route with each of its methods.
@@ -69,7 +70,7 @@ final class Rest_Audit {
 					$endpoints[ "$method $route" ] = array(
 						'route'   => $route,
 						'method'  => $method,
-						'path'    => self::path( $route ),
+						'path'    => self::path( $route, array( (string) ( $this->ids[ $route ] ?? 1 ), 'a' ) ),
 						'handler' => $handler,
 					);
 				}
@@ -82,14 +83,15 @@ final class Rest_Audit {
 	/**
 	 * Fills in the parameters of a route.
 	 *
-	 * @param string $route Route with patterns.
+	 * @param string   $route  Route with patterns.
+	 * @param string[] $values Values to try, the first that fits a pattern is taken.
 	 * @return string
 	 */
-	private static function path( string $route ): string {
+	private static function path( string $route, array $values ): string {
 		return (string) preg_replace_callback(
 			'/\(\?P<\w+>((?:[^()]|\([^()]*\))*)\)/',
-			static function ( array $part ): string {
-				foreach ( array( '1', 'a', strtok( $part[1], '|' ) ) as $value ) {
+			static function ( array $part ) use ( $values ): string {
+				foreach ( array( ...$values, strtok( $part[1], '|' ) ) as $value ) {
 					if ( 1 === preg_match( '#^(?:' . $part[1] . ')$#', (string) $value ) ) {
 						return (string) $value;
 					}
@@ -195,7 +197,8 @@ final class Rest_Audit {
 	}
 
 	/**
-	 * Finds parameters with which a route fails instead of answering.
+	 * Finds parameters, also in the path, with which a route fails instead of answering. An error of
+	 * the database counts as well: the answer to it would be an empty list.
 	 *
 	 * @return string[]
 	 */
@@ -209,18 +212,78 @@ final class Rest_Audit {
 				foreach ( self::malformed() as $kind => $value ) {
 					$request = self::request( $endpoint );
 					$request->set_param( $argument, $value );
-					try {
-						$status = $this->server->dispatch( $request )->get_status();
-						if ( $status >= 500 ) {
-							$found[] = "$name: $argument, $kind: $status";
-						}
-					} catch ( Throwable $error ) {
-						$found[] = "$name: $argument, $kind: " . get_class( $error );
-					}
+					$found[] = $this->failure( $request, "$name: $argument, $kind" );
+				}
+			}
+			foreach ( array( '0', '99999999999999999999' ) as $value ) {
+				$path = self::path( $endpoint['route'], array( $value, 'a' ) );
+				if ( str_contains( $path, $value ) ) {
+					$found[] = $this->failure( self::request( array( 'path' => $path ) + $endpoint ), "$name: $value in the path" );
 				}
 			}
 		}
 
-		return $found;
+		return array_values( array_filter( $found ) );
+	}
+
+	/**
+	 * Sends a request and says how it failed.
+	 *
+	 * @param WP_REST_Request $request Request.
+	 * @param string          $name    Name for the message.
+	 * @return string Empty if it was answered.
+	 */
+	private function failure( WP_REST_Request $request, string $name ): string {
+		global $wpdb, $EZSQL_ERROR; // phpcs:ignore WordPress.NamingConventions.ValidVariableName -- WordPress collects the errors of the database there.
+		$errors   = count( (array) $EZSQL_ERROR ); // phpcs:ignore WordPress.NamingConventions.ValidVariableName
+		$suppress = $wpdb->suppress_errors();
+		try {
+			$status  = $this->server->dispatch( $request )->get_status();
+			$failure = $status >= 500 ? (string) $status : '';
+		} catch ( Throwable $error ) {
+			$failure = get_class( $error );
+		}
+		$wpdb->suppress_errors( $suppress );
+		if ( '' === $failure && count( (array) $EZSQL_ERROR ) > $errors ) { // phpcs:ignore WordPress.NamingConventions.ValidVariableName
+			$failure = 'error of the database';
+		}
+
+		return '' === $failure ? '' : "$name: $failure";
+	}
+
+	/**
+	 * Finds answers that are not as their schema says. Only reading is tried.
+	 *
+	 * @return string[]
+	 */
+	public function mismatches(): array {
+		$found = array();
+		foreach ( $this->endpoints() as $name => $endpoint ) {
+			if ( 'GET' !== $endpoint['method'] ) {
+				continue;
+			}
+			$data   = $this->server->dispatch( self::request( $endpoint ) )->get_data();
+			$schema = call_user_func( $this->server->get_route_options( $endpoint['route'] )['schema'] );
+			$items  = is_array( $data ) && array_is_list( $data ) ? $data : array( $data );
+			if ( array() === $items ) {
+				$found[] = "$name: no item to look at";
+			}
+			foreach ( $items as $item ) {
+				// The links are part of every answer.
+				unset( $item['_links'] );
+				$valid = rest_validate_value_from_schema( $item, $schema, 'item' );
+				if ( is_wp_error( $valid ) ) {
+					$found[] = "$name: " . $valid->get_error_message();
+				}
+				foreach ( array_keys( array_diff_key( $item, $schema['properties'] ) ) as $extra ) {
+					$found[] = "$name: $extra is not in the schema";
+				}
+				foreach ( array_keys( array_diff_key( $schema['properties'], $item ) ) as $missing ) {
+					$found[] = "$name: $missing is missing";
+				}
+			}
+		}
+
+		return array_values( array_unique( $found ) );
 	}
 }

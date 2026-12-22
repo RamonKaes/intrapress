@@ -51,5 +51,6 @@ require_once PLUGIN_DIR . '/includes/class-autoloader.php';
 Autoloader::register( __NAMESPACE__, PLUGIN_DIR . '/includes' );
 
 register_activation_hook( PLUGIN_FILE, array( Database\Installer::class, 'upgrade' ) );
+register_deactivation_hook( PLUGIN_FILE, array( Audit\Retention::class, 'unschedule' ) );
 
 add_action( 'plugins_loaded', array( new Plugin(), 'register' ) );
