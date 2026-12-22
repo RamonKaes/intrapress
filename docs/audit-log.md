@@ -1,0 +1,136 @@
+# Audit log
+
+Who changed which right or setting, and when. A company needs it to prove who could see or do
+what, and why. The screen is under **Tools > Audit Log**.
+
+## What is recorded
+
+| Change | Recorded as |
+| --- | --- |
+| A user gets or loses a role of WordPress, also as a new user or with `wp user set-role` | One entry per role |
+| A user is deleted or removed from a site of a network | One entry per role they had there |
+| Super admin granted or revoked | One entry, in the log of the main site |
+| The period after which entries are deleted, and whether deleting the plugin deletes its data | One entry if the effect changes |
+
+Later steps add their own changes, such as assignments, granted roles and audiences.
+
+An entry has the time, the person who made the change, how it was made (on the site, with WP-CLI or
+as a scheduled task), the action, the object, the person it is about, and the values before and
+after.
+
+**Not recorded:**
+
+- **Reading.** An entry needs a difference between before and after, so there is no way to record
+  that somebody opened something. IP addresses and browsers have no column.
+- **What happens in protected areas,** such as those of committees. The log says that something
+  changed and who did it, but not what. This is decided once for each kind of object, in
+  `Object_Type::is_protected()`, and `Log::record()` drops the values whatever it is given.
+- Single capabilities that code gives a user, and changes of what a role may do. WordPress has no
+  hook for them.
+- Changes before the plugin had its table: the first administrator of a new site is not in its log.
+
+## Who may read it
+
+The capability is `intrapress_read_audit_log`. It is a meta capability, as `edit_post` is: nobody
+has it stored, and `Capabilities` maps it to `manage_options`. Always ask for the meta capability;
+who gets it changes in one place.
+
+Nobody can write, change or delete an entry, neither on the screen nor with the REST API. Somebody
+with access to the database or to the code can; no plugin can prevent that.
+
+## Recording a change
+
+`Log::record()` is the only way in:
+
+```php
+Log::record(
+	Action::User_Role_Added,
+	$user_id,                              // ID of the object.
+	array(),                               // Values before.
+	array( Field::Role->value => $role )   // Values after.
+);
+```
+
+If the change concerns a person who is not the object, their ID is the last argument. The time, the
+acting person and the origin are not arguments, so that no caller can get them wrong.
+
+Call it after the change went through, with the state before and after it. Values that did not change
+are left out, and if nothing is left, nothing is recorded.
+
+For a new kind of change:
+
+1. Add a case to `Action`, with its object, its fields and its label.
+2. Add missing cases to `Object_Type` and `Field`. PHPStan refuses an object that does not say
+   whether it is protected, and a field without a type and a label.
+3. A person is never a value, but the object or the last argument. The privacy tools could not find
+   them otherwise.
+4. Free text is never a value. It could hold what the log must not know.
+
+Keys are stored and never change; labels are translated when the entry is shown. A case stays as long
+as entries with it can exist. An entry whose key is unknown, from a newer version for example, shows
+the key.
+
+## If an entry cannot be written
+
+The change stays, and the log says that it is incomplete: the screen and Site Health show when an
+entry was last lost. Undoing the change instead would mean that a full disk keeps an administrator
+from taking a right away. The error itself is in the log of the server, as for every query in
+WordPress.
+
+A site without the table, on which the plugin is not active, records nothing and reports nothing.
+
+## How long entries stay
+
+One year, unless the site chooses 30 to 3,650 days under **Settings > IntraPress**. A year, so that a
+yearly review sees all of it. At least 30 days, so that whoever shortens the period to hide
+something leaves an entry about that which others have a month to see.
+
+A daily event deletes what is over, 1,000 entries per statement. Entries that are over are not shown
+either, so the period holds even if WP-Cron does not run. On a network each site has its own
+period and event.
+
+## Personal data
+
+| Tool of WordPress | What the plugin does |
+| --- | --- |
+| Export Personal Data | Adds the entries by and about the person. Other people in them are not named. |
+| Erase Personal Data | Keeps the entries and says why: they prove who had which rights, and end after the period. |
+| Privacy policy guide | Suggests a text, with the period of the site |
+
+The log stores the ID of a person and no name. The name comes from the account, so it is gone from
+all entries as soon as the account is deleted. An account that is younger than an entry is somebody
+else's and not shown for it.
+
+In some countries a company has to agree on such a log with the representatives of its employees.
+
+## REST API
+
+| Route | Method |
+| --- | --- |
+| `/intrapress/v1/audit-log` | `GET` |
+| `/intrapress/v1/audit-log/<id>` | `GET` |
+
+Visitors get 401, users without the right 403.
+
+| Parameter | Limits the entries to |
+| --- | --- |
+| `actor`, `user` | Those made by a user, those about a user; 0 for none |
+| `search` | Those made by or about people whose name, username or email address contains the text, or whose ID it is. More than 100 people are refused with 400. |
+| `action` | An action |
+| `object_type`, `object_id` | An object |
+| `after`, `before` | A period |
+| `order`, `page`, `per_page`, `context`, `_fields` | As in the routes of WordPress, with `X-WP-Total` and `X-WP-TotalPages` |
+
+An entry has IDs and keys, and links to the account of whoever made the change. The period is the
+setting `intrapress_audit_log_retention_days` of `/wp/v2/settings`.
+
+## Counterparts in WordPress
+
+| Part | Counterpart |
+| --- | --- |
+| Table and its keys | `wp_posts` with `type_status_date`; see [data-model.md](data-model.md#intrapress_audit_log) |
+| Right | Meta capabilities in `map_meta_cap()` |
+| Screen | `WP_Posts_List_Table`: filters above the table, screen options, help |
+| REST API | `WP_REST_Posts_Controller` |
+| Deletion | `wp_scheduled_delete` |
+| Personal data | Exporters, erasers and `wp_add_privacy_policy_content()` |

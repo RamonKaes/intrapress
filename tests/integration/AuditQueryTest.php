@@ -70,6 +70,16 @@ final class AuditQueryTest extends WP_UnitTestCase {
 		$this->assertSame( array( $c ), $this->ids( array( 'actor_id' => 0 ) ) );
 		$this->assertSame( array( $a ), $this->ids( array( 'user_id' => 2 ) ) );
 		$this->assertSame( array( $b, $a ), $this->ids( array( 'people' => array( 2 ) ) ) );
+		$this->assertSame( array( $b, $a ), $this->ids( array( 'people' => array( 1, 2, 3 ) ) ), 'Made by and about them, and there once.' );
+		$this->assertSame(
+			array( $b ),
+			$this->ids(
+				array(
+					'people' => array( 1, 2, 3 ),
+					'action' => 'user_role_removed',
+				)
+			)
+		);
 		$this->assertSame( array(), $this->ids( array( 'people' => array() ) ), 'Nobody found is not everybody.' );
 		$this->assertSame( array( $b ), $this->ids( array( 'action' => 'user_role_removed' ) ) );
 		$this->assertSame(

@@ -13,7 +13,7 @@ also has to be measurably faster, otherwise there is none.
 | Members of committees | Table, with step 13 | The same kind of data as assignments, with the same questions. |
 | Audience rules of a content | **No table.** Hidden taxonomy, with step 10 | Measured: a taxonomy is as fast as a table if it is asked the same way. A term stands for a whole rule, such as "department 12 at location 3". |
 | Granted roles | Decided and measured with step 8 | Like assignments, a grant has a person, a scope, a start and an end, so a table is likely. The audience query does not need it, so it was not measured here. |
-| Audit log | Table `intrapress_audit_log` | It is no content and no property of one: entries are only added, never edited, have no page and no revisions, are searched by time, person and object, and are deleted by age. As posts they would fill `wp_posts`, which every list reads, and as metadata they could not be searched by several fields at once. |
+| Audit log | Table `intrapress_audit_log` | It is no content and no property of one: entries are only added, never edited, have no page and no revisions, are searched by time, person and object, and are deleted by age. Measured: a question about a person or an object is 200 to 300 times faster than with posts and post metas, writing an entry 19 times, see [below](#the-audit-log). |
 | Everything else | Post types, taxonomies, user meta, options | WordPress has a structure for it. |
 
 A table is created with the step that uses it, not in advance: its columns are settled together
@@ -79,6 +79,40 @@ the median; that does not justify a table.
 | First 20 people of a department at a location by name, with the total | **Table** | 0.3 / 0.5 ms | 243 |
 | | User meta with three terms per assignment | 1.4 / 6.8 ms | 5,706 |
 | | User meta | 40.7 / 41.5 ms | 101,228 |
+
+### The audit log
+
+`npm run measure:audit-log -- 100000 1000000` compares the table with posts that have the same data
+in post metas. Method and environment are the same as above.
+
+**Data:** 5,000 people, of whom ten make most of the changes; entries over 360 days, three in each
+second that has any. 100,000 entries are 20 changes per person and year, more than a company of that
+size should have. A million is ten times that, for the table only.
+
+The target is 50 ms for 95 % of the queries with 100,000 entries.
+
+| Page 1 of 20 entries, with the total | Table, 100,000: median / 95 % | Posts, 100,000: median / 95 % | Table, 1,000,000: median / 95 % |
+| --- | --- | --- | --- |
+| All | 17.7 / 18.0 ms | 54.3 / 56.0 ms | 167 / 178 ms |
+| All, last page | 43.3 / 43.9 ms | 53.2 / 55.9 ms | 423 / 439 ms |
+| One week | 1.3 / 1.5 ms | 3.3 / 4.2 ms | 5.1 / 5.9 ms |
+| Made by an administrator | 2.7 / 3.1 ms | 16.2 / 29.4 ms | 17.2 / 19.1 ms |
+| About a person | 1.2 / 1.8 ms | 239 / 241 ms | 1.5 / 2.4 ms |
+| By or about 100 people (search) | 6.4 / 7.0 ms | 300 / 305 ms | 41.5 / 58.4 ms |
+| One object | 0.8 / 1.0 ms | 233 / 241 ms | 1.2 / 2.3 ms |
+| Most frequent action | 27.7 / 29.5 ms | 375 / 384 ms | 272 / 277 ms |
+
+| Work | Table, 100,000 | Posts, 100,000 | Table, 1,000,000 |
+| --- | --- | --- | --- |
+| Write an entry | 1.2 / 2.1 ms | 22.8 / 33.0 ms | 1.9 / 2.2 ms |
+| Delete 1,000 entries | 11.5 / 14.9 ms | 12.7 / 20.8 s | 50 / 159 ms |
+| Size | 32 MB | 96 MB | 300 MB |
+
+- What takes long with a million entries is the total, not the page: the database counts every
+  entry. That is the price of page numbers, as in every list of WordPress.
+- The search for people asks for those who made a change and those it is about one after the other
+  and joins both with `UNION`. A single condition with `OR` gave the same answers and took 1.3 s with
+  a million entries.
 
 ### What step 10 and 11 have to keep
 

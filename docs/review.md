@@ -48,10 +48,10 @@ Rules:
 | Hooks for others | – | – | – | – | – | – | – | – | – | ✓ |
 | Requests to other servers | – | ✓ | – | – | – | – | – | – | – | – |
 | Tables, install, upgrade, uninstall | – | – | partly | partly | partly | ✓ | partly | – | partly | ✓ |
-| Audit log | *step 3* | *step 3* | *step 3* | *step 3* | *step 3* | *step 3* | *step 3* | *step 3* | *step 3* | *step 3* |
-| REST API | *step 4* | *step 4* | *step 4* | *step 4* | *step 4* | *step 4* | *step 4* | *step 4* | *step 4* | *step 4* |
+| Audit log | – | – | partly | partly | partly | partly | partly | – | ✓ | ✓ |
+| REST API | ✓ | ✓ | ✓ | – | partly | partly | partly | – | partly | ✓ |
 | Post types and taxonomies | *step 4* | *step 4* | *step 4* | *step 4* | *step 4* | *step 4* | *step 4* | *step 4* | *step 4* | *step 4* |
-| Admin screens | *step 4* | *step 4* | *step 4* | *step 4* | *step 4* | *step 4* | *step 4* | *step 4* | *step 4* | *step 4* |
+| Admin screens | – | partly | partly | – | partly | partly | partly | partly | partly | ✓ |
 | Search, feeds, sitemaps | *step 11* | *step 11* | *step 11* | *step 11* | *step 11* | *step 11* | *step 11* | *step 11* | *step 11* | *step 11* |
 | Files | *step 14* | *step 14* | *step 14* | *step 14* | *step 14* | *step 14* | *step 14* | *step 14* | *step 14* | *step 14* |
 | Emails | *step 18* | *step 18* | *step 18* | *step 18* | *step 18* | *step 18* | *step 18* | *step 18* | *step 18* | *step 18* |
@@ -86,7 +86,7 @@ An entry that fits no row is a new row.
   - State: `SchemaGuardTest` takes each older version from `tests/fixtures/schema.php` and compares
     the result with a new installation, `DataModelGuardTest` refuses a changed table without a new
     version. `InstallerTest` has the failed upgrade, the dead lock and the way back to older code.
-    `UninstallGuardTest` takes tables and options from the plugin: all gone if chosen, all there
+    `UninstallGuardTest` takes tables, options, user meta and events from the plugin: all gone if chosen, all there
     otherwise.
   - Failure: `InstallerTest` holds that a failed upgrade is not recorded as done and is tried
     again. Missing: nobody is told; the error stands in the log of the server only.
@@ -95,15 +95,73 @@ An entry that fits no row is a new row.
     installation.
   - Core: `DataModelGuardTest` holds that the document names every table, column and option, and
     `SourceGuardTest` that no option is stored outside of the list the uninstall uses.
+- **Audit log:** What is recorded, by whom it is read and why it is built this way, stands in
+  [audit-log.md](audit-log.md). This row is the writing, the deletion and the privacy tools.
+  - Audience, Rights, Display: it has no way in and shows nothing of its own; see the REST API and
+    the admin screens. WordPress checks who may use the privacy tools.
+  - Input: `AuditLogTest` hands `Log::record()` undeclared fields, wrong types, and roles that are
+    too long or not UTF-8. `RetentionTest` and `AuditPrivacyTest` have broken values of the options
+    and of the lists of other plugins. Examples, therefore `partly`.
+  - At once: an entry is one statement, and deleting twice deletes nothing more. No test starts two
+    requests at the same time.
+  - Volume: measured with 100,000 and 1,000,000 entries, see
+    [data-model.md](data-model.md#the-audit-log). `RetentionTest` holds the batches and that a run
+    ends in time. Missing: a real run over many entries that are over at once.
+  - State: `AuditLogTest` has a site without the table and a change without a difference,
+    `WordPressChangesTest` deleted users, `AuditQueryTest` entries that are over and an ID that was
+    given again. Missing: a guard that finds a change of rights without an entry; it needs the
+    changes of the later steps.
+  - Failure: `AuditLogTest` holds that the change stays and that the loss is noted. Missing: a failed
+    deletion is in the log of the server only, and is tried again a day later.
+  - Multisite: `WordPressChangesTest`, `RetentionTest` and `UninstallGuardTest` have a log, a period
+    and an uninstall for each site, and super admins in the log of the main site.
+  - Core: roles are recorded on the hooks of WordPress, the values in the table are held by
+    `DataModelGuardTest`, and `AuditLogTest` that each key fits its column and has a label.
+- **REST API:** `RestGuardTest` takes the routes, their parameters and their schemas from the
+  server. So far they are those of the audit log.
+  - Audience: no route answers a visitor, not even with a count, and the audit log has no audience
+    but its readers. Audiences of contents come with step 11.
+  - Rights: each role of WordPress is let through or refused as the guard has it written down; a new
+    route without such a line is red.
+  - Input: wrong types, missing, too long, not UTF-8 and huge values, in parameters and in the path,
+    neither fail nor cause an error of the database.
+  - At once: the routes only read.
+  - Volume: `AuditLogControllerTest` counts queries with more entries. Missing: a guard for all
+    routes.
+  - State: `AuditLogControllerTest` has entries that are over and deleted accounts.
+  - Failure: refused values have a status and a reason. Missing: a database that does not answer
+    looks like an empty log.
+  - Display: it shows nothing.
+  - Multisite: the suite runs on a network as well; `AuditQueryTest` and `WordPressChangesTest` hold
+    that a site reads its own log. Missing: a guard that asks each route on two sites.
+  - Core: routes without a schema, a description, a permission check or a true answer to their own
+    schema are red.
+- **Admin screens:** the audit log under Tools and the settings, both in `AuditLogScreenTest`.
+  - Audience: as the REST API.
+  - Rights: the menu and the screen of the audit log for a role that may and one that may not.
+    WordPress checks the settings. Missing: a guard that takes all screens from the menu.
+  - Input: each value of the address as an array, too long, not UTF-8 and huge.
+  - At once: the audit log only reads, and settings are single values as in WordPress.
+  - Volume: the number of queries is the same with more entries. Missing: the time with many of them
+    is measured for the query, not for the screen.
+  - State: deleted accounts and unknown keys are shown. Missing: a page that no longer exists because
+    entries were deleted.
+  - Failure: a wrong period is refused with a reason and the old one stays. As in all settings of
+    WordPress the typed value is gone. Missing entries and a search with too many matches are said.
+  - Display: tried by hand on 2026-12-22 with WordPress 7.2 in Chromium: 1,280 and 320 pixels without
+    scrolling sideways, all of it with the keyboard, and right to left. Missing: a test in a browser,
+    a screen reader, WordPress 6.7.
+  - Multisite: the suite runs on a network as well. Missing: the screens as a super admin who is not
+    a member of the site.
+  - Core: `WP_List_Table`, the Settings API, screen options and help tabs. There is no stylesheet and
+    no script of our own.
 - **Version numbers:** `PluginTest` compares the header, the constant, `readme.txt` and
   `package.json`.
 
 ## Guards that wait for their entry
 
-These run already and are shown a breach in each run, but the plugin has nothing for them to
-check yet. They carry a cell only once the entry exists.
+This one runs already and is shown a breach in each run, but the plugin has nothing for it to
+check yet. It carries a cell only once the entry exists.
 
-- `RestGuardTest`: every route of `intrapress/v1` has a permission check, a schema and described
-  parameters, refuses visitors with 401, and answers malformed values without failing.
 - `ContentTypeGuardTest`: every post type and taxonomy has its own rights and stays in
   `intrapress/v1`.

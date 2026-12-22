@@ -60,13 +60,13 @@ final class Query {
 			return $found;
 		}
 
-		$wpdb  = DB::wpdb();
-		$table = Schema::table( 'audit_log' );
-		$where = self::where( $filters );
-		$order = $newest_first ? 'DESC' : 'ASC';
+		$wpdb   = DB::wpdb();
+		$table  = Schema::table( 'audit_log' );
+		$order  = $newest_first ? 'DESC' : 'ASC';
+		$source = self::from( $filters );
 
-		// phpcs:disable WordPress.DB.DirectDatabaseQuery, WordPress.DB.PreparedSQL.InterpolatedNotPrepared, WordPress.DB.PreparedSQL.NotPrepared -- A table of the plugin; where() is prepared, and the order is one of two words.
-		$found['total'] = (int) $wpdb->get_var( $wpdb->prepare( 'SELECT COUNT(*) FROM %i WHERE ', $table ) . $where );
+		// phpcs:disable WordPress.DB.DirectDatabaseQuery, WordPress.DB.PreparedSQL.InterpolatedNotPrepared, WordPress.DB.PreparedSQL.NotPrepared -- A table of the plugin; from() is prepared, and the order is one of two words.
+		$found['total'] = (int) $wpdb->get_var( 'SELECT COUNT(*) FROM ' . $source );
 		// Compared before it becomes part of a statement: the number of a page can be larger than any the database knows.
 		$offset = ( $page - 1 ) * $per_page;
 		if ( $offset >= $found['total'] ) {
@@ -75,8 +75,8 @@ final class Query {
 
 		// The page is found in the key alone, and only its rows are read. A distant page is no slower than the count.
 		$rows = $wpdb->get_results(
-			$wpdb->prepare( 'SELECT entry.* FROM %i AS entry INNER JOIN ( SELECT id FROM %i WHERE ', $table, $table )
-			. $where
+			$wpdb->prepare( 'SELECT entry.* FROM %i AS entry INNER JOIN ( SELECT id FROM ', $table )
+			. $source
 			. $wpdb->prepare( " ORDER BY created_at $order, id $order LIMIT %d OFFSET %d ) AS page ON page.id = entry.id ORDER BY entry.created_at $order, entry.id $order", $per_page, $offset ),
 			ARRAY_A
 		);
@@ -108,7 +108,39 @@ final class Query {
 	}
 
 	/**
-	 * Writes the conditions as SQL.
+	 * Writes the entries that match as SQL, to follow `FROM`.
+	 *
+	 * Those made by people and those about them are looked up one after the other, each in its own
+	 * key. With `OR` the database reads the rows instead, which took thirty times as long with a million
+	 * entries.
+	 *
+	 * @since 0.1.0
+	 *
+	 * @param array $filters Conditions, see find().
+	 * @return string
+	 *
+	 * @phpstan-param Filters $filters
+	 */
+	private static function from( array $filters ): string {
+		$wpdb  = DB::wpdb();
+		$table = Schema::table( 'audit_log' );
+		$where = self::where( $filters );
+		if ( ! isset( $filters['people'] ) ) {
+			return $wpdb->prepare( '%i WHERE ', $table ) . $where;
+		}
+
+		$ids   = implode( ',', array_map( 'intval', $filters['people'] ) );
+		$parts = array();
+		foreach ( array( 'actor_id', 'user_id' ) as $column ) {
+			$parts[] = $wpdb->prepare( 'SELECT id, created_at FROM %i WHERE ', $table ) . $where . $wpdb->prepare( ' AND %i IN ', $column ) . "( $ids )";
+		}
+
+		// UNION leaves an entry out that both have found.
+		return '( ' . implode( ' UNION ', $parts ) . ' ) AS matches';
+	}
+
+	/**
+	 * Writes the conditions but `people` as SQL.
 	 *
 	 * @since 0.1.0
 	 *
@@ -134,10 +166,6 @@ final class Query {
 			if ( isset( $filters[ $column ] ) ) {
 				$parts[] = $wpdb->prepare( '%i = %s', $column, $filters[ $column ] );
 			}
-		}
-		if ( isset( $filters['people'] ) ) {
-			$ids     = implode( ',', array_map( 'intval', $filters['people'] ) );
-			$parts[] = "( actor_id IN ($ids) OR user_id IN ($ids) )";
 		}
 
 		return implode( ' AND ', $parts );
