@@ -7,7 +7,7 @@ what, and why. The screen is under **Tools > Audit Log**.
 
 | Change | Recorded as |
 | --- | --- |
-| A user gets or loses a role of WordPress, also as a new user or with `wp user set-role` | One entry per role |
+| A user gets or loses a role of WordPress, also as a new user or with WP-CLI | One entry per role, in the log of the site the role is for |
 | A user is deleted or removed from a site of a network | One entry per role they had there |
 | Super admin granted or revoked | One entry, in the log of the main site |
 | The period after which entries are deleted, and whether deleting the plugin deletes its data | One entry if the effect changes |
@@ -25,8 +25,8 @@ after.
 - **What happens in protected areas,** such as those of committees. The log says that something
   changed and who did it, but not what. This is decided once for each kind of object, in
   `Object_Type::is_protected()`, and `Log::record()` drops the values whatever it is given.
-- Single capabilities that code gives a user, and changes of what a role may do. WordPress has no
-  hook for them.
+- Single capabilities that code or `wp user add-cap` gives a user, and changes of what a role may do.
+  Somebody can become as powerful as an administrator this way without an entry.
 - Changes before the plugin had its table: the first administrator of a new site is not in its log.
 
 ## Who may read it
@@ -37,6 +37,10 @@ who gets it changes in one place.
 
 Nobody can write, change or delete an entry, neither on the screen nor with the REST API. Somebody
 with access to the database or to the code can; no plugin can prevent that.
+
+On a network, the administrator of a site sees the names in the log of that site, also those of
+people who are not its members, such as a super admin. They find these people by that name only, not
+by username or email address, and an address with the ID of anybody else shows no name.
 
 ## Recording a change
 
@@ -77,7 +81,11 @@ entry was last lost. Undoing the change instead would mean that a full disk keep
 from taking a right away. The error itself is in the log of the server, as for every query in
 WordPress.
 
-A site without the table, on which the plugin is not active, records nothing and reports nothing.
+A site without the table, on which the plugin is not active, records nothing and reports nothing. If
+the table is missing because an upgrade failed, a change that is lost meanwhile is noted as well.
+
+A log that cannot be read does not look empty: the screen says so, the REST API answers with 500, and
+a request for an export or an erasure stops with an error.
 
 ## How long entries stay
 
@@ -115,7 +123,7 @@ Visitors get 401, users without the right 403.
 | Parameter | Limits the entries to |
 | --- | --- |
 | `actor`, `user` | Those made by a user, those about a user; 0 for none |
-| `search` | Those made by or about people whose name, username or email address contains the text, or whose ID it is. More than 100 people are refused with 400. |
+| `search` | Those made by or about people whose name contains the text, or whose ID it is. The username and email address count for users the reader may list. More than 100 people in the log are refused with 400. |
 | `action` | An action |
 | `object_type`, `object_id` | An object |
 | `after`, `before` | A period |
