@@ -1,0 +1,205 @@
+<?php
+/**
+ * Measures the questions later steps ask about assignments, with the classes of the plugin.
+ *
+ * Call: `npm run measure:assignments`
+ *
+ * The number is that of the people, 5000 if there is none. It takes less than a minute. Method and results stand in
+ * docs/data-model.md. It works in tables with a prefix of its own in the database of the development site, which it creates and
+ * drops; the site itself is not touched.
+ *
+ * @package IntraPress
+ */
+
+use IntraPress\Assignments\Assignment;
+use IntraPress\Assignments\Assignments;
+use IntraPress\Assignments\Editor;
+use IntraPress\Assignments\People;
+use IntraPress\Assignments\Query;
+use IntraPress\Assignments\Status;
+use IntraPress\Assignments\Unit;
+use IntraPress\Assignments\Upkeep;
+use IntraPress\Database\Schema;
+use IntraPress\Locations\Post_Type;
+use IntraPress\Options;
+use IntraPress\Organization\Departments;
+use IntraPress\Tests\Measure\Bench;
+use IntraPress\Tests\Measure\Rows;
+
+require_once __DIR__ . '/class-bench.php';
+require_once __DIR__ . '/class-rows.php';
+
+( static function ( int $size ): void {
+	global $wpdb;
+	Bench::open();
+	update_option( Options::DB_VERSION, Schema::VERSION );
+	$bench = new Bench();
+	$table = Schema::table( 'assignments' );
+
+	// 200 departments on three levels, 50 locations.
+	mt_srand( 6 );
+	$date  = static fn ( int $days ): string => gmdate( 'Y-m-d', time() + $days * DAY_IN_SECONDS );
+	$terms = array();
+	$below = array();
+	for ( $id = 1; $id <= 200; $id++ ) {
+		$parent  = $id <= 8 ? 0 : ( $id <= 40 ? ( $id - 9 ) % 8 + 1 : ( $id - 41 ) % 32 + 9 );
+		$terms[] = array( $id, $id, Departments::NAME, $parent, '' );
+		for ( $above = $id; 0 !== $above; $above = $terms[ $above - 1 ][3] ) {
+			$below[ $above ][] = $id;
+		}
+	}
+	Rows::insert( $wpdb->terms, 'term_id,name,slug', array_map( static fn ( array $term ): array => array( $term[0], "Department $term[0]", "department-$term[0]" ), $terms ) );
+	Rows::insert( $wpdb->term_taxonomy, 'term_taxonomy_id,term_id,taxonomy,parent,description', $terms );
+	$now = gmdate( 'Y-m-d H:i:s' );
+	Rows::insert( $wpdb->posts, 'ID,post_author,post_date,post_date_gmt,post_content,post_title,post_status,post_name,post_type,post_modified,post_modified_gmt,post_excerpt,to_ping,pinged,post_content_filtered', array_map( static fn ( int $id ): array => array( $id, 1, $now, $now, '', "Location $id", 'publish', "location-$id", Post_Type::NAME, $now, $now, '', '', '', '' ), range( 1, 50 ) ) );
+
+	// Everybody has a main location and a task, half of them had another one before, one in five has a second one, one
+	// in ten is transferred soon. One in a hundred works for a department at all locations.
+	$people = array();
+	$rows   = array();
+	$all    = array();
+	$add    = static function ( int $person, int $department, int $location, int $first, ?int $last ) use ( &$rows, &$all, $date ): void {
+		$values = array(
+			'user'       => $person,
+			'department' => $department,
+			'location'   => $location,
+			'position'   => 0 === $department ? 0 : mt_rand( 0, 15 ),
+			'main_task'  => false,
+			'first_day'  => $date( $first ),
+			'last_day'   => null === $last ? '' : $date( $last ),
+		);
+		$it     = Assignment::make( $values, count( $rows ) + 1 );
+		$rows[] = array( $it->id, ...array_values( $it->to_row() ) );
+		$all[]  = $it;
+	};
+	for ( $person = 1; $person <= $size; $person++ ) {
+		$name     = sprintf( '%s %05d', array( 'Ann', 'Ben', 'Cem', 'Dana', 'Eva' )[ $person % 5 ], mt_rand( 0, 99999 ) );
+		$people[] = array( $person, "person$person", $name, "person$person@example.org" );
+		$location = mt_rand( 1, 50 );
+		$add( $person, 0, $location, -900, null );
+		$start = -mt_rand( 10, 800 );
+		if ( 0 === $person % 2 ) {
+			$add( $person, mt_rand( 1, 200 ), $location, -1500, $start - 1 );
+		}
+		$leaves = 0 === $person % 10 ? mt_rand( 10, 60 ) : null;
+		$add( $person, mt_rand( 1, 200 ), 0 === $person % 100 ? 0 : $location, $start, $leaves );
+		if ( null !== $leaves ) {
+			$add( $person, mt_rand( 1, 200 ), mt_rand( 1, 50 ), $leaves + 1, null );
+		}
+		if ( 0 === $person % 5 ) {
+			$add( $person, mt_rand( 1, 200 ), mt_rand( 1, 50 ), -mt_rand( 1, 400 ), null );
+		}
+	}
+	Rows::insert( $wpdb->users, 'ID,user_login,display_name,user_email', $people );
+	Rows::insert( $table, 'id,' . implode( ',', array_keys( $all[0]->to_row() ) ), $rows );
+	Bench::analyze();
+
+	// The answers in plain PHP, from all assignments in memory.
+	$time    = time();
+	$current = array_values( array_filter( $all, static fn ( Assignment $it ): bool => $it->holds_at( $time ) ) );
+	$of      = array();
+	foreach ( $current as $it ) {
+		$of[ $it->user_id ][] = $it->id;
+	}
+	$reach  = static function ( array $units ) use ( $current ): int {
+		$found = array();
+		foreach ( $current as $it ) {
+			foreach ( $units as $unit ) {
+				if ( $unit->has( $it ) ) {
+					$found[ $it->user_id ] = true;
+				}
+			}
+		}
+		return count( $found );
+	};
+	$rounds = array();
+	for ( $round = 0; $round <= 110; $round++ ) {
+		$top      = mt_rand( 1, 8 );
+		$rounds[] = array(
+			'person' => mt_rand( 1, $size ),
+			'team'   => array( new Unit( $below[ mt_rand( 9, 40 ) ], mt_rand( 1, 50 ) ) ),
+			'top'    => array( new Unit( $below[ $top ] ) ),
+			'place'  => array( new Unit( array(), mt_rand( 1, 50 ) ) ),
+			// "Two divisions, a team and three locations."
+			'rule'   => array( new Unit( $below[ $top ] ), new Unit( $below[ $top % 8 + 1 ] ), new Unit( $below[ mt_rand( 9, 40 ) ], mt_rand( 1, 50 ) ), new Unit( array(), mt_rand( 1, 50 ) ), new Unit( array(), mt_rand( 1, 50 ) ), new Unit( array(), mt_rand( 1, 50 ) ) ),
+			'page'   => mt_rand( 1, 100 ),
+			'number' => (string) mt_rand( 100, 999 ),
+		);
+	}
+	$answers = static fn ( Closure $answer ): array => array_map( $answer, array_slice( $rounds, 0, 5 ) );
+	$ask     = static function ( string $question, Closure $variant, array $reference ) use ( $bench, $rounds ): void {
+		$bench->compare( $question, array( 'plugin' => static fn ( int $round ): mixed => $variant( $rounds[ $round ] ) ), $reference );
+	};
+
+	$ask(
+		'What a person has now',
+		static function ( array $asked ): array {
+			$ids = array_column( Assignments::current( $asked['person'] ), 'id' );
+			sort( $ids );
+			return $ids;
+		},
+		$answers( static fn ( array $asked ): array => $of[ $asked['person'] ] ?? array() )
+	);
+	foreach ( array(
+		'team'  => 'a local team',
+		'top'   => 'a division with all below it',
+		'place' => 'a location',
+		'rule'  => 'six units at once',
+	) as $key => $label ) {
+		$right = $answers( static fn ( array $asked ): int => $reach( $asked[ $key ] ) );
+		$ask( "How many people: $label", static fn ( array $asked ): int => People::count( $asked[ $key ] ), $right );
+		$ask( "First 20 people by name, with the total: $label", static fn ( array $asked ): int => People::find( $asked[ $key ] )['total'], $right );
+	}
+	$pages = (int) ceil( count( $all ) / 20 );
+	$ask( 'List: a page of all by name', static fn ( array $asked ): int => Query::find( array(), $asked['page'], 20 )['total'], $answers( static fn (): int => count( $all ) ) );
+	$ask( 'List: the last page', static fn (): int => Query::find( array(), $pages, 20 )['total'], $answers( static fn (): int => count( $all ) ) );
+	$ask(
+		'List: a division, current',
+		static fn ( array $asked ): int => Query::find(
+			array(
+				'departments' => $asked['top'][0]->department_ids,
+				'status'      => Status::Current,
+			),
+			1,
+			20
+		)['total'],
+		$answers( static fn ( array $asked ): int => count( array_filter( $current, array( $asked['top'][0], 'has' ) ) ) )
+	);
+	$ask( 'List: a search by name', static fn ( array $asked ): int => Query::find( array( 'search' => $asked['number'] ), 1, 20 )['total'], $answers( static fn ( array $asked ): int => count( array_filter( $all, static fn ( Assignment $it ): bool => str_contains( $people[ $it->user_id - 1 ][2], $asked['number'] ) ) ) ) );
+	$ask( 'List: the number of each status', static fn (): int => array_sum( Query::count_by_status( array() ) ), $answers( static fn (): int => count( $all ) ) );
+
+	$clock = static function ( Closure $work, int $times ): array {
+		$taken = array();
+		for ( $count = 1; $count <= $times; $count++ ) {
+			$start  = hrtime( true );
+			$result = $work( $count );
+			if ( $result instanceof WP_Error ) {
+				WP_CLI::error( $result->get_error_message() );
+			}
+			$taken[] = ( hrtime( true ) - $start ) / 1e6;
+		}
+		return $taken;
+	};
+	$bench->add(
+		'Add an assignment, with lock and log',
+		'plugin',
+		$clock(
+			static fn ( int $person ): mixed => Editor::add(
+				array(
+					'user'       => $person,
+					'department' => 1,
+					'location'   => 1,
+					'first_day'  => '2010-01-01',
+					'last_day'   => '2010-12-31',
+				)
+			),
+			100
+		)
+	);
+	$bench->add( 'Daily check of all moments', 'plugin', $clock( static fn (): mixed => Upkeep::refresh_moments(), 10 ) );
+	$zones = array( 'Asia/Tokyo', 'America/New_York' );
+	$bench->add( 'The site gets another time zone', 'plugin', $clock( static fn ( int $count ): mixed => update_option( 'timezone_string', $zones[ $count % 2 ] ), 2 ) );
+
+	$bench->report( number_format( $size ) . ' people, ' . number_format( count( $all ) ) . ' assignments, ' . number_format( count( $current ) ) . ' of them current' );
+	$bench->finish();
+} )( array() === $args ? 5000 : (int) $args[0] );
