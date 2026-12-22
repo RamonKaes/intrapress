@@ -131,15 +131,12 @@ final class Entry {
 	 *
 	 * @since 0.1.0
 	 *
-	 * @param array<int, string> $departments Names of departments by ID, as far as the reader may see them.
+	 * @param array<string, array<int, string>> $names Names of departments, locations and positions by field and ID, as far as the reader may see them.
 	 * @return string[] A text per field.
 	 */
-	public function descriptions( array $departments = array() ): array {
-		$text  = static function ( ?Field $field, string|int|bool|null $value ) use ( $departments ): ?string {
-			if ( Field::Parent_Department === $field && isset( $departments[ (int) $value ] ) ) {
-				return $departments[ (int) $value ];
-			}
-			return null === $value ? null : ( $field?->format( $value ) ?? (string) $value );
+	public function descriptions( array $names = array() ): array {
+		$text  = static function ( ?Field $field, string|int|bool|null $value ) use ( $names ): ?string {
+			return null === $value ? null : $names[ $field->value ?? '' ][ (int) $value ] ?? $field?->format( $value ) ?? (string) $value;
 		};
 		$texts = array();
 		foreach ( $this->changes() as $change ) {

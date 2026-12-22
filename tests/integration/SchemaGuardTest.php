@@ -100,6 +100,7 @@ final class SchemaGuardTest extends WP_UnitTestCase {
 		$assignment = array(
 			'user_id'       => 1,
 			'department_id' => 2,
+			'first_day'     => '2026-01-01',
 			'starts_at'     => '2026-01-01 00:00:00',
 		);
 

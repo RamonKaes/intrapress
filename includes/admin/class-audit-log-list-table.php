@@ -8,6 +8,9 @@
 
 namespace IntraPress\Admin;
 
+use IntraPress\Assignments\Assignment;
+use IntraPress\Assignments\Assignments;
+use IntraPress\Assignments\Labels;
 use IntraPress\Audit\Action;
 use IntraPress\Audit\Entry;
 use IntraPress\Audit\Field;
@@ -60,6 +63,15 @@ final class Audit_Log_List_Table extends WP_List_Table {
 	 * @var array<int, WP_Post> ID to location.
 	 */
 	private array $locations = array();
+
+	/**
+	 * Assignments the entries of the page are about, by ID.
+	 *
+	 * @since 0.1.0
+	 *
+	 * @var array<int, Assignment>
+	 */
+	private array $assignments = array();
 
 	/**
 	 * Departments and positions of the page that still exist and may be seen.
@@ -186,6 +198,7 @@ final class Audit_Log_List_Table extends WP_List_Table {
 		People::prime( $found['entries'] );
 		$this->load_locations( $found['entries'] );
 		$this->load_terms( $found['entries'] );
+		$this->load_assignments( $found['entries'] );
 		$this->set_pagination_args(
 			array(
 				'total_items' => $found['total'],
@@ -206,6 +219,9 @@ final class Audit_Log_List_Table extends WP_List_Table {
 		foreach ( $entries as $entry ) {
 			if ( Object_Type::Location->value === $entry->object_type ) {
 				$ids[ $entry->object_id ] = $entry->object_id;
+			}
+			foreach ( self::ids( $entry, Field::Location ) as $id ) {
+				$ids[ $id ] = $id;
 			}
 		}
 		$found = array() === $ids ? array() : get_posts(
@@ -233,8 +249,7 @@ final class Audit_Log_List_Table extends WP_List_Table {
 		$ids = array();
 		foreach ( $entries as $entry ) {
 			$ids[] = null === self::taxonomy( $entry ) ? 0 : $entry->object_id;
-			$ids[] = (int) ( $entry->before[ Field::Parent_Department->value ] ?? 0 );
-			$ids[] = (int) ( $entry->after[ Field::Parent_Department->value ] ?? 0 );
+			array_push( $ids, ...self::ids( $entry, Field::Parent_Department ), ...self::ids( $entry, Field::Department ), ...self::ids( $entry, Field::Position ) );
 		}
 		$ids         = array_unique( array_filter( $ids ) );
 		$found       = array() === $ids ? array() : get_terms(
@@ -251,6 +266,59 @@ final class Audit_Log_List_Table extends WP_List_Table {
 				$this->terms[ $term->taxonomy ][ $term->term_id ] = $term;
 			}
 		}
+	}
+
+	/**
+	 * Returns the IDs a field had before and after.
+	 *
+	 * @since 0.1.0
+	 *
+	 * @param Entry $entry Entry.
+	 * @param Field $field Field that holds an ID.
+	 * @return list<int>
+	 */
+	private static function ids( Entry $entry, Field $field ): array {
+		return array_values( array_filter( array( (int) ( $entry->before[ $field->value ] ?? 0 ), (int) ( $entry->after[ $field->value ] ?? 0 ) ) ) );
+	}
+
+	/**
+	 * Loads the assignments of the page at once, as far as they still exist.
+	 *
+	 * @since 0.1.0
+	 *
+	 * @param Entry[] $entries Entries.
+	 */
+	private function load_assignments( array $entries ): void {
+		$ids = array();
+		foreach ( $entries as $entry ) {
+			if ( Object_Type::Assignment->value === $entry->object_type ) {
+				$ids[] = $entry->object_id;
+			}
+		}
+		// Without them the ID is shown, so an error of the database hides nothing.
+		$found             = array() === $ids || ! current_user_can( Capabilities::READ_ASSIGNMENTS ) ? array() : Assignments::with_ids( $ids );
+		$found             = is_array( $found ) ? $found : array();
+		$this->assignments = array_column( $found, null, 'id' );
+		Labels::prime( $found );
+	}
+
+	/**
+	 * Returns the names of what the values refer to, as far as the reader may see them.
+	 *
+	 * @since 0.1.0
+	 *
+	 * @return array<string, array<int, string>> Names by field and ID.
+	 */
+	private function names(): array {
+		$of_terms    = static fn( WP_Term $term ): string => $term->name;
+		$departments = array_map( $of_terms, $this->terms[ Departments::NAME ] ?? array() );
+
+		return array(
+			Field::Parent_Department->value => $departments,
+			Field::Department->value        => $departments,
+			Field::Position->value          => array_map( $of_terms, $this->terms[ Positions::NAME ] ?? array() ),
+			Field::Location->value          => current_user_can( Capabilities::READ_LOCATIONS ) ? array_map( static fn( WP_Post $post ): string => Labels::location( $post->ID ), $this->locations ) : array(),
+		);
 	}
 
 	/**
@@ -305,7 +373,8 @@ final class Audit_Log_List_Table extends WP_List_Table {
 			$link = 'trash' === $location->post_status ? null : get_edit_post_link( $location, 'raw' );
 			$name = null === $link ? esc_html( $name ) : sprintf( '<a href="%1$s">%2$s</a>', esc_url( $link ), esc_html( $name ) );
 		} else {
-			$name = $this->term( $entry );
+			$assignment = Object_Type::Assignment->value === $entry->object_type ? $this->assignments[ $entry->object_id ] ?? null : null;
+			$name       = null === $assignment ? $this->term( $entry ) : esc_html( Labels::text( $assignment ) );
 		}
 		if ( null !== $name ) {
 			/* translators: 1: kind of object, such as "Location", 2: its name. */
@@ -456,7 +525,7 @@ final class Audit_Log_List_Table extends WP_List_Table {
 	 * @return string
 	 */
 	protected function column_change( Entry $entry ): string {
-		$texts = $entry->descriptions( array_map( static fn( WP_Term $term ): string => $term->name, $this->terms[ Departments::NAME ] ?? array() ) );
+		$texts = $entry->descriptions( $this->names() );
 		if ( array() === $texts && array() !== Action::tryFrom( $entry->action )?->fields() ) {
 			$texts = array( __( 'Not recorded, because this is a protected area.', 'intrapress' ) );
 		}

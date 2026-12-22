@@ -8,6 +8,7 @@
 
 namespace IntraPress;
 
+use IntraPress\Assignments\Upkeep;
 use IntraPress\Audit\Retention;
 use IntraPress\Database\DB;
 use IntraPress\Database\Network;
@@ -129,6 +130,7 @@ final class Uninstaller {
 	 */
 	private static function remove_data_if_chosen(): bool {
 		Retention::unschedule();
+		Upkeep::unschedule();
 		if ( ! self::is_chosen( get_option( Options::DELETE_DATA ) ) ) {
 			return false;
 		}

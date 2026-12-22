@@ -41,4 +41,6 @@ require_once dirname( __DIR__ ) . '/support/class-log-data.php';
 require_once dirname( __DIR__ ) . '/support/class-query-count.php';
 require_once dirname( __DIR__ ) . '/support/class-locations.php';
 require_once dirname( __DIR__ ) . '/support/class-departments.php';
+require_once dirname( __DIR__ ) . '/support/class-assignments.php';
+require_once dirname( __DIR__ ) . '/support/class-parallel.php';
 require_once dirname( __DIR__ ) . '/support/class-leak-audit.php';

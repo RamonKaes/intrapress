@@ -120,6 +120,33 @@ final class Capabilities {
 	public const MANAGE_POSITIONS = 'intrapress_manage_positions';
 
 	/**
+	 * Right to see who works where. With the ID of a person, right to see theirs.
+	 *
+	 * @since 0.1.0
+	 *
+	 * @var string
+	 */
+	public const READ_ASSIGNMENTS = 'intrapress_read_assignments';
+
+	/**
+	 * Right to assign people: add, correct, transfer and end. With the ID of a person, right to do so for them.
+	 *
+	 * @since 0.1.0
+	 *
+	 * @var string
+	 */
+	public const EDIT_ASSIGNMENTS = 'intrapress_edit_assignments';
+
+	/**
+	 * Right to delete an assignment, which takes it out of the history. With the ID of a person, right to do so for them.
+	 *
+	 * @since 0.1.0
+	 *
+	 * @var string
+	 */
+	public const DELETE_ASSIGNMENTS = 'intrapress_delete_assignments';
+
+	/**
 	 * Every right of the plugin with the capability of WordPress it needs.
 	 *
 	 * @since 0.1.0
@@ -138,6 +165,9 @@ final class Capabilities {
 		self::DELETE_DEPARTMENTS => 'manage_options',
 		self::READ_POSITIONS     => 'manage_options',
 		self::MANAGE_POSITIONS   => 'manage_options',
+		self::READ_ASSIGNMENTS   => 'manage_options',
+		self::EDIT_ASSIGNMENTS   => 'manage_options',
+		self::DELETE_ASSIGNMENTS => 'manage_options',
 	);
 
 	/**
@@ -146,7 +176,7 @@ final class Capabilities {
 	 * @since 0.1.0
 	 */
 	public static function register(): void {
-		add_filter( 'map_meta_cap', array( self::class, 'map' ) );
+		add_filter( 'map_meta_cap', array( self::class, 'map' ), 10, 4 );
 	}
 
 	/**
@@ -155,14 +185,22 @@ final class Capabilities {
 	 * Asked for `edit_post` and a location, WordPress answers with the right of the post type. So the
 	 * rights are looked for in its answer, not only in the question.
 	 *
+	 * Everybody may read their own assignments, as everybody may edit their own profile.
+	 *
 	 * @since 0.1.0
 	 *
-	 * @param mixed $caps Capabilities needed so far; another plugin may have made something else of them.
+	 * @param mixed  $caps    Capabilities needed so far; another plugin may have made something else of them.
+	 * @param string $cap     Capability that was asked for.
+	 * @param int    $user_id ID of the user it is about.
+	 * @param mixed  $args    What was given along with it, such as the ID of a person.
 	 * @return mixed
 	 */
-	public static function map( mixed $caps ): mixed {
+	public static function map( mixed $caps, string $cap = '', int $user_id = 0, mixed $args = array() ): mixed {
 		if ( ! is_array( $caps ) ) {
 			return $caps;
+		}
+		if ( self::READ_ASSIGNMENTS === $cap && $user_id > 0 && is_array( $args ) && ( $args[0] ?? null ) === $user_id ) {
+			return array();
 		}
 
 		return array_map( static fn ( mixed $cap ): mixed => is_string( $cap ) ? self::NEEDS[ $cap ] ?? $cap : $cap, $caps );

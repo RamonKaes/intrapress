@@ -43,6 +43,24 @@ final class User_Options {
 	public const AUDIT_LOG_COLUMNS = 'managetools_page_intrapress-audit-logcolumnshidden';
 
 	/**
+	 * Assignments per page.
+	 *
+	 * @since 0.1.0
+	 *
+	 * @var string
+	 */
+	public const ASSIGNMENTS_PER_PAGE = 'intrapress_assignments_per_page';
+
+	/**
+	 * Hidden columns of the list of assignments.
+	 *
+	 * @since 0.1.0
+	 *
+	 * @var string
+	 */
+	public const ASSIGNMENTS_COLUMNS = 'manageintrapress_location_page_intrapress-assignmentscolumnshidden';
+
+	/**
 	 * Returns all names.
 	 *
 	 * @since 0.1.0
@@ -50,7 +68,7 @@ final class User_Options {
 	 * @return string[]
 	 */
 	public static function names(): array {
-		return array( self::AUDIT_LOG_PER_PAGE, self::AUDIT_LOG_COLUMNS, ...self::of_post_type( Post_Type::NAME ), ...self::of_list( Post_Type::REGION ), ...self::of_list( Departments::NAME ), ...self::of_list( Positions::NAME ) );
+		return array( self::AUDIT_LOG_PER_PAGE, self::AUDIT_LOG_COLUMNS, self::ASSIGNMENTS_PER_PAGE, self::ASSIGNMENTS_COLUMNS, ...self::of_post_type( Post_Type::NAME ), ...self::of_list( Post_Type::REGION ), ...self::of_list( Departments::NAME ), ...self::of_list( Positions::NAME ) );
 	}
 
 	/**

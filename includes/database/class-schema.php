@@ -31,7 +31,16 @@ final class Schema {
 	 *
 	 * @var int
 	 */
-	public const VERSION = 2;
+	public const VERSION = 3;
+
+	/**
+	 * Version since which assignments have their days and not only their moments.
+	 *
+	 * @since 0.1.0
+	 *
+	 * @var int
+	 */
+	public const SINCE_DAYS = 3;
 
 	/**
 	 * Returns the full name of a table of the current site.
@@ -74,6 +83,8 @@ department_id bigint(20) unsigned NOT NULL default '0',
 location_id bigint(20) unsigned NOT NULL default '0',
 position_id bigint(20) unsigned NOT NULL default '0',
 is_primary tinyint(1) NOT NULL default '0',
+first_day date NOT NULL,
+last_day date default NULL,
 starts_at datetime NOT NULL,
 ends_at datetime default NULL,
 PRIMARY KEY  (id),

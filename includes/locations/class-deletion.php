@@ -9,6 +9,7 @@
 namespace IntraPress\Locations;
 
 use IntraPress\Database\DB;
+use IntraPress\Database\Lock;
 use IntraPress\Database\Schema;
 use IntraPress\Organization\Department_Field;
 use WP_Post;
@@ -34,6 +35,7 @@ final class Deletion {
 	 */
 	public static function register(): void {
 		add_filter( 'pre_delete_post', array( self::class, 'refuse' ), 10, 2 );
+		add_action( 'after_delete_post', array( self::class, 'unlock' ), 10, 2 );
 	}
 
 	/**
@@ -46,7 +48,33 @@ final class Deletion {
 	 * @return mixed
 	 */
 	public static function refuse( mixed $check, WP_Post $post ): mixed {
-		return null === $check && Post_Type::NAME === $post->post_type && false !== self::is_used( $post->ID ) ? false : $check;
+		if ( null !== $check || Post_Type::NAME !== $post->post_type ) {
+			return $check;
+		}
+		// Nobody can be assigned to it between this look and the deletion.
+		if ( ! Lock::take() ) {
+			return false;
+		}
+		if ( false === self::is_used( $post->ID ) ) {
+			return null;
+		}
+		Lock::release();
+
+		return false;
+	}
+
+	/**
+	 * Lets others change the organization again after a location is gone.
+	 *
+	 * @since 0.1.0
+	 *
+	 * @param int     $post_id ID of the post.
+	 * @param WP_Post $post    Post.
+	 */
+	public static function unlock( int $post_id, WP_Post $post ): void {
+		if ( Post_Type::NAME === $post->post_type ) {
+			Lock::release();
+		}
 	}
 
 	/**

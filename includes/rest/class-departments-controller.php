@@ -13,6 +13,7 @@ use IntraPress\Organization\Department_Field;
 use IntraPress\Organization\Departments;
 use WP_Error;
 use WP_REST_Request;
+use WP_REST_Response;
 
 defined( 'ABSPATH' ) || exit;
 
@@ -35,6 +36,30 @@ final class Departments_Controller extends Terms_Controller {
 	 */
 	protected function read_capability(): string {
 		return Capabilities::READ_DEPARTMENTS;
+	}
+
+	/**
+	 * Adds a department.
+	 *
+	 * @since 0.1.0
+	 *
+	 * @param WP_REST_Request $request Request.
+	 * @return WP_REST_Response|WP_Error
+	 */
+	public function create_item( $request ) {
+		return self::locked( fn () => parent::create_item( $request ) );
+	}
+
+	/**
+	 * Changes a department.
+	 *
+	 * @since 0.1.0
+	 *
+	 * @param WP_REST_Request $request Request.
+	 * @return WP_REST_Response|WP_Error
+	 */
+	public function update_item( $request ) {
+		return self::locked( fn () => parent::update_item( $request ) );
 	}
 
 	/**
