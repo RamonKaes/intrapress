@@ -66,14 +66,17 @@ final class Log {
 	 * @return bool Whether the log has everything it should have, also if nothing changed.
 	 */
 	public static function record( Action $action, int $object_id, array $before, array $after, int $user_id = 0 ): bool {
-		if ( ! self::exists() ) {
-			return false;
-		}
-
 		$type   = $action->object_type();
 		$values = self::values( $action, $before, $after, $type->is_protected() );
 		if ( null === $values ) {
 			return true;
+		}
+		if ( ! self::exists() ) {
+			// The site should have the log if an upgrade failed, so the entry is missing.
+			if ( false !== get_option( Options::DB_UPGRADE_FAILED ) ) {
+				update_option( Options::AUDIT_LOG_FAILED, time(), false );
+			}
+			return false;
 		}
 
 		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery -- A table of the plugin.
