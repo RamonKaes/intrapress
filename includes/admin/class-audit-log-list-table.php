@@ -202,11 +202,10 @@ final class Audit_Log_List_Table extends WP_List_Table {
 	 */
 	public function get_columns(): array {
 		return array(
-			'change'  => __( 'Change', 'intrapress' ),
-			'about'   => __( 'About', 'intrapress' ),
-			'details' => __( 'Details', 'intrapress' ),
-			'by'      => __( 'Made by', 'intrapress' ),
-			'date'    => __( 'Date', 'intrapress' ),
+			'change' => __( 'Change', 'intrapress' ),
+			'about'  => __( 'About', 'intrapress' ),
+			'by'     => __( 'Made by', 'intrapress' ),
+			'date'   => __( 'Date', 'intrapress' ),
 		);
 	}
 
@@ -244,7 +243,8 @@ final class Audit_Log_List_Table extends WP_List_Table {
 			return;
 		}
 
-		echo '<div class="alignleft actions">';
+		// Without the class `actions`, with which WordPress hides the filters on narrow screens.
+		echo '<div class="alignleft">';
 		// The person whose name was clicked stays chosen with the other filters.
 		foreach ( array( 'by', 'about' ) as $name ) {
 			if ( null !== $this->asked[ $name ] ) {
@@ -263,7 +263,7 @@ final class Audit_Log_List_Table extends WP_List_Table {
 			'from' => __( 'From', 'intrapress' ),
 			'to'   => __( 'To', 'intrapress' ),
 		) as $name => $label ) {
-			printf( ' <label for="intrapress-%1$s">%2$s</label> <input type="date" name="%1$s" id="intrapress-%1$s" value="%3$s" />', esc_attr( $name ), esc_html( $label ), esc_attr( $this->asked[ $name ] ) );
+			printf( ' <span class="no-break"><label for="intrapress-%1$s">%2$s</label> <input type="date" name="%1$s" id="intrapress-%1$s" value="%3$s" /></span>', esc_attr( $name ), esc_html( $label ), esc_attr( $this->asked[ $name ] ) );
 		}
 
 		submit_button( __( 'Filter', 'intrapress' ), '', 'filter_action', false );
@@ -287,7 +287,7 @@ final class Audit_Log_List_Table extends WP_List_Table {
 	}
 
 	/**
-	 * Returns what was done.
+	 * Returns what was done, with the values. On narrow screens a row shows only this until it is opened.
 	 *
 	 * @since 0.1.0
 	 *
@@ -295,7 +295,12 @@ final class Audit_Log_List_Table extends WP_List_Table {
 	 * @return string
 	 */
 	protected function column_change( Entry $entry ): string {
-		return '<strong>' . esc_html( $entry->action_label() ) . '</strong>';
+		$texts = $entry->descriptions();
+		if ( array() === $texts ) {
+			$texts = array( __( 'Not recorded, because this is a protected area.', 'intrapress' ) );
+		}
+
+		return '<strong>' . esc_html( $entry->action_label() ) . '</strong><br />' . implode( '<br />', array_map( 'esc_html', $texts ) );
 	}
 
 	/**
@@ -321,20 +326,6 @@ final class Audit_Log_List_Table extends WP_List_Table {
 		}
 
 		return implode( '<br />', $lines );
-	}
-
-	/**
-	 * Returns the values before and after.
-	 *
-	 * @since 0.1.0
-	 *
-	 * @param Entry $entry Entry.
-	 * @return string
-	 */
-	protected function column_details( Entry $entry ): string {
-		$texts = $entry->descriptions();
-
-		return array() === $texts ? esc_html__( 'Not recorded, because this is a protected area.', 'intrapress' ) : implode( '<br />', array_map( 'esc_html', $texts ) );
 	}
 
 	/**

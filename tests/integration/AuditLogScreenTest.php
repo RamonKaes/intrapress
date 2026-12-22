@@ -133,9 +133,8 @@ final class AuditLogScreenTest extends WP_UnitTestCase {
 		);
 
 		$html = $this->show( array( 'order' => 'asc' ) );
-		$this->assertSame( array( 'Role added', 'Role added', 'Setting changed', 'Role added', 'Role added' ), $this->cells( $html, 'change' ) );
+		$this->assertSame( array( 'Role added | Role: Editor (before: Author)', 'Role added | Role: Editor (before: Author)', 'Setting changed | Not recorded, because this is a protected area.', 'Role added | Role: Editor', 'Role added | future: &lt;i&gt;x&lt;/i&gt;' ), $this->cells( $html, 'change' ) );
 		$this->assertSame( array( 'Anna Bold', 'Anna Bold', 'Setting', 'Deleted user (ID 987654)', 'future_object (ID 5)' ), $this->cells( $html, 'about' ) );
-		$this->assertSame( array( 'Role: Editor (before: Author)', 'Role: Editor (before: Author)', 'Not recorded, because this is a protected area.', 'Role: Editor', 'future: &lt;i&gt;x&lt;/i&gt;' ), $this->cells( $html, 'details' ) );
 		$this->assertSame( array( 'Rita Reader', 'Rita Reader | WP-CLI', 'Scheduled task', 'Not logged in', 'Not logged in' ), $this->cells( $html, 'by' ) );
 		$this->assertStringContainsString( wp_date( 'F j, Y' ), $this->cells( $html, 'date' )[0] );
 		$this->assertStringNotContainsString( '<b>', $html );
@@ -162,7 +161,7 @@ final class AuditLogScreenTest extends WP_UnitTestCase {
 			)
 		);
 
-		$changes = fn ( array $query ): array => $this->cells( $this->show( $query ), 'change' );
+		$changes = fn ( array $query ): array => array_map( static fn ( string $cell ): string => explode( ' | ', $cell )[0], $this->cells( $this->show( $query ), 'change' ) );
 		$this->assertSame( array( 'Role removed', 'Role added' ), $changes( array() ) );
 		$this->assertSame( array( 'Role added' ), $changes( array( 'change' => 'user_role_added' ) ) );
 		$this->assertSame( array( 'Role added' ), $changes( array( 'by' => (string) $anna ) ) );
@@ -261,7 +260,7 @@ final class AuditLogScreenTest extends WP_UnitTestCase {
 		$this->assertSame( User_Options::AUDIT_LOG_PER_PAGE, $screen->get_option( 'per_page', 'option' ) );
 		$this->assertCount( 3, $screen->get_help_tabs() );
 		$this->assertNotSame( '', $screen->get_help_sidebar() );
-		$this->assertSame( array( 'change', 'about', 'details', 'by', 'date' ), array_keys( get_column_headers( $screen ) ) );
+		$this->assertSame( array( 'change', 'about', 'by', 'date' ), array_keys( get_column_headers( $screen ) ) );
 		$this->assertSame( User_Options::AUDIT_LOG_COLUMNS, "manage{$screen->id}columnshidden", 'The name the uninstall removes.' );
 	}
 
