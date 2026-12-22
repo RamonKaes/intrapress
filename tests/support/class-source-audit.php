@@ -16,7 +16,8 @@ use RecursiveIteratorIterator;
  * Finds breaches of rules that neither PHPCS nor PHPStan knows. It reads tokens, not text, so
  * comments, strings, line breaks and upper or lower case do not hide anything from it.
  *
- * Not seen: functions called through a variable or `call_user_func()`.
+ * Not seen: functions called through a variable or `call_user_func()`, callbacks without a name that
+ * come from a variable, and `file_get_contents()` with an address, which `composer lint` refuses.
  */
 final class Source_Audit {
 
@@ -28,7 +29,7 @@ final class Source_Audit {
 	/**
 	 * Functions and classes that talk to another server.
 	 */
-	private const OUTGOING = '/^(wp_(safe_)?remote_(get|post|head|request)|download_url|curl_(multi_)?init|fsockopen|pfsockopen|stream_socket_client|wp_http|wp_oembed_get)$/';
+	private const OUTGOING = '/^(wp_(safe_)?remote_(get|post|head|request)|download_url|curl_(multi_)?init|fsockopen|pfsockopen|stream_socket_client|wp_remote_fopen|wp_http|wp_oembed_get|fetch_feed)$/';
 
 	/**
 	 * Returns the PHP files that are part of the plugin.

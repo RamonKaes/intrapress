@@ -77,8 +77,8 @@ final class SourceGuardTest extends TestCase {
 
 	public function test_the_guard_sees_requests_to_other_servers(): void {
 		$this->assertSame(
-			array( 'wp_remote_get, line 1', 'wp_safe_remote_post, line 2', 'wp_http, line 3', 'curl_init, line 4' ),
-			Source_Audit::outgoing_requests( "<?php wp_remote_get( \$url );\n\\WP_Safe_Remote_Post( \$url );\nnew \\WP_Http();\ncurl_init();\n// wp_remote_get( \$url );\n\$a->wp_remote_get();" )
+			array( 'wp_remote_get, line 1', 'wp_safe_remote_post, line 2', 'wp_http, line 3', 'curl_init, line 4', 'fetch_feed, line 4' ),
+			Source_Audit::outgoing_requests( "<?php wp_remote_get( \$url );\n\\WP_Safe_Remote_Post( \$url );\nnew \\WP_Http();\ncurl_init(); fetch_feed( \$url );\n// wp_remote_get( \$url );\n\$a->wp_remote_get();" )
 		);
 	}
 
