@@ -325,6 +325,17 @@ final class Assignment_Form {
 	}
 
 	/**
+	 * Returns the heading.
+	 *
+	 * @since 0.1.0
+	 *
+	 * @return string
+	 */
+	public function heading(): string {
+		return $this->titles()[0];
+	}
+
+	/**
 	 * Returns the heading and the button.
 	 *
 	 * @since 0.1.0
@@ -352,7 +363,7 @@ final class Assignment_Form {
 	 */
 	private function explanation(): string {
 		return match ( $this->does ) {
-			'transfer' => __( 'Enter where the person works from then on. The old assignment ends on the day before and stays in the list.', 'intrapress' ),
+			'transfer' => __( 'Enter where the person works from then on. The old assignment ends on the day before, if it does not end earlier, and stays in the list.', 'intrapress' ),
 			'end'      => __( 'For somebody who leaves without a new assignment. It stays in the list.', 'intrapress' ),
 			'edit'     => __( 'Only for mistakes. If the work of the person changes, transfer them instead, so that the past stays readable.', 'intrapress' ),
 			'delete'   => __( 'Only for an assignment that never existed. If it did, end it instead, so that it can still be said later who worked where. This cannot be undone.', 'intrapress' ),

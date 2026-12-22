@@ -538,12 +538,27 @@ final class AssignmentsScreenTest extends WP_UnitTestCase {
 	}
 
 	public function test_help_and_the_names_of_the_options_are_there(): void {
+		$this->show( array( 'do' => 'add' ) );
+		$this->assertSame( 'Add Assignment', $GLOBALS['title'], 'What the tab of the browser says.' );
 		$this->show();
 		$screen = get_current_screen();
 		$this->assertCount( 4, $screen->get_help_tabs() );
 		$this->assertStringContainsString( 'assignments.md', $screen->get_help_sidebar() );
 		$this->assertSame( User_Options::ASSIGNMENTS_PER_PAGE, $screen->get_option( 'per_page', 'option' ) );
 		$this->assertContains( "manage{$screen->id}columnshidden", User_Options::names(), 'The name the uninstall removes.' );
+	}
+
+	public function test_the_style_for_narrow_screens_is_only_where_our_lists_are(): void {
+		$this->show();
+		foreach ( array(
+			'index.php'     => false,
+			'user-edit.php' => true,
+			self::SCREEN    => true,
+		) as $page => $is_expected ) {
+			wp_styles()->add_data( 'list-tables', 'after', array() );
+			do_action( 'admin_enqueue_scripts', $page ); // phpcs:ignore WordPress.NamingConventions.PrefixAllGlobals -- A hook of WordPress.
+			$this->assertSame( $is_expected, str_contains( implode( '', (array) wp_styles()->get_data( 'list-tables', 'after' ) ), '.intrapress-assignments' ), $page );
+		}
 	}
 
 	public function test_an_archived_department_is_marked_in_its_form_and_its_list(): void {

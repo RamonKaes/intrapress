@@ -58,7 +58,24 @@ final class Assignments_Screen {
 	 */
 	public static function register(): void {
 		add_action( 'admin_menu', array( self::class, 'add_page' ) );
+		add_action( 'admin_enqueue_scripts', array( self::class, 'add_style' ) );
 		add_filter( 'set_screen_option_' . User_Options::ASSIGNMENTS_PER_PAGE, array( Audit_Log_Screen::class, 'check_per_page' ), 10, 3 );
+	}
+
+	/**
+	 * Gives the second column of our lists a line of its own if a row is opened on a narrow screen.
+	 *
+	 * Since WordPress 7.2 the first two cells of a row share a line there, because in its own lists they are a box and the
+	 * name. Our lists of assignments and of the audit log have no boxes.
+	 *
+	 * @since 0.1.0
+	 *
+	 * @param string $page Page.
+	 */
+	public static function add_style( string $page ): void {
+		if ( in_array( $page, array( 'profile.php', 'user-edit.php', 'tools_page_' . Audit_Log_Screen::PAGE, Post_Type::NAME . '_page_' . self::PAGE ), true ) ) {
+			wp_add_inline_style( 'list-tables', '@media screen and (max-width: 782px) { .intrapress-assignments tr td:nth-child(2), .intrapress-audit-log-entries tr td:nth-child(2) { flex: 0 1 100%; } }' );
+		}
 	}
 
 	/**
@@ -109,6 +126,8 @@ final class Assignments_Screen {
 				wp_safe_redirect( $address );
 				exit;
 			}
+			// As user-edit.php does it, so that the tab of the browser and a screen reader name the form.
+			$GLOBALS['title'] = self::$form->heading(); // phpcs:ignore WordPress.WP.GlobalVariablesOverride.Prohibited -- WordPress offers no other way.
 
 			return;
 		}
@@ -142,7 +161,7 @@ final class Assignments_Screen {
 		return match ( $_GET['message'] ?? '' ) {
 			'add'      => __( 'Assignment added.', 'intrapress' ),
 			'edit'     => __( 'Assignment corrected.', 'intrapress' ),
-			'transfer' => __( 'Person transferred. The old assignment ends on the day before the new one begins.', 'intrapress' ),
+			'transfer' => __( 'Person transferred. The list has the old assignment and the new one.', 'intrapress' ),
 			'end'      => __( 'Last day set.', 'intrapress' ),
 			'delete'   => __( 'Assignment deleted.', 'intrapress' ),
 			default    => '',
