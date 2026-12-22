@@ -8,6 +8,8 @@
 
 namespace IntraPress;
 
+use IntraPress\Locations\Post_Type;
+
 defined( 'ABSPATH' ) || exit;
 
 /**
@@ -72,6 +74,15 @@ final class Options {
 	public const AUDIT_LOG_FAILED = 'intrapress_audit_log_failed';
 
 	/**
+	 * Which regions contain which, made by WordPress for every hierarchical taxonomy.
+	 *
+	 * @since 0.1.0
+	 *
+	 * @var string
+	 */
+	public const REGION_CHILDREN = Post_Type::REGION . '_children';
+
+	/**
 	 * Start of the names of the network options that note the sites with tables; the site ID follows.
 	 *
 	 * @since 0.1.0
@@ -88,6 +99,6 @@ final class Options {
 	 * @return string[]
 	 */
 	public static function names(): array {
-		return array( self::DB_VERSION, self::DB_UPGRADE_FAILED, self::DB_UPGRADE_LOCK, self::DELETE_DATA, self::AUDIT_LOG_RETENTION_DAYS, self::AUDIT_LOG_FAILED );
+		return array( self::DB_VERSION, self::DB_UPGRADE_FAILED, self::DB_UPGRADE_LOCK, self::DELETE_DATA, self::AUDIT_LOG_RETENTION_DAYS, self::AUDIT_LOG_FAILED, self::REGION_CHILDREN );
 	}
 }

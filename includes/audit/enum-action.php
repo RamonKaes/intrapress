@@ -56,6 +56,27 @@ enum Action: string {
 	case Setting_Changed = 'setting_changed';
 
 	/**
+	 * A location was added.
+	 *
+	 * @since 0.1.0
+	 */
+	case Location_Added = 'location_added';
+
+	/**
+	 * A location became active or a draft, or was moved to the Trash or restored.
+	 *
+	 * @since 0.1.0
+	 */
+	case Location_Status_Changed = 'location_status_changed';
+
+	/**
+	 * A location was deleted for good.
+	 *
+	 * @since 0.1.0
+	 */
+	case Location_Deleted = 'location_deleted';
+
+	/**
 	 * Returns what the change is about.
 	 *
 	 * @since 0.1.0
@@ -66,6 +87,7 @@ enum Action: string {
 		return match ( $this ) {
 			self::User_Role_Added, self::User_Role_Removed, self::Super_Admin_Granted, self::Super_Admin_Revoked => Object_Type::User,
 			self::Setting_Changed => Object_Type::Setting,
+			self::Location_Added, self::Location_Status_Changed, self::Location_Deleted => Object_Type::Location,
 		};
 	}
 
@@ -81,6 +103,7 @@ enum Action: string {
 			self::User_Role_Added, self::User_Role_Removed         => array( Field::Role ),
 			self::Super_Admin_Granted, self::Super_Admin_Revoked => array( Field::Super_Admin ),
 			self::Setting_Changed                                => array( Field::Retention_Days, Field::Delete_Data ),
+			self::Location_Added, self::Location_Status_Changed, self::Location_Deleted => array( Field::Status ),
 		};
 	}
 
@@ -98,6 +121,9 @@ enum Action: string {
 			self::Super_Admin_Granted => __( 'Super Admin privileges granted', 'intrapress' ),
 			self::Super_Admin_Revoked => __( 'Super Admin privileges removed', 'intrapress' ),
 			self::Setting_Changed     => __( 'Setting changed', 'intrapress' ),
+			self::Location_Added      => __( 'Location added', 'intrapress' ),
+			self::Location_Status_Changed => __( 'Status of a location changed', 'intrapress' ),
+			self::Location_Deleted    => __( 'Location deleted', 'intrapress' ),
 		};
 	}
 }
