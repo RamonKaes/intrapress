@@ -29,9 +29,16 @@ final class Plugin {
 		Audit\WordPress_Changes::register();
 		Audit\Retention::register();
 		Audit\Privacy::register();
+		Audit\Location_Changes::register();
+		Locations\Post_Type::register();
+		Locations\Deletion::register();
+		Locations\Revisions::register();
+		REST\Null_Parameters::register();
 		REST\Audit_Log_Controller::register();
 		Admin\Settings_Screen::register();
 		Admin\Audit_Log_Screen::register();
+		Admin\Locations_Screen::register();
+		Admin\Location_Form::register();
 		Admin\Site_Health::register();
 
 		/**

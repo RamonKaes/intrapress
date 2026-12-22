@@ -12,6 +12,8 @@ use IntraPress\Audit\Retention;
 use IntraPress\Database\DB;
 use IntraPress\Database\Network;
 use IntraPress\Database\Schema;
+use IntraPress\Locations\Deletion;
+use IntraPress\Locations\Post_Type;
 
 defined( 'ABSPATH' ) || exit;
 
@@ -71,6 +73,34 @@ final class Uninstaller {
 	}
 
 	/**
+	 * Removes all locations and regions of the current site, with fields and revisions.
+	 *
+	 * @since 0.1.0
+	 */
+	private static function remove_locations(): void {
+		// The plugin is not loaded, but WordPress has to know the types. If it is, because it is active on
+		// another site of the network, it would keep the locations that are in use.
+		Post_Type::register_types();
+		remove_filter( 'pre_delete_post', array( Deletion::class, 'refuse' ) );
+
+		$wpdb = DB::wpdb();
+		// phpcs:ignore WordPress.DB.DirectDatabaseQuery -- WP_Query leaves out some statuses.
+		foreach ( $wpdb->get_col( (string) $wpdb->prepare( 'SELECT ID FROM %i WHERE post_type = %s', $wpdb->posts, Post_Type::NAME ) ) as $id ) {
+			wp_delete_post( (int) $id, true );
+		}
+		$regions = get_terms(
+			array(
+				'taxonomy'   => Post_Type::REGION,
+				'hide_empty' => false,
+				'fields'     => 'ids',
+			)
+		);
+		foreach ( is_array( $regions ) ? array_filter( $regions, 'is_int' ) : array() as $id ) {
+			wp_delete_term( $id, Post_Type::REGION );
+		}
+	}
+
+	/**
 	 * Removes what users chose for the screens of the plugin.
 	 *
 	 * @since 0.1.0
@@ -95,6 +125,7 @@ final class Uninstaller {
 			return false;
 		}
 
+		self::remove_locations();
 		Schema::drop( DB::wpdb()->prefix );
 		// The version goes first, since without it nothing writes to the audit log any more. The choice
 		// goes last, so that a removal that dies can be repeated.

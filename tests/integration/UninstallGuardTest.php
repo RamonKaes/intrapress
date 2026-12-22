@@ -17,11 +17,9 @@ use WP_UnitTestCase;
 use const IntraPress\PLUGIN_FILE;
 
 /**
- * Holds that every table, option, user meta and scheduled event of the plugin is gone after an
+ * Holds that every table, option, user meta, content, term and scheduled event of the plugin is gone after an
  * uninstall that was chosen, and that all but the events stay otherwise. `NetworkTest` has the same
  * for the sites of a network.
- *
- * Not seen: contents and terms. The plugin has none yet; the step that brings the first adds it here.
  *
  * @covers \IntraPress\Uninstaller
  */
@@ -60,6 +58,7 @@ final class UninstallGuardTest extends WP_UnitTestCase {
 			update_user_meta( 1, $name, '1' );
 		}
 		Retention::schedule();
+		Table_Audit::add_content();
 	}
 
 	public function tear_down(): void {
@@ -71,12 +70,12 @@ final class UninstallGuardTest extends WP_UnitTestCase {
 	}
 
 	/**
-	 * Returns the tables, options, user metas and scheduled events the site has.
+	 * Returns the tables, options, user metas, scheduled events, and rows of contents and terms the site has.
 	 *
-	 * @return array{string[], array<string, string>, string[], string[]}
+	 * @return array{string[], array<string, string>, string[], string[], array<string, int>}
 	 */
 	private function data(): array {
-		return array( Table_Audit::tables( $GLOBALS['wpdb']->prefix ), Table_Audit::options(), Table_Audit::user_meta(), Table_Audit::events() );
+		return array( Table_Audit::tables( $GLOBALS['wpdb']->prefix ), Table_Audit::options(), Table_Audit::user_meta(), Table_Audit::events(), Table_Audit::content() );
 	}
 
 	public function test_nothing_is_left_if_the_site_chose_it(): void {
@@ -85,9 +84,10 @@ final class UninstallGuardTest extends WP_UnitTestCase {
 		$this->assertCount( count( Options::names() ), $data[1] );
 		$this->assertCount( count( User_Options::names() ), $data[2] );
 		$this->assertSame( array( Retention::CRON_HOOK ), $data[3] );
+		$this->assertCount( 5, array_filter( $data[4] ), 'A guard without content sees nothing.' );
 
 		Uninstaller::run();
-		$this->assertSame( array( array(), array(), array(), array() ), $this->data() );
+		$this->assertSame( array( array(), array(), array(), array(), Table_Audit::NO_CONTENT ), $this->data() );
 	}
 
 	public function test_the_guard_sees_what_is_left(): void {
@@ -96,6 +96,7 @@ final class UninstallGuardTest extends WP_UnitTestCase {
 		Uninstaller::run();
 		Schema::install();
 		wp_schedule_single_event( time() + HOUR_IN_SECONDS, 'intrapress_forgotten' );
+		$GLOBALS['wpdb']->insert( $GLOBALS['wpdb']->posts, array( 'post_type' => 'intrapress_forgotten' ) );
 
 		$this->assertSame(
 			array(
@@ -103,6 +104,7 @@ final class UninstallGuardTest extends WP_UnitTestCase {
 				array( 'intrapress_forgotten' => 'x' ),
 				array( 'managetoplevel_page_intrapresscolumnshidden' ),
 				array( 'intrapress_forgotten' ),
+				array( 'posts' => 1 ) + Table_Audit::NO_CONTENT,
 			),
 			$this->data()
 		);
@@ -141,11 +143,11 @@ final class UninstallGuardTest extends WP_UnitTestCase {
 
 		Uninstaller::run();
 		$this->assertSame( Schema::table_names( $GLOBALS['wpdb']->prefix ), $data[0] );
-		$this->assertSame( array( $data[0], $data[1], $data[2], array() ), $this->data(), 'An event does nothing without the plugin.' );
+		$this->assertSame( array( $data[0], $data[1], $data[2], array(), $data[4] ), $this->data(), 'An event does nothing without the plugin.' );
 	}
 
 	public function test_deleting_the_plugin_in_wordpress_runs_it(): void {
 		$this->assertTrue( uninstall_plugin( plugin_basename( PLUGIN_FILE ) ) );
-		$this->assertSame( array( array(), array(), array(), array() ), $this->data() );
+		$this->assertSame( array( array(), array(), array(), array(), Table_Audit::NO_CONTENT ), $this->data() );
 	}
 }

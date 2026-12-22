@@ -13,6 +13,7 @@ use IntraPress\Admin\Site_Health;
 use IntraPress\Audit\Retention;
 use IntraPress\Capabilities;
 use IntraPress\Options;
+use IntraPress\Tests\Support\Locations;
 use IntraPress\Tests\Support\Log_Data;
 use IntraPress\Tests\Support\Query_Count;
 use IntraPress\Tests\Support\Table_Audit;
@@ -96,23 +97,51 @@ final class AuditLogScreenTest extends WP_UnitTestCase {
 	}
 
 	/**
+	 * Returns the screens WordPress makes for post types and taxonomies, with the right each needs.
+	 *
+	 * The file of the menu can be loaded only once, so it is loaded for an administrator.
+	 *
+	 * @return array<string, string> Address to the right it needs.
+	 */
+	private function screens_of_types(): array {
+		static $screens = null;
+		if ( null === $screens ) {
+			global $menu, $submenu, $_wp_last_object_menu, $_wp_last_utility_menu, $_wp_submenu_nopriv, $_wp_menu_nopriv, $pagenow, $plugin_page, $self, $_registered_pages, $_parent_pages, $compare_operator, $admin_page_hooks, $_wp_real_parent_file, $update_data;
+			$user = get_current_user_id();
+			wp_set_current_user( self::factory()->user->create( array( 'role' => 'administrator' ) ) );
+			$menu    = array(); // phpcs:ignore WordPress.WP.GlobalVariablesOverride.Prohibited -- As wp-admin/admin.php does.
+			$submenu = array(); // phpcs:ignore WordPress.WP.GlobalVariablesOverride.Prohibited -- As wp-admin/admin.php does.
+			$pagenow = 'index.php'; // phpcs:ignore WordPress.WP.GlobalVariablesOverride.Prohibited -- As wp-admin/admin.php sets it.
+			require ABSPATH . 'wp-admin/menu.php';
+			$screens = array_filter( array_column( array_merge( $menu, ...array_values( $submenu ) ), 1, 2 ), static fn ( string $slug ): bool => 1 === preg_match( '/[?;](post_type|taxonomy)=/', $slug ), ARRAY_FILTER_USE_KEY );
+			wp_set_current_user( $user );
+		}
+
+		return $screens;
+	}
+
+	/**
 	 * Returns the screens of the plugin in the menu of the current user.
 	 *
 	 * @return array<string, string> Address to the right it needs.
 	 */
 	private function screens(): array {
+		$types              = array_filter( $this->screens_of_types(), 'current_user_can' );
 		$GLOBALS['menu']    = array(); // phpcs:ignore WordPress.WP.GlobalVariablesOverride.Prohibited -- The menu of the next user.
 		$GLOBALS['submenu'] = array(); // phpcs:ignore WordPress.WP.GlobalVariablesOverride.Prohibited -- The menu of the next user.
 		do_action( 'admin_menu', '' ); // phpcs:ignore WordPress.NamingConventions.PrefixAllGlobals -- A hook of WordPress.
-		$screens = array_column( array_merge( $GLOBALS['menu'], ...array_values( $GLOBALS['submenu'] ) ), 1, 2 );
+		$screens = $types + array_column( array_merge( $GLOBALS['menu'], ...array_values( $GLOBALS['submenu'] ) ), 1, 2 );
 
 		return array_filter( $screens, static fn ( string $slug ): bool => str_contains( $slug, 'intrapress' ), ARRAY_FILTER_USE_KEY );
 	}
 
 	public function test_each_role_has_only_its_screens_in_the_menu(): void {
 		$expected = array(
-			Audit_Log_Screen::PAGE => Capabilities::READ_AUDIT_LOG,
-			Settings_Screen::PAGE  => 'manage_options',
+			Audit_Log_Screen::PAGE                       => Capabilities::READ_AUDIT_LOG,
+			Settings_Screen::PAGE                        => 'manage_options',
+			'edit.php?post_type=intrapress_location'     => Capabilities::EDIT_LOCATIONS,
+			'post-new.php?post_type=intrapress_location' => Capabilities::CREATE_LOCATIONS,
+			'edit-tags.php?taxonomy=intrapress_region&amp;post_type=intrapress_location' => Capabilities::MANAGE_REGIONS,
 		);
 		foreach ( array( '', ...array_keys( wp_roles()->roles ) ) as $role ) {
 			wp_set_current_user( self::factory()->user->create( array( 'role' => $role ) ) );
@@ -310,6 +339,31 @@ final class AuditLogScreenTest extends WP_UnitTestCase {
 		$this->assertCount( 1, $this->cells( $this->show(), 'change' ) );
 	}
 
+	public function test_a_location_is_shown_with_its_name_to_those_who_may_see_it(): void {
+		$there   = Locations::add( array(), array( 'post_title' => 'Köln <b>Süd</b>' ) );
+		$trashed = Locations::add( array(), array( 'post_title' => 'Trashed' ) );
+		wp_trash_post( $trashed );
+		Log_Data::clear();
+		foreach ( array( $there, $trashed, 987654 ) as $id ) {
+			Log_Data::add(
+				array(
+					'action'      => 'location_added',
+					'object_type' => 'location',
+					'object_id'   => $id,
+					'new_values'  => '{"status":"publish"}',
+				)
+			);
+		}
+		$html = $this->show( array( 'order' => 'asc' ) );
+		$this->assertSame( array( 'Location: Köln &lt;b&gt;Süd&lt;/b&gt;', 'Location: Trashed', 'Location (ID 987654)' ), $this->cells( $html, 'about' ) );
+		$this->assertStringContainsString( "post.php?post=$there&#038;action=edit", $html );
+		$this->assertStringNotContainsString( "post.php?post=$trashed", $html );
+
+		$deny = static fn ( array $caps, string $cap ): array => 'read_post' === $cap ? array( 'do_not_allow' ) : $caps;
+		add_filter( 'map_meta_cap', $deny, 20, 2 );
+		$this->assertStringNotContainsString( 'Köln', $this->show() );
+	}
+
 	public function test_more_entries_need_no_more_queries(): void {
 		update_user_meta( $this->reader, User_Options::AUDIT_LOG_PER_PAGE, 200 );
 		$add = static function ( int $count ): void {
@@ -318,6 +372,13 @@ final class AuditLogScreenTest extends WP_UnitTestCase {
 					array(
 						'actor_id' => $id,
 						'user_id'  => 1,
+					)
+				);
+				Log_Data::add(
+					array(
+						'action'      => 'location_added',
+						'object_type' => 'location',
+						'object_id'   => Locations::add(),
 					)
 				);
 			}

@@ -11,7 +11,7 @@
 
 IntraPress macht aus WordPress ein Intranet, in dem alle genau die Inhalte ihrer Standorte, Abteilungen und Gremien sehen.
 
-> **Status:** frühe Entwicklung. Version 0.1.0 ist das Grundgerüst; die einzige Funktion ist bisher ein Protokoll der Rechte. IntraPress ist ein Arbeitstitel.
+> **Status:** frühe Entwicklung. Version 0.1.0 ist das Grundgerüst, mit Standorten, Regionen und einem Protokoll der Rechte. Inhalte für bestimmte Standorte gibt es noch nicht. IntraPress ist ein Arbeitstitel.
 
 ## Voraussetzungen
 
@@ -43,9 +43,15 @@ wp option update intrapress_delete_data_on_uninstall 1
 
 Was wo gespeichert ist, steht in [docs/data-model.md](docs/data-model.md) (auf Englisch).
 
+## Standorte und Regionen
+
+Unter **Organization > Locations** erfassen Administratoren die Orte, an denen gearbeitet wird, mit Adresse, Land, Zeitzone und Sprachen. **Regions** fassen sie zusammen, zum Beispiel nach Land oder Vertriebsgebiet. Alle anderen sehen davon bisher nichts. Ein Standort, dem jemals Personen zugeordnet waren, kann in den Papierkorb, aber nicht endgültig gelöscht werden. So lässt sich auch später sagen, wer wo gearbeitet hat. Mehr dazu in [docs/locations.md](docs/locations.md) (auf Englisch).
+
+Die Namen der Länder und Sprachen kommen aus der PHP-Erweiterung `intl`, die auch WordPress empfiehlt. Ohne sie siehst du Kürzel wie `DE`.
+
 ## Protokoll
 
-Unter **Werkzeuge > Audit Log** sehen Administratoren, wer wann welche Rolle vergeben oder entzogen hat. Lesen wird nie protokolliert, IP-Adressen und Browser auch nicht. Einträge werden nach einem Jahr gelöscht; einen anderen Zeitraum wählst du unter **Einstellungen > IntraPress**. Mehr dazu in [docs/audit-log.md](docs/audit-log.md) (auf Englisch).
+Unter **Werkzeuge > Audit Log** sehen Administratoren, wer wann welche Rolle vergeben oder entzogen, einen Standort angelegt oder gelöscht oder eine Einstellung geändert hat. Lesen wird nie protokolliert, IP-Adressen und Browser auch nicht. Einträge werden nach einem Jahr gelöscht; einen anderen Zeitraum wählst du unter **Einstellungen > IntraPress**. Mehr dazu in [docs/audit-log.md](docs/audit-log.md) (auf Englisch).
 
 ## Aufbau
 
@@ -54,7 +60,7 @@ Unter **Werkzeuge > Audit Log** sehen Administratoren, wer wann welche Rolle ver
 | `intrapress.php` | Plugin-Header, Konstanten und Start |
 | `uninstall.php` | Läuft, wenn das Plugin gelöscht wird |
 | `includes/` | Klassen im Namensraum `IntraPress` |
-| `docs/` | [Datenmodell](docs/data-model.md), [Protokoll](docs/audit-log.md), [Hooks](docs/hooks.md) und die [Prüfmatrix](docs/review.md), alle auf Englisch |
+| `docs/` | [Datenmodell](docs/data-model.md), [Standorte](docs/locations.md), [Protokoll](docs/audit-log.md), [Hooks](docs/hooks.md) und die [Prüfmatrix](docs/review.md), alle auf Englisch |
 | `tests/support/` | Gemeinsamer Code der Wachen |
 | `tests/unit/` | Tests ohne WordPress |
 | `tests/integration/` | Tests mit der WordPress-Testsuite |

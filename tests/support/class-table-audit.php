@@ -19,6 +19,75 @@ use IntraPress\Database\Schema;
 final class Table_Audit {
 
 	/**
+	 * What `content()` returns for a site without content of the plugin.
+	 */
+	public const NO_CONTENT = array(
+		'posts'         => 0,
+		'post meta'     => 0,
+		'revisions'     => 0,
+		'terms'         => 0,
+		'relationships' => 0,
+	);
+
+	/**
+	 * Adds a post in each status and with a revision to every post type of the plugin, and a term to every taxonomy.
+	 */
+	public static function add_content(): void {
+		Locations::restore_fields();
+		foreach ( get_post_types() as $type ) {
+			if ( ! str_starts_with( $type, 'intrapress_' ) ) {
+				continue;
+			}
+			foreach ( array( 'publish', 'draft', 'trash', 'auto-draft' ) as $status ) {
+				$post_id = wp_insert_post(
+					array(
+						'post_type'   => $type,
+						'post_title'  => 'Kept',
+						'post_status' => $status,
+					)
+				);
+				foreach ( array_keys( get_registered_meta_keys( 'post', $type ) ) as $key ) {
+					$GLOBALS['wpdb']->insert(
+						$GLOBALS['wpdb']->postmeta,
+						array(
+							'post_id'    => $post_id,
+							'meta_key'   => $key, // phpcs:ignore WordPress.DB.SlowDBQuery -- Written, not searched.
+							'meta_value' => 'x', // phpcs:ignore WordPress.DB.SlowDBQuery -- Written, not searched.
+						)
+					);
+				}
+				wp_save_post_revision( $post_id );
+				foreach ( get_object_taxonomies( $type ) as $taxonomy ) {
+					wp_set_object_terms( $post_id, 'kept', $taxonomy );
+				}
+			}
+			// One that may not be deleted while the plugin runs.
+			Locations::assign( $post_id );
+		}
+	}
+
+	/**
+	 * Counts the rows of the current site that belong to contents and terms of the plugin.
+	 *
+	 * @return array<string, int>
+	 */
+	public static function content(): array {
+		global $wpdb;
+		$like = $wpdb->esc_like( 'intrapress_' ) . '%';
+
+		return array_map(
+			'intval',
+			array(
+				'posts'         => $wpdb->get_var( $wpdb->prepare( 'SELECT COUNT(*) FROM %i WHERE post_type LIKE %s', $wpdb->posts, $like ) ),
+				'post meta'     => $wpdb->get_var( $wpdb->prepare( 'SELECT COUNT(*) FROM %i WHERE meta_key LIKE %s', $wpdb->postmeta, '%' . $like ) ),
+				'revisions'     => $wpdb->get_var( $wpdb->prepare( 'SELECT COUNT(*) FROM %i WHERE post_type = %s', $wpdb->posts, 'revision' ) ),
+				'terms'         => $wpdb->get_var( $wpdb->prepare( 'SELECT COUNT(*) FROM %i WHERE taxonomy LIKE %s', $wpdb->term_taxonomy, $like ) ),
+				'relationships' => $wpdb->get_var( $wpdb->prepare( 'SELECT COUNT(*) FROM %i r LEFT JOIN %i t ON t.term_taxonomy_id = r.term_taxonomy_id WHERE t.taxonomy IS NULL OR t.taxonomy LIKE %s', $wpdb->term_relationships, $wpdb->term_taxonomy, $like ) ),
+			)
+		);
+	}
+
+	/**
 	 * Tells whether a table exists.
 	 *
 	 * @param string $table Full name.

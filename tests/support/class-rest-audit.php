@@ -16,7 +16,8 @@ use WP_REST_Server;
  * Takes the routes from the server, so that a new route is checked without being listed anywhere.
  *
  * Not seen: code behind an object that does not exist. Numbers in the path are filled in as 1, or as
- * the ID set for the route.
+ * the IDs set for the route. What a request changes is taken back, so that it does not hide anything from
+ * the next one.
  */
 final class Rest_Audit {
 
@@ -47,9 +48,9 @@ final class Rest_Audit {
 	/**
 	 * Sets up the audit.
 	 *
-	 * @param WP_REST_Server     $server          Server with the routes.
-	 * @param string             $route_namespace Start of the namespaces, such as `intrapress/`.
-	 * @param array<string, int> $ids             Route to the ID of an object that exists.
+	 * @param WP_REST_Server                    $server          Server with the routes.
+	 * @param string                            $route_namespace Start of the namespaces, such as `intrapress/`.
+	 * @param array<string, array<string, int>> $ids             Route to its parameters in the path with IDs that exist.
 	 */
 	public function __construct( private WP_REST_Server $server, private string $route_namespace, private array $ids = array() ) {}
 
@@ -71,7 +72,7 @@ final class Rest_Audit {
 					$endpoints[ "$method $route" ] = array(
 						'route'   => $route,
 						'method'  => $method,
-						'path'    => self::path( $route, array( (string) ( $this->ids[ $route ] ?? 1 ), 'a' ) ),
+						'path'    => self::path( $route, $this->ids[ $route ] ?? array() ),
 						'handler' => $handler,
 					);
 				}
@@ -84,16 +85,16 @@ final class Rest_Audit {
 	/**
 	 * Fills in the parameters of a route.
 	 *
-	 * @param string   $route  Route with patterns.
-	 * @param string[] $values Values to try, the first that fits a pattern is taken.
+	 * @param string                    $route  Route with patterns.
+	 * @param array<string, int|string> $values Parameter to value. The others get one that fits their pattern.
 	 * @return string
 	 */
 	private static function path( string $route, array $values ): string {
 		return (string) preg_replace_callback(
-			'/\(\?P<\w+>((?:[^()]|\([^()]*\))*)\)/',
+			'/\(\?P<(\w+)>((?:[^()]|\([^()]*\))*)\)/',
 			static function ( array $part ) use ( $values ): string {
-				foreach ( array( ...$values, strtok( $part[1], '|' ) ) as $value ) {
-					if ( 1 === preg_match( '#^(?:' . $part[1] . ')$#', (string) $value ) ) {
+				foreach ( array( $values[ $part[1] ] ?? '1', '1', 'a', strtok( $part[2], '|' ) ) as $value ) {
+					if ( 1 === preg_match( '#^(?:' . $part[2] . ')$#', (string) $value ) ) {
 						return (string) $value;
 					}
 				}
@@ -101,6 +102,46 @@ final class Rest_Audit {
 			},
 			$route
 		);
+	}
+
+	/**
+	 * Returns the paths of an endpoint with one of its IDs replaced, for each of them.
+	 *
+	 * @param string $route Route.
+	 * @param string $value Value.
+	 * @return array<string, string> Name of the parameter to the path.
+	 */
+	private function paths_with( string $route, string $value ): array {
+		preg_match_all( '/\?P<(\w+)>/', $route, $names );
+		$paths = array();
+		foreach ( $names[1] as $name ) {
+			$path = self::path( $route, array( $name => $value ) + ( $this->ids[ $route ] ?? array() ) );
+			if ( str_contains( $path, $value ) ) {
+				$paths[ $name ] = $path;
+			}
+		}
+
+		return $paths;
+	}
+
+	/**
+	 * Sends a request and takes back what it changes.
+	 *
+	 * @param WP_REST_Request $request Request.
+	 * @return WP_REST_Response
+	 */
+	private function send( WP_REST_Request $request ): WP_REST_Response {
+		if ( 'GET' === $request->get_method() ) {
+			return $this->server->dispatch( $request );
+		}
+		global $wpdb;
+		$wpdb->query( 'SAVEPOINT intrapress_probe' );
+		try {
+			return $this->server->dispatch( $request );
+		} finally {
+			$wpdb->query( 'ROLLBACK TO SAVEPOINT intrapress_probe' );
+			wp_cache_flush();
+		}
 	}
 
 	/**
@@ -187,12 +228,40 @@ final class Rest_Audit {
 		$stop  = static fn (): WP_REST_Response => new WP_REST_Response( null, 299 );
 		add_filter( 'rest_dispatch_request', $stop, PHP_INT_MAX );
 		foreach ( $this->endpoints() as $name => $endpoint ) {
-			$status = $this->server->dispatch( self::request( $endpoint ) )->get_status();
+			$status = $this->send( self::request( $endpoint ) )->get_status();
 			if ( $status !== $expected ) {
 				$found[] = "$name: " . ( 299 === $status ? 'let through' : $status );
 			}
 		}
 		remove_filter( 'rest_dispatch_request', $stop, PHP_INT_MAX );
+
+		return $found;
+	}
+
+	/**
+	 * Finds routes that refuse the current user, but with another answer if the object does not exist. That
+	 * tells which ones do.
+	 *
+	 * @return string[]
+	 */
+	public function tell_what_exists(): array {
+		$found  = array();
+		$answer = function ( array $endpoint ): string {
+			$response = $this->send( self::request( $endpoint ) );
+			return $response->get_status() . ' ' . wp_json_encode( $response->get_data() );
+		};
+		foreach ( $this->endpoints() as $name => $endpoint ) {
+			$there = $answer( $endpoint );
+			if ( ! str_starts_with( $there, '40' ) ) {
+				continue;
+			}
+			foreach ( $this->paths_with( $endpoint['route'], '99999999' ) as $parameter => $path ) {
+				$missing = $answer( array( 'path' => $path ) + $endpoint );
+				if ( $missing !== $there ) {
+					$found[] = "$name: $parameter, " . strtok( $there, ' ' ) . ' and ' . strtok( $missing, ' ' );
+				}
+			}
+		}
 
 		return $found;
 	}
@@ -217,9 +286,8 @@ final class Rest_Audit {
 				}
 			}
 			foreach ( array( '0', '99999999999999999999' ) as $value ) {
-				$path = self::path( $endpoint['route'], array( $value, 'a' ) );
-				if ( str_contains( $path, $value ) ) {
-					$found[] = $this->failure( self::request( array( 'path' => $path ) + $endpoint ), "$name: $value in the path" );
+				foreach ( $this->paths_with( $endpoint['route'], $value ) as $parameter => $path ) {
+					$found[] = $this->failure( self::request( array( 'path' => $path ) + $endpoint ), "$name: $value as $parameter in the path" );
 				}
 			}
 		}
@@ -242,7 +310,7 @@ final class Rest_Audit {
 		add_filter( 'query', array( Table_Audit::class, 'break_reading' ) );
 		foreach ( $this->endpoints() as $name => $endpoint ) {
 			$errors = count( (array) $GLOBALS['EZSQL_ERROR'] );
-			$status = $this->server->dispatch( self::request( $endpoint ) )->get_status();
+			$status = $this->send( self::request( $endpoint ) )->get_status();
 			if ( $status < 500 && count( (array) $GLOBALS['EZSQL_ERROR'] ) > $errors ) {
 				$found[] = "$name: $status";
 			}
@@ -265,8 +333,9 @@ final class Rest_Audit {
 		$errors   = count( (array) $EZSQL_ERROR ); // phpcs:ignore WordPress.NamingConventions.ValidVariableName
 		$suppress = $wpdb->suppress_errors();
 		try {
-			$status  = $this->server->dispatch( $request )->get_status();
-			$failure = $status >= 500 ? (string) $status : '';
+			$status = $this->send( $request )->get_status();
+			// 501 is how WordPress says that something has no Trash.
+			$failure = $status >= 500 && 501 !== $status ? (string) $status : '';
 		} catch ( Throwable $error ) {
 			$failure = get_class( $error );
 		}
@@ -279,7 +348,7 @@ final class Rest_Audit {
 	}
 
 	/**
-	 * Finds answers that are not as their schema says. Only reading is tried.
+	 * Finds answers that are not as their schema says, in each context a route offers. Only reading is tried.
 	 *
 	 * @return string[]
 	 */
@@ -289,24 +358,33 @@ final class Rest_Audit {
 			if ( 'GET' !== $endpoint['method'] ) {
 				continue;
 			}
-			$data   = $this->server->dispatch( self::request( $endpoint ) )->get_data();
 			$schema = call_user_func( $this->server->get_route_options( $endpoint['route'] )['schema'] );
-			$items  = is_array( $data ) && array_is_list( $data ) ? $data : array( $data );
-			if ( array() === $items ) {
-				$found[] = "$name: no item to look at";
-			}
-			foreach ( $items as $item ) {
-				// The links are part of every answer.
-				unset( $item['_links'] );
-				$valid = rest_validate_value_from_schema( $item, $schema, 'item' );
-				if ( is_wp_error( $valid ) ) {
-					$found[] = "$name: " . $valid->get_error_message();
+			foreach ( $endpoint['handler']['args']['context']['enum'] ?? array( '' ) as $context ) {
+				$request = self::request( $endpoint );
+				$in      = '';
+				if ( '' !== $context ) {
+					$request->set_param( 'context', $context );
+					$in = 'view' === $context ? '' : " ($context)";
 				}
-				foreach ( array_keys( array_diff_key( $item, $schema['properties'] ) ) as $extra ) {
-					$found[] = "$name: $extra is not in the schema";
+				$expected = array_filter( $schema['properties'], static fn ( array $property ): bool => '' === $context || ! isset( $property['context'] ) || in_array( $context, $property['context'], true ) );
+				$data     = $this->server->dispatch( $request )->get_data();
+				$items    = is_array( $data ) && array_is_list( $data ) ? $data : array( $data );
+				if ( array() === $items ) {
+					$found[] = "$name$in: no item to look at";
 				}
-				foreach ( array_keys( array_diff_key( $schema['properties'], $item ) ) as $missing ) {
-					$found[] = "$name: $missing is missing";
+				foreach ( $items as $item ) {
+					// The links are part of every answer.
+					unset( $item['_links'] );
+					$valid = rest_validate_value_from_schema( $item, $schema, 'item' );
+					if ( is_wp_error( $valid ) ) {
+						$found[] = "$name$in: " . $valid->get_error_message();
+					}
+					foreach ( array_keys( array_diff_key( $item, $expected ) ) as $extra ) {
+						$found[] = "$name$in: $extra is not in the schema";
+					}
+					foreach ( array_keys( array_diff_key( $expected, $item ) ) as $missing ) {
+						$found[] = "$name$in: $missing is missing";
+					}
 				}
 			}
 		}

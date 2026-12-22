@@ -1,0 +1,118 @@
+<?php
+/**
+ * REST API for locations.
+ *
+ * @package IntraPress
+ * @since 0.1.0
+ */
+
+namespace IntraPress\REST;
+
+use IntraPress\Locations\Deletion;
+use IntraPress\Locations\Field;
+use IntraPress\Locations\Post_Type;
+use stdClass;
+use WP_Error;
+use WP_REST_Request;
+use WP_REST_Response;
+
+defined( 'ABSPATH' ) || exit;
+
+/**
+ * Locations under `/intrapress/v1/locations`, as posts under `/wp/v2/posts`.
+ *
+ * It refuses with a reason what WordPress would store as something else: a location without a name, and
+ * fields with unknown values.
+ *
+ * @since 0.1.0
+ */
+final class Locations_Controller extends Posts_Controller {
+
+	/**
+	 * Longest name that is accepted, in characters. The column takes 65,535 bytes, and a character has up to four.
+	 *
+	 * @since 0.1.0
+	 *
+	 * @var int
+	 */
+	private const NAME_LENGTH = 16383;
+
+	/**
+	 * Returns the schema of WordPress without what a location does not have: it is active or a draft, and
+	 * has neither a password nor a template of the theme.
+	 *
+	 * @since 0.1.0
+	 *
+	 * @return array<string, mixed>
+	 */
+	public function get_item_schema() {
+		$schema = parent::get_item_schema();
+		if ( is_array( $schema['properties'] ?? null ) && is_array( $schema['properties']['status'] ?? null ) ) {
+			unset( $schema['properties']['password'], $schema['properties']['template'] );
+			$schema['properties']['status']['enum'] = array( 'publish', 'draft' );
+		}
+
+		return $schema;
+	}
+
+	/**
+	 * Checks a location before it is stored.
+	 *
+	 * @since 0.1.0
+	 *
+	 * @param WP_REST_Request $request Request.
+	 * @return stdClass|WP_Error
+	 */
+	protected function prepare_item_for_database( $request ) {
+		$post = parent::prepare_item_for_database( $request );
+		if ( $post instanceof WP_Error ) {
+			return $post;
+		}
+
+		$title = $request['title'];
+		$title = is_array( $title ) ? $title['raw'] ?? '' : $title;
+		if ( null === $title && isset( $post->ID ) && is_numeric( $post->ID ) ) {
+			$title = get_post_field( 'post_title', (int) $post->ID, 'raw' );
+		}
+		if ( ! is_string( $title ) || ! Post_Type::is_name( $title ) ) {
+			return self::invalid( 'title', __( 'A location needs a name.', 'intrapress' ) );
+		}
+		$refusal = self::text_refusal( $title, self::NAME_LENGTH );
+		if ( '' !== $refusal ) {
+			return self::invalid( 'title', $refusal );
+		}
+
+		$values = $request['meta'];
+		foreach ( Field::cases() as $field ) {
+			// Null deletes the value, as for every post meta in the REST API.
+			if ( is_array( $values ) && isset( $values[ $field->value ] ) && null === $field->normalize( $values[ $field->value ] ) ) {
+				return self::invalid( "meta.{$field->value}", $field->refusal() );
+			}
+		}
+
+		return $post;
+	}
+
+	/**
+	 * Deletes a location, or says that it is in use.
+	 *
+	 * @since 0.1.0
+	 *
+	 * @param WP_REST_Request $request Request.
+	 * @return WP_REST_Response|WP_Error
+	 */
+	public function delete_item( $request ) {
+		$id = is_numeric( $request['id'] ) ? (int) $request['id'] : 0;
+		if ( true === $request['force'] ) {
+			$is_used = Deletion::is_used( $id );
+			if ( null === $is_used ) {
+				return new WP_Error( 'intrapress_assignments_unreadable', __( 'The assignments could not be read, so the location was not deleted.', 'intrapress' ), array( 'status' => 500 ) );
+			}
+			if ( $is_used ) {
+				return new WP_Error( 'intrapress_location_in_use', Deletion::refusal(), array( 'status' => 409 ) );
+			}
+		}
+
+		return parent::delete_item( $request );
+	}
+}

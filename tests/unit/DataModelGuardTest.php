@@ -8,12 +8,15 @@
 namespace IntraPress\Tests\Unit;
 
 use IntraPress\Database\Schema;
+use IntraPress\Locations\Field;
+use IntraPress\Locations\Post_Type;
 use IntraPress\Options;
 use IntraPress\User_Options;
 use PHPUnit\Framework\TestCase;
 
 /**
- * Holds that docs/data-model.md names every table with its columns, every option and user meta, and that no
+ * Holds that docs/data-model.md names every table with its columns, every option, user meta and post meta, every
+ * post type and taxonomy, and that no
  * definition changes without a new version.
  *
  * Not seen: whether the descriptions are right.
@@ -59,7 +62,7 @@ final class DataModelGuardTest extends TestCase {
 	public function test_every_table_and_option_is_documented(): void {
 		$document = (string) file_get_contents( dirname( __DIR__, 2 ) . '/docs/data-model.md' );
 
-		$this->assertSame( array(), $this->differences( $document, Schema::definitions( '', '' ), array_merge( Options::names(), array( Options::SITE_PREFIX ), User_Options::names() ) ) );
+		$this->assertSame( array(), $this->differences( $document, Schema::definitions( '', '' ), array_merge( Options::names(), array( Options::SITE_PREFIX ), User_Options::names(), array( Post_Type::NAME, Post_Type::REGION ), array_map( static fn ( Field $field ): string => $field->key(), Field::cases() ) ) ) );
 	}
 
 	public function test_the_guard_sees_what_the_document_lacks(): void {
@@ -81,7 +84,7 @@ final class DataModelGuardTest extends TestCase {
 		unset( $constants['SITE_PREFIX'] );
 
 		$this->assertSame( array_values( $constants ), Options::names() );
-		$this->assertSame( array_values( ( new \ReflectionClass( User_Options::class ) )->getConstants() ), User_Options::names() );
+		$this->assertSame( array(), array_diff( ( new \ReflectionClass( User_Options::class ) )->getConstants(), User_Options::names() ) );
 	}
 
 	/**

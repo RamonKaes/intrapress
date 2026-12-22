@@ -30,24 +30,91 @@ final class Capabilities {
 	public const READ_AUDIT_LOG = 'intrapress_read_audit_log';
 
 	/**
+	 * Right to see locations and regions in the admin and the REST API.
+	 *
+	 * @since 0.1.0
+	 *
+	 * @var string
+	 */
+	public const READ_LOCATIONS = 'intrapress_read_locations';
+
+	/**
+	 * Right to add a location.
+	 *
+	 * @since 0.1.0
+	 *
+	 * @var string
+	 */
+	public const CREATE_LOCATIONS = 'intrapress_create_locations';
+
+	/**
+	 * Right to edit locations, make them active and put them into regions.
+	 *
+	 * @since 0.1.0
+	 *
+	 * @var string
+	 */
+	public const EDIT_LOCATIONS = 'intrapress_edit_locations';
+
+	/**
+	 * Right to move locations to the Trash, restore and delete them.
+	 *
+	 * @since 0.1.0
+	 *
+	 * @var string
+	 */
+	public const DELETE_LOCATIONS = 'intrapress_delete_locations';
+
+	/**
+	 * Right to add, rename and delete regions.
+	 *
+	 * @since 0.1.0
+	 *
+	 * @var string
+	 */
+	public const MANAGE_REGIONS = 'intrapress_manage_regions';
+
+	/**
+	 * Every right of the plugin with the capability of WordPress it needs.
+	 *
+	 * @since 0.1.0
+	 *
+	 * @var array<string, string>
+	 */
+	private const NEEDS = array(
+		self::READ_AUDIT_LOG   => 'manage_options',
+		self::READ_LOCATIONS   => 'manage_options',
+		self::CREATE_LOCATIONS => 'manage_options',
+		self::EDIT_LOCATIONS   => 'manage_options',
+		self::DELETE_LOCATIONS => 'manage_options',
+		self::MANAGE_REGIONS   => 'manage_options',
+	);
+
+	/**
 	 * Registers the hooks.
 	 *
 	 * @since 0.1.0
 	 */
 	public static function register(): void {
-		add_filter( 'map_meta_cap', array( self::class, 'map' ), 10, 2 );
+		add_filter( 'map_meta_cap', array( self::class, 'map' ) );
 	}
 
 	/**
 	 * Says which capabilities of WordPress a right of the plugin needs.
 	 *
+	 * Asked for `edit_post` and a location, WordPress answers with the right of the post type. So the
+	 * rights are looked for in its answer, not only in the question.
+	 *
 	 * @since 0.1.0
 	 *
 	 * @param mixed $caps Capabilities needed so far; another plugin may have made something else of them.
-	 * @param mixed $cap  Capability that is asked for.
 	 * @return mixed
 	 */
-	public static function map( mixed $caps, mixed $cap ): mixed {
-		return self::READ_AUDIT_LOG === $cap ? array( 'manage_options' ) : $caps;
+	public static function map( mixed $caps ): mixed {
+		if ( ! is_array( $caps ) ) {
+			return $caps;
+		}
+
+		return array_map( static fn ( mixed $cap ): mixed => is_string( $cap ) ? self::NEEDS[ $cap ] ?? $cap : $cap, $caps );
 	}
 }

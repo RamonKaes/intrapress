@@ -14,6 +14,7 @@ also has to be measurably faster, otherwise there is none.
 | Audience rules of a content | **No table.** Hidden taxonomy, with step 10 | Measured: a taxonomy is as fast as a table if it is asked the same way. A term stands for a whole rule, such as "department 12 at location 3". |
 | Granted roles | Decided and measured with step 8 | Like assignments, a grant has a person, a scope, a start and an end, so a table is likely. The audience query does not need it, so it was not measured here. |
 | Audit log | Table `intrapress_audit_log` | It is no content and no property of one: entries are only added, never edited, have no page and no revisions, are searched by time, person and object, and are deleted by age. Measured: a question about a person or an object is 200 to 300 times faster than with posts and post metas, writing an entry 19 times, see [below](#the-audit-log). |
+| Locations and regions | Post type `intrapress_location`, taxonomy `intrapress_region` | WordPress has a structure for them, and there are few: an organization of 5,000 people has about 50. See [locations.md](locations.md). |
 | Everything else | Post types, taxonomies, user meta, options | WordPress has a structure for it. |
 
 A table is created with the step that uses it, not in advance: its columns are settled together
@@ -128,7 +129,8 @@ The target is 50 ms for 95 % of the queries with 100,000 entries.
 - A list with a total grows with the number of contents: at 100,000 it is over the target.
 
 Not measured: MySQL, and databases older than MariaDB 10.11. MySQL before 5.6 runs such a condition
-once per row.
+once per row. The integration tests do run on MySQL 8.4 and on MariaDB 5.5, see
+[review.md](review.md).
 
 ## Tables
 
@@ -195,6 +197,22 @@ is searched has a column. That is also why a person is never a value but always 
 `user_id`, or the privacy tools could not find them. A second table with a row per field, as post meta,
 would have made an entry two statements, of which the second can fail.
 
+## Contents and terms
+
+| Name | Content |
+| --- | --- |
+| `intrapress_location` | Post type for the locations, with revisions |
+| `intrapress_region` | Taxonomy for the regions, hierarchical |
+
+Fields of a location are post meta. The rules are in [locations.md](locations.md#what-a-location-has).
+
+| Post meta | Content |
+| --- | --- |
+| `_intrapress_address` | Text with line breaks |
+| `_intrapress_country` | Code such as `DE` |
+| `_intrapress_time_zone` | Name such as `Europe/Berlin` |
+| `_intrapress_languages` | List of language tags, the main language first |
+
 ## Options
 
 | Option | Content | Loaded on every request |
@@ -205,6 +223,7 @@ would have made an entry two statements, of which the second can fail.
 | `intrapress_delete_data_on_uninstall` | `1` if deleting the plugin deletes the data of the site; its screen comes later | Yes |
 | `intrapress_audit_log_retention_days` | Days after which entries of the audit log are deleted, 30 to 3,650; 365 if there is none | Yes |
 | `intrapress_audit_log_failed` | Time at which an entry of the audit log could last not be written | No |
+| `intrapress_region_children` | Regions with the regions in them, which WordPress keeps for every hierarchical taxonomy | Yes |
 | `intrapress_site_` | On a network, with the site ID behind it: network option of the main network that notes a site with tables | No |
 
 ## User meta
@@ -215,6 +234,14 @@ What users choose for a screen. It holds on all sites of a network, as WordPress
 | --- | --- |
 | `intrapress_audit_log_per_page` | Entries per page of the audit log |
 | `managetools_page_intrapress-audit-logcolumnshidden` | Columns of the audit log that are hidden; WordPress makes the name from the ID of the screen |
+| `edit_intrapress_location_per_page` | Locations per page |
+| `manageedit-intrapress_locationcolumnshidden` | Columns of the list of locations that are hidden |
+| `closedpostboxes_intrapress_location` | Boxes of the form that are closed |
+| `metaboxhidden_intrapress_location` | Boxes of the form that are hidden |
+| `meta-box-order_intrapress_location` | Order of the boxes |
+| `screen_layout_intrapress_location` | Columns of the form |
+| `edit_intrapress_region_per_page` | Regions per page |
+| `manageedit-intrapress_regioncolumnshidden` | Columns of the list of regions that are hidden |
 
 ## Life of the data
 
@@ -228,6 +255,8 @@ What users choose for a screen. It holds on all sites of a network, as WordPress
 | New site | It gets its tables at once if the plugin is active for the network. | `wp_initialize_site` |
 | Deleted site | WordPress drops our tables together with its own. If the plugin was not loaded, because it is active on other sites only, the daily cleaning of any site with the plugin does it, once the database confirms that the site is gone. | `wpmu_drop_tables`, `wp_scheduled_delete` |
 | Every day | Entries of the audit log whose time is over are deleted, 1,000 per statement. If 20 seconds are not enough, the next run comes a minute later. | `wp_scheduled_delete` |
+| A location is deleted | Refused while an assignment refers to it, also one that is over. Otherwise WordPress deletes fields and revisions with it. | `pre_delete_post` |
+| Every day | Locations that are in the Trash for 30 days and in use stay there; WordPress deletes the others. | `wp_scheduled_delete` |
 | Deactivation | Nothing is deleted. The daily event of the site ends; on a network that is the main site, and on the others the event does nothing. | `wp_clear_scheduled_hook()` |
 | Deleting the plugin | Everything but the daily event stays, unless the site chose otherwise with `intrapress_delete_data_on_uninstall`. On a network each site decides for itself, and the user meta goes once no site keeps its data. | `uninstall.php` |
 
