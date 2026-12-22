@@ -239,4 +239,14 @@ final class AuditLogTest extends WP_UnitTestCase {
 
 		$this->assertSame( array( 'future_action', 'future_object', array( 'b' => 'text' ), array() ), array( $entry->action_label(), $entry->object_label(), $entry->before, $entry->after ) );
 	}
+
+	public function test_what_is_lost_while_the_table_cannot_be_created_is_noted(): void {
+		delete_option( Options::DB_VERSION );
+		update_option( Options::DB_UPGRADE_FAILED, time() );
+
+		Log::record( Action::User_Role_Added, 7, array( 'role' => 'editor' ), array( 'role' => 'editor' ) );
+		$this->assertNull( Log::last_failure(), 'Nothing changed, so nothing is lost.' );
+		$this->assertFalse( Log::record( Action::User_Role_Added, 7, array(), array( 'role' => 'editor' ) ) );
+		$this->assertNotNull( Log::last_failure() );
+	}
 }

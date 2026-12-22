@@ -51,6 +51,15 @@ final class Audit_Log_Controller extends WP_REST_Controller {
 	private const BASE = 'audit-log';
 
 	/**
+	 * Last moment the database and strtotime() can read: 9999-12-31 23:59:59 in UTC.
+	 *
+	 * @since 0.1.0
+	 *
+	 * @var int
+	 */
+	private const LAST_MOMENT = 253402300799;
+
+	/**
 	 * Sets up the routes.
 	 *
 	 * @since 0.1.0
@@ -161,7 +170,10 @@ final class Audit_Log_Controller extends WP_REST_Controller {
 		$page     = max( 1, self::int( $request['page'] ) );
 		$per_page = max( 1, self::int( $request['per_page'] ) );
 		$found    = Query::find( $filters, $page, $per_page, 'desc' === $request['order'] );
-		$pages    = (int) ceil( $found['total'] / $per_page );
+		if ( $found instanceof WP_Error ) {
+			return $found;
+		}
+		$pages = (int) ceil( $found['total'] / $per_page );
 		if ( $page > $pages && $found['total'] > 0 ) {
 			return new WP_Error(
 				'rest_audit_log_invalid_page_number',
@@ -228,7 +240,7 @@ final class Audit_Log_Controller extends WP_REST_Controller {
 		// As in WordPress, the moments themselves are left out. The log knows no fractions of a second.
 		$after = self::timestamp( $request['after'] );
 		if ( null !== $after ) {
-			$filters['from'] = gmdate( 'Y-m-d H:i:s', $after + 1 );
+			$filters['from'] = gmdate( 'Y-m-d H:i:s', min( $after + 1, self::LAST_MOMENT ) );
 		}
 		$before = self::timestamp( $request['before'] );
 		if ( null !== $before ) {
@@ -287,7 +299,13 @@ final class Audit_Log_Controller extends WP_REST_Controller {
 	private static function timestamp( mixed $value ): ?int {
 		$dates = is_string( $value ) ? rest_get_date_with_gmt( $value ) : null;
 
-		return is_array( $dates ) && is_string( $dates[1] ?? null ) ? (int) strtotime( $dates[1] . ' UTC' ) : null;
+		if ( ! is_array( $dates ) || ! is_string( $dates[1] ?? null ) ) {
+			return null;
+		}
+		$time = strtotime( $dates[1] . ' UTC' );
+
+		// In UTC the last evening of the year 9999 can be in the year 10000.
+		return false === $time ? self::LAST_MOMENT : $time;
 	}
 
 	/**
@@ -300,6 +318,9 @@ final class Audit_Log_Controller extends WP_REST_Controller {
 	 */
 	public function get_item( $request ) {
 		$entry = Query::get( self::int( $request['id'] ) );
+		if ( $entry instanceof WP_Error ) {
+			return $entry;
+		}
 		if ( null === $entry ) {
 			return new WP_Error( 'rest_audit_log_invalid_id', __( 'Invalid entry ID.', 'intrapress' ), array( 'status' => 404 ) );
 		}
@@ -446,7 +467,7 @@ final class Audit_Log_Controller extends WP_REST_Controller {
 	public function get_collection_params() {
 		$params            = parent::get_collection_params();
 		$params['context'] = $this->get_context_param( array( 'default' => 'view' ) );
-		$params['search']  = array( 'description' => __( 'Limit results to changes made by or about users whose name, username or email address contains this, or whose ID it is.', 'intrapress' ) ) + (array) $params['search'];
+		$params['search']  = array( 'description' => __( 'Limit results to changes made by or about users whose name contains this, or whose ID it is. For users you may list, also whose username or email address contains it.', 'intrapress' ) ) + (array) $params['search'];
 
 		$user = array(
 			'type'    => 'integer',

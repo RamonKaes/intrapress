@@ -82,6 +82,7 @@ final class AuditQueryTest extends WP_UnitTestCase {
 		);
 		$this->assertSame( array(), $this->ids( array( 'people' => array() ) ), 'Nobody found is not everybody.' );
 		$this->assertSame( array( $b ), $this->ids( array( 'action' => 'user_role_removed' ) ) );
+		$this->assertSame( array(), $this->ids( array( 'action' => "x' OR '1'='1" ) ), 'A value stays a value.' );
 		$this->assertSame(
 			array( $c ),
 			$this->ids(
@@ -164,6 +165,10 @@ final class AuditQueryTest extends WP_UnitTestCase {
 				'display_name' => 'Anna Müller',
 			)
 		);
+		wp_set_current_user( 1 );
+		Log_Data::clear();
+		$this->assertSame( array(), People::search( 'Müll' ), 'Nobody the log does not know.' );
+		Log_Data::add( array( 'user_id' => $anna ) );
 
 		foreach ( array( 'anna.x', 'someone@example', 'Müll', (string) $anna ) as $text ) {
 			$this->assertContains( $anna, People::search( $text ), $text );
@@ -174,11 +179,62 @@ final class AuditQueryTest extends WP_UnitTestCase {
 
 	public function test_a_search_that_matches_too_many_says_so(): void {
 		global $wpdb;
+		wp_set_current_user( 1 );
+		if ( is_multisite() ) {
+			grant_super_admin( 1 );
+		}
 		for ( $count = 0; $count <= People::SEARCH_LIMIT; $count++ ) {
 			$wpdb->insert( $wpdb->users, array( 'user_login' => "crowd$count" ) );
+			if ( $count > 0 ) {
+				Log_Data::add( array( 0 === $count % 2 ? 'actor_id' : 'user_id' => $wpdb->insert_id ) );
+			}
 		}
-
-		$this->assertNull( People::search( 'crowd' ) );
+		$this->assertCount( People::SEARCH_LIMIT, People::search( 'crowd' ), 'Whoever is not in the log does not count.' );
 		$this->assertCount( 12, People::search( 'crowd1' ), '1, 10 to 19 and 100.' );
+
+		Log_Data::add( array( 'actor_id' => $wpdb->get_var( "SELECT ID FROM {$wpdb->users} WHERE user_login = 'crowd0'" ) ) );
+		$this->assertNull( People::search( 'crowd' ) );
+	}
+
+	public function test_a_search_by_email_needs_the_right_to_see_the_address(): void {
+		$anna = self::factory()->user->create(
+			array(
+				'user_login'   => 'login.x',
+				'user_email'   => 'hidden@example.org',
+				'display_name' => 'Anna Example',
+			)
+		);
+		Log_Data::add( array( 'user_id' => $anna ) );
+		wp_set_current_user( self::factory()->user->create( array( 'role' => 'subscriber' ) ) );
+
+		$this->assertSame( array( $anna ), People::search( 'Anna Ex' ) );
+		$this->assertSame( array(), People::search( 'hidden@' ) );
+		$this->assertSame( array(), People::search( 'login.x' ) );
+	}
+
+	/**
+	 * Needs several sites.
+	 *
+	 * @group ms-required
+	 */
+	public function test_an_administrator_of_a_site_finds_others_by_the_name_the_log_shows_only(): void {
+		$member = self::factory()->user->create( array( 'user_email' => 'member@example.org' ) );
+		$gone   = self::factory()->user->create(
+			array(
+				'user_email'   => 'gone@example.org',
+				'display_name' => 'Gone Person',
+			)
+		);
+		remove_user_from_blog( $gone, get_current_blog_id() );
+		Log_Data::add( array( 'user_id' => $member ) );
+		Log_Data::add( array( 'user_id' => $gone ) );
+		$admin = self::factory()->user->create( array( 'role' => 'administrator' ) );
+		wp_set_current_user( $admin );
+
+		$this->assertSame( array( $member ), People::search( 'member@example' ) );
+		$this->assertSame( array( $gone ), People::search( 'Gone' ) );
+		$this->assertSame( array(), People::search( 'gone@example' ), 'Letter by letter it would tell the whole address.' );
+		grant_super_admin( $admin );
+		$this->assertSame( array( $gone ), People::search( 'gone@example' ) );
 	}
 }

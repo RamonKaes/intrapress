@@ -8,6 +8,8 @@
 
 namespace IntraPress\Audit;
 
+use IntraPress\Database\DB;
+use IntraPress\Database\Schema;
 use WP_User;
 use WP_User_Query;
 
@@ -76,8 +78,32 @@ final class People {
 	}
 
 	/**
-	 * Finds people by a part of their name, username or email address, or by their ID, which is all
-	 * that is left of a deleted account.
+	 * Returns the name for an ID somebody asks for without an entry. On a network any ID can be asked
+	 * for, and the name of somebody from another site is not for everybody.
+	 *
+	 * @since 0.1.0
+	 *
+	 * @param int  $user_id   User ID.
+	 * @param bool $is_in_log Whether the log of the site shows the name anyway.
+	 * @return string
+	 */
+	public static function name_of_id( int $user_id, bool $is_in_log ): string {
+		if ( $is_in_log || ! is_multisite() || current_user_can( 'manage_network_users' ) || is_user_member_of_blog( $user_id ) ) {
+			return self::name( $user_id, current_time( 'mysql', true ) );
+		}
+
+		/* translators: %d: user ID. */
+		return sprintf( __( 'User (ID %d)', 'intrapress' ), $user_id );
+	}
+
+	/**
+	 * Finds people in the log by a part of their name, or by their ID, which is all that is left of a
+	 * deleted account.
+	 *
+	 * Whoever may list users also finds them by a part of the username or email address. On a network
+	 * that holds for the users of the site. Others in its log, such as a super admin or somebody who
+	 * has left, are found by the name the log shows: a search by address would tell the address letter
+	 * by letter.
 	 *
 	 * @since 0.1.0
 	 *
@@ -85,19 +111,39 @@ final class People {
 	 * @return ?int[] IDs, or null if there are more than SEARCH_LIMIT.
 	 */
 	public static function search( string $text ): ?array {
-		$query = new WP_User_Query(
-			array(
-				// On a network also those who are no longer a member of this site.
-				'blog_id'        => 0,
-				'search'         => '*' . $text . '*',
-				'search_columns' => array( 'user_login', 'user_email', 'user_nicename', 'display_name' ),
-				'fields'         => 'ID',
-				'number'         => self::SEARCH_LIMIT + 1,
-				'count_total'    => false,
-				'orderby'        => 'ID',
-			)
-		);
-		$ids   = array_map( 'intval', array_filter( $query->get_results(), 'is_numeric' ) );
+		$columns  = current_user_can( 'list_users' ) ? array( 'user_login', 'user_email', 'user_nicename', 'display_name' ) : array( 'display_name' );
+		$searches = array( 0 => $columns );
+		if ( is_multisite() && ! current_user_can( 'manage_network_users' ) ) {
+			$searches = array(
+				0                     => array( 'display_name' ),
+				get_current_blog_id() => $columns,
+			);
+		}
+
+		$ids = array();
+		if ( Log::exists() ) {
+			add_action( 'pre_user_query', array( self::class, 'limit_to_log' ) );
+			foreach ( $searches as $site_id => $search_columns ) {
+				$query = new WP_User_Query(
+					array(
+						'blog_id'           => $site_id,
+						'search'            => '*' . $text . '*',
+						'search_columns'    => $search_columns,
+						'fields'            => 'ID',
+						'number'            => self::SEARCH_LIMIT + 1,
+						'count_total'       => false,
+						'orderby'           => 'ID',
+						// WordPress would keep the result until a user changes, but new entries change it as well.
+						'cache_results'     => false,
+						'intrapress_in_log' => true,
+					)
+				);
+				$ids   = array_merge( $ids, array_map( 'intval', array_filter( $query->get_results(), 'is_numeric' ) ) );
+			}
+			remove_action( 'pre_user_query', array( self::class, 'limit_to_log' ) );
+		}
+
+		$ids = array_values( array_unique( $ids ) );
 		if ( count( $ids ) > self::SEARCH_LIMIT ) {
 			return null;
 		}
@@ -106,5 +152,24 @@ final class People {
 		}
 
 		return array_values( array_unique( $ids ) );
+	}
+
+	/**
+	 * Limits the query of search() to people in the log, so that the users of other sites do not count.
+	 *
+	 * @since 0.1.0
+	 *
+	 * @param WP_User_Query $query Query.
+	 */
+	public static function limit_to_log( WP_User_Query $query ): void {
+		if ( true !== $query->get( 'intrapress_in_log' ) || ! is_string( $query->query_where ) ) {
+			return;
+		}
+
+		$wpdb  = DB::wpdb();
+		$table = Schema::table( 'audit_log' );
+
+		// Not EXISTS: MariaDB turns that into a list of everybody in the log, which it reads all of for it.
+		$query->query_where .= (string) $wpdb->prepare( ' AND ( ( SELECT 1 FROM %i WHERE actor_id = %i.ID LIMIT 1 ) IS NOT NULL OR ( SELECT 1 FROM %i WHERE user_id = %i.ID LIMIT 1 ) IS NOT NULL )', $table, $wpdb->users, $table, $wpdb->users );
 	}
 }

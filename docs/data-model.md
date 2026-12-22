@@ -202,7 +202,7 @@ would have made an entry two statements, of which the second can fail.
 | `intrapress_db_version` | Version of the tables | Yes |
 | `intrapress_db_upgrade_failed` | Time of the last upgrade that could not be finished | No |
 | `intrapress_db_upgrade.lock` | Lock of a running upgrade | No |
-| `intrapress_delete_data_on_uninstall` | `1` if deleting the plugin deletes the data of the site; its screen comes later | No |
+| `intrapress_delete_data_on_uninstall` | `1` if deleting the plugin deletes the data of the site; its screen comes later | Yes |
 | `intrapress_audit_log_retention_days` | Days after which entries of the audit log are deleted, 30 to 3,650; 365 if there is none | Yes |
 | `intrapress_audit_log_failed` | Time at which an entry of the audit log could last not be written | No |
 | `intrapress_site_` | On a network, with the site ID behind it: network option of the main network that notes a site with tables | No |
@@ -226,7 +226,7 @@ What users choose for a screen. It holds on all sites of a network, as WordPress
 | Two requests at once | One takes a lock and upgrades, the other goes on. A lock whose request died is taken over after 15 minutes. | `WP_Upgrader::create_lock()` |
 | `dbDelta()` fails | The version is not recorded. The next try comes after an hour, or at once with a new activation. | – |
 | New site | It gets its tables at once if the plugin is active for the network. | `wp_initialize_site` |
-| Deleted site | WordPress drops our tables together with its own. If the plugin was not loaded, because it is active on other sites only, the daily cleaning of any site with the plugin does it. | `wpmu_drop_tables`, `wp_scheduled_delete` |
+| Deleted site | WordPress drops our tables together with its own. If the plugin was not loaded, because it is active on other sites only, the daily cleaning of any site with the plugin does it, once the database confirms that the site is gone. | `wpmu_drop_tables`, `wp_scheduled_delete` |
 | Every day | Entries of the audit log whose time is over are deleted, 1,000 per statement. If 20 seconds are not enough, the next run comes a minute later. | `wp_scheduled_delete` |
 | Deactivation | Nothing is deleted. The daily event of the site ends; on a network that is the main site, and on the others the event does nothing. | `wp_clear_scheduled_hook()` |
 | Deleting the plugin | Everything but the daily event stays, unless the site chose otherwise with `intrapress_delete_data_on_uninstall`. On a network each site decides for itself, and the user meta goes once no site keeps its data. | `uninstall.php` |

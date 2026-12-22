@@ -8,9 +8,9 @@
 
 namespace IntraPress\Audit;
 
+use IntraPress\Database\DB;
 use IntraPress\Options;
 use IntraPress\Uninstaller;
-use WP_User;
 
 defined( 'ABSPATH' ) || exit;
 
@@ -19,12 +19,25 @@ defined( 'ABSPATH' ) || exit;
  *
  * The roles of WordPress decide who may do what on the site, and who reads the audit log.
  *
- * Not recorded, because WordPress has no hook for it: a single capability somebody gives a user in
- * code, and a change of what a role may do.
+ * WordPress stores the roles of a user as a user meta for each site. The hooks of the meta see every
+ * change, and for which site. Those for roles, `add_user_role` and `remove_user_role`, do not say the
+ * site, and do not fire if all roles go at once: `WP_User::remove_all_caps()`, a deleted user, or one
+ * who is removed from a site.
+ *
+ * Not recorded: a single capability somebody gives a user in code, and a change of what a role may do.
  *
  * @since 0.1.0
  */
 final class WordPress_Changes {
+
+	/**
+	 * Values of the user metas with roles that are being changed, by user and key.
+	 *
+	 * @since 0.1.0
+	 *
+	 * @var array<string, mixed>
+	 */
+	private static array $before = array();
 
 	/**
 	 * Registers the hooks.
@@ -32,12 +45,11 @@ final class WordPress_Changes {
 	 * @since 0.1.0
 	 */
 	public static function register(): void {
-		// WP_User::set_role() fires these two as well, for each role that goes or comes.
-		add_action( 'add_user_role', array( self::class, 'role_added' ), 10, 2 );
-		add_action( 'remove_user_role', array( self::class, 'role_removed' ), 10, 2 );
-		// Here the roles go without them.
-		add_action( 'deleted_user', array( self::class, 'user_deleted' ), 10, 3 );
-		add_action( 'remove_user_from_blog', array( self::class, 'user_removed_from_site' ) );
+		add_action( 'added_user_meta', array( self::class, 'capabilities_added' ), 10, 4 );
+		add_action( 'update_user_meta', array( self::class, 'capabilities_will_change' ), 10, 3 );
+		add_action( 'updated_user_meta', array( self::class, 'capabilities_updated' ), 10, 4 );
+		add_action( 'delete_user_meta', array( self::class, 'capabilities_will_change' ), 10, 3 );
+		add_action( 'deleted_user_meta', array( self::class, 'capabilities_deleted' ), 10, 3 );
 		add_action( 'granted_super_admin', array( self::class, 'super_admin_granted' ) );
 		add_action( 'revoked_super_admin', array( self::class, 'super_admin_revoked' ) );
 
@@ -63,72 +75,129 @@ final class WordPress_Changes {
 	}
 
 	/**
-	 * Records a new role.
+	 * Remembers the roles before their user meta is changed or deleted.
 	 *
 	 * @since 0.1.0
 	 *
-	 * @param int    $user_id User ID.
-	 * @param string $role    Role.
+	 * @param mixed  $meta_id  ID of the meta, or a list of them.
+	 * @param int    $user_id  User ID.
+	 * @param string $meta_key Key of the meta.
 	 */
-	public static function role_added( int $user_id, string $role ): void {
-		Log::record( Action::User_Role_Added, $user_id, array(), array( Field::Role->value => $role ) );
-	}
-
-	/**
-	 * Records the loss of a role.
-	 *
-	 * @since 0.1.0
-	 *
-	 * @param int    $user_id User ID.
-	 * @param string $role    Role.
-	 */
-	public static function role_removed( int $user_id, string $role ): void {
-		Log::record( Action::User_Role_Removed, $user_id, array( Field::Role->value => $role ), array() );
-	}
-
-	/**
-	 * Records that a deleted user lost all roles.
-	 *
-	 * On a network WordPress takes the user from each site first, so nothing is left to record here.
-	 *
-	 * @since 0.1.0
-	 *
-	 * @param int     $user_id  User ID.
-	 * @param ?int    $reassign User who gets the contents.
-	 * @param WP_User $user     User as it was.
-	 */
-	public static function user_deleted( int $user_id, ?int $reassign, WP_User $user ): void {
-		if ( ! is_multisite() ) {
-			self::all_roles_removed( $user );
+	public static function capabilities_will_change( mixed $meta_id, int $user_id, string $meta_key ): void {
+		if ( null !== self::site_of( $meta_key ) ) {
+			self::$before[ "$user_id $meta_key" ] = get_user_meta( $user_id, $meta_key, true );
 		}
 	}
 
 	/**
-	 * Records that a user who leaves a site of the network loses all roles there. WordPress has
-	 * switched to that site.
+	 * Records the first roles of a user on a site.
 	 *
 	 * @since 0.1.0
 	 *
-	 * @param int $user_id User ID.
+	 * @param int    $meta_id  ID of the meta.
+	 * @param int    $user_id  User ID.
+	 * @param string $meta_key Key of the meta.
+	 * @param mixed  $value    New value.
 	 */
-	public static function user_removed_from_site( int $user_id ): void {
-		$user = get_userdata( $user_id );
-		if ( $user instanceof WP_User ) {
-			self::all_roles_removed( $user );
+	public static function capabilities_added( int $meta_id, int $user_id, string $meta_key, mixed $value ): void {
+		self::roles_changed( $user_id, $meta_key, array(), $value );
+	}
+
+	/**
+	 * Records the difference to the roles from before.
+	 *
+	 * @since 0.1.0
+	 *
+	 * @param int    $meta_id  ID of the meta.
+	 * @param int    $user_id  User ID.
+	 * @param string $meta_key Key of the meta.
+	 * @param mixed  $value    New value.
+	 */
+	public static function capabilities_updated( int $meta_id, int $user_id, string $meta_key, mixed $value ): void {
+		$before = self::$before[ "$user_id $meta_key" ] ?? null;
+		unset( self::$before[ "$user_id $meta_key" ] );
+		if ( null !== $before ) {
+			self::roles_changed( $user_id, $meta_key, $before, $value );
 		}
 	}
 
 	/**
-	 * Records the loss of every role.
+	 * Records the loss of every role on a site.
 	 *
 	 * @since 0.1.0
 	 *
-	 * @param WP_User $user User.
+	 * @param mixed  $meta_ids IDs of the metas.
+	 * @param int    $user_id  User ID.
+	 * @param string $meta_key Key of the meta.
 	 */
-	private static function all_roles_removed( WP_User $user ): void {
-		foreach ( $user->roles as $role ) {
-			self::role_removed( $user->ID, $role );
+	public static function capabilities_deleted( mixed $meta_ids, int $user_id, string $meta_key ): void {
+		self::capabilities_updated( 0, $user_id, $meta_key, array() );
+	}
+
+	/**
+	 * Records each role that went or came, in the log of the site it is for.
+	 *
+	 * @since 0.1.0
+	 *
+	 * @param int    $user_id  User ID.
+	 * @param string $meta_key Key of the meta.
+	 * @param mixed  $before   Value before.
+	 * @param mixed  $after    Value after.
+	 */
+	private static function roles_changed( int $user_id, string $meta_key, mixed $before, mixed $after ): void {
+		$site_id = self::site_of( $meta_key );
+		if ( null === $site_id ) {
+			return;
 		}
+
+		$is_other_site = get_current_blog_id() !== $site_id;
+		if ( $is_other_site ) {
+			switch_to_blog( $site_id );
+		}
+		$old = self::roles( $before );
+		$new = self::roles( $after );
+		foreach ( array_diff( $old, $new ) as $role ) {
+			Log::record( Action::User_Role_Removed, $user_id, array( Field::Role->value => $role ), array() );
+		}
+		foreach ( array_diff( $new, $old ) as $role ) {
+			Log::record( Action::User_Role_Added, $user_id, array(), array( Field::Role->value => $role ) );
+		}
+		if ( $is_other_site ) {
+			restore_current_blog();
+		}
+	}
+
+	/**
+	 * Returns the site whose roles a user meta holds.
+	 *
+	 * @since 0.1.0
+	 *
+	 * @param string $meta_key Key of the meta.
+	 * @return ?int Site ID, or null if the meta is another one, or the site is gone.
+	 */
+	private static function site_of( string $meta_key ): ?int {
+		$wpdb = DB::wpdb();
+		if ( $wpdb->get_blog_prefix() . 'capabilities' === $meta_key ) {
+			return get_current_blog_id();
+		}
+		if ( ! is_multisite() || 1 !== preg_match( '/^' . preg_quote( $wpdb->base_prefix, '/' ) . '(?:(\d+)_)?capabilities$/', $meta_key, $part ) ) {
+			return null;
+		}
+		$site_id = (int) ( $part[1] ?? 1 );
+
+		return null === get_site( $site_id ) ? null : $site_id;
+	}
+
+	/**
+	 * Returns the roles in the user meta, as `WP_User::get_role_caps()` does.
+	 *
+	 * @since 0.1.0
+	 *
+	 * @param mixed $capabilities Value of the meta.
+	 * @return string[]
+	 */
+	private static function roles( mixed $capabilities ): array {
+		return is_array( $capabilities ) ? array_filter( array_map( 'strval', array_keys( $capabilities ) ), array( wp_roles(), 'is_role' ) ) : array();
 	}
 
 	/**

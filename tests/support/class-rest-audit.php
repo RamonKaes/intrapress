@@ -48,7 +48,7 @@ final class Rest_Audit {
 	 * Sets up the audit.
 	 *
 	 * @param WP_REST_Server     $server          Server with the routes.
-	 * @param string             $route_namespace Namespace, such as `intrapress/v1`.
+	 * @param string             $route_namespace Start of the namespaces, such as `intrapress/`.
 	 * @param array<string, int> $ids             Route to the ID of an object that exists.
 	 */
 	public function __construct( private WP_REST_Server $server, private string $route_namespace, private array $ids = array() ) {}
@@ -59,10 +59,11 @@ final class Rest_Audit {
 	 * @return array<string, array{route: string, method: string, path: string, handler: array<string, mixed>}>
 	 */
 	public function endpoints(): array {
-		$endpoints = array();
-		foreach ( $this->server->get_routes( $this->route_namespace ) as $route => $handlers ) {
+		$endpoints  = array();
+		$namespaces = array_filter( $this->server->get_namespaces(), fn ( string $name ): bool => str_starts_with( $name, $this->route_namespace ) );
+		foreach ( array_merge( array(), ...array_values( array_map( array( $this->server, 'get_routes' ), $namespaces ) ) ) as $route => $handlers ) {
 			// WordPress adds the index of the namespace itself.
-			if ( '/' . $this->route_namespace === $route ) {
+			if ( in_array( substr( $route, 1 ), $namespaces, true ) ) {
 				continue;
 			}
 			foreach ( $handlers as $handler ) {
@@ -224,6 +225,32 @@ final class Rest_Audit {
 		}
 
 		return array_values( array_filter( $found ) );
+	}
+
+	/**
+	 * Returns the routes that hide it if the tables of the plugin cannot be read.
+	 *
+	 * An answer without entries would say that there are none. The guard does not see what a route
+	 * reads through other tables.
+	 *
+	 * @return string[]
+	 */
+	public function silent(): array {
+		global $wpdb;
+		$found    = array();
+		$suppress = $wpdb->suppress_errors();
+		add_filter( 'query', array( Table_Audit::class, 'break_reading' ) );
+		foreach ( $this->endpoints() as $name => $endpoint ) {
+			$errors = count( (array) $GLOBALS['EZSQL_ERROR'] );
+			$status = $this->server->dispatch( self::request( $endpoint ) )->get_status();
+			if ( $status < 500 && count( (array) $GLOBALS['EZSQL_ERROR'] ) > $errors ) {
+				$found[] = "$name: $status";
+			}
+		}
+		remove_filter( 'query', array( Table_Audit::class, 'break_reading' ) );
+		$wpdb->suppress_errors( $suppress );
+
+		return $found;
 	}
 
 	/**

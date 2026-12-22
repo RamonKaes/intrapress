@@ -7,6 +7,7 @@
 
 namespace IntraPress\Tests\Integration;
 
+use IntraPress\Database\Schema;
 use IntraPress\Tests\Support\Log_Data;
 use IntraPress\Tests\Support\Rest_Audit;
 use WP_Error;
@@ -14,7 +15,7 @@ use WP_REST_Request;
 use WP_UnitTestCase;
 
 /**
- * Holds rules for every route of `intrapress/v1`, read from the server. What the audit does not
+ * Holds rules for every route whose namespace starts with `intrapress/`, read from the server. What the audit does not
  * see stands at `Rest_Audit`.
  *
  * The routes of the fixture break each rule once, so that the guards are known to see a breach
@@ -58,10 +59,30 @@ final class RestGuardTest extends WP_UnitTestCase {
 				'old_values' => '{"role":"author"}',
 			)
 		);
-		$audit = new Rest_Audit( rest_get_server(), 'intrapress/v1', array( '/intrapress/v1/audit-log/(?P<id>[\d]+)' => $entry ) );
+		$audit = new Rest_Audit( rest_get_server(), 'intrapress/', array( '/intrapress/v1/audit-log/(?P<id>[\d]+)' => $entry ) );
 		$this->assertNotEmpty( $audit->endpoints(), 'A guard without routes sees nothing.' );
 
 		return $audit;
+	}
+
+	public function test_the_guard_sees_routes_of_every_version(): void {
+		add_action(
+			'rest_api_init',
+			static function (): void {
+				foreach ( array( 'intrapress-fixture/v1', 'intrapress-fixture/v2' ) as $version ) {
+					register_rest_route(
+						$version,
+						'/a',
+						array(
+							'callback'            => '__return_null',
+							'permission_callback' => 'is_user_logged_in',
+						)
+					);
+				}
+			}
+		);
+
+		$this->assertSame( array( 'GET /intrapress-fixture/v1/a', 'GET /intrapress-fixture/v2/a' ), array_keys( ( new Rest_Audit( rest_get_server(), 'intrapress-fixture/' ) )->endpoints() ) );
 	}
 
 	/**
@@ -311,5 +332,34 @@ final class RestGuardTest extends WP_UnitTestCase {
 		$this->assertContains( 'GET /' . self::FIXTURE . '/query: offset, negative: error of the database', $crashes );
 		$this->assertContains( 'GET /' . self::FIXTURE . '/items/(?P<id>[\d]+): 99999999999999999999 in the path: TypeError', $crashes );
 		$this->assertSame( array(), preg_grep( '#/safe#', $crashes ) );
+	}
+
+	public function test_no_route_hides_that_the_database_does_not_answer(): void {
+		wp_set_current_user( self::factory()->user->create( array( 'role' => 'administrator' ) ) );
+
+		$this->assertSame( array(), $this->audit()->silent() );
+	}
+
+	public function test_the_guard_sees_a_route_that_hides_an_error_of_the_database(): void {
+		wp_set_current_user( self::factory()->user->create( array( 'role' => 'administrator' ) ) );
+		$count = static fn (): int => (int) $GLOBALS['wpdb']->get_var( 'SELECT COUNT(*) FROM ' . Schema::table( 'audit_log' ) );
+		$route = static fn ( callable $callback ): array => array(
+			'callback'            => $callback,
+			'permission_callback' => 'is_user_logged_in',
+		);
+		$audit = $this->fixture(
+			array(
+				'/silent' => $route( $count ),
+				'/other'  => $route( '__return_null' ),
+				'/honest' => $route(
+					static function () use ( $count ): WP_Error {
+						$count();
+						return new WP_Error( 'broken', 'Broken', array( 'status' => 500 ) );
+					}
+				),
+			)
+		);
+
+		$this->assertSame( array( 'GET /' . self::FIXTURE . '/silent: 200' ), $audit->silent() );
 	}
 }

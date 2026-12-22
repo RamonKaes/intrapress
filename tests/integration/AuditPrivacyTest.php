@@ -9,6 +9,7 @@ namespace IntraPress\Tests\Integration;
 
 use IntraPress\Audit\Privacy;
 use IntraPress\Tests\Support\Log_Data;
+use IntraPress\Tests\Support\Table_Audit;
 use WP_UnitTestCase;
 
 /**
@@ -44,7 +45,7 @@ final class AuditPrivacyTest extends WP_UnitTestCase {
 	 * @param int    $page  Page.
 	 * @return array<string, mixed>
 	 */
-	private function run_tool( string $kind, string $email, int $page = 1 ): array {
+	private function run_tool( string $kind, string $email, int $page = 1 ): array|\WP_Error {
 		$tools = apply_filters( "wp_privacy_personal_data_$kind", array() ); // phpcs:ignore WordPress.NamingConventions.PrefixAllGlobals -- A hook of WordPress.
 
 		return call_user_func( $tools['intrapress-audit-log']['callback'], $email, $page );
@@ -151,5 +152,18 @@ final class AuditPrivacyTest extends WP_UnitTestCase {
 
 		$texts = array_column( \WP_Privacy_Policy_Content::get_suggested_policy_text(), 'policy_text', 'plugin_name' );
 		$this->assertStringContainsString( 'deleted after 365 days', $texts['IntraPress'] );
+	}
+
+	public function test_a_log_that_cannot_be_read_is_no_finished_request(): void {
+		global $wpdb;
+		Log_Data::add( array( 'user_id' => $this->anna ) );
+		$suppress = $wpdb->suppress_errors();
+		add_filter( 'query', array( Table_Audit::class, 'break_reading' ) );
+		$answers = array( $this->run_tool( 'exporters', 'anna@example.org' ), $this->run_tool( 'erasers', 'anna@example.org' ) );
+		remove_filter( 'query', array( Table_Audit::class, 'break_reading' ) );
+		$wpdb->suppress_errors( $suppress );
+
+		// WordPress stops the request and shows the message.
+		$this->assertContainsOnlyInstancesOf( \WP_Error::class, $answers );
 	}
 }
