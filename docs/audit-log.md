@@ -14,8 +14,9 @@ what, and why. The screen is under **Tools > Audit Log**.
 | A location is added, becomes active or a draft, goes to the Trash or comes back, or is deleted | One entry with its status |
 | A department is added, moved or deleted, or its inheritance is switched | One entry with its parent and its inheritance |
 | A position is added or deleted | One entry without values |
+| An assignment is added, changed or deleted | One entry about the person, with department, location, position, main task and days. A transfer has two. |
 
-Later steps add their own changes, such as assignments, granted roles and audiences.
+Later steps add their own changes, such as granted roles and audiences.
 
 An entry has the time, the person who made the change, how it was made (on the site, with WP-CLI or
 as a scheduled task), the action, the object, the person it is about, and the values before and
@@ -34,6 +35,8 @@ after.
   no revisions.
 - Single capabilities that code or `wp user add-cap` gives a user, and changes of what a role may do.
   Somebody can become as powerful as an administrator this way without an entry.
+- That an assignment begins or ends by its date: nobody does anything then. The entry has the days that were entered.
+- That a department or position is archived. It changes nobody's rights.
 - Changes before the plugin had its table: the first administrator of a new site is not in its log.
 
 ## Who may read it

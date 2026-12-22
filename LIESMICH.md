@@ -11,7 +11,7 @@
 
 IntraPress macht aus WordPress ein Intranet, in dem alle genau die Inhalte ihrer Standorte, Abteilungen und Gremien sehen.
 
-> **Status:** frühe Entwicklung. Version 0.1.0 ist das Grundgerüst, mit Standorten, Regionen, Abteilungen, Positionen und einem Protokoll der Rechte. Inhalte für bestimmte Standorte gibt es noch nicht. IntraPress ist ein Arbeitstitel.
+> **Status:** frühe Entwicklung. Version 0.1.0 ist das Grundgerüst, mit Standorten, Regionen, Abteilungen, Positionen, Zuweisungen von Personen und einem Protokoll der Rechte. Inhalte für bestimmte Standorte gibt es noch nicht. IntraPress ist ein Arbeitstitel.
 
 ## Voraussetzungen
 
@@ -47,11 +47,15 @@ Die Namen der Länder und Sprachen kommen aus der PHP-Erweiterung `intl`, die au
 
 ## Abteilungen und Positionen
 
-Unter **Organization > Departments** erfassen Administratoren die Bereiche der Organisation mit ihren Unterabteilungen. Eine Abteilung gibt es an einem Standort, an mehreren oder an allen. Ein Team vor Ort, etwa der Vertrieb in Hamburg, ist keine eigene Abteilung, sondern die Abteilung Vertrieb zusammen mit dem Standort Hamburg. **Positions** sagen, was jemand in einer Abteilung ist, zum Beispiel Teamleitung. Alle anderen sehen von Abteilungen und Positionen bisher nichts. Waren jemals Personen zugeordnet, lassen sie sich nicht löschen. Mehr dazu in [docs/departments.md](docs/departments.md) (auf Englisch).
+Unter **Organization > Departments** erfassen Administratoren die Bereiche der Organisation mit ihren Unterabteilungen. Eine Abteilung gibt es an einem Standort, an mehreren oder an allen. Ein Team vor Ort, etwa der Vertrieb in Hamburg, ist keine eigene Abteilung, sondern die Abteilung Vertrieb zusammen mit dem Standort Hamburg. **Positions** sagen, was jemand in einer Abteilung ist, zum Beispiel Teamleitung. Alle anderen sehen von Abteilungen und Positionen bisher nichts. Waren jemals Personen zugeordnet, lassen sie sich nicht löschen, aber archivieren. Mehr dazu in [docs/departments.md](docs/departments.md) (auf Englisch).
+
+## Zuweisungen
+
+Unter **Organization > Assignments** legen Administratoren fest, wer in welcher Abteilung, an welchem Standort und in welcher Position arbeitet, und von wann bis wann. Jemand kann mehrere Zuweisungen gleichzeitig haben, zum Beispiel Teamleitung im Vertrieb in Hamburg und Stellvertretung im Vertrieb in München; eine davon ist die Hauptaufgabe. Eine Versetzung kannst du im Voraus eintragen: Die alte Zuweisung endet am Tag vor dem Beginn der neuen und bleibt lesbar. Die Tage gelten nach der Zeitzone des Standorts. Alle sehen in ihrem Profil die eigenen Zuweisungen, aber nicht die der anderen. Gelöscht werden sie zusammen mit dem Benutzerkonto. Mehr dazu in [docs/assignments.md](docs/assignments.md) (auf Englisch).
 
 ## Protokoll
 
-Unter **Werkzeuge > Audit Log** sehen Administratoren, wer wann welche Rolle vergeben oder entzogen, einen Standort, eine Abteilung oder eine Position angelegt oder gelöscht, eine Abteilung verschoben oder eine Einstellung geändert hat. Lesen wird nie protokolliert, IP-Adressen und Browser auch nicht. Einträge werden nach einem Jahr gelöscht; einen anderen Zeitraum wählst du unter **Einstellungen > IntraPress**. Mehr dazu in [docs/audit-log.md](docs/audit-log.md) (auf Englisch).
+Unter **Werkzeuge > Audit Log** sehen Administratoren, wer wann welche Rolle vergeben oder entzogen, einen Standort, eine Abteilung oder eine Position angelegt oder gelöscht, eine Abteilung verschoben, eine Zuweisung oder eine Einstellung geändert hat. Lesen wird nie protokolliert, IP-Adressen und Browser auch nicht. Einträge werden nach einem Jahr gelöscht; einen anderen Zeitraum wählst du unter **Einstellungen > IntraPress**. Mehr dazu in [docs/audit-log.md](docs/audit-log.md) (auf Englisch).
 
 ## Aufbau
 
@@ -60,7 +64,7 @@ Unter **Werkzeuge > Audit Log** sehen Administratoren, wer wann welche Rolle ver
 | `intrapress.php` | Plugin-Header, Konstanten und Start |
 | `uninstall.php` | Läuft, wenn das Plugin gelöscht wird |
 | `includes/` | Klassen im Namensraum `IntraPress` |
-| `docs/` | [Datenmodell](docs/data-model.md), [Standorte](docs/locations.md), [Abteilungen](docs/departments.md), [Protokoll](docs/audit-log.md), [Hooks](docs/hooks.md) und die [Prüfmatrix](docs/review.md), alle auf Englisch |
+| `docs/` | [Datenmodell](docs/data-model.md), [Standorte](docs/locations.md), [Abteilungen](docs/departments.md), [Zuweisungen](docs/assignments.md), [Protokoll](docs/audit-log.md), [Hooks](docs/hooks.md) und die [Prüfmatrix](docs/review.md), alle auf Englisch |
 | `tests/support/` | Gemeinsamer Code der Wachen |
 | `tests/unit/` | Tests ohne WordPress |
 | `tests/integration/` | Tests mit der WordPress-Testsuite |
@@ -92,6 +96,7 @@ npm install
 | `npm run plugin-check` | Plugin Check auf dem Release-Archiv des letzten Commits |
 | `npm run measure` | Vergleicht auf der Entwicklungssite Tabellen mit den Strukturen von WordPress, etwa zwei Minuten; siehe [docs/data-model.md](docs/data-model.md#measurement) |
 | `npm run measure:audit-log` | Dasselbe für das Protokoll, mit `-- 100000 1000000` etwa drei Minuten |
+| `npm run measure:assignments` | Fragt mit 5.000 Personen ab, wer wo arbeitet, weniger als eine Minute |
 | `npm run env:stop` | Stoppt beide Sites |
 
 ## Hilfe und Mitarbeit

@@ -8,6 +8,8 @@
 
 namespace IntraPress\Audit;
 
+use IntraPress\Assignments\Days;
+
 defined( 'ABSPATH' ) || exit;
 
 /**
@@ -71,6 +73,48 @@ enum Field: string {
 	case Inheritance = 'inheritance';
 
 	/**
+	 * ID of the department of an assignment, 0 for a main location.
+	 *
+	 * @since 0.1.0
+	 */
+	case Department = 'department';
+
+	/**
+	 * ID of the location of an assignment, 0 for all.
+	 *
+	 * @since 0.1.0
+	 */
+	case Location = 'location';
+
+	/**
+	 * ID of the position of an assignment, 0 for none.
+	 *
+	 * @since 0.1.0
+	 */
+	case Position = 'position';
+
+	/**
+	 * Whether an assignment is marked as main task.
+	 *
+	 * @since 0.1.0
+	 */
+	case Main_Task = 'main_task';
+
+	/**
+	 * First day of an assignment.
+	 *
+	 * @since 0.1.0
+	 */
+	case First_Day = 'first_day';
+
+	/**
+	 * Last day of an assignment, empty for open.
+	 *
+	 * @since 0.1.0
+	 */
+	case Last_Day = 'last_day';
+
+	/**
 	 * Brings a value into the form the log keeps.
 	 *
 	 * @since 0.1.0
@@ -82,8 +126,9 @@ enum Field: string {
 		return match ( $this ) {
 			// WordPress does not limit the names of roles, but nothing longer than the key of a meta is one. A status of a post has at most 20 characters.
 			self::Role, self::Status             => is_string( $value ) && '' !== $value ? mb_substr( $value, 0, 191 ) : null,
-			self::Super_Admin, self::Delete_Data, self::Inheritance => is_bool( $value ) ? $value : null,
-			self::Retention_Days, self::Parent_Department => is_int( $value ) ? $value : null,
+			self::Super_Admin, self::Delete_Data, self::Inheritance, self::Main_Task => is_bool( $value ) ? $value : null,
+			self::Retention_Days, self::Parent_Department, self::Department, self::Location, self::Position => is_int( $value ) ? $value : null,
+			self::First_Day, self::Last_Day => '' === $value || Days::is_valid( $value ) ? $value : null,
 		};
 	}
 
@@ -102,6 +147,12 @@ enum Field: string {
 			self::Status         => __( 'Status', 'intrapress' ),
 			self::Parent_Department => __( 'Parent Department', 'intrapress' ),
 			self::Inheritance => __( 'Inheritance', 'intrapress' ),
+			self::Department => __( 'Department', 'intrapress' ),
+			self::Location => __( 'Location', 'intrapress' ),
+			self::Position => __( 'Position', 'intrapress' ),
+			self::Main_Task => __( 'Main task', 'intrapress' ),
+			self::First_Day => __( 'First day', 'intrapress' ),
+			self::Last_Day => __( 'Last day', 'intrapress' ),
 			self::Delete_Data    => __( 'Delete all data with the plugin', 'intrapress' ),
 		};
 	}
@@ -129,9 +180,16 @@ enum Field: string {
 				default   => (string) $value,
 			};
 		}
-		if ( self::Parent_Department === $this ) {
-			/* translators: %d: ID of a department. */
-			return 0 === $value ? __( 'None', 'intrapress' ) : sprintf( __( 'ID %d', 'intrapress' ), $value );
+		if ( in_array( $this, array( self::Parent_Department, self::Department, self::Location, self::Position ), true ) ) {
+			if ( 0 === $value ) {
+				return self::Location === $this ? __( 'All locations', 'intrapress' ) : __( 'None', 'intrapress' );
+			}
+
+			/* translators: %d: ID of a department, location or position. */
+			return sprintf( __( 'ID %d', 'intrapress' ), $value );
+		}
+		if ( in_array( $this, array( self::First_Day, self::Last_Day ), true ) ) {
+			return '' === $value ? __( 'Open', 'intrapress' ) : Days::text( (string) $value );
 		}
 		if ( is_bool( $value ) ) {
 			return $value ? __( 'Yes', 'intrapress' ) : __( 'No', 'intrapress' );

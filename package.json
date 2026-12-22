@@ -20,6 +20,7 @@
 		"test:php:multisite": "wp-env run --config=.wp-env.test.json cli --env-cwd=wp-content/plugins/intrapress vendor/bin/phpunit -c phpunit-multisite.xml.dist",
 		"measure": "wp-env run cli --env-cwd=wp-content/plugins/intrapress wp eval-file tests/measure/measure.php",
 		"measure:audit-log": "wp-env run cli --env-cwd=wp-content/plugins/intrapress wp eval-file tests/measure/audit-log.php",
+		"measure:assignments": "wp-env run cli --env-cwd=wp-content/plugins/intrapress wp eval-file tests/measure/assignments.php",
 		"build:archive": "rm -rf dist && mkdir dist && git archive --format=tar --prefix=intrapress/ HEAD | tar -x -C dist",
 		"plugin-check": "npm run build:archive && wp-env run cli wp plugin check /var/www/html/wp-content/plugins/intrapress/dist/intrapress --include-experimental"
 	},

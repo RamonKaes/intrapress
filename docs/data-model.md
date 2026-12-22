@@ -20,8 +20,8 @@ also has to be measurably faster, otherwise there is none.
 
 A table is created with the step that uses it, not in advance: its columns are settled together
 with its rules, and every such step runs the upgrade that sites will run. `intrapress_assignments`
-is there earlier than step 6 needs it, because the measurement reads its definition from the
-plugin and because the installation has to be tested with a real table.
+was there earlier than step 6 needed it, because the measurement reads its definition from the
+plugin and because the installation had to be tested with a real table.
 
 ## Measurement
 
@@ -116,6 +116,37 @@ The target is 50 ms for 95 % of the queries with 100,000 entries.
   and joins both with `UNION`. A single condition with `OR` gave the same answers and took 1.3 s with
   a million entries.
 
+### Assignments
+
+`npm run measure:assignments` asks the questions of later steps with the classes of the plugin, not with statements of its own. A
+reference in plain PHP must give the same answers. The environment is the same as above.
+
+**Data:** 5,000 people, 200 departments on three levels, 50 locations; 14,000 assignments, of which 11,000 hold now. Everybody
+has a main location and a task, half of them had another task before, one in five has a second one, one in ten is transferred
+soon, and one in a hundred works at all locations.
+
+| Question | Median / 95 % | Rows (95 %) |
+| --- | --- | --- |
+| What a person has now | 0.2 / 0.3 ms | 7 |
+| How many people: a local team | 0.2 / 0.3 ms | 45 |
+| How many people: a location | 0.4 / 0.5 ms | 590 |
+| How many people: a division with all below it | 1.5 / 1.8 ms | 2,753 |
+| How many people: two divisions, a team and three locations together | 4.3 / 5.0 ms | 8,560 |
+| First 20 people by name, with the total: a local team | 0.4 / 0.5 ms | 118 |
+| First 20 people by name, with the total: a division with all below it | 4.2 / 5.0 ms | 7,063 |
+| First 20 people by name, with the total: the six together | 11.7 / 12.8 ms | 20,485 |
+| The list of assignments: a page of all by name | 19.9 / 21.3 ms | 48,843 |
+| The list of assignments: a division | 3.9 / 4.8 ms | 4,021 |
+
+| Work | Median / 95 % |
+| --- | --- |
+| Add an assignment, with the lock and the entry in the audit log | 6.4 / 12.0 ms |
+| Check the moments of all assignments, once a day | 140 / 186 ms |
+| Work out all moments again after the site got another time zone, measured twice | 341 and 1,132 ms |
+
+The units of a question are asked one by one and joined with `UNION`, so each uses its own key. For the last row, days that
+follow each other and are wrong in the same way are changed with one statement. One statement per day took 12 seconds.
+
 ### What step 10 and 11 have to keep
 
 - **The form of the query decides, not the place.** The condition is
@@ -151,8 +182,14 @@ Who works where, and when. The main location of a person is an assignment withou
 | `location_id` | Location, or 0 for all locations |
 | `position_id` | Position, or 0 |
 | `is_primary` | 1 for the main task of the person |
-| `starts_at` | First moment |
-| `ends_at` | Moment from which it no longer holds, or `NULL` for open |
+| `first_day` | First day |
+| `last_day` | Last day, which still counts, or `NULL` for open |
+| `starts_at` | First moment, worked out from the first day |
+| `ends_at` | Moment from which it no longer holds, worked out from the last day, or `NULL` for open |
+
+The days are what somebody entered, the moments are what a query compares, as `post_date` and `post_date_gmt` of `wp_posts`.
+Which moment a day begins depends on the time zone of the location, so if that changes, the moments are worked out
+again; see [assignments.md](assignments.md#days-and-time-zones).
 
 | Key | For |
 | --- | --- |
@@ -160,8 +197,8 @@ Who works where, and when. The main location of a person is an assignment withou
 | `department_location`: department, location | The people of a department, also at one location |
 | `location_id`: location | The people of a location |
 
-That a person has only one main task and one main location at a time is not held by the database;
-step 6 has to do it.
+That a person has only one main task and one main location at a time is not held by the database. `Rules` checks it while
+one request alone may change assignments, see [assignments.md](assignments.md#one-change-at-a-time).
 
 ### `intrapress_audit_log`
 
@@ -222,6 +259,7 @@ Fields of a department are term meta. The rules are in [departments.md](departme
 | --- | --- |
 | `_intrapress_locations` | List of IDs of locations; only 0 for all, empty as long as it is not stated |
 | `_intrapress_inheritance` | `1` or empty; without a value it is on |
+| `_intrapress_archived` | `1` if a department or position is archived; empty or missing if not |
 
 ## Options
 
@@ -235,6 +273,7 @@ Fields of a department are term meta. The rules are in [departments.md](departme
 | `intrapress_audit_log_failed` | Time at which an entry of the audit log could last not be written | No |
 | `intrapress_region_children` | Regions with the regions in them, which WordPress keeps for every hierarchical taxonomy | Yes |
 | `intrapress_department_children` | The same for the departments | Yes |
+| `intrapress_organization.lock` | Lock of the request that changes assignments, moves departments, or deletes a location, department or position; `0` while nobody does | No |
 | `intrapress_site_` | On a network, with the site ID behind it: network option of the main network that notes a site with tables | No |
 
 ## User meta
@@ -245,6 +284,8 @@ What users choose for a screen. It holds on all sites of a network, as WordPress
 | --- | --- |
 | `intrapress_audit_log_per_page` | Entries per page of the audit log |
 | `managetools_page_intrapress-audit-logcolumnshidden` | Columns of the audit log that are hidden; WordPress makes the name from the ID of the screen |
+| `intrapress_assignments_per_page` | Assignments per page |
+| `manageintrapress_location_page_intrapress-assignmentscolumnshidden` | Columns of the list of assignments that are hidden |
 | `edit_intrapress_location_per_page` | Locations per page |
 | `manageedit-intrapress_locationcolumnshidden` | Columns of the list of locations that are hidden |
 | `closedpostboxes_intrapress_location` | Boxes of the form that are closed |
@@ -271,10 +312,12 @@ What users choose for a screen. It holds on all sites of a network, as WordPress
 | Deleted site | WordPress drops our tables together with its own. If the plugin was not loaded, because it is active on other sites only, the daily cleaning of any site with the plugin does it, once the database confirms that the site is gone. | `wpmu_drop_tables`, `wp_scheduled_delete` |
 | Every day | Entries of the audit log whose time is over are deleted, 1,000 per statement. If 20 seconds are not enough, the next run comes a minute later. | `wp_scheduled_delete` |
 | A location is deleted | Refused while an assignment refers to it, also one that is over, or a department exists there. Otherwise WordPress deletes fields and revisions with it. | `pre_delete_post` |
+| An account is deleted, or on a network leaves the site | Its assignments are deleted with it, whoever inherits the contents. What was missed, for example while the plugin was off, is made up for once a day. | `wp_delete_user()` deletes the user meta |
+| A location or the site gets another time zone | The days of the assignments stay, and their moments are worked out again; once a day as well, in case a country changes its clocks. | – |
 | A department or position is deleted | Refused while an assignment refers to it or a department is below it. Otherwise WordPress deletes the fields with it. | `map_meta_cap`, `pre_delete_term` |
 | Every day | Locations that are in the Trash for 30 days and in use stay there; WordPress deletes the others. | `wp_scheduled_delete` |
-| Deactivation | Nothing is deleted. The daily event of the site ends; on a network that is the main site, and on the others the event does nothing. | `wp_clear_scheduled_hook()` |
-| Deleting the plugin | Everything but the daily event stays, unless the site chose otherwise with `intrapress_delete_data_on_uninstall`. On a network each site decides for itself, and the user meta goes once no site keeps its data. | `uninstall.php` |
+| Deactivation | Nothing is deleted. The daily events of the site end; on a network that is the main site, and on the others they do nothing. | `wp_clear_scheduled_hook()` |
+| Deleting the plugin | Everything but the daily events stays, unless the site chose otherwise with `intrapress_delete_data_on_uninstall`. On a network each site decides for itself, and the user meta goes once no site keeps its data. | `uninstall.php` |
 
 Until a site has chosen under **Settings > IntraPress**, its data survives the plugin. Only who may delete plugins
 can choose: on a network its administrators, for each site. The REST API leaves the setting out, because

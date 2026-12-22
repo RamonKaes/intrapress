@@ -112,6 +112,27 @@ enum Action: string {
 	case Position_Deleted = 'position_deleted';
 
 	/**
+	 * Somebody was assigned to a department or a main location.
+	 *
+	 * @since 0.1.0
+	 */
+	case Assignment_Added = 'assignment_added';
+
+	/**
+	 * An assignment was corrected or ended, or lost the mark of the main task to another.
+	 *
+	 * @since 0.1.0
+	 */
+	case Assignment_Changed = 'assignment_changed';
+
+	/**
+	 * An assignment was deleted, by hand or with the account.
+	 *
+	 * @since 0.1.0
+	 */
+	case Assignment_Deleted = 'assignment_deleted';
+
+	/**
 	 * Returns what the change is about.
 	 *
 	 * @since 0.1.0
@@ -125,6 +146,7 @@ enum Action: string {
 			self::Location_Added, self::Location_Status_Changed, self::Location_Deleted => Object_Type::Location,
 			self::Department_Added, self::Department_Changed, self::Department_Deleted => Object_Type::Department,
 			self::Position_Added, self::Position_Deleted => Object_Type::Position,
+			self::Assignment_Added, self::Assignment_Changed, self::Assignment_Deleted => Object_Type::Assignment,
 		};
 	}
 
@@ -144,6 +166,7 @@ enum Action: string {
 			self::Department_Added, self::Department_Changed, self::Department_Deleted => array( Field::Parent_Department, Field::Inheritance ),
 			// A position is there or not; its name is free text.
 			self::Position_Added, self::Position_Deleted => array(),
+			self::Assignment_Added, self::Assignment_Changed, self::Assignment_Deleted => array( Field::Department, Field::Location, Field::Position, Field::Main_Task, Field::First_Day, Field::Last_Day ),
 		};
 	}
 
@@ -169,6 +192,9 @@ enum Action: string {
 			self::Department_Deleted => __( 'Department deleted', 'intrapress' ),
 			self::Position_Added => __( 'Position added', 'intrapress' ),
 			self::Position_Deleted => __( 'Position deleted', 'intrapress' ),
+			self::Assignment_Added => __( 'Assignment added', 'intrapress' ),
+			self::Assignment_Changed => __( 'Assignment changed', 'intrapress' ),
+			self::Assignment_Deleted => __( 'Assignment deleted', 'intrapress' ),
 		};
 	}
 }

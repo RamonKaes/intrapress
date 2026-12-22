@@ -48,6 +48,15 @@ final class Options {
 	public const DB_UPGRADE_LOCK = 'intrapress_db_upgrade.lock';
 
 	/**
+	 * Lock of a running change of the organization, see `Database\Lock`.
+	 *
+	 * @since 0.1.0
+	 *
+	 * @var string
+	 */
+	public const ORGANIZATION_LOCK = 'intrapress_organization.lock';
+
+	/**
 	 * Whether deleting the plugin deletes the data of the site: `1` for yes, anything else for no.
 	 *
 	 * @since 0.1.0
@@ -109,6 +118,6 @@ final class Options {
 	 * @return string[]
 	 */
 	public static function names(): array {
-		return array( self::DB_VERSION, self::DB_UPGRADE_FAILED, self::DB_UPGRADE_LOCK, self::DELETE_DATA, self::AUDIT_LOG_RETENTION_DAYS, self::AUDIT_LOG_FAILED, self::REGION_CHILDREN, self::DEPARTMENT_CHILDREN );
+		return array( self::DB_VERSION, self::DB_UPGRADE_FAILED, self::DB_UPGRADE_LOCK, self::ORGANIZATION_LOCK, self::DELETE_DATA, self::AUDIT_LOG_RETENTION_DAYS, self::AUDIT_LOG_FAILED, self::REGION_CHILDREN, self::DEPARTMENT_CHILDREN );
 	}
 }

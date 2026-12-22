@@ -8,6 +8,7 @@
 
 namespace IntraPress\REST;
 
+use IntraPress\Database\Lock;
 use IntraPress\Organization\Obstacle;
 use IntraPress\Organization\Term_Deletion;
 use WP_Error;
@@ -137,6 +138,58 @@ class Terms_Controller extends WP_REST_Terms_Controller {
 	}
 
 	/**
+	 * Deletes a term, unless it was put to use since the right was checked.
+	 *
+	 * @since 0.1.0
+	 *
+	 * @param WP_REST_Request $request Request.
+	 * @return WP_REST_Response|WP_Error
+	 */
+	public function delete_item( $request ) {
+		return self::locked(
+			function () use ( $request ) {
+				Term_Deletion::forget();
+
+				return $this->refuse_deletion( $request ) ?? parent::delete_item( $request );
+			}
+		);
+	}
+
+	/**
+	 * Does something while nobody else can change the organization. Without that, WordPress would keep the old parent of a
+	 * department and call it a success, or end the request with a page.
+	 *
+	 * @since 0.1.0
+	 *
+	 * @param callable(): (WP_REST_Response|WP_Error) $work What to do.
+	 * @return WP_REST_Response|WP_Error
+	 */
+	protected static function locked( callable $work ) {
+		if ( ! Lock::take() ) {
+			return Lock::refusal();
+		}
+		try {
+			return $work();
+		} finally {
+			Lock::release();
+		}
+	}
+
+	/**
+	 * Says why a term has to stay.
+	 *
+	 * @since 0.1.0
+	 *
+	 * @param WP_REST_Request $request Request.
+	 * @return ?WP_Error Null if it can be deleted.
+	 */
+	private function refuse_deletion( WP_REST_Request $request ): ?WP_Error {
+		$obstacle = Term_Deletion::obstacle( is_numeric( $request['id'] ) ? (int) $request['id'] : 0, $this->taxonomy );
+
+		return null === $obstacle ? null : new WP_Error( 'intrapress_term_in_use', $obstacle->refusal( $this->taxonomy ), array( 'status' => Obstacle::Unknown === $obstacle ? 500 : 409 ) );
+	}
+
+	/**
 	 * Checks who may delete a term, and says why one has to stay. WordPress would only say that it is not allowed.
 	 *
 	 * @since 0.1.0
@@ -148,9 +201,9 @@ class Terms_Controller extends WP_REST_Terms_Controller {
 		$taxonomy = get_taxonomy( $this->taxonomy );
 		$right    = false === $taxonomy ? null : $taxonomy->cap->delete_terms;
 		if ( is_string( $right ) && current_user_can( $this->read_capability() ) && current_user_can( $right ) ) {
-			$obstacle = Term_Deletion::obstacle( is_numeric( $request['id'] ) ? (int) $request['id'] : 0, $this->taxonomy );
-			if ( null !== $obstacle ) {
-				return new WP_Error( 'intrapress_term_in_use', $obstacle->refusal( $this->taxonomy ), array( 'status' => Obstacle::Unknown === $obstacle ? 500 : 409 ) );
+			$refusal = $this->refuse_deletion( $request );
+			if ( null !== $refusal ) {
+				return $refusal;
 			}
 		}
 

@@ -1,0 +1,326 @@
+<?php
+/**
+ * Tests with real requests at the same time.
+ *
+ * @package IntraPress
+ */
+
+namespace IntraPress\Tests\Integration;
+
+use IntraPress\Assignments\Editor;
+use IntraPress\Database\Schema;
+use IntraPress\Locations\Post_Type;
+use IntraPress\Options;
+use IntraPress\Organization\Departments as Type;
+use IntraPress\Organization\Positions;
+use IntraPress\Tests\Support\Assignments;
+use IntraPress\Tests\Support\Departments;
+use IntraPress\Tests\Support\Locations;
+use IntraPress\Tests\Support\Parallel;
+use WP_UnitTestCase;
+
+/**
+ * Covers what has to hold when two people change the organization in the same moment.
+ *
+ * What it sees was red without the lock, each test by itself. It does not see other changes than those it names.
+ *
+ * @covers \IntraPress\Database\Lock
+ * @covers \IntraPress\Assignments\Editor
+ * @covers \IntraPress\Locations\Deletion
+ * @covers \IntraPress\Organization\Departments
+ * @covers \IntraPress\Organization\Term_Deletion
+ */
+final class ParallelTest extends WP_UnitTestCase {
+
+	/**
+	 * Number of processes that do the same.
+	 */
+	private const MANY = 6;
+
+	/**
+	 * Accounts that were there before.
+	 *
+	 * @var int[]
+	 */
+	private array $users;
+
+	/**
+	 * Commits everything from here on, so that the processes see it.
+	 */
+	public function set_up(): void {
+		parent::set_up();
+		$this->users = array_map( 'intval', $GLOBALS['wpdb']->get_col( "SELECT ID FROM {$GLOBALS['wpdb']->users}" ) );
+	}
+
+	/**
+	 * Removes what the processes and this test have written, since no transaction is left that could be rolled back.
+	 */
+	public function tear_down(): void {
+		global $wpdb;
+		self::commit_transaction();
+		wp_cache_flush();
+		$wpdb->delete( $wpdb->options, array( 'option_name' => Options::ORGANIZATION_LOCK ) );
+		foreach ( array( 'assignments', 'audit_log' ) as $table ) {
+			$wpdb->query( $wpdb->prepare( 'DELETE FROM %i', Schema::table( $table ) ) );
+		}
+		foreach ( get_posts(
+			array(
+				'post_type'   => Post_Type::NAME,
+				'post_status' => 'any',
+				'numberposts' => -1,
+			)
+		) as $post ) {
+			wp_delete_post( $post->ID, true );
+		}
+		foreach ( array( Type::NAME, Positions::NAME ) as $taxonomy ) {
+			$ids = get_terms(
+				array(
+					'taxonomy'   => $taxonomy,
+					'hide_empty' => false,
+					'fields'     => 'ids',
+				)
+			);
+			// Children first, since they have the higher ID or were moved to the top.
+			$wpdb->query( $wpdb->prepare( 'UPDATE %i SET parent = 0 WHERE taxonomy = %s', $wpdb->term_taxonomy, $taxonomy ) );
+			wp_cache_flush();
+			foreach ( $ids as $id ) {
+				wp_delete_term( $id, $taxonomy );
+			}
+		}
+		foreach ( array_diff( array_map( 'intval', $wpdb->get_col( "SELECT ID FROM {$wpdb->users}" ) ), $this->users ) as $user_id ) {
+			self::delete_user( $user_id );
+		}
+		delete_option( Parallel::COUNTER );
+		$wpdb->delete( $wpdb->options, array( 'option_name' => Options::ORGANIZATION_LOCK ) );
+		$wpdb->query( $wpdb->prepare( 'DELETE FROM %i', Schema::table( 'audit_log' ) ) );
+		self::commit_transaction();
+		parent::tear_down();
+	}
+
+	/**
+	 * Lets the processes see what this test has written, runs them, and lets this test see what they have written.
+	 *
+	 * @param array<int, array{0: callable-string|array{string, string}, 1: mixed[], 2?: int}> $calls Functions with their arguments.
+	 * @return string[]
+	 */
+	private function run_at_once( array $calls ): array {
+		self::commit_transaction();
+		$answers = Parallel::run( $calls );
+		self::commit_transaction();
+		wp_cache_flush();
+
+		return $answers;
+	}
+
+	/**
+	 * Returns a call that adds an assignment.
+	 *
+	 * @param int                  $user_id ID of the person.
+	 * @param array<string, mixed> $values  Values.
+	 * @return array{array{string, string}, mixed[]}
+	 */
+	private static function adding( int $user_id, array $values ): array {
+		return array( array( Editor::class, 'add' ), array( array( 'user' => $user_id ) + $values + array( 'first_day' => '2020-01-01' ) ) );
+	}
+
+	public function test_only_one_of_many_has_the_lock_also_after_one_died_with_it(): void {
+		global $wpdb;
+		update_option( Parallel::COUNTER, '0', false );
+		$wpdb->insert(
+			$wpdb->options,
+			array(
+				'option_name'  => Options::ORGANIZATION_LOCK,
+				'option_value' => ( time() - 1 ) . ' dead',
+			)
+		);
+		$answers = $this->run_at_once( array_fill( 0, 8, array( array( Parallel::class, 'count_up' ), array() ) ) );
+
+		$this->assertSame( array_fill( 0, 8, 'ok' ), $answers );
+		$this->assertSame( '8', get_option( Parallel::COUNTER ), 'Nobody has overwritten the number of another.' );
+		$this->assertSame( '0', $wpdb->get_var( $wpdb->prepare( 'SELECT option_value FROM %i WHERE option_name = %s', $wpdb->options, Options::ORGANIZATION_LOCK ) ), 'It is free again.' );
+	}
+
+	public function test_nothing_changes_while_somebody_else_keeps_the_lock(): void {
+		global $wpdb;
+		$person   = self::factory()->user->create();
+		$top      = Departments::add( 'Top' );
+		$other    = Departments::add( 'Other' );
+		$location = Locations::add();
+		$wpdb->delete( $wpdb->options, array( 'option_name' => Options::ORGANIZATION_LOCK ) );
+		$wpdb->insert(
+			$wpdb->options,
+			array(
+				'option_name'  => Options::ORGANIZATION_LOCK,
+				'option_value' => ( time() + MINUTE_IN_SECONDS ) . ' another',
+			)
+		);
+		$answers = $this->run_at_once(
+			array(
+				self::adding( $person, array( 'department' => $top ) ),
+				array( 'wp_update_term', array( $other, Type::NAME, array( 'parent' => $top ) ) ),
+				array( 'wp_delete_post', array( $location, true ) ),
+				array( 'wp_delete_term', array( $other, Type::NAME ) ),
+				array( array( Parallel::class, 'request' ), array( 'POST', "/intrapress/v1/departments/$other", array( 'parent' => $top ) ) ),
+				array( array( Parallel::class, 'request' ), array( 'POST', '/intrapress/v1/departments', array( 'name' => 'New' ) ) ),
+				array( array( Parallel::class, 'request' ), array( 'DELETE', "/intrapress/v1/departments/$other", array( 'force' => true ) ) ),
+			)
+		);
+
+		$locked = 'intrapress_organization_locked';
+		$this->assertStringContainsString( 'Somebody else is changing the organization right now', $answers[3] );
+		unset( $answers[3] );
+		// WordPress has no way to refuse a parent there, so the old one stays and the form says why.
+		$this->assertSame(
+			array(
+				$locked,
+				'ok',
+				'refused',
+				4 => $locked,
+				5 => $locked,
+				6 => $locked,
+			),
+			$answers
+		);
+		$this->assertSame( array(), Assignments::of( $person ) );
+		$this->assertSame( 0, get_term( $other )->parent );
+		$this->assertSame(
+			array(),
+			get_terms(
+				array(
+					'taxonomy'   => Type::NAME,
+					'hide_empty' => false,
+					'name'       => 'New',
+				)
+			)
+		);
+		$this->assertNotNull( get_post( $location ) );
+		$this->assertStringEndsWith( ' another', $wpdb->get_var( $wpdb->prepare( 'SELECT option_value FROM %i WHERE option_name = %s', $wpdb->options, Options::ORGANIZATION_LOCK ) ), 'Nobody has freed the lock of another.' );
+	}
+
+	public function test_a_person_gets_one_main_location_only(): void {
+		$person = self::factory()->user->create();
+		$calls  = array();
+		for ( $i = 0; $i < self::MANY; $i++ ) {
+			$calls[] = self::adding( $person, array( 'location' => Locations::add() ) );
+		}
+		$answers = $this->run_at_once( $calls );
+
+		sort( $answers );
+		$this->assertSame( array( ...array_fill( 0, self::MANY - 1, 'intrapress_assignment_refused' ), 'ok' ), $answers );
+		$this->assertCount( 1, Assignments::of( $person ) );
+	}
+
+	public function test_a_person_gets_one_marked_task_only(): void {
+		$person = self::factory()->user->create();
+		$calls  = array();
+		for ( $i = 0; $i < self::MANY; $i++ ) {
+			$calls[] = self::adding(
+				$person,
+				array(
+					'department' => Departments::add( "Department $i" ),
+					'main_task'  => true,
+				)
+			);
+		}
+		$answers = $this->run_at_once( $calls );
+
+		$this->assertSame( array_fill( 0, self::MANY, 'ok' ), $answers );
+		$this->assertCount( self::MANY, Assignments::of( $person ) );
+		$this->assertCount( 1, preg_grep( '/ main$/', Assignments::of( $person ) ) );
+	}
+
+	public function test_a_double_click_transfers_once(): void {
+		$person  = self::factory()->user->create();
+		$old     = Assignments::add( $person, array( 'department' => Departments::add( 'Sales' ) ) );
+		$new     = Departments::add( 'IT' );
+		$values  = array(
+			'department' => $new,
+			'first_day'  => '2021-01-01',
+		);
+		$answers = $this->run_at_once( array_fill( 0, 3, array( array( Editor::class, 'transfer' ), array( $old->id, $values, $old->state() ) ) ) );
+
+		sort( $answers );
+		$this->assertSame( array( 'intrapress_assignment_changed', 'intrapress_assignment_changed', 'ok' ), $answers );
+		$this->assertSame( array( "$old->department_id at 0 as 0: 2020-01-01 to 2020-12-31", "$new at 0 as 0: 2021-01-01 to open" ), Assignments::of( $person ) );
+	}
+
+	/**
+	 * Returns what somebody is assigned to.
+	 *
+	 * @return array<string, array{string}>
+	 */
+	public function data_kinds(): array {
+		return array(
+			'department' => array( 'department' ),
+			'position'   => array( 'position' ),
+			'location'   => array( 'location' ),
+		);
+	}
+
+	/**
+	 * One of both has to be refused.
+	 *
+	 * @dataProvider data_kinds
+	 *
+	 * @param string $kind What is deleted.
+	 */
+	public function test_nobody_is_assigned_to_what_is_deleted_in_that_moment( string $kind ): void {
+		$person = self::factory()->user->create();
+		$values = array( 'department' => Departments::add( 'Base' ) );
+		$id     = match ( $kind ) {
+			'department' => Departments::add( 'Gone' ),
+			'position'   => Departments::add_position(),
+			default      => Locations::add(),
+		};
+		$delete = match ( $kind ) {
+			'department' => array( 'wp_delete_term', array( $id, Type::NAME ) ),
+			'position'   => array( 'wp_delete_term', array( $id, Positions::NAME ) ),
+			default      => array( 'wp_delete_post', array( $id, true ) ),
+		};
+
+		list( $deleted, $added ) = $this->run_at_once( array( $delete, self::adding( $person, array( $kind => $id ) + $values ) ) );
+
+		$this->assertNotSame( 'ok' === $deleted, 'ok' === $added, "One of both, not: $deleted, $added" );
+		$this->assertCount( 'ok' === $added ? 1 : 0, Assignments::of( $person ) );
+		$left = 'location' === $kind ? get_post( $id ) : get_term( $id );
+		$this->assertSame( 'ok' === $added, is_object( $left ) );
+	}
+
+	public function test_departments_moved_at_once_make_no_loop(): void {
+		$calls = array();
+		$pairs = array();
+		for ( $i = 0; $i < 3; $i++ ) {
+			$one     = Departments::add( "One $i" );
+			$two     = Departments::add( "Two $i" );
+			$pairs[] = array( $one, $two );
+			array_push( $calls, array( 'wp_update_term', array( $one, Type::NAME, array( 'parent' => $two ) ) ), array( 'wp_update_term', array( $two, Type::NAME, array( 'parent' => $one ) ) ) );
+		}
+		$this->run_at_once( $calls );
+
+		foreach ( $pairs as list( $one, $two ) ) {
+			$parents = array( get_term( $one )->parent, get_term( $two )->parent );
+			sort( $parents );
+			$this->assertSame( 0, $parents[0], 'One of both is still at the top.' );
+			$this->assertContains( $parents[1], array( $one, $two ) );
+		}
+	}
+
+	public function test_no_department_is_put_below_one_that_is_deleted_in_that_moment(): void {
+		$gone  = Departments::add( 'Gone' );
+		$moved = Departments::add( 'Moved' );
+		// Without the lock it would be put there after WordPress has moved up what is below, and before the parent is gone.
+		$this->run_at_once( array( array( 'wp_delete_term', array( $gone, Type::NAME ), 60 ), array( 'wp_update_term', array( $moved, Type::NAME, array( 'parent' => $gone ) ), 90 ) ) );
+
+		$this->assertSame( null === get_term( $gone ) ? 0 : $gone, get_term( $moved )->parent );
+	}
+
+	public function test_nobody_is_assigned_whose_account_is_deleted_in_that_moment(): void {
+		$person = self::factory()->user->create();
+		// Without the lock the account is there when it is looked for, and gone with all assignments when the new one is written.
+		$add    = array( ...self::adding( $person, array( 'department' => Departments::add() ) ), 400 );
+		$delete = is_multisite() ? array( 'remove_user_from_blog', array( $person, get_current_blog_id() ), 10 ) : array( 'wp_delete_user', array( $person ), 5 );
+		$this->run_at_once( array( $add, $delete ) );
+
+		$this->assertSame( array(), Assignments::of( $person ) );
+	}
+}

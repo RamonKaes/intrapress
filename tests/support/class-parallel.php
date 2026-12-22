@@ -1,0 +1,139 @@
+<?php
+/**
+ * Runs requests at the same time.
+ *
+ * @package IntraPress
+ */
+
+namespace IntraPress\Tests\Support;
+
+use IntraPress\Database\Lock;
+use WP_Error;
+use WP_REST_Request;
+
+/**
+ * Starts several PHP processes, each with its own WordPress and its own connection to the database, and lets all of
+ * them begin at the same moment.
+ *
+ * Before each statement that changes something, a process waits for a moment. So whoever checks and writes without a lock is
+ * overtaken nearly always, and not only once in a thousand runs.
+ *
+ * The processes see only what is committed, and nothing they do is rolled back: a test has to remove it.
+ */
+final class Parallel {
+
+	/**
+	 * Option that `count_up()` counts in.
+	 */
+	public const COUNTER = 'intrapress_test_counter';
+
+	/**
+	 * What stands before the answer of a process.
+	 */
+	private const MARK = 'ANSWER ';
+
+	/**
+	 * Runs functions at the same time.
+	 *
+	 * @param array<int, array{0: callable-string|array{string, string}, 1: mixed[], 2?: int}> $calls Functions with their arguments,
+	 *                                                                                            and the milliseconds to wait before
+	 *                                                                                            each change, 30 if there are none.
+	 * @return string[] Answer of each: `ok`, the code of an error, or the text with which it ended.
+	 */
+	public static function run( array $calls ): array {
+		$processes = array();
+		$pipes     = array();
+		foreach ( $calls as $key => $call ) {
+			// phpcs:ignore WordPress.PHP.DiscouragedPHPFunctions -- Another process is the point.
+			$processes[ $key ] = proc_open(
+				array( PHP_BINARY, __DIR__ . '/parallel-process.php', is_multisite() ? '1' : '0', (string) wp_json_encode( $call ) ),
+				array( array( 'pipe', 'r' ), array( 'pipe', 'w' ), array( 'redirect', 1 ) ),
+				$pipes[ $key ]
+			);
+		}
+		foreach ( $pipes as $pipe ) {
+			do {
+				$line = fgets( $pipe[1] );
+			} while ( false !== $line && "ready\n" !== $line );
+		}
+		foreach ( $pipes as $pipe ) {
+			fwrite( $pipe[0], "go\n" ); // phpcs:ignore WordPress.WP.AlternativeFunctions -- A pipe.
+		}
+		$answers = array();
+		foreach ( $pipes as $key => $pipe ) {
+			$output = (string) stream_get_contents( $pipe[1] );
+			$at     = strrpos( $output, self::MARK );
+			// What WordPress says when it ends a request stands there without the mark.
+			$answers[ $key ] = false === $at ? trim( $output ) : trim( substr( $output, $at + strlen( self::MARK ) ) );
+			array_map( 'fclose', $pipe );
+			proc_close( $processes[ $key ] );
+		}
+
+		return $answers;
+	}
+
+	/**
+	 * Does the work of one process, after WordPress is loaded there.
+	 *
+	 * @param string $json Function with its arguments.
+	 */
+	public static function work( string $json ): void {
+		$call                         = json_decode( $json, true );
+		list( $callback, $arguments ) = $call;
+		$wait                         = 1000 * ( $call[2] ?? 30 );
+		add_filter(
+			'query',
+			static function ( string $query ) use ( $wait ): string {
+				if ( 1 === preg_match( '/^\s*(INSERT INTO|UPDATE|DELETE FROM)\s+`?\w*(intrapress_assignments|term_taxonomy|posts|users|usermeta)\b/i', $query ) ) {
+					usleep( $wait );
+				}
+
+				return $query;
+			}
+		);
+		echo "ready\n";
+		fgets( STDIN );
+		$result = $callback( ...$arguments );
+		$answer = match ( true ) {
+			$result instanceof WP_Error => $result->get_error_code(),
+			false === $result, null === $result => 'refused',
+			default => 'ok',
+		};
+		echo self::MARK . $answer . "\n"; // phpcs:ignore WordPress.Security.EscapeOutput -- For the test.
+	}
+
+	/**
+	 * Asks the REST API as an administrator.
+	 *
+	 * @param string               $method Method.
+	 * @param string               $route  Route.
+	 * @param array<string, mixed> $body   Parameters.
+	 * @return mixed Data, or the error.
+	 */
+	public static function request( string $method, string $route, array $body ): mixed {
+		wp_set_current_user( 1 );
+		$request = new WP_REST_Request( $method, $route );
+		$request->set_body_params( $body );
+		$response = rest_do_request( $request );
+
+		return $response->as_error() ?? $response->get_data();
+	}
+
+	/**
+	 * Adds one to a number while it has the lock, in two steps that others could get between.
+	 *
+	 * @return bool Whether it got the lock.
+	 */
+	public static function count_up(): bool {
+		global $wpdb;
+		if ( ! Lock::take() ) {
+			return false;
+		}
+		$number = (int) $wpdb->get_var( $wpdb->prepare( 'SELECT option_value FROM %i WHERE option_name = %s', $wpdb->options, self::COUNTER ) );
+		usleep( 20000 );
+		$wpdb->update( $wpdb->options, array( 'option_value' => (string) ( $number + 1 ) ), array( 'option_name' => self::COUNTER ) );
+		Lock::release();
+
+		return true;
+	}
+}

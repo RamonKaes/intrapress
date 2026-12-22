@@ -64,6 +64,8 @@ final class Locations {
 			array(
 				'user_id'     => 1,
 				'location_id' => $location_id,
+				'first_day'   => '2020-01-01',
+				'last_day'    => null === $ends_at ? null : gmdate( 'Y-m-d', strtotime( $ends_at . ' UTC' ) - 1 ),
 				'starts_at'   => '2020-01-01 00:00:00',
 				'ends_at'     => $ends_at,
 			)

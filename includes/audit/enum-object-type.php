@@ -56,6 +56,13 @@ enum Object_Type: string {
 	case Position = 'position';
 
 	/**
+	 * Assignment of a person.
+	 *
+	 * @since 0.1.0
+	 */
+	case Assignment = 'assignment';
+
+	/**
 	 * Tells whether an object is in a protected area, such as that of a committee. The log then says
 	 * that something changed, but not what.
 	 *
@@ -65,7 +72,7 @@ enum Object_Type: string {
 	 */
 	public function is_protected(): bool {
 		return match ( $this ) {
-			self::User, self::Setting, self::Location, self::Department, self::Position => false,
+			self::User, self::Setting, self::Location, self::Department, self::Position, self::Assignment => false,
 		};
 	}
 
@@ -83,6 +90,7 @@ enum Object_Type: string {
 			self::Location => __( 'Location', 'intrapress' ),
 			self::Department => __( 'Department', 'intrapress' ),
 			self::Position => __( 'Position', 'intrapress' ),
+			self::Assignment => __( 'Assignment', 'intrapress' ),
 		};
 	}
 }

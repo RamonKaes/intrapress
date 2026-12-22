@@ -48,7 +48,7 @@ final class Departments_Screen {
 	private const REFUSED = 'intrapress_refused';
 
 	/**
-	 * What was refused in this request: names of fields, or `parent`.
+	 * What was refused in this request: names of fields, `parent`, or `lock` if somebody else kept the lock.
 	 *
 	 * @since 0.1.0
 	 *
@@ -255,7 +255,7 @@ final class Departments_Screen {
 		$parent = wp_unslash( $_POST['parent'] ?? 0 );
 		$term   = get_term( $term_id, Departments::NAME );
 		if ( is_numeric( $parent ) && $term instanceof WP_Term && max( 0, (int) $parent ) !== $term->parent ) {
-			self::$refused[] = 'parent';
+			self::$refused[] = Departments::is_possible_parent( max( 0, (int) $parent ), $term_id ) ? 'lock' : 'parent';
 		}
 		// phpcs:ignore WordPress.Security.ValidatedSanitizedInput -- Each value is checked and brought into its form below.
 		$values = wp_unslash( $_POST[ self::FORM ] ?? array() );
@@ -313,7 +313,11 @@ final class Departments_Screen {
 			return;
 		}
 		foreach ( array_unique( explode( ',', $names ) ) as $name ) {
-			$reason = 'parent' === $name ? Departments::parent_refusal() : Department_Field::tryFrom( $name )?->refusal();
+			$reason = match ( $name ) {
+				'parent' => Departments::parent_refusal(),
+				'lock'   => Departments::lock_refusal(),
+				default  => Department_Field::tryFrom( $name )?->refusal(),
+			};
 			if ( null !== $reason ) {
 				/* translators: %s: reason, a whole sentence. */
 				wp_admin_notice( esc_html( sprintf( __( '%s The old value was kept.', 'intrapress' ), $reason ) ), array( 'type' => 'error' ) );
@@ -448,7 +452,7 @@ final class Departments_Screen {
 				1 => __( 'Department added.', 'intrapress' ),
 				2 => __( 'Department deleted.', 'intrapress' ),
 				3 => __( 'Department updated.', 'intrapress' ),
-				4 => __( 'Department not added. It needs a name that no other department with the same parent has.', 'intrapress' ),
+				4 => __( 'Department not added. It needs a name that no other department with the same parent has. If it has one, somebody else was changing the organization in that moment: please try again.', 'intrapress' ),
 				5 => __( 'Department not updated. It needs a name, and a slug that no other department has.', 'intrapress' ),
 				6 => __( 'Departments deleted.', 'intrapress' ),
 			);
@@ -523,7 +527,7 @@ final class Departments_Screen {
 				'id'      => 'deletion',
 				'title'   => __( 'Deletion', 'intrapress' ),
 				'content' => '<p>' . esc_html__( 'Departments have no Trash. One with sub-departments cannot be deleted: move or delete them first. One to which people are or were assigned cannot be deleted either, so that it can still be said later who worked where.', 'intrapress' ) . '</p>'
-					. '<p>' . esc_html__( 'Such a department has no link to delete it and no box to select it. A new name changes nothing for its people.', 'intrapress' ) . '</p>',
+					. '<p>' . esc_html__( 'Such a department has no link to delete it and no box to select it. If it no longer exists, archive it in its form: then it is not offered for new assignments, and the history stays.', 'intrapress' ) . '</p>',
 			)
 		);
 		self::add_help_sidebar( $screen );

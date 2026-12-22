@@ -168,6 +168,13 @@ final class DepartmentsScreenTest extends WP_UnitTestCase {
 		$this->assertStringContainsString( 'A department cannot be put under itself, one of its sub-departments or a department that does not exist. The old value was kept.', $html );
 		$this->assertContains( 'intrapress_refused', wp_removable_query_args() );
 
+		// As if WordPress had kept the old parent, although the new one is possible.
+		$other = Departments::add( 'Other' );
+		$this->fill_in( $term_id, array( 'locations' => array( '0' ) ), $other );
+		do_action( 'edited_' . Type::NAME, $term_id, 0, array() ); // phpcs:ignore WordPress.NamingConventions.PrefixAllGlobals -- A hook of WordPress.
+		wp_parse_str( (string) wp_parse_url( $this->next_address(), PHP_URL_QUERY ), $query );
+		$this->assertStringContainsString( 'The department was not moved, because somebody else is changing the organization right now.', $this->show_list( Type::NAME, $query ) );
+
 		foreach ( array( '<script>', array( 'parent' ) ) as $value ) {
 			$this->assertStringNotContainsString( 'notice-error', $this->show_list( Type::NAME, array( 'intrapress_refused' => $value ) ) );
 		}
@@ -255,8 +262,8 @@ final class DepartmentsScreenTest extends WP_UnitTestCase {
 
 	public function test_help_columns_and_the_names_of_the_options_are_there(): void {
 		foreach ( array(
-			Type::NAME      => array( 3, array( 'cb', 'name', 'description', 'intrapress_department_locations', 'intrapress_department_inheritance' ) ),
-			Positions::NAME => array( 2, array( 'cb', 'name', 'description' ) ),
+			Type::NAME      => array( 3, array( 'cb', 'name', 'description', 'intrapress_department_locations', 'intrapress_department_inheritance', 'intrapress_archived' ) ),
+			Positions::NAME => array( 2, array( 'cb', 'name', 'description', 'intrapress_archived' ) ),
 		) as $taxonomy => list( $tabs, $columns ) ) {
 			$this->show_list( $taxonomy );
 			$screen = get_current_screen();
