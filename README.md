@@ -31,16 +31,30 @@ Put this folder into `wp-content/plugins/` under the name `intrapress` and activ
 wp plugin activate intrapress
 ```
 
+## Updating, deactivating and deleting
+
+After an update IntraPress brings its tables up to date with the next page view. Deactivating it deletes nothing.
+
+Deleting the plugin keeps the data as well, although WordPress announces that it deletes "files and data": install it again and everything is back. The data goes only if you chose that before. Until there is a setting for it, use WP-CLI; on a multisite each site chooses for itself:
+
+```bash
+wp option update intrapress_delete_data_on_uninstall 1
+```
+
+What is stored where is described in [docs/data-model.md](docs/data-model.md).
+
 ## Structure
 
 | Path | Content |
 | --- | --- |
 | `intrapress.php` | Plugin header, constants and start |
+| `uninstall.php` | Runs when the plugin is deleted |
 | `includes/` | Classes in the namespace `IntraPress` |
-| `docs/` | [Hooks](docs/hooks.md) and the [review matrix](docs/review.md) |
+| `docs/` | [Data model](docs/data-model.md), [hooks](docs/hooks.md) and the [review matrix](docs/review.md) |
 | `tests/support/` | Shared code of the guards |
 | `tests/unit/` | Tests without WordPress |
 | `tests/integration/` | Tests with the WordPress test suite |
+| `tests/measure/` | Measurement of the tables against the structures of WordPress |
 | `.github/workflows/` | Continuous integration |
 
 The autoloader follows the WordPress file names: `IntraPress\Audience\Rule_Set` is in `includes/audience/class-rule-set.php`.
@@ -66,6 +80,7 @@ npm install
 | `npm run test:php` | Integration tests; they reset the database of the test site |
 | `npm run test:php:multisite` | Integration tests on a multisite |
 | `npm run plugin-check` | Plugin Check on the release archive of the last commit |
+| `npm run measure` | Compare tables with the structures of WordPress on the development site, about two minutes; see [docs/data-model.md](docs/data-model.md#measurement) |
 | `npm run env:stop` | Stop both sites |
 
 ## Help and contributing

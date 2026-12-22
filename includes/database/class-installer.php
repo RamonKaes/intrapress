@@ -1,0 +1,132 @@
+<?php
+/**
+ * Installation and upgrades.
+ *
+ * @package IntraPress
+ * @since 0.1.0
+ */
+
+namespace IntraPress\Database;
+
+use IntraPress\Options;
+use WP_Upgrader;
+
+defined( 'ABSPATH' ) || exit;
+
+/**
+ * Brings the tables of a site to the version of the code.
+ *
+ * An update replaces the files without activating the plugin again, so every request compares the
+ * versions, as WordPress compares `db_version` with its own. On a network each site does this for
+ * itself, on its first request: no request has to walk through all sites, however many there are.
+ *
+ * Deactivating the plugin changes no data, so there is nothing to do for it.
+ *
+ * @since 0.1.0
+ */
+final class Installer {
+
+	/**
+	 * Seconds after which the lock of an upgrade that died is taken over.
+	 *
+	 * @since 0.1.0
+	 *
+	 * @var int
+	 */
+	private const LOCK_TIMEOUT = 15 * MINUTE_IN_SECONDS;
+
+	/**
+	 * Seconds before a request tries a failed upgrade again, so that not every request does.
+	 *
+	 * @since 0.1.0
+	 *
+	 * @var int
+	 */
+	private const RETRY_AFTER = HOUR_IN_SECONDS;
+
+	/**
+	 * Registers the hooks.
+	 *
+	 * @since 0.1.0
+	 */
+	public static function register(): void {
+		// First on `init`, so that the tables are there for everything that uses them.
+		add_action( 'init', array( self::class, 'maybe_upgrade' ), 0 );
+	}
+
+	/**
+	 * Upgrades the current site if its tables are older than the code.
+	 *
+	 * @since 0.1.0
+	 */
+	public static function maybe_upgrade(): void {
+		if ( self::is_current( get_option( Options::DB_VERSION ) ) ) {
+			return;
+		}
+
+		$failed = get_option( Options::DB_UPGRADE_FAILED );
+		if ( is_numeric( $failed ) && (int) $failed > time() - self::RETRY_AFTER ) {
+			return;
+		}
+
+		self::upgrade();
+	}
+
+	/**
+	 * Upgrades the current site, also right after a failure. Runs when the plugin is activated.
+	 *
+	 * When it is activated for a network, this is the main site; the others follow on their next
+	 * request.
+	 *
+	 * @since 0.1.0
+	 */
+	public static function upgrade(): void {
+		require_once ABSPATH . 'wp-admin/includes/class-wp-upgrader.php';
+
+		$lock = substr( Options::DB_UPGRADE_LOCK, 0, -strlen( '.lock' ) );
+		if ( ! WP_Upgrader::create_lock( $lock, self::LOCK_TIMEOUT ) ) {
+			// Another request is upgrading; the next one looks again.
+			return;
+		}
+
+		// That request may have finished just before the lock was free.
+		if ( ! self::is_current( self::stored_version() ) ) {
+			// Noted first, so that the tables of an upgrade that dies are found as well.
+			Network::add_site( get_current_blog_id() );
+
+			if ( Schema::install() ) {
+				update_option( Options::DB_VERSION, Schema::VERSION, true );
+				delete_option( Options::DB_UPGRADE_FAILED );
+			} else {
+				update_option( Options::DB_UPGRADE_FAILED, time(), false );
+			}
+		}
+
+		WP_Upgrader::release_lock( $lock );
+	}
+
+	/**
+	 * Tells whether a stored version is that of the code, or newer after going back to older code.
+	 *
+	 * @since 0.1.0
+	 *
+	 * @param mixed $version Stored version.
+	 * @return bool
+	 */
+	private static function is_current( mixed $version ): bool {
+		return is_numeric( $version ) && (int) $version >= Schema::VERSION;
+	}
+
+	/**
+	 * Reads the version from the database; the options in memory are from before the lock.
+	 *
+	 * @since 0.1.0
+	 *
+	 * @return ?string
+	 */
+	private static function stored_version(): ?string {
+		$wpdb = DB::wpdb();
+		// phpcs:ignore WordPress.DB.DirectDatabaseQuery -- See above.
+		return $wpdb->get_var( $wpdb->prepare( 'SELECT option_value FROM %i WHERE option_name = %s', $wpdb->options, Options::DB_VERSION ) );
+	}
+}

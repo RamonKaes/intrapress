@@ -18,6 +18,12 @@ The goal is an intranet for organizations with one or many locations that keep t
 
 IntraPress makes no requests to external services and does not track anyone.
 
+== Frequently Asked Questions ==
+
+= Does deleting the plugin delete my data? =
+
+No. Everything stays, so that you can install IntraPress again, unless you set the option `intrapress_delete_data_on_uninstall` to `1` before. On a multisite each site decides for itself.
+
 == Changelog ==
 
 = 0.1.0 =
