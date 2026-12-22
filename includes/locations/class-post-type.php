@@ -74,6 +74,7 @@ final class Post_Type {
 				'public'                => false,
 				'show_ui'               => true,
 				'show_admin_column'     => true,
+				'show_tagcloud'         => false,
 				'show_in_rest'          => true,
 				'rest_namespace'        => 'intrapress/v1',
 				'rest_base'             => 'regions',

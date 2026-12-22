@@ -320,7 +320,7 @@ final class Locations_Screen {
 	 */
 	public static function states( mixed $states, WP_Post $post ): mixed {
 		if ( is_array( $states ) && Post_Type::NAME === $post->post_type && 'trash' === $post->post_status && false !== Deletion::is_used( $post->ID ) ) {
-			$states['intrapress_used'] = __( 'People are or were assigned', 'intrapress' );
+			$states['intrapress_used'] = __( 'In use', 'intrapress' );
 		}
 
 		return $states;
@@ -484,6 +484,10 @@ final class Locations_Screen {
 			return;
 		}
 
+		if ( '' !== $screen->taxonomy && Post_Type::REGION !== $screen->taxonomy ) {
+			return;
+		}
+
 		if ( 'edit-tags' === $screen->base ) {
 			$screen->add_help_tab(
 				array(
@@ -510,7 +514,7 @@ final class Locations_Screen {
 					'id'      => 'deletion',
 					'title'   => __( 'Deletion', 'intrapress' ),
 					'content' => '<p>' . esc_html__( 'Moving a location to the Trash changes nothing for the people who are assigned to it. You can restore it with the status it had.', 'intrapress' ) . '</p>'
-						. '<p>' . esc_html__( 'A location to which people are or were assigned cannot be deleted permanently, so that it can still be said later who worked where.', 'intrapress' ) . '</p>',
+						. '<p>' . esc_html__( 'A location to which people are or were assigned cannot be deleted permanently, so that it can still be said later who worked where. The same holds as long as a department exists there.', 'intrapress' ) . '</p>',
 				)
 			);
 		}

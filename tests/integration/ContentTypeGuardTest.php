@@ -8,7 +8,11 @@
 namespace IntraPress\Tests\Integration;
 
 use IntraPress\Capabilities;
+use IntraPress\Options;
+use IntraPress\Tests\Support\Departments;
 use IntraPress\Tests\Support\Leak_Audit;
+use IntraPress\Tests\Support\Locations;
+use IntraPress\User_Options;
 use WP_UnitTestCase;
 
 /**
@@ -73,6 +77,65 @@ final class ContentTypeGuardTest extends WP_UnitTestCase {
 				'intrapress_worse: rights of posts',
 			),
 			$problems
+		);
+	}
+
+	/**
+	 * Finds what the plugin does not know about its own types: names and fields docs/data-model.md does not have, and
+	 * options and user metas WordPress makes from the names, which the uninstall has to remove.
+	 *
+	 * @return string[]
+	 */
+	private function unknown(): array {
+		Locations::restore_fields();
+		Departments::restore_fields();
+		$document = (string) file_get_contents( dirname( __DIR__, 2 ) . '/docs/data-model.md' );
+		$found    = array();
+		foreach ( array(
+			'post' => get_post_types(),
+			'term' => get_taxonomies(),
+		) as $kind => $types ) {
+			foreach ( $types as $name ) {
+				if ( ! str_starts_with( $name, 'intrapress_' ) ) {
+					continue;
+				}
+				foreach ( array( $name, ...array_keys( get_registered_meta_keys( $kind, $name ) ) ) as $word ) {
+					if ( ! str_contains( $document, "\n| `$word` |" ) ) {
+						$found[] = "$word is not documented";
+					}
+				}
+				if ( 'term' === $kind && is_taxonomy_hierarchical( $name ) && ! in_array( "{$name}_children", Options::names(), true ) ) {
+					$found[] = "{$name}_children is left by the uninstall";
+				}
+				foreach ( array_diff( array( "edit_{$name}_per_page", "manageedit-{$name}columnshidden" ), User_Options::names() ) as $option ) {
+					$found[] = "$option is left by the uninstall";
+				}
+			}
+		}
+
+		return $found;
+	}
+
+	public function test_every_type_is_documented_and_its_traces_are_known(): void {
+		$this->assertSame( array(), $this->unknown() );
+	}
+
+	public function test_the_guard_sees_a_type_the_plugin_forgot(): void {
+		register_taxonomy( 'intrapress_new', array(), array( 'hierarchical' => true ) );
+		register_term_meta( 'intrapress_new', '_intrapress_new_field', array( 'single' => true ) );
+		$unknown = $this->unknown();
+		unregister_term_meta( 'intrapress_new', '_intrapress_new_field' );
+		unregister_taxonomy( 'intrapress_new' );
+
+		$this->assertSame(
+			array(
+				'intrapress_new is not documented',
+				'_intrapress_new_field is not documented',
+				'intrapress_new_children is left by the uninstall',
+				'edit_intrapress_new_per_page is left by the uninstall',
+				'manageedit-intrapress_newcolumnshidden is left by the uninstall',
+			),
+			$unknown
 		);
 	}
 
@@ -180,6 +243,10 @@ final class ContentTypeGuardTest extends WP_UnitTestCase {
 		unregister_post_type( 'intrapress_open' );
 
 		$this->assertSame( array( 'visitor', 'subscriber', 'editor' ), array_keys( $leaks ) );
+		// Which blocks take a name depends on the version of WordPress; these do in all of them.
+		$blocks = preg_grep( '/^block: /', $leaks['visitor'] );
+		$this->assertSame( array(), array_diff( array( 'block: core/query', 'block: core/tag-cloud' ), $blocks ) );
+		$leaks['visitor'] = array_values( array_diff( $leaks['visitor'], $blocks ) );
 		$this->assertSame(
 			array(
 				'REST API: /oembed/1.0/embed',

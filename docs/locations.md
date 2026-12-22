@@ -42,7 +42,7 @@ be in several. A region gives nobody rights, and deleting one keeps its location
 | Renamed | None for its people: everything refers to the ID. | A renamed term |
 | Trash | It is no longer offered where a location is chosen. Assignments stay as they are. | Posts |
 | Restored | It has the status it had before. | `wp_untrash_post_set_previous_status()`, as for attachments |
-| Deleted for good | Only if nobody is or was assigned to it. Otherwise nobody could say any more who worked where. | – |
+| Deleted for good | Only if nobody is or was assigned to it and no department exists there. Otherwise nobody could say any more who worked where. A department can be taken off the location first. | – |
 | The account of whoever added it is deleted | None: a location has no author. On a network WordPress would delete it together with the account otherwise. The audit log knows who added it. | `delete_with_user` |
 
 The refusal holds for the screens, the REST API, WP-CLI and the daily `wp_scheduled_delete`, since it is in
@@ -65,7 +65,8 @@ There is no location that stands for "all locations". That is the 0 in the colum
 All are meta capabilities that `Capabilities` maps to `manage_options`, so only administrators have them for
 now. For a single location ask with `edit_post`, `read_post` or `delete_post` and its ID, as for any post.
 
-Nobody else learns of a location. The post type is not public: it has no address in the front end and is in no search, feed,
+Nobody else learns of a location or region. Blocks that name the taxonomy of the regions stay empty, see
+[departments.md](departments.md#who-may-do-what). The post type is not public: it has no address in the front end and is in no search, feed,
 sitemap or embed. WordPress takes what is published for public, though: its REST controllers would show
 locations to visitors, and answer 404 or 401 depending on whether an ID exists. Ours ask for the right to read first.
 
@@ -104,8 +105,8 @@ They work as `/wp/v2/posts` and `/wp/v2/categories`, with these differences:
 - **Form with meta boxes instead of the block editor.** A location is a set of fields without a text. The
   post type does not support `editor`, and WordPress then shows this form. It needs no script.
 - **Languages as several lists.** A list for multiple choices needs the Ctrl key and shows no order.
-- **No own menu for every type.** The menu "Organization" is that of the post type. Departments and positions join it
-  with `'show_in_menu' => 'edit.php?post_type=intrapress_location'`.
+- **No own menu for every type.** The menu "Organization" is that of the post type. [Departments and
+  positions](departments.md) join it.
 - **No entries for the privacy tools.** An address of a location is that of a workplace, not of a person.
 
 ## For the code of later steps
@@ -114,7 +115,7 @@ They work as `/wp/v2/posts` and `/wp/v2/categories`, with these differences:
   it with `wp_date( $format, $timestamp, $zone )`.
 - `Field::Country->of( $post_id )` returns the value, `->text( $post_id )` the text for people.
 - Offer only active locations for a new choice, but show the name of a chosen one in any status.
-- `Deletion::is_used()` looks into `intrapress_assignments`. A step that refers to locations from another place
+- `Deletion::is_used()` looks into `intrapress_assignments` and the locations of departments. A step that refers to locations from another place
   has to add it there.
 - `REST\Posts_Controller`, `REST\Revisions_Controller` and `REST\Terms_Controller` are for every post type and
   taxonomy of the plugin, not only for these.

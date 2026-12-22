@@ -9,6 +9,7 @@
 namespace IntraPress;
 
 use IntraPress\Locations\Post_Type;
+use IntraPress\Organization\Departments;
 
 defined( 'ABSPATH' ) || exit;
 
@@ -83,6 +84,15 @@ final class Options {
 	public const REGION_CHILDREN = Post_Type::REGION . '_children';
 
 	/**
+	 * Which departments contain which, made by WordPress as well.
+	 *
+	 * @since 0.1.0
+	 *
+	 * @var string
+	 */
+	public const DEPARTMENT_CHILDREN = Departments::NAME . '_children';
+
+	/**
 	 * Start of the names of the network options that note the sites with tables; the site ID follows.
 	 *
 	 * @since 0.1.0
@@ -99,6 +109,6 @@ final class Options {
 	 * @return string[]
 	 */
 	public static function names(): array {
-		return array( self::DB_VERSION, self::DB_UPGRADE_FAILED, self::DB_UPGRADE_LOCK, self::DELETE_DATA, self::AUDIT_LOG_RETENTION_DAYS, self::AUDIT_LOG_FAILED, self::REGION_CHILDREN );
+		return array( self::DB_VERSION, self::DB_UPGRADE_FAILED, self::DB_UPGRADE_LOCK, self::DELETE_DATA, self::AUDIT_LOG_RETENTION_DAYS, self::AUDIT_LOG_FAILED, self::REGION_CHILDREN, self::DEPARTMENT_CHILDREN );
 	}
 }

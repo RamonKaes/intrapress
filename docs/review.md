@@ -53,7 +53,7 @@ WordPress 6.7, PHP 8.3 and MariaDB 5.5, the oldest combination. The unit tests r
 | Source files | – | ✓ | – | – | – | – | – | – | – | ✓ |
 | Hooks for others | – | – | – | – | – | – | – | – | – | ✓ |
 | Requests to other servers | – | ✓ | – | – | – | – | – | – | – | – |
-| Tables, install, upgrade, uninstall | – | – | partly | partly | partly | ✓ | partly | – | partly | ✓ |
+| Tables, install, upgrade, uninstall | – | ✓ | partly | partly | partly | ✓ | partly | – | partly | ✓ |
 | Audit log | – | – | partly | partly | partly | partly | partly | – | ✓ | ✓ |
 | REST API | ✓ | ✓ | ✓ | partly | partly | partly | partly | – | partly | ✓ |
 | Post types and taxonomies | partly | ✓ | ✓ | partly | partly | ✓ | partly | partly | partly | ✓ |
@@ -76,9 +76,11 @@ An entry that fits no row is a new row.
 - **Tables, install, upgrade, uninstall:** What is stored where, and the counterpart in WordPress
   for each event, stands in [data-model.md](data-model.md).
   - Audience, Display: it shows nothing.
-  - Rights: it has no way in of its own. WordPress checks who may activate and delete plugins and
-    sites.
-  - Input: `UninstallGuardTest` stores values that are no choice, and nothing is deleted. Missing:
+  - Rights: WordPress checks who may activate and delete plugins and sites. Whether the data goes with the plugin is
+    chosen by who may delete plugins: `SettingsScreenTest` has administrators with and without that right, those of
+    a site in a network, and the REST API, which does not know the setting.
+  - Input: `UninstallGuardTest` stores values that are no choice, and nothing is deleted; `SettingsScreenTest` that
+    only a clear yes is stored as one. Missing:
     malformed values of the other options.
   - At once: `InstallerTest` holds the lock and the second look at the version. Twenty requests at
     the same time to a site without tables were tried by hand, three times, without an error.
@@ -92,16 +94,17 @@ An entry that fits no row is a new row.
   - State: `SchemaGuardTest` takes each older version from `tests/fixtures/schema.php` and compares
     the result with a new installation, `DataModelGuardTest` refuses a changed table without a new
     version. `InstallerTest` has the failed upgrade, the dead lock and the way back to older code.
-    `UninstallGuardTest` takes tables, options, user meta and events from the plugin: all gone if chosen, all there
-    otherwise.
+    `UninstallGuardTest` takes tables, options, user meta and events from the plugin, and types, taxonomies and their
+    fields from WordPress: all gone if chosen, also what is in use, all there otherwise.
   - Failure: `InstallerTest` holds that a failed upgrade is not recorded as done and is tried
     again. Missing: nobody is told; the error stands in the log of the server only.
   - Multisite: `NetworkTest` has new sites, deleted sites with and without the plugin loaded, a live
     site that the database or the object cache does not find for a moment, and an uninstall in which
     only some sites chose to delete or have the plugin. Missing: several networks in one
     installation.
-  - Core: `DataModelGuardTest` holds that the document names every table, column and option, and
-    `SourceGuardTest` that no option is stored outside of the list the uninstall uses.
+  - Core: `DataModelGuardTest` holds that the document names every table, column and option,
+    `ContentTypeGuardTest` that the options and user metas WordPress makes from the name of a type are in the lists of the
+    uninstall, and `SourceGuardTest` that no option is stored outside of the list the uninstall uses.
 - **Audit log:** What is recorded, by whom it is read and why it is built this way, stands in
   [audit-log.md](audit-log.md). This row is the writing, the deletion and the privacy tools.
   - Audience, Rights, Display: it has no way in and shows nothing of its own; see the REST API and
@@ -129,11 +132,11 @@ An entry that fits no row is a new row.
   - Core: roles are recorded on the hooks of WordPress, the values in the table are held by
     `DataModelGuardTest`, and `AuditLogTest` that each key fits its column and has a label.
 - **REST API:** `RestGuardTest` takes the routes of all versions, their parameters and their schemas
-  from the server: those of the audit log, of locations with their revisions, and of regions, with an
+  from the server: those of the audit log, of locations with their revisions, of regions, departments and positions, with an
   object behind each. What a request changes is taken back before the next. It does not see `admin-ajax.php` and
   `admin-post.php`: the plugin uses neither, and an action there would be a new row.
   - Audience: no route answers a visitor, not even with a count, and no refusal tells whether an
-    object exists. The audit log has no audience but its readers. `AuditQueryTest` holds that a search tells nothing about the addresses of people
+    object exists, or that it is in use. The audit log has no audience but its readers. `AuditQueryTest` holds that a search tells nothing about the addresses of people
     the reader may not list, nor how many of them there are on other sites. Audiences of contents
     come with step 11.
   - Rights: each role of WordPress is let through or refused as the guard has it written down; a new
@@ -141,66 +144,80 @@ An entry that fits no row is a new row.
   - Input: wrong types, missing, too long, not UTF-8 and huge values, in parameters and in the path,
     neither fail nor cause an error of the database.
   - At once: see the post types. Missing: as in WordPress, the later of two changes wins without a word.
-  - Volume: `AuditLogControllerTest` and `LocationsControllerTest` count queries with more entries.
+  - Volume: `AuditLogControllerTest` and `LocationsControllerTest` count queries with more entries,
+    `DepartmentsControllerTest` with 200 departments on three levels and 5,000 people.
     WordPress asks for the revisions of each location in a list one by one, as for posts. Missing: a guard
     for all routes.
   - State: `AuditLogControllerTest` has entries that are over and deleted accounts,
-    `LocationsControllerTest` a location that is in use, in the Trash or gone.
+    `LocationsControllerTest` a location that is in use, in the Trash or gone, `DepartmentsControllerTest` departments and
+    positions that are in use or gone, and a parent below the department itself.
   - Failure: refused values have a status and a reason, and a route that hides that the tables of the
     plugin cannot be read is red. Missing: a search for people whose own query fails finds nobody.
   - Display: it shows nothing.
   - Multisite: the suite runs on a network as well; `AuditQueryTest` and `WordPressChangesTest` hold
     that a site reads its own log. Missing: a guard that asks each route on two sites.
   - Core: routes without a schema, a description, a permission check or a true answer to their own
-    schema, in each context they offer, are red. The routes of locations and regions are the controllers of
+    schema, in each context they offer, are red. The routes of all types are the controllers of
     WordPress.
-- **Post types and taxonomies:** locations and regions; the rules stand in [locations.md](locations.md).
+- **Post types and taxonomies:** locations and regions, departments and positions; the rules stand in
+  [locations.md](locations.md) and [departments.md](departments.md).
   `ContentTypeGuardTest` takes the types and their fields from WordPress and puts words into them that
   stand nowhere else.
   - Audience: a visitor, a subscriber and an editor find none of the words, neither in the front end by ID,
     name, type, author, archive, preview, search or feed, nor in any REST route of any plugin, a sitemap, an embed, the links
-    of the editor or XML-RPC. The same holds while the plugin is off, except that an editor who knows an ID can
+    of the editor, XML-RPC or a block that takes the name of a type. The blocks were a finding of step 5: Tag Cloud,
+    Terms List and Terms Query showed the regions of step 4 to visitors, and the audit did not look at blocks. The same holds while the plugin is off, except that an editor who knows an ID can
     read a name with XML-RPC; WordPress decides that alone. Visitors can see the names of the
     types in `/wp/v2/types`, as those of WordPress. Not seen: `admin-ajax.php`, response times, themes and other plugins that
     query without asking for rights.
   - Rights: types with the rights of posts or outside of `intrapress/v1` are red. `LocationsTest` asks
-    every right of the plugin for each role. Scopes and grants come with step 8.
-  - Input: one rule for each field, `Field::normalize()`. `LocationsTest` holds it for wrong types, unknown, too
+    every right of the plugin for each role, `DepartmentsTest` those for a single department and position. Scopes and grants come with step 8.
+  - Input: one rule for each field, `Field::normalize()` and `Department_Field::normalize()`. `LocationsTest` and
+    `DepartmentsTest` hold it for wrong types, unknown, too
     long and not UTF-8, and that everything offered is accepted; `RestGuardTest` tries every parameter.
-  - At once: WordPress warns if somebody else has the form open. Missing: an assignment that is added in the moment
-    in which its location is deleted; step 6 has to look at the location when it stores one.
-  - Volume: list and REST API are counted with 54 locations. Missing: more than that, and the Trash, which asks for
+  - At once: WordPress warns if somebody else has the form open. It does not for terms: the later of two changes wins. Missing:
+    an assignment that is added in the moment in which its location, department or position is deleted, a department that is
+    put below another one in the moment in which that is deleted, and two moves at once that make a loop. Step 6 has to
+    look at all three when it stores an assignment.
+  - Volume: list and REST API are counted with 54 locations, and with 200 departments on three levels and 5,000 people.
+    Missing: more locations than that, and the Trash, which asks for
     each of its locations whether it is in use.
   - State: `LocationsTest` has drafts, the Trash and back, a location in use, also if that is over, the
     daily deletion, and the deleted account of whoever added it. The log is held against each of these changes.
-  - Failure: if the database does not answer, nothing is deleted. Missing: WordPress does not notice a post meta that could
+    `DepartmentsTest` has departments with sub-departments, positions and departments in use, also if that is over, a list that is
+    out of date, and broken stored values.
+  - Failure: if the database does not answer, nothing is deleted. Missing: WordPress does not notice a post meta or term meta that could
     not be stored.
   - Display: see the admin screens.
   - Multisite: the suite runs on a network, `UninstallGuardTest` for a site of its own. Each site has its own
     locations. Missing: a test that looks for those of another site.
   - Core: post type, taxonomy, registered post meta, revisions and meta capabilities of WordPress.
-    `DataModelGuardTest` holds that each type and field is documented.
-- **Admin screens:** the audit log under Tools and the settings in `AuditLogScreenTest`; locations and regions in
-  `LocationsScreenTest`.
+    `ContentTypeGuardTest` holds that each type and field is documented.
+- **Admin screens:** the audit log under Tools and the settings in `AuditLogScreenTest`; the choice to delete the data in
+  `SettingsScreenTest`; locations and regions in `LocationsScreenTest`, departments and positions in `DepartmentsScreenTest`.
   - Audience: as the REST API. The names of people from other sites are not told for an ID in the
     address either; an example, therefore `partly`.
   - Rights: takes the screens from the menu, for each role of WordPress; WordPress refuses the address
     of a screen that is not in the menu of a user, and checks who may save settings. Not seen: a
     screen without a place in the menu.
   - Input: each value of the address as an array, too long, not UTF-8 and huge; wrong values in each field
-    of the form for a location.
+    of the forms for a location and a department.
   - At once: the audit log only reads, and settings are single values as in WordPress. The form for a location has the
-    lock of WordPress; no test opens it twice.
-  - Volume: the number of queries is the same with more entries. Missing: the time with many of them
-    is measured for the query, not for the screen.
+    lock of WordPress; no test opens it twice. Those for terms have none.
+  - Volume: the number of queries is the same with more entries. The list of 200 departments with 5,000
+    people took 71 ms by hand. Missing: the time of the other screens with many entries.
   - State: deleted accounts and unknown keys are shown. Missing: a page that no longer exists because
     entries were deleted. A location in use has no link to delete it, and "Empty Trash" goes on with the others.
+    A department or position in use has neither link nor box, and the row says why. If several are deleted at once from a list
+    that is out of date, WordPress stops at the first one in use, with the reason.
   - Failure: a wrong period is refused with a reason and the old one stays. As in all settings of
-    WordPress the typed value is gone, and the same holds for a refused field of a location; the reason is shown. Missing entries, a log that cannot be read and a search with too many
+    WordPress the typed value is gone, and the same holds for a refused field of a location or department; the reason is shown.
+    Missing: without a reload of the page, as WordPress adds a term, a refused field is not named; the new row shows what is stored. Missing entries, a log that cannot be read and a search with too many
     matches are said.
   - Display: tried by hand on 2026-12-22 with WordPress 7.2 in Chromium: 1,280 and 320 pixels without
-    scrolling sideways, all of it with the keyboard, and right to left. Locations and regions
-    were tried in the same way, also with 320 pixels and right to left. Missing: a test in a browser,
+    scrolling sideways, all of it with the keyboard, and right to left. Locations, regions,
+    departments, positions and the settings were tried in the same way. On narrow screens a row does not say why a
+    department cannot be deleted; its form does. Missing: a test in a browser,
     a screen reader, WordPress 6.7.
   - Multisite: the suite runs on a network as well. Missing: the screens as a super admin who is not
     a member of the site.

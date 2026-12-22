@@ -77,6 +77,41 @@ enum Action: string {
 	case Location_Deleted = 'location_deleted';
 
 	/**
+	 * A department was added.
+	 *
+	 * @since 0.1.0
+	 */
+	case Department_Added = 'department_added';
+
+	/**
+	 * A department was moved within the tree, or its inheritance was switched.
+	 *
+	 * @since 0.1.0
+	 */
+	case Department_Changed = 'department_changed';
+
+	/**
+	 * A department was deleted.
+	 *
+	 * @since 0.1.0
+	 */
+	case Department_Deleted = 'department_deleted';
+
+	/**
+	 * A position was added.
+	 *
+	 * @since 0.1.0
+	 */
+	case Position_Added = 'position_added';
+
+	/**
+	 * A position was deleted.
+	 *
+	 * @since 0.1.0
+	 */
+	case Position_Deleted = 'position_deleted';
+
+	/**
 	 * Returns what the change is about.
 	 *
 	 * @since 0.1.0
@@ -88,11 +123,13 @@ enum Action: string {
 			self::User_Role_Added, self::User_Role_Removed, self::Super_Admin_Granted, self::Super_Admin_Revoked => Object_Type::User,
 			self::Setting_Changed => Object_Type::Setting,
 			self::Location_Added, self::Location_Status_Changed, self::Location_Deleted => Object_Type::Location,
+			self::Department_Added, self::Department_Changed, self::Department_Deleted => Object_Type::Department,
+			self::Position_Added, self::Position_Deleted => Object_Type::Position,
 		};
 	}
 
 	/**
-	 * Returns the fields the change can have.
+	 * Returns the fields the change can have. Without any, what was done says everything.
 	 *
 	 * @since 0.1.0
 	 *
@@ -104,6 +141,9 @@ enum Action: string {
 			self::Super_Admin_Granted, self::Super_Admin_Revoked => array( Field::Super_Admin ),
 			self::Setting_Changed                                => array( Field::Retention_Days, Field::Delete_Data ),
 			self::Location_Added, self::Location_Status_Changed, self::Location_Deleted => array( Field::Status ),
+			self::Department_Added, self::Department_Changed, self::Department_Deleted => array( Field::Parent_Department, Field::Inheritance ),
+			// A position is there or not; its name is free text.
+			self::Position_Added, self::Position_Deleted => array(),
 		};
 	}
 
@@ -124,6 +164,11 @@ enum Action: string {
 			self::Location_Added      => __( 'Location added', 'intrapress' ),
 			self::Location_Status_Changed => __( 'Status of a location changed', 'intrapress' ),
 			self::Location_Deleted    => __( 'Location deleted', 'intrapress' ),
+			self::Department_Added => __( 'Department added', 'intrapress' ),
+			self::Department_Changed => __( 'Department changed', 'intrapress' ),
+			self::Department_Deleted => __( 'Department deleted', 'intrapress' ),
+			self::Position_Added => __( 'Position added', 'intrapress' ),
+			self::Position_Deleted => __( 'Position deleted', 'intrapress' ),
 		};
 	}
 }

@@ -15,6 +15,7 @@ also has to be measurably faster, otherwise there is none.
 | Granted roles | Decided and measured with step 8 | Like assignments, a grant has a person, a scope, a start and an end, so a table is likely. The audience query does not need it, so it was not measured here. |
 | Audit log | Table `intrapress_audit_log` | It is no content and no property of one: entries are only added, never edited, have no page and no revisions, are searched by time, person and object, and are deleted by age. Measured: a question about a person or an object is 200 to 300 times faster than with posts and post metas, writing an entry 19 times, see [below](#the-audit-log). |
 | Locations and regions | Post type `intrapress_location`, taxonomy `intrapress_region` | WordPress has a structure for them, and there are few: an organization of 5,000 people has about 50. See [locations.md](locations.md). |
+| Departments and positions | Taxonomies `intrapress_department` and `intrapress_position` | They are names, the departments in a tree. Measured with 200 departments. See [departments.md](departments.md#why-it-is-built-this-way). |
 | Everything else | Post types, taxonomies, user meta, options | WordPress has a structure for it. |
 
 A table is created with the step that uses it, not in advance: its columns are settled together
@@ -203,6 +204,8 @@ would have made an entry two statements, of which the second can fail.
 | --- | --- |
 | `intrapress_location` | Post type for the locations, with revisions |
 | `intrapress_region` | Taxonomy for the regions, hierarchical |
+| `intrapress_department` | Taxonomy for the departments, hierarchical, without a post type |
+| `intrapress_position` | Taxonomy for the positions, without a post type |
 
 Fields of a location are post meta. The rules are in [locations.md](locations.md#what-a-location-has).
 
@@ -213,6 +216,13 @@ Fields of a location are post meta. The rules are in [locations.md](locations.md
 | `_intrapress_time_zone` | Name such as `Europe/Berlin` |
 | `_intrapress_languages` | List of language tags, the main language first |
 
+Fields of a department are term meta. The rules are in [departments.md](departments.md#what-a-department-has).
+
+| Term meta | Content |
+| --- | --- |
+| `_intrapress_locations` | List of IDs of locations; only 0 for all, empty as long as it is not stated |
+| `_intrapress_inheritance` | `1` or empty; without a value it is on |
+
 ## Options
 
 | Option | Content | Loaded on every request |
@@ -220,10 +230,11 @@ Fields of a location are post meta. The rules are in [locations.md](locations.md
 | `intrapress_db_version` | Version of the tables | Yes |
 | `intrapress_db_upgrade_failed` | Time of the last upgrade that could not be finished | No |
 | `intrapress_db_upgrade.lock` | Lock of a running upgrade | No |
-| `intrapress_delete_data_on_uninstall` | `1` if deleting the plugin deletes the data of the site; its screen comes later | Yes |
+| `intrapress_delete_data_on_uninstall` | `1` if deleting the plugin deletes the data of the site; under Settings > IntraPress | Yes |
 | `intrapress_audit_log_retention_days` | Days after which entries of the audit log are deleted, 30 to 3,650; 365 if there is none | Yes |
 | `intrapress_audit_log_failed` | Time at which an entry of the audit log could last not be written | No |
 | `intrapress_region_children` | Regions with the regions in them, which WordPress keeps for every hierarchical taxonomy | Yes |
+| `intrapress_department_children` | The same for the departments | Yes |
 | `intrapress_site_` | On a network, with the site ID behind it: network option of the main network that notes a site with tables | No |
 
 ## User meta
@@ -242,6 +253,10 @@ What users choose for a screen. It holds on all sites of a network, as WordPress
 | `screen_layout_intrapress_location` | Columns of the form |
 | `edit_intrapress_region_per_page` | Regions per page |
 | `manageedit-intrapress_regioncolumnshidden` | Columns of the list of regions that are hidden |
+| `edit_intrapress_department_per_page` | Departments per page |
+| `manageedit-intrapress_departmentcolumnshidden` | Columns of the list of departments that are hidden |
+| `edit_intrapress_position_per_page` | Positions per page |
+| `manageedit-intrapress_positioncolumnshidden` | Columns of the list of positions that are hidden |
 
 ## Life of the data
 
@@ -255,13 +270,16 @@ What users choose for a screen. It holds on all sites of a network, as WordPress
 | New site | It gets its tables at once if the plugin is active for the network. | `wp_initialize_site` |
 | Deleted site | WordPress drops our tables together with its own. If the plugin was not loaded, because it is active on other sites only, the daily cleaning of any site with the plugin does it, once the database confirms that the site is gone. | `wpmu_drop_tables`, `wp_scheduled_delete` |
 | Every day | Entries of the audit log whose time is over are deleted, 1,000 per statement. If 20 seconds are not enough, the next run comes a minute later. | `wp_scheduled_delete` |
-| A location is deleted | Refused while an assignment refers to it, also one that is over. Otherwise WordPress deletes fields and revisions with it. | `pre_delete_post` |
+| A location is deleted | Refused while an assignment refers to it, also one that is over, or a department exists there. Otherwise WordPress deletes fields and revisions with it. | `pre_delete_post` |
+| A department or position is deleted | Refused while an assignment refers to it or a department is below it. Otherwise WordPress deletes the fields with it. | `map_meta_cap`, `pre_delete_term` |
 | Every day | Locations that are in the Trash for 30 days and in use stay there; WordPress deletes the others. | `wp_scheduled_delete` |
 | Deactivation | Nothing is deleted. The daily event of the site ends; on a network that is the main site, and on the others the event does nothing. | `wp_clear_scheduled_hook()` |
 | Deleting the plugin | Everything but the daily event stays, unless the site chose otherwise with `intrapress_delete_data_on_uninstall`. On a network each site decides for itself, and the user meta goes once no site keeps its data. | `uninstall.php` |
 
-Until a site has chosen, for example with
-`wp option update intrapress_delete_data_on_uninstall 1`, its data survives the plugin.
+Until a site has chosen under **Settings > IntraPress**, its data survives the plugin. Only who may delete plugins
+can choose: on a network its administrators, for each site. The REST API leaves the setting out, because
+`/wp/v2/settings` asks for `manage_options` only. `wp option update intrapress_delete_data_on_uninstall 1` does the
+same as the box.
 
 ### Changing a table
 

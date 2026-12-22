@@ -10,15 +10,20 @@ namespace IntraPress\Admin;
 
 use IntraPress\Audit\Action;
 use IntraPress\Audit\Entry;
+use IntraPress\Audit\Field;
 use IntraPress\Audit\Object_Type;
 use IntraPress\Audit\Origin;
 use IntraPress\Audit\People;
 use IntraPress\Audit\Query;
+use IntraPress\Capabilities;
 use IntraPress\Locations\Post_Type;
+use IntraPress\Organization\Departments;
+use IntraPress\Organization\Positions;
 use IntraPress\User_Options;
 use WP_Error;
 use WP_List_Table;
 use WP_Post;
+use WP_Term;
 
 defined( 'ABSPATH' ) || exit;
 
@@ -55,6 +60,15 @@ final class Audit_Log_List_Table extends WP_List_Table {
 	 * @var array<int, WP_Post> ID to location.
 	 */
 	private array $locations = array();
+
+	/**
+	 * Departments and positions of the page that still exist and may be seen.
+	 *
+	 * @since 0.1.0
+	 *
+	 * @var array<string, array<int, WP_Term>> Taxonomy to ID to term.
+	 */
+	private array $terms = array();
 
 	/**
 	 * Sets up the list.
@@ -171,6 +185,7 @@ final class Audit_Log_List_Table extends WP_List_Table {
 		$this->items = $found['entries'];
 		People::prime( $found['entries'] );
 		$this->load_locations( $found['entries'] );
+		$this->load_terms( $found['entries'] );
 		$this->set_pagination_args(
 			array(
 				'total_items' => $found['total'],
@@ -208,8 +223,74 @@ final class Audit_Log_List_Table extends WP_List_Table {
 	}
 
 	/**
-	 * Returns what a change is about, if it is not a person. A location has its name of today, for those who may
-	 * see it.
+	 * Loads the departments and positions of the page at once, also those that are only a value.
+	 *
+	 * @since 0.1.0
+	 *
+	 * @param Entry[] $entries Entries.
+	 */
+	private function load_terms( array $entries ): void {
+		$ids = array();
+		foreach ( $entries as $entry ) {
+			$ids[] = null === self::taxonomy( $entry ) ? 0 : $entry->object_id;
+			$ids[] = (int) ( $entry->before[ Field::Parent_Department->value ] ?? 0 );
+			$ids[] = (int) ( $entry->after[ Field::Parent_Department->value ] ?? 0 );
+		}
+		$ids         = array_unique( array_filter( $ids ) );
+		$found       = array() === $ids ? array() : get_terms(
+			array(
+				'taxonomy'               => array( Departments::NAME, Positions::NAME ),
+				'include'                => $ids,
+				'hide_empty'             => false,
+				'update_term_meta_cache' => false,
+			)
+		);
+		$this->terms = array();
+		foreach ( is_array( $found ) ? $found : array() as $term ) {
+			if ( $term instanceof WP_Term && current_user_can( Departments::NAME === $term->taxonomy ? Capabilities::READ_DEPARTMENTS : Capabilities::READ_POSITIONS ) ) {
+				$this->terms[ $term->taxonomy ][ $term->term_id ] = $term;
+			}
+		}
+	}
+
+	/**
+	 * Returns the taxonomy a change is about.
+	 *
+	 * @since 0.1.0
+	 *
+	 * @param Entry $entry Entry.
+	 * @return ?string Null for none.
+	 */
+	private static function taxonomy( Entry $entry ): ?string {
+		return match ( $entry->object_type ) {
+			Object_Type::Department->value => Departments::NAME,
+			Object_Type::Position->value   => Positions::NAME,
+			default                        => null,
+		};
+	}
+
+	/**
+	 * Returns a department or position with a link, for those who may see it.
+	 *
+	 * @since 0.1.0
+	 *
+	 * @param Entry $entry Entry.
+	 * @return ?string HTML, null if there is none or it may not be seen.
+	 */
+	private function term( Entry $entry ): ?string {
+		$taxonomy = (string) self::taxonomy( $entry );
+		$term     = $this->terms[ $taxonomy ][ $entry->object_id ] ?? null;
+		if ( null === $term ) {
+			return null;
+		}
+		$link = get_edit_term_link( $term, $taxonomy, Post_Type::NAME );
+
+		return null === $link ? esc_html( $term->name ) : sprintf( '<a href="%1$s">%2$s</a>', esc_url( $link ), esc_html( $term->name ) );
+	}
+
+	/**
+	 * Returns what a change is about, if it is not a person. Locations, departments and positions have their name of
+	 * today, for those who may see it.
 	 *
 	 * @since 0.1.0
 	 *
@@ -223,7 +304,10 @@ final class Audit_Log_List_Table extends WP_List_Table {
 			$name = '' === $location->post_title ? __( '(no name)', 'intrapress' ) : $location->post_title;
 			$link = 'trash' === $location->post_status ? null : get_edit_post_link( $location, 'raw' );
 			$name = null === $link ? esc_html( $name ) : sprintf( '<a href="%1$s">%2$s</a>', esc_url( $link ), esc_html( $name ) );
-
+		} else {
+			$name = $this->term( $entry );
+		}
+		if ( null !== $name ) {
 			/* translators: 1: kind of object, such as "Location", 2: its name. */
 			return sprintf( esc_html__( '%1$s: %2$s', 'intrapress' ), esc_html( $label ), $name );
 		}
@@ -372,8 +456,8 @@ final class Audit_Log_List_Table extends WP_List_Table {
 	 * @return string
 	 */
 	protected function column_change( Entry $entry ): string {
-		$texts = $entry->descriptions();
-		if ( array() === $texts ) {
+		$texts = $entry->descriptions( array_map( static fn( WP_Term $term ): string => $term->name, $this->terms[ Departments::NAME ] ?? array() ) );
+		if ( array() === $texts && array() !== Action::tryFrom( $entry->action )?->fields() ) {
 			$texts = array( __( 'Not recorded, because this is a protected area.', 'intrapress' ) );
 		}
 

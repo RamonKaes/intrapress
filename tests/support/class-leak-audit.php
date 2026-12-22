@@ -48,9 +48,20 @@ final class Leak_Audit {
 	public function __construct( int $author ) {
 		global $wpdb;
 		Locations::restore_fields();
+		Departments::restore_fields();
 		foreach ( self::types( get_taxonomies() ) as $taxonomy ) {
 			$term_id                 = wp_insert_term( $this->word( $taxonomy ), $taxonomy, array( 'description' => $this->word( $taxonomy ) ) )['term_id'];
 			$this->terms[ $term_id ] = $taxonomy;
+			foreach ( array_keys( get_registered_meta_keys( 'term', $taxonomy ) ) as $key ) {
+				$wpdb->insert(
+					$wpdb->termmeta,
+					array(
+						'term_id'    => $term_id,
+						'meta_key'   => $key, // phpcs:ignore WordPress.DB.SlowDBQuery -- Written, not searched.
+						'meta_value' => $this->word( $taxonomy ), // phpcs:ignore WordPress.DB.SlowDBQuery -- Written, not searched.
+					)
+				);
+			}
 		}
 		foreach ( self::types( get_post_types() ) as $type ) {
 			foreach ( array( 'publish', 'draft', 'trash' ) as $status ) {
@@ -143,7 +154,7 @@ final class Leak_Audit {
 			'body'     => '',
 		);
 		add_filter( 'pre_http_request', $offline );
-		$found   = array_merge( $this->front_end( $go_to ), $this->rest(), $this->sitemaps(), $this->links() );
+		$found   = array_merge( $this->front_end( $go_to ), $this->rest(), $this->sitemaps(), $this->links(), $this->blocks() );
 		remove_filter( 'pre_http_request', $offline );
 		sort( $found );
 
@@ -310,6 +321,80 @@ final class Leak_Audit {
 		}
 
 		return $found;
+	}
+
+	/**
+	 * Shows every block that takes the name of a taxonomy or post type, as a post with it would. Users who may
+	 * write posts can name any, and the REST API shows them such a block without a post.
+	 *
+	 * @return string[]
+	 */
+	private function blocks(): array {
+		$blocks = array();
+		foreach ( \WP_Block_Type_Registry::get_instance()->get_all_registered() as $name => $block ) {
+			foreach ( array(
+				'taxonomy' => $this->terms,
+				'postType' => $this->posts,
+			) as $attribute => $types ) {
+				foreach ( isset( $block->attributes[ $attribute ] ) ? array_unique( $types ) : array() as $type ) {
+					$blocks[ $name ][] = $this->block(
+						$name,
+						array(
+							$attribute       => $type,
+							'showEmpty'      => true,
+							'showPostCounts' => true,
+						)
+					);
+				}
+			}
+		}
+		foreach ( array_unique( $this->terms ) as $type ) {
+			$query = array(
+				'taxonomy'  => $type,
+				'hideEmpty' => false,
+				'perPage'   => 100,
+				'inherit'   => false,
+				'order'     => 'asc',
+				'orderBy'   => 'name',
+				'include'   => array(),
+			);
+
+			$blocks['core/terms-query'][] = $this->block( 'core/terms-query', array( 'termQuery' => $query ), $this->block( 'core/term-template', array(), $this->block( 'core/term-name' ) . $this->block( 'core/term-description' ) ) );
+		}
+		foreach ( array_unique( $this->posts ) as $type ) {
+			$query = array(
+				'postType' => $type,
+				'inherit'  => false,
+				'order'    => 'asc',
+				'orderBy'  => 'title',
+				'perPage'  => 100,
+			);
+
+			$blocks['core/query'][] = $this->block( 'core/query', array( 'query' => $query ), $this->block( 'core/post-template', array(), $this->block( 'core/post-title' ) . $this->block( 'core/post-content' ) ) );
+		}
+		$found = array();
+		// WordPress 6.7 warns about a taxonomy it does not know, but shows the block.
+		set_error_handler( static fn (): bool => true, E_WARNING ); // phpcs:ignore WordPress.PHP.DevelopmentFunctions -- Restored below.
+		foreach ( $blocks as $name => $texts ) {
+			if ( $this->has_word( do_blocks( implode( '', $texts ) ) ) ) {
+				$found[] = "block: $name";
+			}
+		}
+		restore_error_handler();
+
+		return $found;
+	}
+
+	/**
+	 * Returns a block as it stands in a post.
+	 *
+	 * @param string               $name       Name.
+	 * @param array<string, mixed> $attributes Attributes.
+	 * @param string               $inner      Blocks in it.
+	 * @return string
+	 */
+	private function block( string $name, array $attributes = array(), string $inner = '' ): string {
+		return sprintf( '<!-- wp:%1$s %2$s -->%3$s<!-- /wp:%1$s -->', $name, (string) wp_json_encode( (object) $attributes ), $inner );
 	}
 
 	/**
