@@ -17,6 +17,17 @@ use IntraPress\Locations\Post_Type;
 final class Locations {
 
 	/**
+	 * Registers the fields again. The test suite of WordPress 6.7 removes those of all plugins after each test.
+	 */
+	public static function restore_fields(): void {
+		if ( array() === get_registered_meta_keys( 'post', Post_Type::NAME ) ) {
+			foreach ( Field::cases() as $field ) {
+				$field->register();
+			}
+		}
+	}
+
+	/**
 	 * Adds a location.
 	 *
 	 * @param array<string, mixed>  $fields Values by the names of `Field`.
@@ -24,6 +35,7 @@ final class Locations {
 	 * @return int ID.
 	 */
 	public static function add( array $fields = array(), array $post = array() ): int {
+		self::restore_fields();
 		$post_id = wp_insert_post(
 			wp_slash(
 				$post + array(

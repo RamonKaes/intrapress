@@ -36,6 +36,7 @@ final class LocationsTest extends WP_UnitTestCase {
 
 	public function set_up(): void {
 		parent::set_up();
+		Locations::restore_fields();
 		wp_set_current_user( self::factory()->user->create( array( 'role' => 'administrator' ) ) );
 	}
 

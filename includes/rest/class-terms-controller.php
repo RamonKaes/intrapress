@@ -49,6 +49,23 @@ class Terms_Controller extends WP_REST_Terms_Controller {
 	}
 
 	/**
+	 * Returns the parameters of the list, with a limit for the number of the page. WordPress multiplies it by
+	 * the number per page, and beyond the limit the result is no whole number any more.
+	 *
+	 * @since 0.1.0
+	 *
+	 * @return mixed[]
+	 */
+	public function get_collection_params() {
+		$parameters = parent::get_collection_params();
+		if ( is_array( $parameters['page'] ?? null ) ) {
+			$parameters['page']['maximum'] = intdiv( PHP_INT_MAX, 100 );
+		}
+
+		return $parameters;
+	}
+
+	/**
 	 * Refuses texts the database would not take.
 	 *
 	 * @since 0.1.0

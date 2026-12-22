@@ -30,6 +30,7 @@ final class LocationsScreenTest extends WP_UnitTestCase {
 
 	public function set_up(): void {
 		parent::set_up();
+		Locations::restore_fields();
 		require_once ABSPATH . 'wp-admin/includes/admin.php';
 		wp_set_current_user( self::factory()->user->create( array( 'role' => 'administrator' ) ) );
 	}

@@ -47,6 +47,7 @@ final class Leak_Audit {
 	 */
 	public function __construct( int $author ) {
 		global $wpdb;
+		Locations::restore_fields();
 		foreach ( self::types( get_taxonomies() ) as $taxonomy ) {
 			$term_id                 = wp_insert_term( $this->word( $taxonomy ), $taxonomy, array( 'description' => $this->word( $taxonomy ) ) )['term_id'];
 			$this->terms[ $term_id ] = $taxonomy;

@@ -32,6 +32,7 @@ final class LocationsControllerTest extends WP_UnitTestCase {
 
 	public function set_up(): void {
 		parent::set_up();
+		Locations::restore_fields();
 		$GLOBALS['wp_rest_server'] = null;
 		wp_set_current_user( self::factory()->user->create( array( 'role' => 'administrator' ) ) );
 	}
@@ -169,6 +170,11 @@ final class LocationsControllerTest extends WP_UnitTestCase {
 		$this->assertSame( 'North', get_term( $id )->name );
 		$this->assertSame( 200, $this->send( 'POST', self::REGIONS . "/$id", array( 'name' => null ) )->get_status(), 'Null says nothing.' );
 		$this->assertSame( 'North', get_term( $id )->name );
+	}
+
+	public function test_a_page_beyond_all_numbers_is_refused(): void {
+		$this->assertSame( 400, $this->send( 'GET', self::REGIONS, array( 'page' => '99999999999999999999' ) )->get_status() );
+		$this->assertSame( 200, $this->send( 'GET', self::REGIONS, array( 'page' => '99999999' ) )->get_status() );
 	}
 
 	public function test_deleting_a_region_keeps_its_locations(): void {

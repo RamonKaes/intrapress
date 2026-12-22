@@ -33,6 +33,7 @@ final class Table_Audit {
 	 * Adds a post in each status and with a revision to every post type of the plugin, and a term to every taxonomy.
 	 */
 	public static function add_content(): void {
+		Locations::restore_fields();
 		foreach ( get_post_types() as $type ) {
 			if ( ! str_starts_with( $type, 'intrapress_' ) ) {
 				continue;
