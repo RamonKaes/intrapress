@@ -40,6 +40,12 @@ Rules:
 | Multisite | Each site on its own, new and deleted sites, super admins? |
 | Core | Is it done as WordPress does it, and is the counterpart named? |
 
+## Where the tests run
+
+The continuous integration runs the integration tests, on a single site and on a network, with the
+latest WordPress on PHP 8.3 to 8.5 and the latest MariaDB with long support, on MySQL 8.4, and with
+WordPress 6.7, PHP 8.3 and MariaDB 5.5, the oldest combination. The unit tests run on PHP 8.3 to 8.6.
+
 ## Matrix
 
 | Entry | Audience | Rights | Input | At once | Volume | State | Failure | Display | Multisite | Core |

@@ -128,7 +128,8 @@ The target is 50 ms for 95 % of the queries with 100,000 entries.
 - A list with a total grows with the number of contents: at 100,000 it is over the target.
 
 Not measured: MySQL, and databases older than MariaDB 10.11. MySQL before 5.6 runs such a condition
-once per row.
+once per row. The integration tests do run on MySQL 8.4 and on MariaDB 5.5, see
+[review.md](review.md).
 
 ## Tables
 
