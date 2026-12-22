@@ -136,7 +136,7 @@ An entry that fits no row is a new row.
   object behind each. What a request changes is taken back before the next. It does not see `admin-ajax.php` and
   `admin-post.php`: the plugin uses neither, and an action there would be a new row.
   - Audience: no route answers a visitor, not even with a count, and no refusal tells whether an
-    object exists. The audit log has no audience but its readers. `AuditQueryTest` holds that a search tells nothing about the addresses of people
+    object exists, or that it is in use. The audit log has no audience but its readers. `AuditQueryTest` holds that a search tells nothing about the addresses of people
     the reader may not list, nor how many of them there are on other sites. Audiences of contents
     come with step 11.
   - Rights: each role of WordPress is let through or refused as the guard has it written down; a new

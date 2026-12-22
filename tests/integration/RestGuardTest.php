@@ -86,9 +86,10 @@ final class RestGuardTest extends WP_UnitTestCase {
 	/**
 	 * Returns the audit of the plugin, with objects behind its routes.
 	 *
+	 * @param bool $in_use Whether somebody is assigned to them, so that they cannot be deleted.
 	 * @return Rest_Audit
 	 */
-	private function audit(): Rest_Audit {
+	private function audit( bool $in_use = false ): Rest_Audit {
 		$entry    = Log_Data::add(
 			array(
 				'user_id'    => 1,
@@ -102,7 +103,11 @@ final class RestGuardTest extends WP_UnitTestCase {
 		$position = Departments::add_position();
 		// With a department above it, so that no field is empty.
 		$department = Departments::add( 'Field Sales', Departments::add(), array( 'locations' => array( $location ) ) );
-		$audit      = new Rest_Audit(
+		if ( $in_use ) {
+			Locations::assign( $location );
+			Departments::assign( $department, $position );
+		}
+		$audit = new Rest_Audit(
 			rest_get_server(),
 			'intrapress/',
 			array(
@@ -249,8 +254,27 @@ final class RestGuardTest extends WP_UnitTestCase {
 		$this->assertSame( 0, $ran, 'The probe runs no callback.' );
 	}
 
-	public function test_no_refusal_tells_what_exists(): void {
-		$audit = $this->audit();
+	/**
+	 * Returns whether the objects are in use.
+	 *
+	 * @return array<string, array{bool}>
+	 */
+	public function data_in_use(): array {
+		return array(
+			'not in use' => array( false ),
+			'in use'     => array( true ),
+		);
+	}
+
+	/**
+	 * What is in use cannot be deleted, and only those with the right may learn that reason.
+	 *
+	 * @dataProvider data_in_use
+	 *
+	 * @param bool $in_use Whether the objects are in use.
+	 */
+	public function test_no_refusal_tells_what_exists( bool $in_use ): void {
+		$audit = $this->audit( $in_use );
 		foreach ( array( 0, self::factory()->user->create( array( 'role' => 'editor' ) ) ) as $user_id ) {
 			wp_set_current_user( $user_id );
 			$this->assertSame( array(), $audit->tell_what_exists() );
