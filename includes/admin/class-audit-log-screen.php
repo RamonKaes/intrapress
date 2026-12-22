@@ -210,7 +210,7 @@ final class Audit_Log_Screen {
 		if ( '' !== $problem ) {
 			wp_admin_notice( esc_html( $problem ), array( 'type' => 'error' ) );
 		}
-		$error = self::$table->search_error();
+		$error = self::$table->error();
 		if ( '' !== $error ) {
 			wp_admin_notice( esc_html( $error ), array( 'type' => 'error' ) );
 		}

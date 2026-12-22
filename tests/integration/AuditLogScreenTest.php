@@ -15,6 +15,7 @@ use IntraPress\Capabilities;
 use IntraPress\Options;
 use IntraPress\Tests\Support\Log_Data;
 use IntraPress\Tests\Support\Query_Count;
+use IntraPress\Tests\Support\Table_Audit;
 use IntraPress\User_Options;
 use WP_UnitTestCase;
 
@@ -94,19 +95,54 @@ final class AuditLogScreenTest extends WP_UnitTestCase {
 		return array_map( static fn ( string $cell ): string => trim( (string) preg_replace( '/Show more details$/', '', wp_strip_all_tags( str_replace( '<br />', ' | ', $cell ) ) ) ), $cells[1] );
 	}
 
-	public function test_only_who_may_read_the_log_has_it_in_the_menu(): void {
-		foreach ( array( 'administrator', 'editor' ) as $role ) {
-			$GLOBALS['submenu'] = array(); // phpcs:ignore WordPress.WP.GlobalVariablesOverride.Prohibited -- The menu of the next user.
+	/**
+	 * Returns the screens of the plugin in the menu of the current user.
+	 *
+	 * @return array<string, string> Address to the right it needs.
+	 */
+	private function screens(): array {
+		$GLOBALS['menu']    = array(); // phpcs:ignore WordPress.WP.GlobalVariablesOverride.Prohibited -- The menu of the next user.
+		$GLOBALS['submenu'] = array(); // phpcs:ignore WordPress.WP.GlobalVariablesOverride.Prohibited -- The menu of the next user.
+		do_action( 'admin_menu', '' ); // phpcs:ignore WordPress.NamingConventions.PrefixAllGlobals -- A hook of WordPress.
+		$screens = array_column( array_merge( $GLOBALS['menu'], ...array_values( $GLOBALS['submenu'] ) ), 1, 2 );
+
+		return array_filter( $screens, static fn ( string $slug ): bool => str_contains( $slug, 'intrapress' ), ARRAY_FILTER_USE_KEY );
+	}
+
+	public function test_each_role_has_only_its_screens_in_the_menu(): void {
+		$expected = array(
+			Audit_Log_Screen::PAGE => Capabilities::READ_AUDIT_LOG,
+			Settings_Screen::PAGE  => 'manage_options',
+		);
+		foreach ( array( '', ...array_keys( wp_roles()->roles ) ) as $role ) {
 			wp_set_current_user( self::factory()->user->create( array( 'role' => $role ) ) );
-			Audit_Log_Screen::add_page();
-			$items = array_column( $GLOBALS['submenu']['tools.php'] ?? array(), 1, 2 );
-			$this->assertSame( 'administrator' === $role ? array( Audit_Log_Screen::PAGE => Capabilities::READ_AUDIT_LOG ) : array(), $items );
+			$this->assertEquals( 'administrator' === $role ? $expected : array(), $this->screens(), "Role: $role" );
 		}
+	}
+
+	public function test_the_guard_sees_a_screen_open_to_others(): void {
+		wp_set_current_user( self::factory()->user->create( array( 'role' => 'subscriber' ) ) );
+		$add = static function (): void {
+			add_management_page( 'Open', 'Open', 'read', 'intrapress-open', '__return_null' );
+			add_menu_page( 'Top', 'Top', 'read', 'intrapress-top', '__return_null' );
+		};
+		add_action( 'admin_menu', $add );
+
+		$this->assertEquals(
+			array(
+				'intrapress-open' => 'read',
+				'intrapress-top'  => 'read',
+			),
+			$this->screens()
+		);
 	}
 
 	public function test_an_entry_is_shown_with_names_and_translated_values(): void {
 		update_option( 'timezone_string', 'Europe/Berlin' );
-		$anna = self::factory()->user->create( array( 'display_name' => 'Anna <b>Bold</b>' ) );
+		$anna = self::factory()->user->create();
+		// WordPress takes tags out of a name, but not every plugin that creates accounts does.
+		$GLOBALS['wpdb']->update( $GLOBALS['wpdb']->users, array( 'display_name' => 'Anna <b>Bold</b>' ), array( 'ID' => $anna ) );
+		clean_user_cache( $anna );
 		Log_Data::clear();
 		$entry = array(
 			'actor_id'   => $this->reader,
@@ -134,7 +170,7 @@ final class AuditLogScreenTest extends WP_UnitTestCase {
 
 		$html = $this->show( array( 'order' => 'asc' ) );
 		$this->assertSame( array( 'Role added | Role: Editor (before: Author)', 'Role added | Role: Editor (before: Author)', 'Setting changed | Not recorded, because this is a protected area.', 'Role added | Role: Editor', 'Role added | future: &lt;i&gt;x&lt;/i&gt;' ), $this->cells( $html, 'change' ) );
-		$this->assertSame( array( 'Anna Bold', 'Anna Bold', 'Setting', 'Deleted user (ID 987654)', 'future_object (ID 5)' ), $this->cells( $html, 'about' ) );
+		$this->assertSame( array( 'Anna &lt;b&gt;Bold&lt;/b&gt;', 'Anna &lt;b&gt;Bold&lt;/b&gt;', 'Setting', 'Deleted user (ID 987654)', 'future_object (ID 5)' ), $this->cells( $html, 'about' ) );
 		$this->assertSame( array( 'Rita Reader', 'Rita Reader | WP-CLI', 'Scheduled task', 'Not logged in', 'Not logged in' ), $this->cells( $html, 'by' ) );
 		$this->assertStringContainsString( wp_date( 'F j, Y' ), $this->cells( $html, 'date' )[0] );
 		$this->assertStringNotContainsString( '<b>', $html );
@@ -193,7 +229,7 @@ final class AuditLogScreenTest extends WP_UnitTestCase {
 		);
 
 		$this->assertStringContainsString( 'Changes about: Rita Reader', $html );
-		$this->assertStringContainsString( 'Changes made by: Deleted user (ID 987654)', $html );
+		$this->assertStringContainsString( is_multisite() ? 'Changes made by: User (ID 987654)' : 'Changes made by: Deleted user (ID 987654)', $html );
 		$this->assertStringContainsString( '<input type="hidden" name="about" value="' . $this->reader . '" />', $html );
 		$this->assertStringContainsString( "value=\"setting_changed\" selected='selected'", $html );
 		$this->assertStringContainsString( 'id="intrapress-from" value="2026-01-01"', $html );
@@ -244,13 +280,13 @@ final class AuditLogScreenTest extends WP_UnitTestCase {
 	public function test_a_search_that_matches_too_many_says_so(): void {
 		global $wpdb;
 		for ( $count = 0; $count <= 100; $count++ ) {
-			$wpdb->insert( $wpdb->users, array( 'user_login' => "crowd$count" ) );
+			$wpdb->insert( $wpdb->users, array( 'display_name' => "crowd$count" ) );
+			Log_Data::add( array( 'user_id' => $wpdb->insert_id ) );
 		}
-		Log_Data::add();
 
 		$html = $this->show( array( 's' => 'crowd' ) );
 		$this->assertStringContainsString( 'matches more than 100 people', $html );
-		$this->assertStringContainsString( 'No entries found.', $html );
+		$this->assertStringNotContainsString( 'No entries found.', $html );
 	}
 
 	public function test_screen_options_and_help_are_there(): void {
@@ -343,5 +379,48 @@ final class AuditLogScreenTest extends WP_UnitTestCase {
 		$request->set_param( Options::AUDIT_LOG_RETENTION_DAYS, 5 );
 		$this->assertSame( 400, rest_do_request( $request )->get_status() );
 		$GLOBALS['wp_rest_server'] = null;
+	}
+
+	public function test_the_last_day_there_is_leaves_nothing_out(): void {
+		Log_Data::add();
+
+		$this->assertCount( 1, $this->cells( $this->show( array( 'to' => '9999-12-31' ) ), 'change' ) );
+	}
+
+	public function test_a_log_that_cannot_be_read_does_not_look_empty(): void {
+		global $wpdb;
+		$suppress = $wpdb->suppress_errors();
+		add_filter( 'query', array( Table_Audit::class, 'break_reading' ) );
+		$html = $this->show();
+		remove_filter( 'query', array( Table_Audit::class, 'break_reading' ) );
+		$wpdb->suppress_errors( $suppress );
+
+		$this->assertStringContainsString( 'The audit log could not be read', $html );
+		$this->assertStringNotContainsString( 'No entries found.', $html );
+	}
+
+	/**
+	 * Needs several sites.
+	 *
+	 * @group ms-required
+	 */
+	public function test_the_address_tells_no_name_of_another_site(): void {
+		$stranger = self::factory()->user->create( array( 'display_name' => 'Sam Stranger' ) );
+		remove_user_from_blog( $stranger, get_current_blog_id() );
+		Log_Data::clear();
+
+		foreach ( array( 'by', 'about' ) as $name ) {
+			$html = $this->show( array( $name => (string) $stranger ) );
+			$this->assertStringNotContainsString( 'Sam Stranger', $html );
+			$this->assertStringContainsString( "User (ID $stranger)", $html );
+			// The same for an account that does not exist.
+			$this->assertStringContainsString( 'User (ID 987654)', $this->show( array( $name => '987654' ) ) );
+		}
+
+		Log_Data::add( array( 'user_id' => $stranger ) );
+		$this->assertStringContainsString( 'Changes about: Sam Stranger', $this->show( array( 'about' => (string) $stranger ) ), 'The log of this site has the name anyway.' );
+		Log_Data::clear();
+		grant_super_admin( $this->reader );
+		$this->assertStringContainsString( 'Changes about: Sam Stranger', $this->show( array( 'about' => (string) $stranger ) ) );
 	}
 }

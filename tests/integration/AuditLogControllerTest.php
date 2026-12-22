@@ -243,7 +243,8 @@ final class AuditLogControllerTest extends WP_UnitTestCase {
 	public function test_a_search_that_matches_too_many_is_refused_with_a_reason(): void {
 		global $wpdb;
 		for ( $count = 0; $count <= People::SEARCH_LIMIT; $count++ ) {
-			$wpdb->insert( $wpdb->users, array( 'user_login' => "crowd$count" ) );
+			$wpdb->insert( $wpdb->users, array( 'display_name' => "crowd$count" ) );
+			Log_Data::add( array( 'user_id' => $wpdb->insert_id ) );
 		}
 
 		$response = $this->get( array( 'search' => 'crowd' ) );
@@ -278,5 +279,19 @@ final class AuditLogControllerTest extends WP_UnitTestCase {
 		$this->assertCount( 44, $this->get( array( 'per_page' => 100 ) )->get_data() );
 		$this->assertSame( array(), Query_Count::grown( $few, $many ) );
 		$this->assertSame( array( '0 to 2: b' ), Query_Count::grown( array( 'a' => 1 ), array( 'a' => 1, 'b' => 2 ) ), 'Growth is seen.' ); // phpcs:ignore WordPress.Arrays.ArrayDeclarationSpacing.AssociativeArrayFound
+	}
+
+	public function test_the_end_of_the_calendar_is_no_beginning(): void {
+		update_option( 'timezone_string', 'America/New_York' );
+		Log_Data::clear();
+		Log_Data::add();
+		$total = static function ( string $name ): int {
+			$request = new \WP_REST_Request( 'GET', '/intrapress/v1/audit-log' );
+			$request->set_param( $name, '9999-12-31T23:59:59' );
+			return (int) rest_do_request( $request )->get_headers()['X-WP-Total'];
+		};
+
+		$this->assertSame( 1, $total( 'before' ) );
+		$this->assertSame( 0, $total( 'after' ) );
 	}
 }
