@@ -31,7 +31,7 @@ final class Schema {
 	 *
 	 * @var int
 	 */
-	public const VERSION = 1;
+	public const VERSION = 2;
 
 	/**
 	 * Returns the full name of a table of the current site.
@@ -80,6 +80,22 @@ PRIMARY KEY  (id),
 UNIQUE KEY assignment (user_id,department_id,location_id,position_id,starts_at),
 KEY department_location (department_id,location_id),
 KEY location_id (location_id)",
+			'audit_log'   => "id bigint(20) unsigned NOT NULL auto_increment,
+created_at datetime NOT NULL,
+actor_id bigint(20) unsigned NOT NULL default '0',
+origin varchar(20) NOT NULL default '',
+action varchar(50) NOT NULL default '',
+object_type varchar(50) NOT NULL default '',
+object_id bigint(20) unsigned NOT NULL default '0',
+user_id bigint(20) unsigned NOT NULL default '0',
+old_values text NOT NULL,
+new_values text NOT NULL,
+PRIMARY KEY  (id),
+KEY created_at (created_at,id),
+KEY actor_id (actor_id,created_at,id),
+KEY user_id (user_id,created_at,id),
+KEY object (object_type,object_id,created_at,id),
+KEY action (action,created_at,id)",
 		);
 
 		$definitions = array();

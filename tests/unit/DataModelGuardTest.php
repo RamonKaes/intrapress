@@ -9,10 +9,11 @@ namespace IntraPress\Tests\Unit;
 
 use IntraPress\Database\Schema;
 use IntraPress\Options;
+use IntraPress\User_Options;
 use PHPUnit\Framework\TestCase;
 
 /**
- * Holds that docs/data-model.md names every table with its columns and every option, and that no
+ * Holds that docs/data-model.md names every table with its columns, every option and user meta, and that no
  * definition changes without a new version.
  *
  * Not seen: whether the descriptions are right.
@@ -44,7 +45,7 @@ final class DataModelGuardTest extends TestCase {
 		foreach ( explode( "\n", $document ) as $line ) {
 			if ( str_starts_with( $line, '#' ) ) {
 				$table = 1 === preg_match( '/^### `(intrapress_\w+)`$/', $line, $heading ) ? $heading[1] . '.' : '';
-			} elseif ( 1 === preg_match( '/^\| `([\w.]+)` \|/', $line, $cell ) && ( '' !== $table || str_starts_with( $cell[1], 'intrapress_' ) ) ) {
+			} elseif ( 1 === preg_match( '/^\| `([\w.-]+)` \|/', $line, $cell ) && ( '' !== $table || str_contains( $cell[1], 'intrapress' ) ) ) {
 				$found[] = $table . $cell[1];
 			}
 		}
@@ -58,7 +59,7 @@ final class DataModelGuardTest extends TestCase {
 	public function test_every_table_and_option_is_documented(): void {
 		$document = (string) file_get_contents( dirname( __DIR__, 2 ) . '/docs/data-model.md' );
 
-		$this->assertSame( array(), $this->differences( $document, Schema::definitions( '', '' ), array_merge( Options::names(), array( Options::SITE_PREFIX ) ) ) );
+		$this->assertSame( array(), $this->differences( $document, Schema::definitions( '', '' ), array_merge( Options::names(), array( Options::SITE_PREFIX ), User_Options::names() ) ) );
 	}
 
 	public function test_the_guard_sees_what_the_document_lacks(): void {
@@ -80,6 +81,7 @@ final class DataModelGuardTest extends TestCase {
 		unset( $constants['SITE_PREFIX'] );
 
 		$this->assertSame( array_values( $constants ), Options::names() );
+		$this->assertSame( array_values( ( new \ReflectionClass( User_Options::class ) )->getConstants() ), User_Options::names() );
 	}
 
 	/**

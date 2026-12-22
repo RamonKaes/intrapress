@@ -13,7 +13,7 @@ also has to be measurably faster, otherwise there is none.
 | Members of committees | Table, with step 13 | The same kind of data as assignments, with the same questions. |
 | Audience rules of a content | **No table.** Hidden taxonomy, with step 10 | Measured: a taxonomy is as fast as a table if it is asked the same way. A term stands for a whole rule, such as "department 12 at location 3". |
 | Granted roles | Decided and measured with step 8 | Like assignments, a grant has a person, a scope, a start and an end, so a table is likely. The audience query does not need it, so it was not measured here. |
-| Audit log | Table, with step 3 | It is no content and no property of one: entries are only added, never edited, have no page and no revisions, are searched by time, person and object, and are deleted by age. As posts they would fill `wp_posts`, which every list reads, and as metadata they could not be searched by several fields at once. |
+| Audit log | Table `intrapress_audit_log` | It is no content and no property of one: entries are only added, never edited, have no page and no revisions, are searched by time, person and object, and are deleted by age. As posts they would fill `wp_posts`, which every list reads, and as metadata they could not be searched by several fields at once. |
 | Everything else | Post types, taxonomies, user meta, options | WordPress has a structure for it. |
 
 A table is created with the step that uses it, not in advance: its columns are settled together
@@ -126,6 +126,41 @@ Who works where, and when. The main location of a person is an assignment withou
 That a person has only one main task and one main location at a time is not held by the database;
 step 6 has to do it.
 
+### `intrapress_audit_log`
+
+Who changed which right or setting, and when. What gets in, and how to write to it, is described in
+[audit-log.md](audit-log.md).
+
+| Column | Content |
+| --- | --- |
+| `id` | ID |
+| `created_at` | Moment of the change |
+| `actor_id` | User who made it, or 0 |
+| `origin` | `web`, `cli` or `cron`, see `Origin` |
+| `action` | What was done, a key of `Action` |
+| `object_type` | Kind of the object, a key of `Object_Type` |
+| `object_id` | ID of the object, or 0 |
+| `user_id` | User the change is about, or 0 |
+| `old_values` | Values before the change, by field; empty for none |
+| `new_values` | Values after it |
+
+| Key | For |
+| --- | --- |
+| `created_at`: time, ID | All entries by time, a period, and the deletion of old ones |
+| `actor_id`: person, time, ID | What somebody changed |
+| `user_id`: person, time, ID | What was changed about somebody |
+| `object`: kind, object, time, ID | What happened to an object |
+| `action`: action, time, ID | All changes of one kind |
+
+Every key ends with time and ID, as `type_status_date` of `wp_posts` does, so a page is found in the
+key without sorting. The ID puts entries of the same second in order.
+
+**Values** are a short text such as `{"role":"editor"}`. It is JSON in a `text` column, because the oldest
+databases of WordPress have no type for JSON, and nothing asks the database for a value: whatever
+is searched has a column. That is also why a person is never a value but always in `actor_id` or
+`user_id`, or the privacy tools could not find them. A second table with a row per field, as post meta,
+would have made an entry two statements, of which the second can fail.
+
 ## Options
 
 | Option | Content | Loaded on every request |
@@ -134,7 +169,18 @@ step 6 has to do it.
 | `intrapress_db_upgrade_failed` | Time of the last upgrade that could not be finished | No |
 | `intrapress_db_upgrade.lock` | Lock of a running upgrade | No |
 | `intrapress_delete_data_on_uninstall` | `1` if deleting the plugin deletes the data of the site; its screen comes later | No |
+| `intrapress_audit_log_retention_days` | Days after which entries of the audit log are deleted, 30 to 3,650; 365 if there is none | Yes |
+| `intrapress_audit_log_failed` | Time at which an entry of the audit log could last not be written | No |
 | `intrapress_site_` | On a network, with the site ID behind it: network option of the main network that notes a site with tables | No |
+
+## User meta
+
+What users choose for a screen. It holds on all sites of a network, as WordPress stores it.
+
+| Key | Content |
+| --- | --- |
+| `intrapress_audit_log_per_page` | Entries per page of the audit log |
+| `managetools_page_intrapress-audit-logcolumnshidden` | Columns of the audit log that are hidden; WordPress makes the name from the ID of the screen |
 
 ## Life of the data
 
@@ -147,8 +193,9 @@ step 6 has to do it.
 | `dbDelta()` fails | The version is not recorded. The next try comes after an hour, or at once with a new activation. | – |
 | New site | It gets its tables at once if the plugin is active for the network. | `wp_initialize_site` |
 | Deleted site | WordPress drops our tables together with its own. If the plugin was not loaded, because it is active on other sites only, the daily cleaning of any site with the plugin does it. | `wpmu_drop_tables`, `wp_scheduled_delete` |
-| Deactivation | Nothing is deleted. | – |
-| Deleting the plugin | Everything stays, unless the site chose otherwise with `intrapress_delete_data_on_uninstall`. On a network each site decides for itself. | `uninstall.php` |
+| Every day | Entries of the audit log whose time is over are deleted, 1,000 per statement. If 20 seconds are not enough, the next run comes a minute later. | `wp_scheduled_delete` |
+| Deactivation | Nothing is deleted. The daily event of the site ends; on a network that is the main site, and on the others the event does nothing. | `wp_clear_scheduled_hook()` |
+| Deleting the plugin | Everything but the daily event stays, unless the site chose otherwise with `intrapress_delete_data_on_uninstall`. On a network each site decides for itself, and the user meta goes once no site keeps its data. | `uninstall.php` |
 
 Until a site has chosen, for example with
 `wp option update intrapress_delete_data_on_uninstall 1`, its data survives the plugin.

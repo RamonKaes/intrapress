@@ -54,6 +54,24 @@ final class Options {
 	public const DELETE_DATA = 'intrapress_delete_data_on_uninstall';
 
 	/**
+	 * Days after which entries of the audit log are deleted.
+	 *
+	 * @since 0.1.0
+	 *
+	 * @var string
+	 */
+	public const AUDIT_LOG_RETENTION_DAYS = 'intrapress_audit_log_retention_days';
+
+	/**
+	 * Time at which an entry of the audit log could last not be written.
+	 *
+	 * @since 0.1.0
+	 *
+	 * @var string
+	 */
+	public const AUDIT_LOG_FAILED = 'intrapress_audit_log_failed';
+
+	/**
 	 * Start of the names of the network options that note the sites with tables; the site ID follows.
 	 *
 	 * @since 0.1.0
@@ -70,6 +88,6 @@ final class Options {
 	 * @return string[]
 	 */
 	public static function names(): array {
-		return array( self::DB_VERSION, self::DB_UPGRADE_FAILED, self::DB_UPGRADE_LOCK, self::DELETE_DATA );
+		return array( self::DB_VERSION, self::DB_UPGRADE_FAILED, self::DB_UPGRADE_LOCK, self::DELETE_DATA, self::AUDIT_LOG_RETENTION_DAYS, self::AUDIT_LOG_FAILED );
 	}
 }
