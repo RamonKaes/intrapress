@@ -116,6 +116,37 @@ The target is 50 ms for 95 % of the queries with 100,000 entries.
   and joins both with `UNION`. A single condition with `OR` gave the same answers and took 1.3 s with
   a million entries.
 
+### Assignments
+
+`npm run measure:assignments` asks the questions of later steps with the classes of the plugin, not with statements of its own. A
+reference in plain PHP must give the same answers. The environment is the same as above.
+
+**Data:** 5,000 people, 200 departments on three levels, 50 locations; 14,000 assignments, of which 11,000 hold now. Everybody
+has a main location and a task, half of them had another task before, one in five has a second one, one in ten is transferred
+soon, and one in a hundred works at all locations.
+
+| Question | Median / 95 % | Rows (95 %) |
+| --- | --- | --- |
+| What a person has now | 0.2 / 0.3 ms | 7 |
+| How many people: a local team | 0.2 / 0.3 ms | 45 |
+| How many people: a location | 0.4 / 0.5 ms | 590 |
+| How many people: a division with all below it | 1.5 / 1.8 ms | 2,753 |
+| How many people: two divisions, a team and three locations together | 4.3 / 5.0 ms | 8,560 |
+| First 20 people by name, with the total: a local team | 0.4 / 0.5 ms | 118 |
+| First 20 people by name, with the total: a division with all below it | 4.2 / 5.0 ms | 7,063 |
+| First 20 people by name, with the total: the six together | 11.7 / 12.8 ms | 20,485 |
+| The list of assignments: a page of all by name | 19.9 / 21.3 ms | 48,843 |
+| The list of assignments: a division | 3.9 / 4.8 ms | 4,021 |
+
+| Work | Median / 95 % |
+| --- | --- |
+| Add an assignment, with the lock and the entry in the audit log | 6.4 / 12.0 ms |
+| Check the moments of all assignments, once a day | 140 / 186 ms |
+| Work out all moments again after the site got another time zone, measured twice | 341 and 1,132 ms |
+
+The units of a question are asked one by one and joined with `UNION`, so each uses its own key. For the last row, days that
+follow each other and are wrong in the same way are changed with one statement. One statement per day took 12 seconds.
+
 ### What step 10 and 11 have to keep
 
 - **The form of the query decides, not the place.** The condition is

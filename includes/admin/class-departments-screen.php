@@ -527,7 +527,7 @@ final class Departments_Screen {
 				'id'      => 'deletion',
 				'title'   => __( 'Deletion', 'intrapress' ),
 				'content' => '<p>' . esc_html__( 'Departments have no Trash. One with sub-departments cannot be deleted: move or delete them first. One to which people are or were assigned cannot be deleted either, so that it can still be said later who worked where.', 'intrapress' ) . '</p>'
-					. '<p>' . esc_html__( 'Such a department has no link to delete it and no box to select it. A new name changes nothing for its people.', 'intrapress' ) . '</p>',
+					. '<p>' . esc_html__( 'Such a department has no link to delete it and no box to select it. If it no longer exists, archive it in its form: then it is not offered for new assignments, and the history stays.', 'intrapress' ) . '</p>',
 			)
 		);
 		self::add_help_sidebar( $screen );

@@ -244,7 +244,7 @@ final class Assignments_Screen {
 			array(
 				'id'      => 'changes',
 				'title'   => __( 'Transfer, End, Correct, Delete', 'intrapress' ),
-				'content' => '<p>' . esc_html__( 'Transfer: somebody changes department, location or position. The old assignment ends on the day before the new one begins, and stays in the list.', 'intrapress' ) . '</p>'
+				'content' => '<p>' . esc_html__( 'Transfer: somebody changes department, location or position. The old assignment ends on the day before the new one begins, if it does not end earlier, and stays in the list.', 'intrapress' ) . '</p>'
 					. '<p>' . esc_html__( 'End: somebody leaves without a new assignment. You can enter the last day in advance.', 'intrapress' ) . '</p>'
 					. '<p>' . esc_html__( 'Correct: something was entered wrongly. The old values are gone from the list then, and only the audit log still has them.', 'intrapress' ) . '</p>'
 					. '<p>' . esc_html__( 'Delete: the assignment never existed. If it did, end it, so that it can still be said later who worked where.', 'intrapress' ) . '</p>',

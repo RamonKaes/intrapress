@@ -115,7 +115,7 @@ final class Positions_Screen {
 			array(
 				'id'      => 'deletion',
 				'title'   => __( 'Deletion', 'intrapress' ),
-				'content' => '<p>' . esc_html__( 'Positions have no Trash. One that somebody has or had cannot be deleted, so that it can still be said later who was what. It has no link to delete it and no box to select it.', 'intrapress' ) . '</p>',
+				'content' => '<p>' . esc_html__( 'Positions have no Trash. One that somebody has or had cannot be deleted, so that it can still be said later who was what. It has no link to delete it and no box to select it. If it no longer exists, archive it in its form: then it is not offered for new assignments.', 'intrapress' ) . '</p>',
 			)
 		);
 		Departments_Screen::add_help_sidebar( $screen );

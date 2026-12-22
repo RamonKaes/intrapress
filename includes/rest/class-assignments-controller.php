@@ -100,7 +100,7 @@ final class Assignments_Controller extends WP_REST_Controller {
 					'permission_callback' => array( $this, 'create_item_permissions_check' ),
 					'args'                => $this->get_endpoint_args_for_item_schema( WP_REST_Server::CREATABLE ) + array(
 						'replaces' => array(
-							'description' => __( 'The ID of the assignment that ends on the day before this one begins. Fields that are not given are taken from it.', 'intrapress' ),
+							'description' => __( 'The ID of the assignment that ends on the day before this one begins, if it does not end earlier. Fields that are not given are taken from it.', 'intrapress' ),
 							'type'        => 'integer',
 							'minimum'     => 1,
 						),
