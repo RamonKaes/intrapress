@@ -11,15 +11,18 @@ use IntraPress\Database\Schema;
 use IntraPress\Locations\Field;
 use IntraPress\Locations\Post_Type;
 use IntraPress\Options;
+use IntraPress\Organization\Department_Field;
+use IntraPress\Organization\Departments;
+use IntraPress\Organization\Positions;
 use IntraPress\User_Options;
 use PHPUnit\Framework\TestCase;
 
 /**
- * Holds that docs/data-model.md names every table with its columns, every option, user meta and post meta, every
- * post type and taxonomy, and that no
- * definition changes without a new version.
+ * Holds that docs/data-model.md names every table with its columns, every option, user meta, field, post type and
+ * taxonomy, and nothing that does not exist, and that no definition changes without a new version.
  *
- * Not seen: whether the descriptions are right.
+ * Types and fields stand here by hand; `ContentTypeGuardTest` takes them from WordPress. Not seen: whether the
+ * descriptions are right.
  *
  * @coversNothing
  */
@@ -62,7 +65,7 @@ final class DataModelGuardTest extends TestCase {
 	public function test_every_table_and_option_is_documented(): void {
 		$document = (string) file_get_contents( dirname( __DIR__, 2 ) . '/docs/data-model.md' );
 
-		$this->assertSame( array(), $this->differences( $document, Schema::definitions( '', '' ), array_merge( Options::names(), array( Options::SITE_PREFIX ), User_Options::names(), array( Post_Type::NAME, Post_Type::REGION ), array_map( static fn ( Field $field ): string => $field->key(), Field::cases() ) ) ) );
+		$this->assertSame( array(), $this->differences( $document, Schema::definitions( '', '' ), array_merge( Options::names(), array( Options::SITE_PREFIX ), User_Options::names(), array( Post_Type::NAME, Post_Type::REGION, Departments::NAME, Positions::NAME ), array_map( static fn ( Field|Department_Field $field ): string => $field->key(), array( ...Field::cases(), ...Department_Field::cases() ) ) ) ) );
 	}
 
 	public function test_the_guard_sees_what_the_document_lacks(): void {

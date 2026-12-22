@@ -1,0 +1,73 @@
+<?php
+/**
+ * Reasons against a deletion.
+ *
+ * @package IntraPress
+ * @since 0.1.0
+ */
+
+namespace IntraPress\Organization;
+
+defined( 'ABSPATH' ) || exit;
+
+/**
+ * Lists why a department or position cannot be deleted.
+ *
+ * @since 0.1.0
+ */
+enum Obstacle {
+
+	/**
+	 * It has sub-departments.
+	 *
+	 * @since 0.1.0
+	 */
+	case Children;
+
+	/**
+	 * Somebody is or was assigned to it.
+	 *
+	 * @since 0.1.0
+	 */
+	case Assignments;
+
+	/**
+	 * The database does not answer. That is no proof that nothing refers to it.
+	 *
+	 * @since 0.1.0
+	 */
+	case Unknown;
+
+	/**
+	 * Says it in a few words, for a list.
+	 *
+	 * @since 0.1.0
+	 *
+	 * @return string
+	 */
+	public function label(): string {
+		return match ( $this ) {
+			self::Children    => __( 'Has sub-departments', 'intrapress' ),
+			self::Assignments => __( 'People are or were assigned', 'intrapress' ),
+			self::Unknown     => __( 'Cannot be deleted now', 'intrapress' ),
+		};
+	}
+
+	/**
+	 * Says why the deletion is refused.
+	 *
+	 * @since 0.1.0
+	 *
+	 * @param string $taxonomy Taxonomy.
+	 * @return string
+	 */
+	public function refusal( string $taxonomy ): string {
+		return match ( $this ) {
+			self::Children    => __( 'A department with sub-departments cannot be deleted. Move or delete them first.', 'intrapress' ),
+			self::Assignments => Positions::NAME === $taxonomy
+				? __( 'A position cannot be deleted while people are or were assigned to it.', 'intrapress' )
+				: __( 'A department cannot be deleted while people are or were assigned to it.', 'intrapress' ),
+			self::Unknown     => __( 'The assignments could not be read, so nothing was deleted.', 'intrapress' ),
+		};
+	}
+}

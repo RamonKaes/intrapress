@@ -288,7 +288,7 @@ final class LocationsScreenTest extends WP_UnitTestCase {
 		wp_trash_post( $unused );
 
 		$html = $this->show_list( array( 'post_status' => 'trash' ) );
-		$this->assertSame( 1, substr_count( $html, 'People are or were assigned' ) );
+		$this->assertSame( 1, substr_count( $html, 'In use' ) );
 		$this->assertStringNotContainsString( "post=$used&amp;action=delete", $html );
 		$this->assertStringContainsString( "post=$unused&amp;action=delete", $html );
 	}
@@ -306,7 +306,7 @@ final class LocationsScreenTest extends WP_UnitTestCase {
 		$this->assertSame( 'http://example.org/edit.php?deleted=1&intrapress_kept=1', $next );
 		$this->assertSame( array( true, false ), array( null !== get_post( $used ), null !== get_post( $unused ) ) );
 
-		$this->assertStringContainsString( '1 location was not deleted. A location cannot be deleted while people are or were assigned to it.', $this->show_list( array( 'intrapress_kept' => '1' ) ) );
+		$this->assertStringContainsString( '1 location was not deleted. A location cannot be deleted while people are or were assigned to it or a department exists there.', $this->show_list( array( 'intrapress_kept' => '1' ) ) );
 		$this->assertStringNotContainsString( 'not deleted', $this->show_list( array( 'intrapress_kept' => 'x' ) ) );
 		$this->assertContains( 'intrapress_kept', wp_removable_query_args() );
 	}
@@ -317,7 +317,7 @@ final class LocationsScreenTest extends WP_UnitTestCase {
 		Locations_Screen::explain_refusals();
 
 		$this->expectException( \WPDieException::class );
-		$this->expectExceptionMessage( 'Test Location: A location cannot be deleted while people are or were assigned to it.' );
+		$this->expectExceptionMessage( 'Test Location: A location cannot be deleted while people are or were assigned to it or a department exists there.' );
 		wp_delete_post( $post_id, true );
 	}
 
@@ -349,6 +349,11 @@ final class LocationsScreenTest extends WP_UnitTestCase {
 		set_current_screen( 'edit-intrapress_region' );
 		Locations_Screen::load();
 		$this->assertCount( 1, get_current_screen()->get_help_tabs() );
+		set_current_screen( 'edit-intrapress_department' );
+		get_current_screen()->post_type = Post_Type::NAME;
+		get_current_screen()->remove_help_tabs();
+		Locations_Screen::load();
+		$this->assertCount( 0, get_current_screen()->get_help_tabs(), 'Departments have their own help.' );
 		set_current_screen( Post_Type::NAME );
 		Location_Form::add_help();
 		$this->assertCount( 2, get_current_screen()->get_help_tabs() );

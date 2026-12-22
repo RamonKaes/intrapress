@@ -140,10 +140,10 @@ final class Log {
 		}
 
 		$unknown = array_keys( array_diff_key( $before + $after, $fields ) );
-		if ( array() !== $unknown || array() === $before + $after ) {
+		if ( array() !== $unknown || ( array() === $before + $after && array() !== $fields ) ) {
 			_doing_it_wrong( __METHOD__, esc_html__( 'A change needs values, and only those of the fields its action lists.', 'intrapress' ), '0.1.0' );
 		}
-		if ( array() === $old + $new ) {
+		if ( array() === $old + $new && array() !== $fields ) {
 			return null;
 		}
 

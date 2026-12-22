@@ -12,6 +12,8 @@ what, and why. The screen is under **Tools > Audit Log**.
 | Super admin granted or revoked | One entry, in the log of the main site |
 | The period after which entries are deleted, and whether deleting the plugin deletes its data | One entry if the effect changes |
 | A location is added, becomes active or a draft, goes to the Trash or comes back, or is deleted | One entry with its status |
+| A department is added, moved or deleted, or its inheritance is switched | One entry with its parent and its inheritance |
+| A position is added or deleted | One entry without values |
 
 Later steps add their own changes, such as assignments, granted roles and audiences.
 
@@ -28,6 +30,8 @@ after.
   `Object_Type::is_protected()`, and `Log::record()` drops the values whatever it is given.
 - Name, address and the other fields of a location, and its regions. They change nobody's rights, and name and address are free
   text. Who changed them is in the revisions of the location. The log shows its name of today.
+- Names, descriptions and locations of departments, and the names of positions, for the same reason. Terms have
+  no revisions.
 - Single capabilities that code or `wp user add-cap` gives a user, and changes of what a role may do.
   Somebody can become as powerful as an administrator this way without an entry.
 - Changes before the plugin had its table: the first administrator of a new site is not in its log.

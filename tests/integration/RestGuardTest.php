@@ -10,6 +10,7 @@ namespace IntraPress\Tests\Integration;
 use IntraPress\Database\Schema;
 use IntraPress\Locations\Field;
 use IntraPress\Locations\Post_Type;
+use IntraPress\Tests\Support\Departments;
 use IntraPress\Tests\Support\Locations;
 use IntraPress\Tests\Support\Log_Data;
 use IntraPress\Tests\Support\Rest_Audit;
@@ -35,26 +36,40 @@ final class RestGuardTest extends WP_UnitTestCase {
 	 * guard is red until somebody has decided who may use it.
 	 */
 	private const ROLES = array(
-		'DELETE /intrapress/v1/locations/(?P<id>[\d]+)' => array( 'administrator' ),
+		'DELETE /intrapress/v1/departments/(?P<id>[\d]+)' => array( 'administrator' ),
+		'DELETE /intrapress/v1/locations/(?P<id>[\d]+)'   => array( 'administrator' ),
 		// WordPress lets nobody delete a single revision.
 		'DELETE /intrapress/v1/locations/(?P<parent>[\d]+)/revisions/(?P<id>[\d]+)' => array(),
-		'DELETE /intrapress/v1/regions/(?P<id>[\d]+)'   => array( 'administrator' ),
-		'GET /intrapress/v1/audit-log'                  => array( 'administrator' ),
-		'GET /intrapress/v1/audit-log/(?P<id>[\d]+)'    => array( 'administrator' ),
-		'GET /intrapress/v1/locations'                  => array( 'administrator' ),
-		'GET /intrapress/v1/locations/(?P<id>[\d]+)'    => array( 'administrator' ),
+		'DELETE /intrapress/v1/positions/(?P<id>[\d]+)'   => array( 'administrator' ),
+		'DELETE /intrapress/v1/regions/(?P<id>[\d]+)'     => array( 'administrator' ),
+		'GET /intrapress/v1/audit-log'                    => array( 'administrator' ),
+		'GET /intrapress/v1/audit-log/(?P<id>[\d]+)'      => array( 'administrator' ),
+		'GET /intrapress/v1/departments'                  => array( 'administrator' ),
+		'GET /intrapress/v1/departments/(?P<id>[\d]+)'    => array( 'administrator' ),
+		'GET /intrapress/v1/locations'                    => array( 'administrator' ),
+		'GET /intrapress/v1/locations/(?P<id>[\d]+)'      => array( 'administrator' ),
 		'GET /intrapress/v1/locations/(?P<parent>[\d]+)/revisions' => array( 'administrator' ),
 		'GET /intrapress/v1/locations/(?P<parent>[\d]+)/revisions/(?P<id>[\d]+)' => array( 'administrator' ),
-		'GET /intrapress/v1/regions'                    => array( 'administrator' ),
-		'GET /intrapress/v1/regions/(?P<id>[\d]+)'      => array( 'administrator' ),
-		'PATCH /intrapress/v1/locations/(?P<id>[\d]+)'  => array( 'administrator' ),
-		'PATCH /intrapress/v1/regions/(?P<id>[\d]+)'    => array( 'administrator' ),
-		'POST /intrapress/v1/locations'                 => array( 'administrator' ),
-		'POST /intrapress/v1/locations/(?P<id>[\d]+)'   => array( 'administrator' ),
-		'POST /intrapress/v1/regions'                   => array( 'administrator' ),
-		'POST /intrapress/v1/regions/(?P<id>[\d]+)'     => array( 'administrator' ),
-		'PUT /intrapress/v1/locations/(?P<id>[\d]+)'    => array( 'administrator' ),
-		'PUT /intrapress/v1/regions/(?P<id>[\d]+)'      => array( 'administrator' ),
+		'GET /intrapress/v1/positions'                    => array( 'administrator' ),
+		'GET /intrapress/v1/positions/(?P<id>[\d]+)'      => array( 'administrator' ),
+		'GET /intrapress/v1/regions'                      => array( 'administrator' ),
+		'GET /intrapress/v1/regions/(?P<id>[\d]+)'        => array( 'administrator' ),
+		'PATCH /intrapress/v1/departments/(?P<id>[\d]+)'  => array( 'administrator' ),
+		'PATCH /intrapress/v1/locations/(?P<id>[\d]+)'    => array( 'administrator' ),
+		'PATCH /intrapress/v1/positions/(?P<id>[\d]+)'    => array( 'administrator' ),
+		'PATCH /intrapress/v1/regions/(?P<id>[\d]+)'      => array( 'administrator' ),
+		'POST /intrapress/v1/departments'                 => array( 'administrator' ),
+		'POST /intrapress/v1/departments/(?P<id>[\d]+)'   => array( 'administrator' ),
+		'POST /intrapress/v1/locations'                   => array( 'administrator' ),
+		'POST /intrapress/v1/locations/(?P<id>[\d]+)'     => array( 'administrator' ),
+		'POST /intrapress/v1/positions'                   => array( 'administrator' ),
+		'POST /intrapress/v1/positions/(?P<id>[\d]+)'     => array( 'administrator' ),
+		'POST /intrapress/v1/regions'                     => array( 'administrator' ),
+		'POST /intrapress/v1/regions/(?P<id>[\d]+)'       => array( 'administrator' ),
+		'PUT /intrapress/v1/departments/(?P<id>[\d]+)'    => array( 'administrator' ),
+		'PUT /intrapress/v1/locations/(?P<id>[\d]+)'      => array( 'administrator' ),
+		'PUT /intrapress/v1/positions/(?P<id>[\d]+)'      => array( 'administrator' ),
+		'PUT /intrapress/v1/regions/(?P<id>[\d]+)'        => array( 'administrator' ),
 	);
 
 	public function set_up(): void {
@@ -84,18 +99,23 @@ final class RestGuardTest extends WP_UnitTestCase {
 		$region   = self::factory()->term->create( array( 'taxonomy' => Post_Type::REGION ) );
 		wp_set_object_terms( $location, array( $region ), Post_Type::REGION );
 		$revision = wp_save_post_revision( $location );
-		$audit    = new Rest_Audit(
+		$position = Departments::add_position();
+		// With a department above it, so that no field is empty.
+		$department = Departments::add( 'Field Sales', Departments::add(), array( 'locations' => array( $location ) ) );
+		$audit      = new Rest_Audit(
 			rest_get_server(),
 			'intrapress/',
 			array(
-				'/intrapress/v1/audit-log/(?P<id>[\d]+)' => array( 'id' => $entry ),
-				'/intrapress/v1/locations/(?P<id>[\d]+)' => array( 'id' => $location ),
+				'/intrapress/v1/audit-log/(?P<id>[\d]+)'   => array( 'id' => $entry ),
+				'/intrapress/v1/locations/(?P<id>[\d]+)'   => array( 'id' => $location ),
 				'/intrapress/v1/locations/(?P<parent>[\d]+)/revisions' => array( 'parent' => $location ),
 				'/intrapress/v1/locations/(?P<parent>[\d]+)/revisions/(?P<id>[\d]+)' => array(
 					'parent' => $location,
 					'id'     => $revision,
 				),
-				'/intrapress/v1/regions/(?P<id>[\d]+)'   => array( 'id' => $region ),
+				'/intrapress/v1/regions/(?P<id>[\d]+)'     => array( 'id' => $region ),
+				'/intrapress/v1/departments/(?P<id>[\d]+)' => array( 'id' => $department ),
+				'/intrapress/v1/positions/(?P<id>[\d]+)'   => array( 'id' => $position ),
 			)
 		);
 		$this->assertNotEmpty( $audit->endpoints(), 'A guard without routes sees nothing.' );

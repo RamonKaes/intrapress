@@ -84,7 +84,7 @@ final class UninstallGuardTest extends WP_UnitTestCase {
 		$this->assertCount( count( Options::names() ), $data[1] );
 		$this->assertCount( count( User_Options::names() ), $data[2] );
 		$this->assertSame( array( Retention::CRON_HOOK ), $data[3] );
-		$this->assertCount( 5, array_filter( $data[4] ), 'A guard without content sees nothing.' );
+		$this->assertSame( $data[4], array_filter( $data[4] ), 'A guard without content sees nothing.' );
 
 		Uninstaller::run();
 		$this->assertSame( array( array(), array(), array(), array(), Table_Audit::NO_CONTENT ), $this->data() );

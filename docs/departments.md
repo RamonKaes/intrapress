@@ -1,0 +1,131 @@
+# Departments and positions
+
+What an organization is divided into, and what people are in it. Assignments, rights and audiences of later
+steps refer to them. The screens are under **Organization > Departments** and **Organization > Positions**.
+
+## What a department has
+
+Only the name is required.
+
+| Field | In the REST API | Rule |
+| --- | --- | --- |
+| Name | `name` | At most 200 characters. The same name can stand under different parents, such as Support in Sales and in IT. |
+| Parent | `parent` | Another department, not the department itself and none below it |
+| Description | `description` | A note for those who manage departments |
+| Locations | `meta.locations` | List of IDs, see below |
+| Inheritance | `meta.inheritance` | Whether rights and content also hold for its sub-departments; on by default. It is only stored so far: steps 9 and 10 apply it. |
+
+A position has a name and a description.
+
+**Local teams are no departments.** Sales in Hamburg and Sales in Munich are one department, Sales, at two
+locations. Somebody belongs to the team in Hamburg by an assignment to Sales and to Hamburg. The form says so
+below the name. Sub-departments are for real divisions of the work, such as Field Sales in Sales.
+
+### Where a department exists
+
+| Stored | Meaning |
+| --- | --- |
+| `[]` or nothing | Not stated yet |
+| `[0]` | All locations, also future ones, as the 0 in the column `location_id` |
+| `[12]` | One location, such as a warehouse |
+| `[12, 15]` | Several |
+
+`Department_Field::normalize()` has the rule, and the form, the REST API and the database use it. 0 together with
+others becomes `[0]`. Nothing that is no number becomes 0, so that a mistake never means "everywhere". The
+IDs have to be locations that exist, also drafts and those in the Trash. The form keeps the old value and says why, the
+REST API answers with 400 and names the parameter, and `update_term_meta()` stores the default, "not
+stated" and "on", instead of a wrong value.
+
+The form offers active locations, and those that are chosen already in any status.
+
+## What happens to a department or position
+
+| Event | Effect | Counterpart in WordPress |
+| --- | --- | --- |
+| Renamed | None for its people: everything refers to the ID. | A renamed category |
+| Moved | What is below goes with it. From step 9 on this can change rights, so it is in the audit log. | A category with another parent |
+| Moved under itself, into its own sub-departments or under something that is no department | Refused, and the old parent stays. | `wp_check_term_hierarchy_for_loops()` ends a loop as well, but puts the category at the top without a word. |
+| Deleted with sub-departments | Refused. WordPress would move them up a level, and rights would go with them. | – |
+| Deleted while people are or were assigned | Refused. Otherwise nobody could say any more who worked where, and as what. | The default category cannot be deleted |
+| The database does not answer | Refused | – |
+| One of its locations goes to the Trash | None. The list shows "(Trash)" behind the name. | – |
+| One of its locations is deleted for good | Refused as long as the department exists there, see [locations.md](locations.md#what-happens-to-a-location). A department at all locations keeps none of them. | – |
+
+The refusal is in the right `delete_term`, as that for the default category is in `map_meta_cap()`. So the list has no link and no box for it
+and says why, and so does the form. On narrow screens only the form says it. For code and WP-CLI, which ask for no right, the action `pre_delete_term` ends the
+request with the reason, since WordPress has no filter there. If several are deleted at once and one was put to use in the meantime,
+those before it are gone and those after it are not.
+
+Two sub-departments of one parent cannot be added with the same name. As with categories, renaming one can still make
+two of them equal.
+
+**Not there yet:** a department that no longer exists but once had people can only be renamed. Terms have no
+Trash and no status. Step 6 decides how to take one out of the choice; a term meta is enough for it.
+
+## Who may do what
+
+| Right | For |
+| --- | --- |
+| `intrapress_read_departments` | See departments in the REST API, and their names in the audit log |
+| `intrapress_edit_departments` | Add, edit and move departments, and see the list |
+| `intrapress_delete_departments` | Delete departments |
+| `intrapress_read_positions` | See positions in the REST API, and their names in the audit log |
+| `intrapress_manage_positions` | Add, rename and delete positions, and see the list |
+
+All are meta capabilities that `Capabilities` maps to `manage_options`, so only administrators have them for
+now. For a single one ask with `edit_term` or `delete_term` and its ID.
+
+Nobody else learns of a department or position. The taxonomies are not public: they have no address in the front end and are in no
+search, feed or sitemap. Three blocks of WordPress ask nobody, though: Tag Cloud, Terms List and Terms Query
+show any taxonomy that is named in a post. Whoever may write posts could show all departments to every visitor that
+way. `Hidden_Terms` keeps blocks empty that name a taxonomy of the plugin, regions included. While the
+plugin is deactivated, WordPress does not know the taxonomies and shows nothing of them.
+
+## Audit log
+
+| Change | Values |
+| --- | --- |
+| A department is added, moved, deleted, or its inheritance switched | Parent and inheritance |
+| A position is added or deleted | None |
+
+Names and descriptions are free text and change nobody's rights, and neither do the locations of a department:
+they say where it exists, not who belongs to it. None of them is recorded, see [audit-log.md](audit-log.md).
+
+## REST API
+
+| Route | Methods |
+| --- | --- |
+| `/intrapress/v1/departments` | `GET`, `POST` |
+| `/intrapress/v1/departments/<id>` | `GET`, `POST`, `PUT`, `PATCH`, `DELETE` |
+| `/intrapress/v1/positions` | `GET`, `POST` |
+| `/intrapress/v1/positions/<id>` | `GET`, `POST`, `PUT`, `PATCH`, `DELETE` |
+
+They work as `/wp/v2/categories` and `/wp/v2/tags`, with these differences:
+
+- `DELETE` answers 409 for one that is in use, and 500 if that cannot be found out. The list answers with 500 then as well,
+  since WordPress says for each entry whether it can be deleted.
+- A wrong parent is refused with 400.
+
+## Why it is built this way
+
+- **Taxonomies, not post types.** A post type has a Trash and a status, and its deletion can be refused more easily. But a
+  department is a name in a tree, and the screens, the tree in the list and the unique name below a parent are there
+  already. And while the plugin is off, nobody can read a term, but an editor can read a post with XML-RPC.
+- **Without an object type.** They belong to no post type: people are assigned to them in a table, see
+  [data-model.md](data-model.md#decision). WordPress knows that case from the categories of its links. So there is no
+  box in any form, no column in any list and no wrong count. The menu entries are added by hand.
+- **Locations as one term meta.** A department has few of them, and the question "which departments exist at
+  location 12?" is rare. `Deletion::is_used()` asks it when a location is deleted for good.
+- **No script.** The form to add a department sends all its fields by the script of WordPress. After adding one, WordPress
+  empties the text fields only, so that parent, locations and inheritance stay chosen for the next one.
+
+An export of WordPress has the departments with their fields, but the IDs of the locations in them are those of the old
+site. An import does not translate them.
+
+## For the code of later steps
+
+- `Department_Field::Locations->of( $term_id )` and `Department_Field::Inheritance->of( $term_id )` return the values.
+- `Term_Deletion::obstacle( $term_id, $taxonomy )` says why a term has to stay. It looks into the table of assignments. A step
+  that refers to departments or positions from another place has to add it there.
+- `Term_Deletion::prime( $taxonomy )` answers it for a whole list with two queries.
+- `Terms_Controller::refuse_values()` is the place for further checks of a taxonomy.

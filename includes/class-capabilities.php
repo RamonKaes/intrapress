@@ -75,6 +75,51 @@ final class Capabilities {
 	public const MANAGE_REGIONS = 'intrapress_manage_regions';
 
 	/**
+	 * Right to see departments in the REST API and the audit log.
+	 *
+	 * @since 0.1.0
+	 *
+	 * @var string
+	 */
+	public const READ_DEPARTMENTS = 'intrapress_read_departments';
+
+	/**
+	 * Right to add, rename and move departments and to change their fields.
+	 *
+	 * @since 0.1.0
+	 *
+	 * @var string
+	 */
+	public const EDIT_DEPARTMENTS = 'intrapress_edit_departments';
+
+	/**
+	 * Right to delete departments.
+	 *
+	 * @since 0.1.0
+	 *
+	 * @var string
+	 */
+	public const DELETE_DEPARTMENTS = 'intrapress_delete_departments';
+
+	/**
+	 * Right to see positions in the REST API and the audit log.
+	 *
+	 * @since 0.1.0
+	 *
+	 * @var string
+	 */
+	public const READ_POSITIONS = 'intrapress_read_positions';
+
+	/**
+	 * Right to add, rename and delete positions.
+	 *
+	 * @since 0.1.0
+	 *
+	 * @var string
+	 */
+	public const MANAGE_POSITIONS = 'intrapress_manage_positions';
+
+	/**
 	 * Every right of the plugin with the capability of WordPress it needs.
 	 *
 	 * @since 0.1.0
@@ -82,12 +127,17 @@ final class Capabilities {
 	 * @var array<string, string>
 	 */
 	private const NEEDS = array(
-		self::READ_AUDIT_LOG   => 'manage_options',
-		self::READ_LOCATIONS   => 'manage_options',
-		self::CREATE_LOCATIONS => 'manage_options',
-		self::EDIT_LOCATIONS   => 'manage_options',
-		self::DELETE_LOCATIONS => 'manage_options',
-		self::MANAGE_REGIONS   => 'manage_options',
+		self::READ_AUDIT_LOG     => 'manage_options',
+		self::READ_LOCATIONS     => 'manage_options',
+		self::CREATE_LOCATIONS   => 'manage_options',
+		self::EDIT_LOCATIONS     => 'manage_options',
+		self::DELETE_LOCATIONS   => 'manage_options',
+		self::MANAGE_REGIONS     => 'manage_options',
+		self::READ_DEPARTMENTS   => 'manage_options',
+		self::EDIT_DEPARTMENTS   => 'manage_options',
+		self::DELETE_DEPARTMENTS => 'manage_options',
+		self::READ_POSITIONS     => 'manage_options',
+		self::MANAGE_POSITIONS   => 'manage_options',
 	);
 
 	/**
