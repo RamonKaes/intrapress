@@ -201,7 +201,9 @@ final class HeadquartersTest extends WP_UnitTestCase {
 
 	public function test_what_is_no_location_or_in_the_trash_is_no_headquarters(): void {
 		$post = self::factory()->post->create();
-		foreach ( array( $post, 999999, 0, -1, '', 'x', array( 1 ), null ) as $value ) {
+		// Not stored: WordPress 6.7 keeps an option that once was null in its cache after it is deleted.
+		$this->assertSame( 0, Headquarters::to_id( null ) );
+		foreach ( array( $post, 999999, 0, -1, '', 'x', array( 1 ) ) as $value ) {
 			update_option( Options::HEADQUARTERS, $value );
 			$this->assertSame( 0, Headquarters::id() );
 		}
