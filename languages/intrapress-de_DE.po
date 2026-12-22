@@ -6,7 +6,7 @@ msgstr ""
 "Language-Team: German\n"
 "Last-Translator: Ramon Kaes\n"
 "MIME-Version: 1.0\n"
-"PO-Revision-Date: 2026-12-22T19:01:10+00:00\n"
+"PO-Revision-Date: 2026-12-22T19:22:04+00:00\n"
 "POT-Creation-Date: 2026-12-22T18:59:36+00:00\n"
 "Plural-Forms: nplurals=2; plural=(n != 1);\n"
 "Project-Id-Version: IntraPress 0.1.0\n"
@@ -593,6 +593,20 @@ msgstr "Wie die Website (%s)"
 msgid "Choose a city in the same time zone. Times of this location are shown in it."
 msgstr "Wähle eine Stadt in derselben Zeitzone. Zeiten dieses Standorts werden darin angezeigt."
 
+msgid "There is one headquarters at most. It comes first where a location is chosen, and gives nobody rights."
+msgstr "Es gibt höchstens eine Hauptstelle. Sie steht an erster Stelle, wo ein Standort ausgewählt wird, und gibt niemandem Rechte."
+
+#. translators: %s: name of a location.
+#, php-format
+msgid "At the moment it is %s. Check the box to change that."
+msgstr "Zurzeit ist es %s. Setze das Häkchen, um das zu ändern."
+
+msgid "Headquarters"
+msgstr "Hauptstelle"
+
+msgid "This is the headquarters"
+msgstr "Das ist die Hauptstelle"
+
 #. translators: %s: number, 2 or higher.
 #, php-format
 msgid "Language %s"
@@ -634,8 +648,8 @@ msgstr "Änderungen"
 msgid "A new name or address changes nothing for the people of the location. Earlier versions are listed under Revisions."
 msgstr "Ein neuer Name oder eine neue Adresse ändert für die Personen des Standorts nichts. Frühere Fassungen stehen unter Revisionen."
 
-msgid "The audit log records when a location is added, changes its status or is deleted."
-msgstr "Das Änderungsprotokoll hält fest, wenn ein Standort hinzugefügt oder gelöscht wird oder seinen Status ändert."
+msgid "The audit log records when a location is added, changes its status, becomes the headquarters or is deleted."
+msgstr "Das Änderungsprotokoll hält fest, wenn ein Standort hinzugefügt oder gelöscht wird, seinen Status ändert oder Hauptstelle wird."
 
 msgid "Name"
 msgstr "Name"
@@ -716,6 +730,9 @@ msgstr "Standorte sind die Orte, an denen Personen deiner Organisation arbeiten.
 
 msgid "A location without a time zone of its own uses that of the site."
 msgstr "Ein Standort ohne eigene Zeitzone verwendet die der Website."
+
+msgid "One location can be the headquarters. You choose it in the form of the location."
+msgstr "Ein Standort kann die Hauptstelle sein. Das legst du im Formular des Standorts fest."
 
 msgid "Moving a location to the Trash changes nothing for the people who are assigned to it. You can restore it with the status it had."
 msgstr "Kommt ein Standort in den Papierkorb, ändert das für die zugeordneten Personen nichts. Du kannst ihn mit seinem früheren Status wiederherstellen."
@@ -1078,6 +1095,9 @@ msgstr "Standort hinzugefügt"
 msgid "Status of a location changed"
 msgstr "Status eines Standorts geändert"
 
+msgid "Headquarters changed"
+msgstr "Hauptstelle geändert"
+
 msgid "Location deleted"
 msgstr "Standort gelöscht"
 
@@ -1148,6 +1168,17 @@ msgstr "Jemand anderes ändert gerade die Organisation, deshalb wurde nichts ge�
 
 msgid "A location cannot be deleted while people are or were assigned to it or a department exists there. It can stay in the Trash."
 msgstr "Ein Standort lässt sich nicht löschen, solange ihm Personen zugeordnet sind oder waren oder es dort eine Abteilung gibt. Er kann im Papierkorb bleiben."
+
+#. translators: %s: name of a location.
+#, php-format
+msgid "%s (Headquarters)"
+msgstr "%s (Hauptstelle)"
+
+msgid "The headquarters cannot be moved to the Trash or deleted. Choose another location as the headquarters first, or remove the mark."
+msgstr "Die Hauptstelle kann weder in den Papierkorb verschoben noch gelöscht werden. Lege zuerst einen anderen Standort als Hauptstelle fest oder entferne das Häkchen."
+
+msgid "Whether the location is the headquarters. There is at most one: the location that was it before no longer is."
+msgstr "Ob der Standort die Hauptstelle ist. Es gibt höchstens eine: Der Standort, der es vorher war, ist es dann nicht mehr."
 
 msgid "Groups of locations, such as countries or sales areas."
 msgstr "Gruppen von Standorten, zum Beispiel Länder oder Vertriebsgebiete."
@@ -1639,6 +1670,9 @@ msgstr "Ergebnisse auf Änderungen vor einem Datum gemäß ISO 8601 beschränken
 
 msgid "A location needs a name."
 msgstr "Ein Standort braucht einen Namen."
+
+msgid "Sorry, you are not allowed to choose the headquarters."
+msgstr "Du bist leider nicht berechtigt, die Hauptstelle festzulegen."
 
 msgid "It could not be found out whether the location is in use, so it was not deleted."
 msgstr "Es ließ sich nicht feststellen, ob der Standort in Benutzung ist, deshalb wurde er nicht gelöscht."

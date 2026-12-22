@@ -8,8 +8,11 @@
 
 namespace IntraPress\Admin;
 
+use IntraPress\Assignments\Labels;
+use IntraPress\Capabilities;
 use IntraPress\Locations\Countries;
 use IntraPress\Locations\Field;
+use IntraPress\Locations\Headquarters;
 use IntraPress\Locations\Languages;
 use IntraPress\Locations\Post_Type;
 use IntraPress\Locations\Time_Zones;
@@ -124,7 +127,7 @@ final class Location_Form {
 		echo '<option value="draft"' . selected( $is_active, false, false ) . '>' . esc_html__( 'Draft', 'intrapress' ) . '</option></select>';
 		echo '<p class="description" id="intrapress-status-description">' . esc_html__( 'A draft is a location in preparation.', 'intrapress' ) . '</p>';
 		echo '</div></div><div class="clear"></div></div><div id="major-publishing-actions"><div id="delete-action">';
-		if ( 'auto-draft' !== $post->post_status && current_user_can( 'delete_post', $post->ID ) ) {
+		if ( 'auto-draft' !== $post->post_status && ! Headquarters::is( $post->ID ) && current_user_can( 'delete_post', $post->ID ) ) {
 			printf( '<a class="submitdelete deletion" href="%1$s">%2$s</a>', esc_url( (string) get_delete_post_link( $post->ID ) ), esc_html( EMPTY_TRASH_DAYS ? __( 'Move to Trash', 'intrapress' ) : __( 'Delete permanently', 'intrapress' ) ) );
 		}
 		echo '</div><div id="publishing-action"><span class="spinner"></span>';
@@ -180,7 +183,37 @@ final class Location_Form {
 		);
 
 		self::show_languages( Field::Languages->of( $post->ID ) );
+		if ( current_user_can( Capabilities::CHOOSE_HEADQUARTERS ) ) {
+			self::show_headquarters( $post->ID );
+		}
 		echo '</table>';
+	}
+
+	/**
+	 * Shows the box for the headquarters. What it was when the form was opened goes along, so that a form that was
+	 * open for long does not take the mark back from another location.
+	 *
+	 * @since 0.1.0
+	 *
+	 * @param int $post_id ID of the location.
+	 */
+	private static function show_headquarters( int $post_id ): void {
+		$current = Headquarters::id();
+		$is      = $current === $post_id;
+		$text    = __( 'There is one headquarters at most. It comes first where a location is chosen, and gives nobody rights.', 'intrapress' );
+		if ( ! $is && $current > 0 ) {
+			/* translators: %s: name of a location. */
+			$text .= ' ' . sprintf( __( 'At the moment it is %s. Check the box to change that.', 'intrapress' ), Labels::location( $current ) );
+		}
+		printf(
+			'<tr><th scope="row">%1$s</th><td><input type="hidden" name="%2$s[was_headquarters]" value="%3$d" /><label for="%2$s-headquarters"><input type="checkbox" name="%2$s[headquarters]" id="%2$s-headquarters" value="1" aria-describedby="%2$s-headquarters-description"%4$s /> %5$s</label><p class="description" id="%2$s-headquarters-description">%6$s</p></td></tr>',
+			esc_html__( 'Headquarters', 'intrapress' ),
+			esc_attr( self::FORM ),
+			(int) $is,
+			checked( $is, true, false ),
+			esc_html__( 'This is the headquarters', 'intrapress' ),
+			esc_html( $text )
+		);
 	}
 
 	/**
@@ -280,6 +313,11 @@ final class Location_Form {
 				update_post_meta( $post_id, $field->key(), wp_slash( $value ) );
 			}
 		}
+
+		$is = '1' === ( $values[ Headquarters::NAME ] ?? '' );
+		if ( isset( $values['was_headquarters'] ) && ( '1' === $values['was_headquarters'] ) !== $is && current_user_can( Capabilities::CHOOSE_HEADQUARTERS ) ) {
+			Headquarters::set( $post_id, $is );
+		}
 	}
 
 	/**
@@ -377,7 +415,7 @@ final class Location_Form {
 				'id'      => 'intrapress-changes',
 				'title'   => __( 'Changes', 'intrapress' ),
 				'content' => '<p>' . esc_html__( 'A new name or address changes nothing for the people of the location. Earlier versions are listed under Revisions.', 'intrapress' ) . '</p>'
-					. '<p>' . esc_html__( 'The audit log records when a location is added, changes its status or is deleted.', 'intrapress' ) . '</p>',
+					. '<p>' . esc_html__( 'The audit log records when a location is added, changes its status, becomes the headquarters or is deleted.', 'intrapress' ) . '</p>',
 			)
 		);
 		Locations_Screen::add_help_sidebar( $screen );

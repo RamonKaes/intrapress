@@ -33,6 +33,7 @@ final class Plugin {
 		Audit\Location_Changes::register();
 		Audit\Organization_Changes::register();
 		Locations\Post_Type::register();
+		Locations\Headquarters::register();
 		Locations\Deletion::register();
 		Locations\Revisions::register();
 		Organization\Departments::register();

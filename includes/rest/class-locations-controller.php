@@ -8,8 +8,10 @@
 
 namespace IntraPress\REST;
 
+use IntraPress\Capabilities;
 use IntraPress\Locations\Deletion;
 use IntraPress\Locations\Field;
+use IntraPress\Locations\Headquarters;
 use IntraPress\Locations\Post_Type;
 use stdClass;
 use WP_Error;
@@ -90,11 +92,16 @@ final class Locations_Controller extends Posts_Controller {
 			}
 		}
 
+		$is = $request[ Headquarters::NAME ];
+		if ( is_bool( $is ) && Headquarters::is( isset( $post->ID ) && is_numeric( $post->ID ) ? (int) $post->ID : 0 ) !== $is && ! current_user_can( Capabilities::CHOOSE_HEADQUARTERS ) ) {
+			return new WP_Error( 'intrapress_cannot_choose_headquarters', __( 'Sorry, you are not allowed to choose the headquarters.', 'intrapress' ), array( 'status' => rest_authorization_required_code() ) );
+		}
+
 		return $post;
 	}
 
 	/**
-	 * Deletes a location, or says that it is in use.
+	 * Deletes a location, or says that it is in use or the headquarters.
 	 *
 	 * @since 0.1.0
 	 *
@@ -103,6 +110,9 @@ final class Locations_Controller extends Posts_Controller {
 	 */
 	public function delete_item( $request ) {
 		$id = is_numeric( $request['id'] ) ? (int) $request['id'] : 0;
+		if ( Headquarters::is( $id ) ) {
+			return new WP_Error( 'intrapress_location_is_headquarters', Headquarters::refusal(), array( 'status' => 409 ) );
+		}
 		if ( true === $request['force'] ) {
 			$is_used = Deletion::is_used( $id );
 			if ( null === $is_used ) {

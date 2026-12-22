@@ -8,13 +8,15 @@
 
 namespace IntraPress\Audit;
 
+use IntraPress\Locations\Headquarters;
 use IntraPress\Locations\Post_Type;
+use IntraPress\Options;
 use WP_Post;
 
 defined( 'ABSPATH' ) || exit;
 
 /**
- * Records when a location comes, goes, or becomes active, on the hooks WordPress has for every post.
+ * Records when a location comes, goes, becomes active or the headquarters, on the hooks WordPress has for every post.
  *
  * Rights and audiences refer to locations, so the log has to say which there were. Name, address and the
  * other fields change nobody's rights and are free text; their history is in the revisions of the location.
@@ -32,6 +34,54 @@ final class Location_Changes {
 	public static function register(): void {
 		add_action( 'transition_post_status', array( self::class, 'status_changed' ), 10, 3 );
 		add_action( 'deleted_post', array( self::class, 'deleted' ), 10, 2 );
+		add_action( 'add_option_' . Options::HEADQUARTERS, array( self::class, 'headquarters_added' ), 10, 2 );
+		add_action( 'update_option_' . Options::HEADQUARTERS, array( self::class, 'headquarters_changed' ), 10, 2 );
+		add_action( 'delete_option', array( self::class, 'headquarters_removed' ) );
+	}
+
+	/**
+	 * Records the first headquarters.
+	 *
+	 * @since 0.1.0
+	 *
+	 * @param string $option Option.
+	 * @param mixed  $value  New value.
+	 */
+	public static function headquarters_added( string $option, mixed $value ): void {
+		self::headquarters_changed( 0, $value );
+	}
+
+	/**
+	 * Records that another location is the headquarters: an entry for each of the two, so that both have it in
+	 * their history.
+	 *
+	 * @since 0.1.0
+	 *
+	 * @param mixed $old_value Old value.
+	 * @param mixed $value     New value.
+	 */
+	public static function headquarters_changed( mixed $old_value, mixed $value ): void {
+		$old = Headquarters::to_id( $old_value );
+		$new = Headquarters::to_id( $value );
+		if ( $old === $new ) {
+			return;
+		}
+		foreach ( array_filter( array( $old, $new ) ) as $id ) {
+			Log::record( Action::Location_Headquarters_Changed, $id, array( Field::Headquarters->value => $id === $old ), array( Field::Headquarters->value => $id === $new ) );
+		}
+	}
+
+	/**
+	 * Records that there is no headquarters any more. Fires for every option, before it is deleted.
+	 *
+	 * @since 0.1.0
+	 *
+	 * @param string $option Option.
+	 */
+	public static function headquarters_removed( string $option ): void {
+		if ( Options::HEADQUARTERS === $option ) {
+			self::headquarters_changed( get_option( Options::HEADQUARTERS ), 0 );
+		}
 	}
 
 	/**

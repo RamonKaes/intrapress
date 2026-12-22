@@ -17,7 +17,7 @@ use WP_Post;
 defined( 'ABSPATH' ) || exit;
 
 /**
- * Keeps a location that is in use from being deleted for good.
+ * Keeps a location that is in use from being deleted for good, and the headquarters also from the Trash.
  *
  * Assignments and departments refer to a location by its ID. Without the location they would point to nothing, and
  * nobody could say any more what somebody was allowed to see, or why. So it can go to the Trash, which changes
@@ -34,12 +34,26 @@ final class Deletion {
 	 * @since 0.1.0
 	 */
 	public static function register(): void {
+		add_filter( 'pre_trash_post', array( self::class, 'refuse_trash' ), 10, 2 );
 		add_filter( 'pre_delete_post', array( self::class, 'refuse' ), 10, 2 );
 		add_action( 'after_delete_post', array( self::class, 'unlock' ), 10, 2 );
 	}
 
 	/**
-	 * Stops the deletion of a location that is in use, or may be.
+	 * Stops the headquarters from going to the Trash.
+	 *
+	 * @since 0.1.0
+	 *
+	 * @param mixed   $check Null to go on, anything else to stop.
+	 * @param WP_Post $post  Post.
+	 * @return mixed
+	 */
+	public static function refuse_trash( mixed $check, WP_Post $post ): mixed {
+		return null === $check && Headquarters::is( $post->ID ) ? false : $check;
+	}
+
+	/**
+	 * Stops the deletion of a location that is in use, or may be, and of the headquarters.
 	 *
 	 * @since 0.1.0
 	 *
@@ -50,6 +64,9 @@ final class Deletion {
 	public static function refuse( mixed $check, WP_Post $post ): mixed {
 		if ( null !== $check || Post_Type::NAME !== $post->post_type ) {
 			return $check;
+		}
+		if ( Headquarters::is( $post->ID ) ) {
+			return false;
 		}
 		// Nobody can be assigned to it between this look and the deletion.
 		if ( ! Lock::take() ) {
@@ -117,9 +134,10 @@ final class Deletion {
 	 *
 	 * @since 0.1.0
 	 *
+	 * @param int $post_id ID of the location, 0 for several.
 	 * @return string
 	 */
-	public static function refusal(): string {
-		return __( 'A location cannot be deleted while people are or were assigned to it or a department exists there. It can stay in the Trash.', 'intrapress' );
+	public static function refusal( int $post_id = 0 ): string {
+		return Headquarters::is( $post_id ) ? Headquarters::refusal() : __( 'A location cannot be deleted while people are or were assigned to it or a department exists there. It can stay in the Trash.', 'intrapress' );
 	}
 }

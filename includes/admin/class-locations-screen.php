@@ -12,6 +12,7 @@ use IntraPress\Database\DB;
 use IntraPress\Locations\Countries;
 use IntraPress\Locations\Deletion;
 use IntraPress\Locations\Field;
+use IntraPress\Locations\Headquarters;
 use IntraPress\Locations\Names;
 use IntraPress\Locations\Post_Type;
 use IntraPress\Locations\Time_Zones;
@@ -45,6 +46,24 @@ final class Locations_Screen {
 	 * @var string
 	 */
 	private const KEPT = 'intrapress_kept';
+
+	/**
+	 * Parameter that says that the headquarters was among the locations to delete.
+	 *
+	 * @since 0.1.0
+	 *
+	 * @var string
+	 */
+	private const KEPT_HEADQUARTERS = 'intrapress_kept_headquarters';
+
+	/**
+	 * The headquarters, if this request kept it.
+	 *
+	 * @since 0.1.0
+	 *
+	 * @var int
+	 */
+	private static int $kept_headquarters = 0;
 
 	/**
 	 * Locations that this request kept.
@@ -293,7 +312,7 @@ final class Locations_Screen {
 	}
 
 	/**
-	 * Leaves out the link that deletes a location for good if that would be refused.
+	 * Leaves out the links to the Trash and to delete a location for good if that would be refused.
 	 *
 	 * @since 0.1.0
 	 *
@@ -302,6 +321,9 @@ final class Locations_Screen {
 	 * @return mixed
 	 */
 	public static function row_actions( mixed $actions, WP_Post $post ): mixed {
+		if ( is_array( $actions ) && Headquarters::is( $post->ID ) ) {
+			unset( $actions['trash'], $actions['delete'] );
+		}
 		if ( is_array( $actions ) && isset( $actions['delete'] ) && Post_Type::NAME === $post->post_type && false !== Deletion::is_used( $post->ID ) ) {
 			unset( $actions['delete'] );
 		}
@@ -310,7 +332,7 @@ final class Locations_Screen {
 	}
 
 	/**
-	 * Says in the Trash why a location cannot be deleted for good.
+	 * Says which location is the headquarters, and in the Trash why one cannot be deleted for good.
 	 *
 	 * @since 0.1.0
 	 *
@@ -319,6 +341,9 @@ final class Locations_Screen {
 	 * @return mixed
 	 */
 	public static function states( mixed $states, WP_Post $post ): mixed {
+		if ( is_array( $states ) && Headquarters::is( $post->ID ) ) {
+			$states['intrapress_headquarters'] = __( 'Headquarters', 'intrapress' );
+		}
 		if ( is_array( $states ) && Post_Type::NAME === $post->post_type && 'trash' === $post->post_status && false !== Deletion::is_used( $post->ID ) ) {
 			$states['intrapress_used'] = __( 'In use', 'intrapress' );
 		}
@@ -361,6 +386,7 @@ final class Locations_Screen {
 	 * @since 0.1.0
 	 */
 	public static function explain_refusals(): void {
+		add_filter( 'pre_trash_post', array( self::class, 'explain_refusal' ), PHP_INT_MAX, 2 );
 		add_filter( 'pre_delete_post', array( self::class, 'explain_refusal' ), PHP_INT_MAX, 2 );
 	}
 
@@ -377,7 +403,7 @@ final class Locations_Screen {
 		if ( false === $check && Post_Type::NAME === $post->post_type ) {
 			wp_die(
 				/* translators: 1: name of the location, 2: reason, a whole sentence. */
-				esc_html( sprintf( __( '%1$s: %2$s', 'intrapress' ), get_the_title( $post ), Deletion::refusal() ) ),
+				esc_html( sprintf( __( '%1$s: %2$s', 'intrapress' ), get_the_title( $post ), Deletion::refusal( $post->ID ) ) ),
 				'',
 				array(
 					'response'  => 409,
@@ -403,7 +429,11 @@ final class Locations_Screen {
 		if ( false !== $check || Post_Type::NAME !== $post->post_type ) {
 			return $check;
 		}
-		++self::$kept;
+		if ( Headquarters::is( $post->ID ) ) {
+			self::$kept_headquarters = $post->ID;
+		} else {
+			++self::$kept;
+		}
 
 		return $post;
 	}
@@ -420,20 +450,31 @@ final class Locations_Screen {
 		if ( ! is_string( $location ) ) {
 			return $location;
 		}
-		$location = remove_query_arg( self::KEPT, $location );
-		if ( 0 === self::$kept ) {
+		$location = remove_query_arg( array( self::KEPT, self::KEPT_HEADQUARTERS ), $location );
+		$kept     = self::$kept + ( self::$kept_headquarters > 0 ? 1 : 0 );
+		if ( 0 === $kept ) {
 			return $location;
 		}
 		parse_str( (string) wp_parse_url( $location, PHP_URL_QUERY ), $query );
-		$deleted = $query['deleted'] ?? 0;
+		$changes = array();
+		// WordPress has one of the two in the address.
+		foreach ( array( 'trashed', 'deleted' ) as $name ) {
+			if ( is_numeric( $query[ $name ] ?? null ) ) {
+				$changes[ $name ] = max( 0, (int) $query[ $name ] - $kept );
+			}
+		}
+		if ( self::$kept > 0 ) {
+			$changes[ self::KEPT ] = self::$kept;
+		}
+		if ( self::$kept_headquarters > 0 ) {
+			$changes[ self::KEPT_HEADQUARTERS ] = 1;
+			// The link "Undo" would fail over a location that is not in the Trash.
+			if ( is_string( $query['ids'] ?? null ) ) {
+				$changes['ids'] = implode( ',', array_diff( explode( ',', $query['ids'] ), array( (string) self::$kept_headquarters ) ) );
+			}
+		}
 
-		return add_query_arg(
-			array(
-				'deleted'  => max( 0, ( is_numeric( $deleted ) ? (int) $deleted : 0 ) - self::$kept ),
-				self::KEPT => self::$kept,
-			),
-			$location
-		);
+		return add_query_arg( $changes, $location );
 	}
 
 	/**
@@ -442,6 +483,15 @@ final class Locations_Screen {
 	 * @since 0.1.0
 	 */
 	public static function show_kept(): void {
+		if ( '1' === self::parameter( self::KEPT_HEADQUARTERS ) ) {
+			wp_admin_notice(
+				esc_html( Headquarters::refusal() ),
+				array(
+					'type'        => 'warning',
+					'dismissible' => true,
+				)
+			);
+		}
 		$kept = absint( self::parameter( self::KEPT ) );
 		if ( 0 === $kept ) {
 			return;
@@ -468,6 +518,7 @@ final class Locations_Screen {
 	public static function add_removable_parameter( mixed $parameters ): mixed {
 		if ( is_array( $parameters ) ) {
 			$parameters[] = self::KEPT;
+			$parameters[] = self::KEPT_HEADQUARTERS;
 		}
 
 		return $parameters;
@@ -498,6 +549,9 @@ final class Locations_Screen {
 				)
 			);
 		} else {
+			self::$kept              = 0;
+			self::$kept_headquarters = 0;
+			add_filter( 'pre_trash_post', array( self::class, 'keep' ), PHP_INT_MAX, 2 );
 			add_filter( 'pre_delete_post', array( self::class, 'keep' ), PHP_INT_MAX, 2 );
 			add_filter( 'wp_redirect', array( self::class, 'count_kept' ) );
 			add_action( 'admin_notices', array( self::class, 'show_kept' ) );
@@ -506,7 +560,8 @@ final class Locations_Screen {
 					'id'      => 'overview',
 					'title'   => __( 'Overview', 'intrapress' ),
 					'content' => '<p>' . esc_html__( 'Locations are the places at which people of your organization work. Only administrators see this list.', 'intrapress' ) . '</p>'
-						. '<p>' . esc_html__( 'A location without a time zone of its own uses that of the site.', 'intrapress' ) . '</p>',
+						. '<p>' . esc_html__( 'A location without a time zone of its own uses that of the site.', 'intrapress' ) . '</p>'
+						. '<p>' . esc_html__( 'One location can be the headquarters. You choose it in the form of the location.', 'intrapress' ) . '</p>',
 				)
 			);
 			$screen->add_help_tab(
