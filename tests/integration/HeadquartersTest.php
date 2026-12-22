@@ -101,7 +101,7 @@ final class HeadquartersTest extends WP_UnitTestCase {
 	}
 
 	public function test_the_form_moves_the_mark_and_takes_it_away(): void {
-		$berlin  = Locations::add( array(), array( 'post_title' => 'Berlin <1>' ) );
+		$berlin  = Locations::add( array(), array( 'post_title' => 'Berlin & Co' ) );
 		$hamburg = Locations::add();
 		$this->assertSame( 0, Headquarters::id() );
 
@@ -109,7 +109,7 @@ final class HeadquartersTest extends WP_UnitTestCase {
 		$this->assertSame( $berlin, Headquarters::id() );
 		$this->assertMatchesRegularExpression( '/id="intrapress_location-headquarters" value="1"[^>]* checked=/', $this->form( $berlin ) );
 		$this->assertStringNotContainsString( 'submitdelete', $this->form( $berlin ) );
-		$this->assertStringContainsString( 'At the moment it is Berlin &lt;1&gt;.', $this->form( $hamburg ) );
+		$this->assertStringContainsString( 'At the moment it is Berlin &amp; Co.', $this->form( $hamburg ) );
 		$this->assertStringContainsString( 'submitdelete', $this->form( $hamburg ) );
 
 		$this->save( $hamburg, false, true );
