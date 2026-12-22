@@ -9,6 +9,7 @@
 namespace IntraPress\Admin;
 
 use IntraPress\Capabilities;
+use IntraPress\Locations\Headquarters;
 use IntraPress\Locations\Post_Type;
 use IntraPress\Organization\Department_Field;
 use IntraPress\Organization\Departments;
@@ -154,7 +155,7 @@ final class Departments_Screen {
 	 */
 	private static function show_locations( array $chosen ): void {
 		$choices = array( Department_Field::ALL => __( 'All locations, also future ones', 'intrapress' ) );
-		foreach ( self::locations() as $location ) {
+		foreach ( Headquarters::first( self::locations() ) as $location ) {
 			if ( 'publish' === $location->post_status || in_array( $location->ID, $chosen, true ) ) {
 				$choices[ $location->ID ] = self::name( $location );
 			}
@@ -229,7 +230,7 @@ final class Departments_Screen {
 			'draft' => sprintf( __( '%s (Draft)', 'intrapress' ), $name ),
 			/* translators: %s: name of a location. */
 			'trash' => sprintf( __( '%s (Trash)', 'intrapress' ), $name ),
-			default => $name,
+			default => Headquarters::with_mark( $location->ID, $name ),
 		};
 	}
 

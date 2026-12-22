@@ -8,7 +8,7 @@ msgstr ""
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "MIME-Version: 1.0\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
-"POT-Creation-Date: 2026-12-22T19:01:10+00:00\n"
+"POT-Creation-Date: 2026-12-22T19:22:03+00:00\n"
 "Project-Id-Version: IntraPress 0.1.0\n"
 "Report-Msgid-Bugs-To: https://wordpress.org/support/plugin/intrapress\n"
 "X-Domain: intrapress\n"
@@ -593,6 +593,20 @@ msgstr ""
 msgid "Choose a city in the same time zone. Times of this location are shown in it."
 msgstr ""
 
+msgid "There is one headquarters at most. It comes first where a location is chosen, and gives nobody rights."
+msgstr ""
+
+#. translators: %s: name of a location.
+#, php-format
+msgid "At the moment it is %s. Check the box to change that."
+msgstr ""
+
+msgid "Headquarters"
+msgstr ""
+
+msgid "This is the headquarters"
+msgstr ""
+
 #. translators: %s: number, 2 or higher.
 #, php-format
 msgid "Language %s"
@@ -634,7 +648,7 @@ msgstr ""
 msgid "A new name or address changes nothing for the people of the location. Earlier versions are listed under Revisions."
 msgstr ""
 
-msgid "The audit log records when a location is added, changes its status or is deleted."
+msgid "The audit log records when a location is added, changes its status, becomes the headquarters or is deleted."
 msgstr ""
 
 msgid "Name"
@@ -715,6 +729,9 @@ msgid "Locations are the places at which people of your organization work. Only 
 msgstr ""
 
 msgid "A location without a time zone of its own uses that of the site."
+msgstr ""
+
+msgid "One location can be the headquarters. You choose it in the form of the location."
 msgstr ""
 
 msgid "Moving a location to the Trash changes nothing for the people who are assigned to it. You can restore it with the status it had."
@@ -1078,6 +1095,9 @@ msgstr ""
 msgid "Status of a location changed"
 msgstr ""
 
+msgid "Headquarters changed"
+msgstr ""
+
 msgid "Location deleted"
 msgstr ""
 
@@ -1147,6 +1167,17 @@ msgid "Somebody else is changing the organization right now, so nothing was chan
 msgstr ""
 
 msgid "A location cannot be deleted while people are or were assigned to it or a department exists there. It can stay in the Trash."
+msgstr ""
+
+#. translators: %s: name of a location.
+#, php-format
+msgid "%s (Headquarters)"
+msgstr ""
+
+msgid "The headquarters cannot be moved to the Trash or deleted. Choose another location as the headquarters first, or remove the mark."
+msgstr ""
+
+msgid "Whether the location is the headquarters. There is at most one: the location that was it before no longer is."
 msgstr ""
 
 msgid "Groups of locations, such as countries or sales areas."
@@ -1638,6 +1669,9 @@ msgid "Limit results to changes before a given ISO8601 compliant date."
 msgstr ""
 
 msgid "A location needs a name."
+msgstr ""
+
+msgid "Sorry, you are not allowed to choose the headquarters."
 msgstr ""
 
 msgid "It could not be found out whether the location is in use, so it was not deleted."

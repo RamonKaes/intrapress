@@ -66,6 +66,16 @@ final class Capabilities {
 	public const DELETE_LOCATIONS = 'intrapress_delete_locations';
 
 	/**
+	 * Right to say which location is the headquarters. It takes the mark from another one, so the right to edit a
+	 * single location is not enough.
+	 *
+	 * @since 0.1.0
+	 *
+	 * @var string
+	 */
+	public const CHOOSE_HEADQUARTERS = 'intrapress_choose_headquarters';
+
+	/**
 	 * Right to add, rename and delete regions.
 	 *
 	 * @since 0.1.0
@@ -154,20 +164,21 @@ final class Capabilities {
 	 * @var array<string, string>
 	 */
 	private const NEEDS = array(
-		self::READ_AUDIT_LOG     => 'manage_options',
-		self::READ_LOCATIONS     => 'manage_options',
-		self::CREATE_LOCATIONS   => 'manage_options',
-		self::EDIT_LOCATIONS     => 'manage_options',
-		self::DELETE_LOCATIONS   => 'manage_options',
-		self::MANAGE_REGIONS     => 'manage_options',
-		self::READ_DEPARTMENTS   => 'manage_options',
-		self::EDIT_DEPARTMENTS   => 'manage_options',
-		self::DELETE_DEPARTMENTS => 'manage_options',
-		self::READ_POSITIONS     => 'manage_options',
-		self::MANAGE_POSITIONS   => 'manage_options',
-		self::READ_ASSIGNMENTS   => 'manage_options',
-		self::EDIT_ASSIGNMENTS   => 'manage_options',
-		self::DELETE_ASSIGNMENTS => 'manage_options',
+		self::READ_AUDIT_LOG      => 'manage_options',
+		self::READ_LOCATIONS      => 'manage_options',
+		self::CREATE_LOCATIONS    => 'manage_options',
+		self::EDIT_LOCATIONS      => 'manage_options',
+		self::DELETE_LOCATIONS    => 'manage_options',
+		self::CHOOSE_HEADQUARTERS => 'manage_options',
+		self::MANAGE_REGIONS      => 'manage_options',
+		self::READ_DEPARTMENTS    => 'manage_options',
+		self::EDIT_DEPARTMENTS    => 'manage_options',
+		self::DELETE_DEPARTMENTS  => 'manage_options',
+		self::READ_POSITIONS      => 'manage_options',
+		self::MANAGE_POSITIONS    => 'manage_options',
+		self::READ_ASSIGNMENTS    => 'manage_options',
+		self::EDIT_ASSIGNMENTS    => 'manage_options',
+		self::DELETE_ASSIGNMENTS  => 'manage_options',
 	);
 
 	/**

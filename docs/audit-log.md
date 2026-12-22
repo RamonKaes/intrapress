@@ -12,6 +12,7 @@ what, and why. The screen is under **Tools > Audit Log**.
 | Super admin granted or revoked | One entry, in the log of the main site |
 | The period after which entries are deleted, and whether deleting the plugin deletes its data | One entry if the effect changes |
 | A location is added, becomes active or a draft, goes to the Trash or comes back, or is deleted | One entry with its status |
+| Another location becomes the headquarters, or none | One entry for each location that got or lost the mark |
 | A department is added, moved or deleted, or its inheritance is switched | One entry with its parent and its inheritance |
 | A position is added or deleted | One entry without values |
 | An assignment is added, changed or deleted | One entry about the person, with department, location, position, main task and days. A transfer has two. |
