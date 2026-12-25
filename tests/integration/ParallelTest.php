@@ -144,7 +144,8 @@ final class ParallelTest extends WP_UnitTestCase {
 	public function test_only_one_of_many_has_the_lock_also_after_one_died_with_it(): void {
 		global $wpdb;
 		update_option( Parallel::COUNTER, '0', false );
-		$wpdb->insert(
+		// It is there already if somebody was made administrator when the tables were created.
+		$wpdb->replace(
 			$wpdb->options,
 			array(
 				'option_name'  => Options::ORGANIZATION_LOCK,
