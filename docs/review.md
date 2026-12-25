@@ -46,6 +46,10 @@ The continuous integration runs the integration tests, on a single site and on a
 latest WordPress on PHP 8.3 to 8.5 and the latest MariaDB with long support, on MySQL 8.4, and with
 WordPress 6.7, PHP 8.3 and MariaDB 5.5, the oldest combination. The unit tests run on PHP 8.3 to 8.6.
 
+The integration tests run in random order. After each one `Clean_State` brings back what a request keeps in its memory and the
+database cannot roll back: the lock and the roles of WordPress. Until the cross-check after step 8 one of about ten runs on a network
+was red without a reason in the code. To repeat an order, take the seed from its output: `--random-order-seed`.
+
 ## Matrix
 
 | Entry | Audience | Rights | Input | At once | Volume | State | Failure | Display | Multisite | Core |
@@ -102,8 +106,8 @@ An entry that fits no row is a new row.
     activation does not walk through the network. The audience query was measured with 50,000 and
     100,000 contents. Missing: the uninstall visits all sites with tables in one request; if that
     takes too long, deleting the plugin again goes on. Not tried with thousands of sites.
-  - State: `SchemaGuardTest` takes each older version from `tests/fixtures/schema.php` and compares
-    the result with a new installation, `DataModelGuardTest` refuses a changed table without a new
+  - State: `SchemaGuardTest` takes each older version from `tests/fixtures/schema.php`, compares
+    the result with a new installation and holds that every row is still there, `DataModelGuardTest` refuses a changed table without a new
     version. `InstallerTest` has the failed upgrade, the dead lock and the way back to older code.
     `UninstallGuardTest` takes tables, options, user meta and events from the plugin, and types, taxonomies and their
     fields from WordPress: all gone if chosen, also what is in use, all there otherwise.
@@ -190,6 +194,8 @@ An entry that fits no row is a new row.
     of the plugin for a location, a department, a region and a position. `LocationsControllerTest`, `LocationsScreenTest`, `DepartmentsControllerTest`
     and `DepartmentsScreenTest` have a head who changes their own and no other one, not its status, regions, parent or inheritance either, also not with
     `wp_update_post()` and `wp_update_term()`. That a field was allowed for whoever is logged in and not for the person who was asked about was a finding of step 8.
+    That a head could write the Trash into the form as a status, bring a location back from it, and take its regions away was one of the
+    cross-check after it: the tests had only tried to publish, to withdraw and to add.
   - Input: one rule for each field, `Field::normalize()` and `Department_Field::normalize()`. `LocationsTest` and
     `DepartmentsTest` hold it for wrong types, unknown, too
     long and not UTF-8, and that everything offered is accepted; `RestGuardTest` tries every parameter.
@@ -249,28 +255,34 @@ An entry that fits no row is a new row.
   - Core: the counterparts stand in the document. `DataModelGuardTest` holds that each column, option and user meta is documented.
 - **Permissions:** the core, the granted roles and the last administrator; the rules stand in [permissions.md](permissions.md). It has no screen and no
   route of its own: grants are changed by `Permissions\Editor`, which nothing but the installation calls until step 9.
-  - Audience: the core tells who has which rights to whoever asks for it in PHP; no answer of it reaches a visitor. `GrantsTest` holds that the log and
+  - Audience: the core tells who has which rights to whoever asks for it in PHP; no answer of it reaches a visitor.
+    Missing: **Tools > Export** and the search of the menus show locations, departments and positions to an administrator of WordPress without a role in the
+    intranet; step 11 has to decide about it. XML-RPC and the other lists of `admin-ajax.php` were tried by hand on 2026-12-25 and told nothing. `GrantsTest` holds that the log and
     the privacy tools tell nothing about a role in a committee and name no other people. The list of users says who is the last administrator, to those
     who may delete users only. Missing: whoever builds the screens of step 9 has to look at this again.
   - Rights: `PermissionsTest` asks each right of each role in each area, against a table that is written down in the test and in the document,
     and each kind of area against each target. Grants that are over, have not begun or come from another version give nothing, nor does anything if
     WordPress knows no role of the person. Committees refuse administrators and super admins. A new capability is red until the test
-    knows about it.
+    knows about it. A term or post with the ID of a person is not that person.
   - Input: `PermissionsTest` hands what is no area to every right, and broken values of other plugins to the filters. `GrantsTest` has roles, areas,
     people and days that do not exist. Examples, therefore `partly`.
   - At once: `ParallelTest` starts processes: two administrators who are deleted, withdrawn or ended at the same moment, of whom one stays; a role that is
-    granted three times at once; and one for a department that is deleted in that moment. Missing: an account that is deleted in the moment in which it gets a role on
+    granted three times at once; and one for a department that is deleted in that moment. `AssignmentsControllerTest` has a role that is
+    withdrawn while a request waits for the lock. Missing: the deletion of an administrator that takes longer than the lock lives, one minute; an account that is deleted in the moment in which it gets a role on
     a cluster of databases; the daily event removes what is left.
   - Volume: measured with 20,000 grants, see [data-model.md](data-model.md#granted-roles). `PermissionsTest` holds that a person is read once in a
     request, whatever is asked. Missing: a list of people asks for the rights of each of them one by one; nothing does so yet.
   - State: `GrantsTest` has deleted accounts, those deleted while the plugin was off, people who leave a site, and time zones that change.
-    `LastAdministratorTest` has each way WordPress offers to delete, remove or weaken the last one. Missing: an account that is
-    marked as spam on a network, see the document.
-  - Failure: if the database does not answer, the answer is no for everybody, nobody is deleted and nothing is granted. Site Health names a missing table and a
+    `LastAdministratorTest` has each way WordPress offers to delete, remove or weaken the last one, a site that is deleted with
+    its last one, a time zone that is chosen after the installation, and the ways back if there is none. Missing: an account that is
+    marked as spam on a network, and a Head of Location who changes the time zone and with it the moment at which roles end, see the document.
+  - Failure: if the database does not answer, the answer is no for everybody, nobody is deleted and nothing is granted. A connection that is lost
+    is an error as well and not an empty list. An upgrade that stops after the first administrator appoints the others the next time. Site Health names a missing table and a
     missing administrator. Missing: on a screen of WordPress somebody then reads that they are not allowed, and not that the rights cannot be read.
   - Display: it shows nothing but a word in the list of users, see the admin screens.
   - Multisite: both suites run it. Each site has its own grants and its own last administrator, and nobody can be deleted from the network
-    who is the last one of any site.
+    who is the last one of any site. A site can be deleted all the same: that it could not was a finding of the cross-check. The tests
+    had deleted sites without an administrator only.
   - Core: the counterparts stand in the document. The names of roles, rights, modules and areas in it are held by `PermissionsTest`.
 - **Admin screens:** the audit log under Tools and the settings in `AuditLogScreenTest`; the choice to delete the data in
   `SettingsScreenTest`; locations and regions in `LocationsScreenTest`, departments and positions in `DepartmentsScreenTest`,
