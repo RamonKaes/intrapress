@@ -119,10 +119,9 @@ final class Person_Table {
 		$wpdb = DB::wpdb();
 		$ids  = array( 0, ...$ids );
 		$in   = implode( ', ', array_fill( 0, count( $ids ), '%d' ) );
-		// phpcs:ignore WordPress.DB.DirectDatabaseQuery, WordPress.DB.PreparedSQL.InterpolatedNotPrepared, WordPress.DB.PreparedSQLPlaceholders -- A table of the plugin, and one placeholder for each number.
-		$rows = $wpdb->get_results( $wpdb->prepare( "SELECT * FROM %i WHERE %i IN ( $in ) ORDER BY starts_at, id", Schema::table( $this->name ), $column, ...$ids ), ARRAY_A );
 
-		return is_array( $rows ) && '' === $wpdb->last_error ? array_values( array_filter( $rows, 'is_array' ) ) : null;
+		// phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared, WordPress.DB.PreparedSQLPlaceholders -- One placeholder for each number.
+		return self::read( (string) $wpdb->prepare( "SELECT * FROM %i WHERE %i IN ( $in ) ORDER BY starts_at, id", Schema::table( $this->name ), $column, ...$ids ) );
 	}
 
 	/**
@@ -140,10 +139,26 @@ final class Person_Table {
 		foreach ( $values as $column => $value ) {
 			array_push( $parts, $column, $value );
 		}
-		// phpcs:ignore WordPress.DB.DirectDatabaseQuery, WordPress.DB.PreparedSQL.InterpolatedNotPrepared, WordPress.DB.PreparedSQLPlaceholders -- A table of the plugin, and two placeholders for each value.
-		$rows = $wpdb->get_results( $wpdb->prepare( "SELECT * FROM %i WHERE $where ORDER BY starts_at, id", Schema::table( $this->name ), ...$parts ), ARRAY_A );
 
-		return is_array( $rows ) && '' === $wpdb->last_error ? array_values( array_filter( $rows, 'is_array' ) ) : null;
+		// phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared, WordPress.DB.PreparedSQLPlaceholders -- Two placeholders for each value.
+		return self::read( (string) $wpdb->prepare( "SELECT * FROM %i WHERE $where ORDER BY starts_at, id", Schema::table( $this->name ), ...$parts ) );
+	}
+
+	/**
+	 * Runs a query and returns its rows.
+	 *
+	 * `wpdb::get_results()` returns an empty list without an error if the connection was lost and could not be made again. Only
+	 * `wpdb::query()` says that there was no answer.
+	 *
+	 * @since 0.1.0
+	 *
+	 * @param string $sql Prepared statement.
+	 * @return list<array<mixed>>|null
+	 */
+	private static function read( string $sql ): ?array {
+		$wpdb = DB::wpdb();
+		// phpcs:ignore WordPress.DB.DirectDatabaseQuery, WordPress.DB.PreparedSQL.NotPrepared -- A table of the plugin, and prepared by the caller.
+		return false === $wpdb->query( $sql ) ? null : array_values( array_map( 'get_object_vars', $wpdb->last_result ?? array() ) );
 	}
 
 	/**
