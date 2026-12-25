@@ -8,6 +8,7 @@
 
 namespace IntraPress\Permissions;
 
+use DateTimeZone;
 use IntraPress\Assignments\Days;
 use IntraPress\Database\Lookup;
 use WP_Error;
@@ -79,32 +80,55 @@ final class Administrators {
 	 *
 	 * That is the case when the table of the grants is new, and when the last one was deleted while the plugin was off.
 	 *
+	 * The day is one that has begun everywhere on earth: the time zone is among the first settings of a new site, and a day that begins
+	 * later there would leave it without an administrator until then.
+	 *
 	 * @since 0.1.0
 	 *
+	 * @param bool $is_unfinished Whether an upgrade stopped before all of them were appointed. The others follow then, although there is one.
 	 * @return bool False if the database did not answer or a grant could not be stored.
 	 */
-	public static function appoint(): bool {
+	public static function appoint( bool $is_unfinished = false ): bool {
 		$ids = self::ids( true );
 		if ( null === $ids ) {
 			return false;
 		}
-		foreach ( $ids as $id ) {
+		foreach ( $is_unfinished ? array() : $ids as $id ) {
 			if ( false !== Lookup::has_person( $id ) ) {
 				return true;
 			}
 		}
 
 		$is_done = true;
+		$today   = Days::today( new DateTimeZone( '-12:00' ) );
 		$users   = get_users(
 			array(
 				'capability' => 'manage_options',
 				'fields'     => 'ID',
 			)
 		);
-		foreach ( array_filter( $users, 'is_numeric' ) as $id ) {
-			$is_done = ! Editor::add( (int) $id, Roles::ADMINISTRATOR, Scope::organization(), Days::today( wp_timezone() ) ) instanceof WP_Error && $is_done;
+		foreach ( array_diff( array_map( 'intval', array_filter( $users, 'is_numeric' ) ), $ids ) as $id ) {
+			self::end_limited( $id );
+			$is_done = ! Editor::add( $id, Roles::ADMINISTRATOR, Scope::organization(), $today ) instanceof WP_Error && $is_done;
 		}
 
 		return $is_done;
+	}
+
+	/**
+	 * Takes back the role of administrator from somebody who has it for a time only, because they get it without a last day now. Nobody has the
+	 * same role twice on one day.
+	 *
+	 * @since 0.1.0
+	 *
+	 * @param int $user_id ID of the person.
+	 */
+	private static function end_limited( int $user_id ): void {
+		$grants = Grants::read( $user_id );
+		foreach ( $grants instanceof WP_Error ? array() : $grants as $grant ) {
+			if ( Roles::ADMINISTRATOR === $grant->role && ( null === $grant->ends_at || $grant->ends_at > gmdate( 'Y-m-d H:i:s' ) ) ) {
+				Editor::delete( $grant->id );
+			}
+		}
 	}
 }

@@ -93,11 +93,12 @@ final class Installer {
 		}
 
 		// That request may have finished just before the lock was free.
-		if ( ! self::is_current( self::stored_version() ) ) {
+		$version = self::stored_version();
+		if ( ! self::is_current( $version ) ) {
 			// Noted first, so that the tables of an upgrade that dies are found as well.
 			Network::add_site( get_current_blog_id() );
 
-			if ( Schema::install() && self::appoint_administrators() ) {
+			if ( Schema::install() && self::appoint_administrators( $version ) ) {
 				update_option( Options::DB_VERSION, Schema::VERSION, true );
 				delete_option( Options::DB_UPGRADE_FAILED );
 			} else {
@@ -113,17 +114,21 @@ final class Installer {
 	/**
 	 * Makes sure that there is an administrator before the version is recorded. If the request dies in between, the next one tries both again.
 	 *
+	 * The version is that of the time before the grants until all are appointed. One that is missing says nothing: if there is an administrator then,
+	 * nobody else becomes one.
+	 *
 	 * @since 0.1.0
 	 *
+	 * @param string|null $version Version before the upgrade.
 	 * @return bool
 	 */
-	private static function appoint_administrators(): bool {
+	private static function appoint_administrators( ?string $version ): bool {
 		if ( ! Log::exists() ) {
 			// On a new site the log has to count as there for its first entries.
 			update_option( Options::DB_VERSION, Schema::SINCE_GRANTS - 1, true );
 		}
 
-		return Administrators::appoint();
+		return Administrators::appoint( is_numeric( $version ) && (int) $version < Schema::SINCE_GRANTS );
 	}
 
 	/**
