@@ -13,8 +13,12 @@ use IntraPress\Locations\Post_Type;
 use IntraPress\Options;
 use IntraPress\Organization\Departments as Type;
 use IntraPress\Organization\Positions;
+use IntraPress\Permissions\Administrators;
+use IntraPress\Permissions\Editor as Permissions_Editor;
+use IntraPress\Permissions\Grants as Reader;
 use IntraPress\Tests\Support\Assignments;
 use IntraPress\Tests\Support\Departments;
+use IntraPress\Tests\Support\Grants;
 use IntraPress\Tests\Support\Locations;
 use IntraPress\Tests\Support\Parallel;
 use WP_UnitTestCase;
@@ -26,6 +30,8 @@ use WP_UnitTestCase;
  *
  * @covers \IntraPress\Database\Lock
  * @covers \IntraPress\Assignments\Editor
+ * @covers \IntraPress\Permissions\Editor
+ * @covers \IntraPress\Permissions\Last_Administrator
  * @covers \IntraPress\Locations\Deletion
  * @covers \IntraPress\Organization\Departments
  * @covers \IntraPress\Organization\Term_Deletion
@@ -45,11 +51,20 @@ final class ParallelTest extends WP_UnitTestCase {
 	private array $users;
 
 	/**
+	 * Grants that were there before.
+	 *
+	 * @var int[]
+	 */
+	private array $grants;
+
+	/**
 	 * Commits everything from here on, so that the processes see it.
 	 */
 	public function set_up(): void {
 		parent::set_up();
-		$this->users = array_map( 'intval', $GLOBALS['wpdb']->get_col( "SELECT ID FROM {$GLOBALS['wpdb']->users}" ) );
+		$this->users  = array_map( 'intval', $GLOBALS['wpdb']->get_col( "SELECT ID FROM {$GLOBALS['wpdb']->users}" ) );
+		$this->grants = array_map( 'intval', $GLOBALS['wpdb']->get_col( $GLOBALS['wpdb']->prepare( 'SELECT id FROM %i', Schema::table( 'grants' ) ) ) );
+		$this->assertNotEmpty( $this->grants, 'That of the administrator, with whom the processes ask the REST API.' );
 	}
 
 	/**
@@ -62,6 +77,9 @@ final class ParallelTest extends WP_UnitTestCase {
 		$wpdb->delete( $wpdb->options, array( 'option_name' => Options::ORGANIZATION_LOCK ) );
 		foreach ( array( 'assignments', 'audit_log' ) as $table ) {
 			$wpdb->query( $wpdb->prepare( 'DELETE FROM %i', Schema::table( $table ) ) );
+		}
+		foreach ( array_diff( array_map( 'intval', $wpdb->get_col( $wpdb->prepare( 'SELECT id FROM %i', Schema::table( 'grants' ) ) ) ), $this->grants ) as $id ) {
+			$wpdb->delete( Schema::table( 'grants' ), array( 'id' => $id ) );
 		}
 		foreach ( get_posts(
 			array(
@@ -126,7 +144,8 @@ final class ParallelTest extends WP_UnitTestCase {
 	public function test_only_one_of_many_has_the_lock_also_after_one_died_with_it(): void {
 		global $wpdb;
 		update_option( Parallel::COUNTER, '0', false );
-		$wpdb->insert(
+		// It is there already if somebody was made administrator when the tables were created.
+		$wpdb->replace(
 			$wpdb->options,
 			array(
 				'option_name'  => Options::ORGANIZATION_LOCK,
@@ -322,5 +341,62 @@ final class ParallelTest extends WP_UnitTestCase {
 		$this->run_at_once( array( $add, $delete ) );
 
 		$this->assertSame( array(), Assignments::of( $person ) );
+	}
+
+	/**
+	 * Returns ways to get rid of an administrator.
+	 *
+	 * @return array<string, array{callable(int): array{0: callable-string|array{string, string}, 1: mixed[], 2: int}}>
+	 */
+	public function data_ways_to_lose_an_administrator(): array {
+		return array(
+			'account deleted' => array( static fn ( int $user_id ): array => is_multisite() ? array( 'remove_user_from_blog', array( $user_id, get_current_blog_id() ), 60 ) : array( 'wp_delete_user', array( $user_id ), 20 ) ),
+			'role withdrawn'  => array( static fn ( int $user_id ): array => array( array( Permissions_Editor::class, 'delete' ), array( Reader::of( $user_id )[0]->id ), 60 ) ),
+			'role ended'      => array( static fn ( int $user_id ): array => array( array( Permissions_Editor::class, 'change' ), array( Reader::of( $user_id )[0]->id, '2020-01-01', '2020-12-31' ), 60 ) ),
+		);
+	}
+
+	/**
+	 * Each alone may go. Without the lock both see the other one and go.
+	 *
+	 * @dataProvider data_ways_to_lose_an_administrator
+	 *
+	 * @param callable(int): array{0: callable-string|array{string, string}, 1: mixed[], 2: int} $way Returns the call for a person.
+	 */
+	public function test_two_administrators_do_not_go_at_the_same_time( callable $way ): void {
+		global $wpdb;
+		$both = array( Grants::administrator(), Grants::administrator() );
+		$wpdb->query( $wpdb->prepare( 'UPDATE %i SET ends_at = %s WHERE id IN ( ' . implode( ',', $this->grants ) . ' )', Schema::table( 'grants' ), '2020-01-02 00:00:00' ) ); // phpcs:ignore WordPress.DB.PreparedSQL.NotPrepared -- Numbers.
+		Reader::forget();
+		$this->assertSame( $both, Administrators::ids( true ) );
+
+		$answers = $this->run_at_once( array_map( $way, $both ) );
+		$left    = Administrators::ids( true );
+		$wpdb->query( $wpdb->prepare( 'UPDATE %i SET ends_at = NULL WHERE id IN ( ' . implode( ',', $this->grants ) . ' )', Schema::table( 'grants' ) ) ); // phpcs:ignore WordPress.DB.PreparedSQL.NotPrepared -- Numbers.
+		Reader::forget();
+
+		$this->assertCount( 1, $left, implode( ' | ', $answers ) );
+		$this->assertCount( 1, array_keys( $answers, 'ok', true ), implode( ' | ', $answers ) );
+		$this->assertTrue( is_user_member_of_blog( $left[0] ) );
+	}
+
+	public function test_the_same_role_is_granted_once_by_a_double_click(): void {
+		$person  = Grants::person();
+		$answers = $this->run_at_once( array_fill( 0, 3, array( array( Parallel::class, 'grant' ), array( $person, 'auditor' ) ) ) );
+		sort( $answers );
+		$this->assertSame( array( 'intrapress_grant_refused', 'intrapress_grant_refused', 'ok' ), $answers );
+		$this->assertCount( 1, Reader::read( $person ) );
+	}
+
+	/**
+	 * One of both has to be refused.
+	 */
+	public function test_no_role_is_granted_for_a_department_that_is_deleted_in_that_moment(): void {
+		$person                  = Grants::person();
+		$gone                    = Departments::add( 'Gone' );
+		list( $deleted, $added ) = $this->run_at_once( array( array( 'wp_delete_term', array( $gone, Type::NAME ) ), array( array( Parallel::class, 'grant' ), array( $person, 'editor', $gone ) ) ) );
+		$this->assertNotSame( 'ok' === $deleted, 'ok' === $added, "One of both, not: $deleted, $added" );
+		$this->assertCount( 'ok' === $added ? 1 : 0, Reader::read( $person ) );
+		$this->assertSame( 'ok' === $added, is_object( get_term( $gone ) ) );
 	}
 }

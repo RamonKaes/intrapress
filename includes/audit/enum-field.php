@@ -9,6 +9,8 @@
 namespace IntraPress\Audit;
 
 use IntraPress\Assignments\Days;
+use IntraPress\Permissions\Roles;
+use IntraPress\Permissions\Scope_Type;
 
 defined( 'ABSPATH' ) || exit;
 
@@ -80,14 +82,14 @@ enum Field: string {
 	case Inheritance = 'inheritance';
 
 	/**
-	 * ID of the department of an assignment, 0 for a main location.
+	 * ID of the department of an assignment or a granted role, 0 for a main location.
 	 *
 	 * @since 0.1.0
 	 */
 	case Department = 'department';
 
 	/**
-	 * ID of the location of an assignment, 0 for all.
+	 * ID of the location of an assignment or a granted role, 0 for all.
 	 *
 	 * @since 0.1.0
 	 */
@@ -108,18 +110,46 @@ enum Field: string {
 	case Main_Task = 'main_task';
 
 	/**
-	 * First day of an assignment.
+	 * First day of an assignment or a granted role.
 	 *
 	 * @since 0.1.0
 	 */
 	case First_Day = 'first_day';
 
 	/**
-	 * Last day of an assignment, empty for open.
+	 * Last day of an assignment or a granted role, empty for open.
 	 *
 	 * @since 0.1.0
 	 */
 	case Last_Day = 'last_day';
+
+	/**
+	 * Names of capabilities of WordPress, joined by a comma.
+	 *
+	 * @since 0.1.0
+	 */
+	case Capabilities = 'capabilities';
+
+	/**
+	 * Names of capabilities that are denied, whatever a role gives. WordPress stores them with the value `false`.
+	 *
+	 * @since 0.1.0
+	 */
+	case Denied_Capabilities = 'denied_capabilities';
+
+	/**
+	 * Role in the intranet.
+	 *
+	 * @since 0.1.0
+	 */
+	case Granted_Role = 'granted_role';
+
+	/**
+	 * Kind of the area in which a granted role holds. Department and location say which one.
+	 *
+	 * @since 0.1.0
+	 */
+	case Scope = 'scope';
 
 	/**
 	 * Brings a value into the form the log keeps.
@@ -132,7 +162,9 @@ enum Field: string {
 	public function normalize( mixed $value ): string|int|bool|null {
 		return match ( $this ) {
 			// WordPress does not limit the names of roles, but nothing longer than the key of a meta is one. A status of a post has at most 20 characters.
-			self::Role, self::Status             => is_string( $value ) && '' !== $value ? mb_substr( $value, 0, 191 ) : null,
+			self::Role, self::Status, self::Granted_Role, self::Scope => is_string( $value ) && '' !== $value ? mb_substr( $value, 0, 191 ) : null,
+			// `WordPress_Changes` limits how many there are in an entry.
+			self::Capabilities, self::Denied_Capabilities => is_string( $value ) && '' !== $value ? $value : null,
 			self::Super_Admin, self::Delete_Data, self::Headquarters, self::Inheritance, self::Main_Task => is_bool( $value ) ? $value : null,
 			self::Retention_Days, self::Parent_Department, self::Department, self::Location, self::Position => is_int( $value ) ? $value : null,
 			self::First_Day, self::Last_Day => '' === $value || Days::is_valid( $value ) ? $value : null,
@@ -161,6 +193,10 @@ enum Field: string {
 			self::Main_Task => __( 'Main task', 'intrapress' ),
 			self::First_Day => __( 'First day', 'intrapress' ),
 			self::Last_Day => __( 'Last day', 'intrapress' ),
+			self::Capabilities => __( 'Capabilities', 'intrapress' ),
+			self::Denied_Capabilities => __( 'Denied capabilities', 'intrapress' ),
+			self::Granted_Role => __( 'Role', 'intrapress' ),
+			self::Scope => __( 'Area', 'intrapress' ),
 			self::Delete_Data    => __( 'Delete all data with the plugin', 'intrapress' ),
 		};
 	}
@@ -179,6 +215,12 @@ enum Field: string {
 			$name = wp_roles()->role_names[ $value ] ?? $value;
 
 			return translate_user_role( is_string( $name ) ? $name : (string) $value );
+		}
+		if ( self::Granted_Role === $this ) {
+			return Roles::label( (string) $value );
+		}
+		if ( self::Scope === $this ) {
+			return Scope_Type::tryFrom( (string) $value )?->label() ?? (string) $value;
 		}
 		if ( self::Status === $this ) {
 			return match ( $value ) {

@@ -13,7 +13,7 @@ Only the name is required.
 | Parent | `parent` | Another department, not the department itself and none below it |
 | Description | `description` | A note for those who manage departments |
 | Locations | `meta.locations` | List of IDs, see below |
-| Inheritance | `meta.inheritance` | Whether rights and content also hold for its sub-departments; on by default. It is only stored so far: steps 9 and 10 apply it. |
+| Inheritance | `meta.inheritance` | Whether rights and content also hold for its sub-departments; on by default. It is only stored so far: steps 9 and 10 apply it. Who changes it needs the right to move departments. |
 
 A position has a name and a description.
 
@@ -46,7 +46,7 @@ The form offers active locations, and those that are chosen already in any statu
 | Moved | What is below goes with it. From step 9 on this can change rights, so it is in the audit log. | A category with another parent |
 | Moved under itself, into its own sub-departments or under something that is no department | Refused, and the old parent stays. | `wp_check_term_hierarchy_for_loops()` ends a loop as well, but puts the category at the top without a word. |
 | Deleted with sub-departments | Refused. WordPress would move them up a level, and rights would go with them. | – |
-| Deleted while people are or were assigned | Refused. Otherwise nobody could say any more who worked where, and as what. | The default category cannot be deleted |
+| Deleted while people are or were assigned, or somebody has or had a role for it | Refused. Otherwise nobody could say any more who worked where and as what, and who was allowed to do what. | The default category cannot be deleted |
 | The database does not answer | Refused | – |
 | Archived | It is no longer offered for new assignments. Whoever is assigned stays assigned, and its sub-departments are not archived with it. | A location in the Trash |
 | One of its locations goes to the Trash | None. The list shows "(Trash)" behind the name. | – |
@@ -74,13 +74,18 @@ the form says why.
 | Right | For |
 | --- | --- |
 | `intrapress_read_departments` | See departments in the REST API, and their names in the audit log |
-| `intrapress_edit_departments` | Add, edit and move departments, and see the list |
+| `intrapress_edit_departments` | Edit departments. For the whole organization also add them and see the list |
+| `intrapress_manage_departments` | Move departments and switch their inheritance |
 | `intrapress_delete_departments` | Delete departments |
 | `intrapress_read_positions` | See positions in the REST API, and their names in the audit log |
 | `intrapress_manage_positions` | Add, rename and delete positions, and see the list |
 
-All are meta capabilities that `Capabilities` maps to `manage_options`, so only administrators have them for
-now. For a single one ask with `edit_term` or `delete_term` and its ID.
+Who has them, and where, stands in [permissions.md](permissions.md#roles). For a single one ask with `edit_term` or `delete_term` and its ID.
+
+**A Head of Department** can rename and archive their department, describe it and say where it exists, but not move it or switch its
+inheritance: both decide who gets the rights of others. The form offers no other parent, the REST API answers 403, and
+`wp_update_term()` keeps the parent for whoever is logged in without the right. Code without a login, such as WP-CLI, decides itself. They do not see the
+list yet, see [permissions.md](permissions.md#why-it-is-built-this-way).
 
 Nobody else learns of a department or position. The taxonomies are not public: they have no address in the front end and are in no
 search, feed or sitemap. Three blocks of WordPress ask nobody, though: Tag Cloud, Terms List and Terms Query
@@ -112,7 +117,7 @@ They work as `/wp/v2/categories` and `/wp/v2/tags`, with these differences:
 - `DELETE` answers 409 for one that is in use, and 500 if that cannot be found out. The list answers with 500 then as well,
   since WordPress says for each entry whether it can be deleted.
 - `POST`, `PUT`, `PATCH` and `DELETE` answer 503 if somebody else is changing the organization for too long; for positions only `DELETE`.
-- A wrong parent is refused with 400.
+- A wrong parent is refused with 400, and another parent without the right to move departments with 403. The parent it has can be sent again.
 
 ## Why it is built this way
 
@@ -134,7 +139,7 @@ site. An import does not translate them.
 
 - `Department_Field::Locations->of( $term_id )` and `Department_Field::Inheritance->of( $term_id )` return the values.
 - `Archive::has( $term_id )` says whether one is archived. Show its name where it is chosen already, but do not offer it.
-- `Term_Deletion::obstacle( $term_id, $taxonomy )` says why a term has to stay. It looks into the table of assignments. A step
+- `Term_Deletion::obstacle( $term_id, $taxonomy )` says why a term has to stay. It looks into the tables of assignments and granted roles. A step
   that refers to departments or positions from another place has to add it there.
-- `Term_Deletion::prime( $taxonomy )` answers it for a whole list with two queries.
+- `Term_Deletion::prime( $taxonomy )` answers it for a whole list with the same number of queries.
 - `Terms_Controller::refuse_values()` is the place for further checks of a taxonomy.

@@ -140,6 +140,55 @@ enum Action: string {
 	case Assignment_Deleted = 'assignment_deleted';
 
 	/**
+	 * A user got single capabilities of WordPress, or was denied some.
+	 *
+	 * @since 0.1.0
+	 */
+	case User_Capabilities_Added = 'user_capabilities_added';
+
+	/**
+	 * A user lost single capabilities of WordPress, or is no longer denied some.
+	 *
+	 * @since 0.1.0
+	 */
+	case User_Capabilities_Removed = 'user_capabilities_removed';
+
+	/**
+	 * A role of WordPress may do more, or was denied something. A new role is one that may do more.
+	 *
+	 * @since 0.1.0
+	 */
+	case Role_Capabilities_Added = 'role_capabilities_added';
+
+	/**
+	 * A role of WordPress may do less, or is no longer denied something, or was deleted.
+	 *
+	 * @since 0.1.0
+	 */
+	case Role_Capabilities_Removed = 'role_capabilities_removed';
+
+	/**
+	 * A person got a role in the intranet.
+	 *
+	 * @since 0.1.0
+	 */
+	case Grant_Added = 'grant_added';
+
+	/**
+	 * The days of a granted role were changed.
+	 *
+	 * @since 0.1.0
+	 */
+	case Grant_Changed = 'grant_changed';
+
+	/**
+	 * A granted role was withdrawn, by hand or with the account.
+	 *
+	 * @since 0.1.0
+	 */
+	case Grant_Deleted = 'grant_deleted';
+
+	/**
 	 * Returns what the change is about.
 	 *
 	 * @since 0.1.0
@@ -148,12 +197,14 @@ enum Action: string {
 	 */
 	public function object_type(): Object_Type {
 		return match ( $this ) {
-			self::User_Role_Added, self::User_Role_Removed, self::Super_Admin_Granted, self::Super_Admin_Revoked => Object_Type::User,
+			self::User_Role_Added, self::User_Role_Removed, self::User_Capabilities_Added, self::User_Capabilities_Removed, self::Super_Admin_Granted, self::Super_Admin_Revoked => Object_Type::User,
+			self::Role_Capabilities_Added, self::Role_Capabilities_Removed => Object_Type::Role,
 			self::Setting_Changed => Object_Type::Setting,
 			self::Location_Added, self::Location_Status_Changed, self::Location_Headquarters_Changed, self::Location_Deleted => Object_Type::Location,
 			self::Department_Added, self::Department_Changed, self::Department_Deleted => Object_Type::Department,
 			self::Position_Added, self::Position_Deleted => Object_Type::Position,
 			self::Assignment_Added, self::Assignment_Changed, self::Assignment_Deleted => Object_Type::Assignment,
+			self::Grant_Added, self::Grant_Changed, self::Grant_Deleted => Object_Type::Grant,
 		};
 	}
 
@@ -167,6 +218,8 @@ enum Action: string {
 	public function fields(): array {
 		return match ( $this ) {
 			self::User_Role_Added, self::User_Role_Removed         => array( Field::Role ),
+			self::User_Capabilities_Added, self::User_Capabilities_Removed => array( Field::Capabilities, Field::Denied_Capabilities ),
+			self::Role_Capabilities_Added, self::Role_Capabilities_Removed => array( Field::Role, Field::Capabilities, Field::Denied_Capabilities ),
 			self::Super_Admin_Granted, self::Super_Admin_Revoked => array( Field::Super_Admin ),
 			self::Setting_Changed                                => array( Field::Retention_Days, Field::Delete_Data ),
 			self::Location_Added, self::Location_Status_Changed, self::Location_Deleted => array( Field::Status ),
@@ -175,6 +228,7 @@ enum Action: string {
 			// A position is there or not; its name is free text.
 			self::Position_Added, self::Position_Deleted => array(),
 			self::Assignment_Added, self::Assignment_Changed, self::Assignment_Deleted => array( Field::Department, Field::Location, Field::Position, Field::Main_Task, Field::First_Day, Field::Last_Day ),
+			self::Grant_Added, self::Grant_Changed, self::Grant_Deleted => array( Field::Granted_Role, Field::Scope, Field::Department, Field::Location, Field::First_Day, Field::Last_Day ),
 		};
 	}
 
@@ -204,6 +258,13 @@ enum Action: string {
 			self::Assignment_Added => __( 'Assignment added', 'intrapress' ),
 			self::Assignment_Changed => __( 'Assignment changed', 'intrapress' ),
 			self::Assignment_Deleted => __( 'Assignment deleted', 'intrapress' ),
+			self::User_Capabilities_Added => __( 'Single capabilities added', 'intrapress' ),
+			self::User_Capabilities_Removed => __( 'Single capabilities removed', 'intrapress' ),
+			self::Role_Capabilities_Added => __( 'Capabilities added to a role of WordPress', 'intrapress' ),
+			self::Role_Capabilities_Removed => __( 'Capabilities removed from a role of WordPress', 'intrapress' ),
+			self::Grant_Added => __( 'Intranet role granted', 'intrapress' ),
+			self::Grant_Changed => __( 'Days of an intranet role changed', 'intrapress' ),
+			self::Grant_Deleted => __( 'Intranet role withdrawn', 'intrapress' ),
 		};
 	}
 }

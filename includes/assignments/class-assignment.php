@@ -20,6 +20,8 @@ defined( 'ABSPATH' ) || exit;
  */
 final class Assignment {
 
+	use Has_Days;
+
 	/**
 	 * Sets up an assignment.
 	 *
@@ -163,48 +165,6 @@ final class Assignment {
 	 */
 	public function is_main_location(): bool {
 		return 0 === $this->department_id;
-	}
-
-	/**
-	 * Tells whether it holds at a time.
-	 *
-	 * @since 0.1.0
-	 *
-	 * @param int $time Unix time.
-	 * @return bool
-	 */
-	public function holds_at( int $time ): bool {
-		return Status::Current === $this->status( $time );
-	}
-
-	/**
-	 * Returns its status at a time.
-	 *
-	 * @since 0.1.0
-	 *
-	 * @param int $time Unix time.
-	 * @return Status
-	 */
-	public function status( int $time ): Status {
-		$moment = gmdate( 'Y-m-d H:i:s', $time );
-		if ( $this->starts_at > $moment ) {
-			return Status::Future;
-		}
-
-		return null === $this->ends_at || $this->ends_at > $moment ? Status::Current : Status::Ended;
-	}
-
-	/**
-	 * Tells whether it has a day in common with another.
-	 *
-	 * @since 0.1.0
-	 *
-	 * @param self $other Other assignment.
-	 * @return bool
-	 */
-	public function overlaps( self $other ): bool {
-		return ( null === $this->last_day || $other->first_day <= $this->last_day )
-			&& ( null === $other->last_day || $this->first_day <= $other->last_day );
 	}
 
 	/**

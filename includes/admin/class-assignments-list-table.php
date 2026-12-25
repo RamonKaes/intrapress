@@ -12,7 +12,6 @@ use IntraPress\Assignments\Assignment;
 use IntraPress\Assignments\Assignments;
 use IntraPress\Assignments\Labels;
 use IntraPress\Assignments\Query;
-use IntraPress\Assignments\Rules;
 use IntraPress\Assignments\Status;
 use IntraPress\Capabilities;
 use IntraPress\Organization\Departments;
@@ -475,7 +474,7 @@ final class Assignments_List_Table extends WP_List_Table {
 	 * @return string
 	 */
 	protected function column_period( Assignment $item ): string {
-		return esc_html( Rules::period( $item ) );
+		return esc_html( $item->period() );
 	}
 
 	/**
@@ -505,14 +504,14 @@ final class Assignments_List_Table extends WP_List_Table {
 			return '';
 		}
 		$labels = array();
-		if ( current_user_can( Capabilities::EDIT_ASSIGNMENTS, $item->user_id ) ) {
+		if ( current_user_can( Capabilities::EDIT_ASSIGNMENTS, $item ) ) {
 			if ( $item->holds_at( time() ) ) {
 				$labels['transfer'] = __( 'Transfer', 'intrapress' );
 				$labels['end']      = __( 'End', 'intrapress' );
 			}
 			$labels['edit'] = __( 'Correct', 'intrapress' );
 		}
-		if ( current_user_can( Capabilities::DELETE_ASSIGNMENTS, $item->user_id ) ) {
+		if ( current_user_can( Capabilities::DELETE_ASSIGNMENTS, $item ) ) {
 			$labels['delete'] = __( 'Delete', 'intrapress' );
 		}
 		$links = array();

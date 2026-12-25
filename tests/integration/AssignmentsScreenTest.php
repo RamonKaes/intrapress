@@ -10,9 +10,12 @@ namespace IntraPress\Tests\Integration;
 use IntraPress\Admin\Assignments_Screen;
 use IntraPress\Assignments\Assignment;
 use IntraPress\Assignments\Editor;
+use IntraPress\Capabilities;
 use IntraPress\Organization\Archive;
+use IntraPress\Permissions\Scope;
 use IntraPress\Tests\Support\Assignments;
 use IntraPress\Tests\Support\Departments;
+use IntraPress\Tests\Support\Grants;
 use IntraPress\Tests\Support\Locations;
 use IntraPress\Tests\Support\Query_Count;
 use IntraPress\Tests\Support\Table_Audit;
@@ -69,7 +72,7 @@ final class AssignmentsScreenTest extends WP_UnitTestCase {
 		);
 		$this->sales   = Departments::add( 'Sales' );
 		$this->hamburg = Locations::add( array(), array( 'post_title' => 'Hamburg' ) );
-		wp_set_current_user( self::factory()->user->create( array( 'role' => 'administrator' ) ) );
+		wp_set_current_user( Grants::administrator() );
 	}
 
 	public function tear_down(): void {
@@ -527,6 +530,7 @@ final class AssignmentsScreenTest extends WP_UnitTestCase {
 		Assignments::add( $this->ann, array( 'department' => $this->sales ) );
 		$suppress = $GLOBALS['wpdb']->suppress_errors();
 		wp_cache_flush();
+		$this->assertTrue( current_user_can( Capabilities::READ_ASSIGNMENTS ), 'From now on it is in the cache.' );
 		add_filter( 'query', array( Table_Audit::class, 'break_reading' ) );
 		$screens = array( $this->show(), $this->profile( $this->ann ), $this->users() );
 		remove_filter( 'query', array( Table_Audit::class, 'break_reading' ) );
@@ -580,5 +584,41 @@ final class AssignmentsScreenTest extends WP_UnitTestCase {
 		$_POST = array( "{$name}_nonce" => wp_create_nonce( "{$name}_$this->sales" ) );
 		wp_update_term( $this->sales, 'intrapress_department' );
 		$this->assertFalse( Archive::has( $this->sales ) );
+	}
+
+	public function test_a_form_changes_nothing_outside_of_the_area(): void {
+		$service = Departments::add( 'Service' );
+		$it      = Assignments::add( $this->ann, array( 'department' => $this->sales ) + array( 'location' => $this->hamburg ) );
+		$theirs  = Assignments::add( $this->ann, array( 'department' => $service ) );
+		$before  = Assignments::of( $this->ann );
+		wp_set_current_user( Grants::person( 'head_of_department', Scope::department( $this->sales ) ) );
+
+		$edit = array(
+			'do' => 'edit',
+			'id' => $it->id,
+		);
+		$this->assertStringContainsString( 'notice-error', $this->send( $edit, $this->fields( array( 'department' => (string) $service ) + array( 'state' => $it->state() ) ) ) );
+		$this->assertStringContainsString( 'not allowed', $this->send( array( 'do' => 'transfer' ) + $edit, $this->fields( array( 'department' => (string) $service ) + array( 'state' => $it->state() ) + array( 'first_day' => '2021-01-01' ) ) ) );
+		foreach ( array( 'edit', 'end', 'transfer', 'delete' ) as $does ) {
+			$query = array(
+				'do' => $does,
+				'id' => $theirs->id,
+			);
+			$this->assertStringContainsString( 'not allowed', $this->refusal( $query ) );
+			$this->assertStringContainsString( 'not allowed', $this->refusal( $query, $this->fields() ) );
+		}
+		$this->assertStringContainsString( 'not allowed', $this->refusal( array( 'do' => 'delete' ) + $edit ), 'A right of its own.' );
+		$this->assertSame( $before, Assignments::of( $this->ann ) );
+
+		$this->assertStringContainsString( 'intrapress-assignments', $this->send( $edit, $this->fields( array( 'state' => $it->state() ) + array( 'last_day' => '2030-12-31' ) ) ) );
+		$this->assertContains( "$this->sales at $this->hamburg as 0: 2020-01-01 to 2030-12-31", Assignments::of( $this->ann ) );
+	}
+
+	/**
+	 * With a single entry the menu leads to `admin.php?page=…`. The search answered with an error from there.
+	 */
+	public function test_the_search_works_for_whoever_sees_no_other_page_of_the_menu(): void {
+		wp_set_current_user( Grants::person( 'human_resources' ) );
+		$this->assertStringContainsString( '<form method="get" action="' . esc_url( admin_url( 'edit.php' ) ) . '"><input type="hidden" name="post_type" value="intrapress_location" />', $this->show() );
 	}
 }

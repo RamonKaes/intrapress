@@ -58,16 +58,17 @@ final class Log {
 	 *
 	 * @since 0.1.0
 	 *
-	 * @param Action               $action    What was done.
-	 * @param int                  $object_id ID of the object, 0 if it has none.
-	 * @param array<string, mixed> $before    Values before, by the key of the field; empty for something new.
-	 * @param array<string, mixed> $after     Values after; empty for something that is gone.
-	 * @param int                  $user_id   User the change is about. For an object that is a user, it is that one.
+	 * @param Action               $action       What was done.
+	 * @param int                  $object_id    ID of the object, 0 if it has none.
+	 * @param array<string, mixed> $before       Values before, by the key of the field; empty for something new.
+	 * @param array<string, mixed> $after        Values after; empty for something that is gone.
+	 * @param int                  $user_id      User the change is about. For an object that is a user, it is that one.
+	 * @param bool                 $is_protected Whether this object is in a protected area, although others of its kind are not.
 	 * @return bool Whether the log has everything it should have, also if nothing changed.
 	 */
-	public static function record( Action $action, int $object_id, array $before, array $after, int $user_id = 0 ): bool {
+	public static function record( Action $action, int $object_id, array $before, array $after, int $user_id = 0, bool $is_protected = false ): bool {
 		$type   = $action->object_type();
-		$values = self::values( $action, $before, $after, $type->is_protected() );
+		$values = self::values( $action, $before, $after, $is_protected || $type->is_protected() );
 		if ( null === $values ) {
 			return true;
 		}

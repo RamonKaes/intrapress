@@ -9,7 +9,9 @@ namespace IntraPress\Tests\Integration;
 
 use IntraPress\Organization\Department_Field;
 use IntraPress\Organization\Departments as Type;
+use IntraPress\Permissions\Scope;
 use IntraPress\Tests\Support\Departments;
+use IntraPress\Tests\Support\Grants;
 use IntraPress\Tests\Support\Locations;
 use IntraPress\Tests\Support\Query_Count;
 use IntraPress\Tests\Support\Table_Audit;
@@ -33,7 +35,7 @@ final class DepartmentsControllerTest extends WP_UnitTestCase {
 		parent::set_up();
 		Departments::restore_fields();
 		$GLOBALS['wp_rest_server'] = null;
-		wp_set_current_user( self::factory()->user->create( array( 'role' => 'administrator' ) ) );
+		wp_set_current_user( Grants::administrator() );
 	}
 
 	public function tear_down(): void {
@@ -179,5 +181,31 @@ final class DepartmentsControllerTest extends WP_UnitTestCase {
 
 		$this->assertCount( 100, $run()->get_data() );
 		$this->assertSame( array(), Query_Count::grown( $few, Query_Count::of( $run ) ) );
+	}
+
+	public function test_a_head_changes_their_department_but_does_not_move_it(): void {
+		$top   = Departments::add( 'Top' );
+		$sales = Departments::add( 'Sales', $top );
+		$other = Departments::add( 'Other' );
+		wp_set_current_user( Grants::person( 'head_of_department', Scope::department( $sales ) ) );
+		$path = self::DEPARTMENTS . "/$sales";
+		$this->assertSame( 200, $this->send( 'PATCH', $path, array( 'name' => 'Sales 2' ) + array( 'parent' => $top ) + array( 'meta' => array( 'archived' => true ) + array( 'locations' => array( 0 ) ) ) )->get_status() );
+		$this->assertSame( array( 'Sales 2', array( 0 ) ), array( get_term( $sales )->name, Department_Field::Locations->of( $sales ) ) );
+
+		$refused = array(
+			'moved'       => $this->send( 'PATCH', $path, array( 'parent' => $other ) ),
+			'to the top'  => $this->send( 'PATCH', $path, array( 'parent' => 0 ) ),
+			'inheritance' => $this->send( 'PATCH', $path, array( 'meta' => array( 'inheritance' => false ) ) ),
+			'deleted'     => $this->send( 'DELETE', $path, array( 'force' => true ) ),
+			'new'         => $this->send( 'POST', self::DEPARTMENTS, array( 'name' => 'Below' ) + array( 'parent' => $sales ) ),
+			'another'     => $this->send( 'PATCH', self::DEPARTMENTS . "/$other", array( 'name' => 'Mine' ) ),
+			'not there'   => $this->send( 'PATCH', self::DEPARTMENTS . '/987654', array( 'name' => 'Mine' ) ),
+			'list'        => $this->send( 'GET', self::DEPARTMENTS ),
+			'a position'  => $this->send( 'PATCH', self::POSITIONS . '/' . Departments::add_position(), array( 'name' => 'Mine' ) ),
+		);
+		$this->assertSame( array_fill_keys( array_keys( $refused ), 403 ), array_map( static fn ( WP_REST_Response $answer ): int => $answer->get_status(), $refused ) );
+		$this->assertEquals( $refused['not there']->get_data(), $refused['another']->get_data(), 'Whether it exists is not told.' );
+		$this->assertSame( 'intrapress_cannot_move_department', $refused['moved']->get_data()['code'] );
+		$this->assertSame( array( $top, true ), array( get_term( $sales )->parent, Department_Field::Inheritance->of( $sales ) ) );
 	}
 }

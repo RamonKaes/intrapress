@@ -8,7 +8,10 @@
 namespace IntraPress\Tests\Integration;
 
 use IntraPress\Locations\Field;
+use IntraPress\Locations\Headquarters;
 use IntraPress\Locations\Post_Type;
+use IntraPress\Permissions\Scope;
+use IntraPress\Tests\Support\Grants;
 use IntraPress\Tests\Support\Locations;
 use IntraPress\Tests\Support\Query_Count;
 use IntraPress\Tests\Support\Table_Audit;
@@ -34,7 +37,7 @@ final class LocationsControllerTest extends WP_UnitTestCase {
 		parent::set_up();
 		Locations::restore_fields();
 		$GLOBALS['wp_rest_server'] = null;
-		wp_set_current_user( self::factory()->user->create( array( 'role' => 'administrator' ) ) );
+		wp_set_current_user( Grants::administrator() );
 	}
 
 	public function tear_down(): void {
@@ -211,5 +214,31 @@ final class LocationsControllerTest extends WP_UnitTestCase {
 		apply_filters( 'rest_pre_dispatch', null, rest_get_server(), $request ); // phpcs:ignore WordPress.NamingConventions.PrefixAllGlobals -- A hook of WordPress.
 
 		$this->assertArrayHasKey( 'title', $request->get_params() );
+	}
+
+	public function test_a_head_of_location_changes_their_location_but_not_what_it_is_for_others(): void {
+		$hamburg = Locations::add( array(), array( 'post_title' => 'Hamburg' ) );
+		$munich  = Locations::add();
+		$region  = self::factory()->term->create( array( 'taxonomy' => Post_Type::REGION ) );
+		wp_set_current_user( Grants::person( 'head_of_location', Scope::location( $hamburg ) ) );
+		$path = self::LOCATIONS . "/$hamburg";
+		$this->assertSame( 200, $this->send( 'PATCH', $path, array( 'title' => 'Hamburg 2' ) + array( 'status' => 'publish' ) + array( 'meta' => array( 'country' => 'DE' ) ) )->get_status() );
+		$this->assertSame( array( 'Hamburg 2', 'DE' ), array( get_the_title( $hamburg ), Field::Country->of( $hamburg ) ) );
+
+		$refused = array(
+			'draft'        => $this->send( 'PATCH', $path, array( 'status' => 'draft' ) ),
+			'region'       => $this->send( 'PATCH', $path, array( 'regions' => array( $region ) ) ),
+			'headquarters' => $this->send( 'PATCH', $path, array( Headquarters::NAME => true ) ),
+			'deleted'      => $this->send( 'DELETE', $path ),
+			'new'          => $this->send( 'POST', self::LOCATIONS, array( 'title' => 'New' ) ),
+			'another'      => $this->send( 'PATCH', self::LOCATIONS . "/$munich", array( 'title' => 'Mine' ) ),
+			'not there'    => $this->send( 'PATCH', self::LOCATIONS . '/987654', array( 'title' => 'Mine' ) ),
+			'list'         => $this->send( 'GET', self::LOCATIONS ),
+			'a revision'   => $this->send( 'GET', self::LOCATIONS . "/$munich/revisions" ),
+		);
+		$this->assertSame( array_fill_keys( array_keys( $refused ), 403 ), array_map( static fn ( WP_REST_Response $answer ): int => $answer->get_status(), $refused ) );
+		$this->assertEquals( $refused['not there']->get_data(), $refused['another']->get_data(), 'Whether it exists is not told.' );
+		$this->assertSame( 'publish', get_post_status( $hamburg ) );
+		$this->assertSame( 200, $this->send( 'GET', "$path/revisions" )->get_status() );
 	}
 }

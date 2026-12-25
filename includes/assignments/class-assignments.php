@@ -8,8 +8,7 @@
 
 namespace IntraPress\Assignments;
 
-use IntraPress\Database\DB;
-use IntraPress\Database\Schema;
+use IntraPress\Database\Person_Table;
 use WP_Error;
 
 defined( 'ABSPATH' ) || exit;
@@ -17,8 +16,8 @@ defined( 'ABSPATH' ) || exit;
 /**
  * Answers where somebody works. Rights and audiences ask that on nearly every page.
  *
- * The cache has all assignments of a person, also those of the past and the future, and what holds is decided when
- * somebody asks. So an assignment begins and ends on time without anything being written or thrown away.
+ * The cache of `Person_Table` has all assignments of a person, also those of the past and the future, and what holds is
+ * decided when somebody asks. So an assignment begins and ends on time without anything being written or thrown away.
  *
  * An error of the database is a `WP_Error` and never an empty list: "nobody may see this" and "I do not
  * know" are different answers.
@@ -28,13 +27,27 @@ defined( 'ABSPATH' ) || exit;
 final class Assignments {
 
 	/**
-	 * Group of the object cache.
+	 * Returns the table with its cache.
 	 *
 	 * @since 0.1.0
 	 *
-	 * @var string
+	 * @return Person_Table
 	 */
-	private const CACHE = 'intrapress_assignments';
+	private static function table(): Person_Table {
+		return new Person_Table( 'assignments' );
+	}
+
+	/**
+	 * Makes assignments from rows.
+	 *
+	 * @since 0.1.0
+	 *
+	 * @param array<int, array<mixed>>|null $rows Rows, or null if the database did not answer.
+	 * @return list<Assignment>|WP_Error
+	 */
+	private static function from_rows( ?array $rows ): array|WP_Error {
+		return null === $rows ? self::unreadable() : array_values( array_map( array( Assignment::class, 'from_row' ), $rows ) );
+	}
 
 	/**
 	 * Returns all assignments of a person, the oldest first.
@@ -45,9 +58,7 @@ final class Assignments {
 	 * @return list<Assignment>|WP_Error
 	 */
 	public static function of( int $user_id ): array|WP_Error {
-		$error = self::prime( array( $user_id ) );
-
-		return $error ?? self::cached( $user_id ) ?? self::read( array( $user_id ) );
+		return self::from_rows( self::table()->of( $user_id ) );
 	}
 
 	/**
@@ -120,14 +131,9 @@ final class Assignments {
 	 * @return Assignment|WP_Error|null Null if there is none.
 	 */
 	public static function get( int $id ): Assignment|WP_Error|null {
-		$wpdb = DB::wpdb();
-		// phpcs:ignore WordPress.DB.DirectDatabaseQuery -- A table of the plugin; forms and changes need the current row.
-		$row = $wpdb->get_row( $wpdb->prepare( 'SELECT * FROM %i WHERE id = %d', Schema::table( 'assignments' ), $id ), ARRAY_A );
-		if ( '' !== $wpdb->last_error ) {
-			return self::unreadable();
-		}
+		$found = self::with_ids( array( $id ) );
 
-		return is_array( $row ) ? Assignment::from_row( $row ) : null;
+		return $found instanceof WP_Error ? $found : $found[0] ?? null;
 	}
 
 	/**
@@ -141,7 +147,7 @@ final class Assignments {
 	 * @phpstan-param list<int> $ids
 	 */
 	public static function with_ids( array $ids ): array|WP_Error {
-		return self::rows( 'id', $ids );
+		return self::from_rows( self::table()->rows( 'id', $ids ) );
 	}
 
 	/**
@@ -155,42 +161,7 @@ final class Assignments {
 	 * @phpstan-param list<int> $user_ids
 	 */
 	public static function prime( array $user_ids ): ?WP_Error {
-		$missing = array_values( array_filter( array_unique( $user_ids ), static fn ( int $user_id ): bool => null === self::cached( $user_id ) ) );
-		if ( array() === $missing ) {
-			return null;
-		}
-
-		// The stamp is taken before the table is read. If somebody changes an assignment in between, what was read
-		// is stored under the old stamp, for which nobody asks any more.
-		$stamp = wp_cache_get_last_changed( self::CACHE );
-		$found = self::read( $missing );
-		if ( $found instanceof WP_Error ) {
-			return $found;
-		}
-
-		$rows = array_fill_keys( $missing, array() );
-		foreach ( $found as $assignment ) {
-			$rows[ $assignment->user_id ][] = array( 'id' => (string) $assignment->id ) + array_map( static fn ( int|string|null $value ): ?string => null === $value ? null : (string) $value, $assignment->to_row() );
-		}
-		foreach ( $rows as $user_id => $own ) {
-			wp_cache_set( "$user_id:$stamp", $own, self::CACHE, DAY_IN_SECONDS );
-		}
-
-		return null;
-	}
-
-	/**
-	 * Returns the assignments of a person from the cache.
-	 *
-	 * @since 0.1.0
-	 *
-	 * @param int $user_id ID of the person.
-	 * @return list<Assignment>|null Null if they are not there.
-	 */
-	private static function cached( int $user_id ): ?array {
-		$rows = wp_cache_get( $user_id . ':' . wp_cache_get_last_changed( self::CACHE ), self::CACHE );
-
-		return is_array( $rows ) ? array_values( array_map( array( Assignment::class, 'from_row' ), array_filter( $rows, 'is_array' ) ) ) : null;
+		return self::table()->prime( $user_ids ) ? null : self::unreadable();
 	}
 
 	/**
@@ -204,31 +175,7 @@ final class Assignments {
 	 * @phpstan-param list<int> $user_ids
 	 */
 	public static function read( array $user_ids ): array|WP_Error {
-		return self::rows( 'user_id', $user_ids );
-	}
-
-	/**
-	 * Reads rows of the table.
-	 *
-	 * @since 0.1.0
-	 *
-	 * @param string $column Column, `id` or `user_id`.
-	 * @param int[]  $ids    Values of the column.
-	 * @return list<Assignment>|WP_Error
-	 *
-	 * @phpstan-param list<int> $ids
-	 */
-	private static function rows( string $column, array $ids ): array|WP_Error {
-		$wpdb = DB::wpdb();
-		$ids  = array( 0, ...$ids );
-		$in   = implode( ', ', array_fill( 0, count( $ids ), '%d' ) );
-		// phpcs:ignore WordPress.DB.DirectDatabaseQuery, WordPress.DB.PreparedSQL.InterpolatedNotPrepared, WordPress.DB.PreparedSQLPlaceholders -- A table of the plugin, and one placeholder for each number.
-		$rows = $wpdb->get_results( $wpdb->prepare( "SELECT * FROM %i WHERE %i IN ( $in ) ORDER BY starts_at, id", Schema::table( 'assignments' ), $column, ...$ids ), ARRAY_A );
-		if ( ! is_array( $rows ) || '' !== $wpdb->last_error ) {
-			return self::unreadable();
-		}
-
-		return array_values( array_map( array( Assignment::class, 'from_row' ), array_filter( $rows, 'is_array' ) ) );
+		return self::from_rows( self::table()->rows( 'user_id', $user_ids ) );
 	}
 
 	/**
@@ -237,7 +184,7 @@ final class Assignments {
 	 * @since 0.1.0
 	 */
 	public static function forget(): void {
-		wp_cache_set_last_changed( self::CACHE );
+		self::table()->forget();
 	}
 
 	/**

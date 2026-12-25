@@ -8,6 +8,8 @@
 namespace IntraPress\Tests\Support;
 
 use IntraPress\Database\Lock;
+use IntraPress\Permissions\Editor;
+use IntraPress\Permissions\Scope;
 use WP_Error;
 use WP_REST_Request;
 
@@ -84,7 +86,7 @@ final class Parallel {
 		add_filter(
 			'query',
 			static function ( string $query ) use ( $wait ): string {
-				if ( 1 === preg_match( '/^\s*(INSERT INTO|UPDATE|DELETE FROM)\s+`?\w*(intrapress_assignments|term_taxonomy|posts|users|usermeta)\b/i', $query ) ) {
+				if ( 1 === preg_match( '/^\s*(INSERT INTO|UPDATE|DELETE FROM)\s+`?\w*(intrapress_assignments|intrapress_grants|term_taxonomy|posts|users|usermeta)\b/i', $query ) ) {
 					usleep( $wait );
 				}
 
@@ -117,6 +119,18 @@ final class Parallel {
 		$response = rest_do_request( $request );
 
 		return $response->as_error() ?? $response->get_data();
+	}
+
+	/**
+	 * Grants a role, in a department or in the whole organization.
+	 *
+	 * @param int    $user_id       ID of the person.
+	 * @param string $role          Key of the role.
+	 * @param int    $department_id ID of the department, or 0.
+	 * @return mixed Grant, or the error.
+	 */
+	public static function grant( int $user_id, string $role, int $department_id = 0 ): mixed {
+		return Editor::add( $user_id, $role, $department_id > 0 ? Scope::department( $department_id ) : Scope::organization(), '2020-01-01' );
 	}
 
 	/**

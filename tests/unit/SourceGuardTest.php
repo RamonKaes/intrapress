@@ -93,6 +93,34 @@ final class SourceGuardTest extends TestCase {
 		);
 	}
 
+	/**
+	 * That the new place of an assignment was not asked for was a gap of step 6.
+	 */
+	public function test_screens_and_routes_have_the_editor_ask_for_the_right(): void {
+		$seen  = 0;
+		$found = $this->breaches(
+			static function ( string $source, string $path ) use ( &$seen ): array {
+				if ( 1 !== preg_match( '#^includes/(admin|rest)/#', $path ) ) {
+					return array();
+				}
+				$seen += (int) preg_match( '/^use IntraPress\\\\Assignments\\\\Editor;/m', $source );
+				return Source_Audit::changes_without_right( $source );
+			}
+		);
+		$this->assertSame( array(), $found );
+		$this->assertGreaterThan( 1, $seen, 'The form and the route.' );
+	}
+
+	public function test_the_guard_sees_a_change_without_the_right(): void {
+		$use = "<?php\nuse IntraPress\\Assignments\\Editor;\n";
+		$this->assertSame(
+			array( 'Editor::add, line 3', 'Editor::change, line 4', 'Editor::transfer, line 5', 'Editor::delete, line 6', 'Editor::delete_all_of, line 7' ),
+			Source_Audit::changes_without_right( $use . "Editor::add( \$values );\nEditor::change( 1, array( 'a' => f( 1, 2 ), 'b' => 2 ), '' );\nEditor::transfer( 1, \$values, '', null );\nEditor::delete( 1, '' );\nEditor::delete_all_of( 1 );" )
+		);
+		$this->assertSame( array(), Source_Audit::changes_without_right( $use . "Editor::add( \$values, \$may );\nEditor::delete( 1, '', self::may( 'x' ) );\nOther::add( 1 );\nadd( 1 );" ) );
+		$this->assertSame( array(), Source_Audit::changes_without_right( "<?php\nuse IntraPress\\Permissions\\Editor;\nEditor::delete( 1 );" ) );
+	}
+
 	public function test_every_declaration_says_since_when(): void {
 		$this->assertSame( array(), $this->breaches( static fn ( string $source ): array => Source_Audit::without_since( $source ) ) );
 	}

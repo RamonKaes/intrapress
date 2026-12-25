@@ -10,6 +10,7 @@ namespace IntraPress\Tests\Integration;
 use IntraPress\Audit\People;
 use IntraPress\Audit\Query;
 use IntraPress\Options;
+use IntraPress\Tests\Support\Grants;
 use IntraPress\Tests\Support\Log_Data;
 use WP_UnitTestCase;
 
@@ -228,7 +229,7 @@ final class AuditQueryTest extends WP_UnitTestCase {
 		remove_user_from_blog( $gone, get_current_blog_id() );
 		Log_Data::add( array( 'user_id' => $member ) );
 		Log_Data::add( array( 'user_id' => $gone ) );
-		$admin = self::factory()->user->create( array( 'role' => 'administrator' ) );
+		$admin = Grants::administrator();
 		wp_set_current_user( $admin );
 
 		$this->assertSame( array( $member ), People::search( 'member@example' ) );

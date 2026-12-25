@@ -8,6 +8,7 @@
 
 namespace IntraPress\Organization;
 
+use IntraPress\Capabilities;
 use IntraPress\Locations\Post_Type;
 
 defined( 'ABSPATH' ) || exit;
@@ -72,7 +73,7 @@ enum Department_Field: string {
 				'single'            => true,
 				'default'           => $this->none(),
 				'sanitize_callback' => fn ( mixed $value ): array|bool => $this->normalize( $value ) ?? $this->none(),
-				'auth_callback'     => static fn ( bool $allowed, string $key, int $term_id ): bool => current_user_can( 'edit_term', $term_id ),
+				'auth_callback'     => fn ( bool $allowed, string $key, int $term_id, int $user_id ): bool => user_can( $user_id, 'edit_term', $term_id ) && ( self::Inheritance !== $this || user_can( $user_id, Capabilities::MANAGE_DEPARTMENTS ) ),
 				'show_in_rest'      => array(
 					'name'   => $this->value,
 					'schema' => self::Locations === $this ? array(

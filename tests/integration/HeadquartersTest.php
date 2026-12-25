@@ -14,6 +14,7 @@ use IntraPress\Capabilities;
 use IntraPress\Locations\Headquarters;
 use IntraPress\Locations\Post_Type;
 use IntraPress\Options;
+use IntraPress\Tests\Support\Grants;
 use IntraPress\Tests\Support\Locations;
 use IntraPress\Tests\Support\Log_Data;
 use WP_REST_Request;
@@ -37,7 +38,7 @@ final class HeadquartersTest extends WP_UnitTestCase {
 		Locations::restore_fields();
 		require_once ABSPATH . 'wp-admin/includes/admin.php';
 		$GLOBALS['wp_rest_server'] = null;
-		wp_set_current_user( self::factory()->user->create( array( 'role' => 'administrator' ) ) );
+		wp_set_current_user( Grants::administrator() );
 	}
 
 	public function tear_down(): void {

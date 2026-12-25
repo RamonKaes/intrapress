@@ -8,7 +8,7 @@ msgstr ""
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "MIME-Version: 1.0\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
-"POT-Creation-Date: 2026-12-22T19:22:03+00:00\n"
+"POT-Creation-Date: 2026-12-25T12:45:35+00:00\n"
 "Project-Id-Version: IntraPress 0.1.0\n"
 "Report-Msgid-Bugs-To: https://wordpress.org/support/plugin/intrapress\n"
 "X-Domain: intrapress\n"
@@ -531,7 +531,7 @@ msgstr ""
 msgid "Departments deleted."
 msgstr ""
 
-msgid "Departments are the divisions of your organization by the work they do, such as Sales or IT. Only administrators see this list."
+msgid "Departments are the divisions of your organization by the work they do, such as Sales or IT. Only intranet administrators see this list."
 msgstr ""
 
 msgid "A department can exist at one location, at several or at all. Sales in Hamburg and Sales in Munich are not two departments: people are assigned to Sales and to a location, and that is the local team."
@@ -552,7 +552,7 @@ msgstr ""
 msgid "So moving a department can change who may do what in it. The audit log records moves and switched inheritance."
 msgstr ""
 
-msgid "Departments have no Trash. One with sub-departments cannot be deleted: move or delete them first. One to which people are or were assigned cannot be deleted either, so that it can still be said later who worked where."
+msgid "Departments have no Trash. One with sub-departments cannot be deleted: move or delete them first. One to which people are or were assigned, or for which somebody has or had a role, cannot be deleted either, so that it can still be said later who worked where and who was allowed to do what."
 msgstr ""
 
 msgid "Such a department has no link to delete it and no box to select it. If it no longer exists, archive it in its form: then it is not offered for new assignments, and the history stays."
@@ -568,6 +568,11 @@ msgid "Location Details"
 msgstr ""
 
 msgid "Name of the location"
+msgstr ""
+
+#. translators: %s: status of the location.
+#, php-format
+msgid "Status: %s"
 msgstr ""
 
 msgid "Draft"
@@ -826,6 +831,9 @@ msgstr ""
 msgid "IntraPress audit log"
 msgstr ""
 
+msgid "IntraPress administrators"
+msgstr ""
+
 msgid "The table of the audit log is missing, so changes of rights are not recorded. IntraPress tries to create it again every hour, and at once if you deactivate and activate the plugin. The log of the server says why it failed."
 msgstr ""
 
@@ -844,6 +852,21 @@ msgid "Every change of rights has to be recorded, so that it can be proven later
 msgstr ""
 
 msgid "Open the audit log"
+msgstr ""
+
+msgid "The table of the granted roles is missing or cannot be read, so nobody has rights in the intranet. IntraPress tries to create it again every hour, and at once if you deactivate and activate the plugin. The log of the server says why it failed."
+msgstr ""
+
+msgid "Nobody is intranet administrator any more, so nobody can grant a role. That can happen if an account is deleted while the plugin is off. Deactivate the plugin and activate it again: everybody who manages this site becomes intranet administrator then."
+msgstr ""
+
+msgid "IntraPress has an administrator"
+msgstr ""
+
+msgid "IntraPress has no administrator"
+msgstr ""
+
+msgid "Somebody has to be intranet administrator without a last day. Only they can grant roles."
 msgstr ""
 
 msgid "Departments, locations and positions in this organization, with the newest first."
@@ -876,6 +899,9 @@ msgid "The new assignment has to begin after the first day of the old one. If th
 msgstr ""
 
 msgid "This assignment is over. Add a new one instead."
+msgstr ""
+
+msgid "Sorry, you are not allowed to assign people there."
 msgstr ""
 
 msgid "Somebody has changed this assignment in the meantime, so nothing was changed."
@@ -976,21 +1002,6 @@ msgstr ""
 msgid "The person already has the same assignment on some of these days: %s."
 msgstr ""
 
-#. translators: %s: day in the future.
-#, php-format
-msgid "from %s"
-msgstr ""
-
-#. translators: %s: day in the past, or today.
-#, php-format
-msgid "since %s"
-msgstr ""
-
-#. translators: 1: first day, 2: last day.
-#, php-format
-msgid "%1$s to %2$s"
-msgstr ""
-
 msgid "The department does not exist."
 msgstr ""
 
@@ -1013,6 +1024,21 @@ msgstr ""
 
 msgctxt "assignment"
 msgid "Ended"
+msgstr ""
+
+#. translators: %s: day in the future.
+#, php-format
+msgid "from %s"
+msgstr ""
+
+#. translators: %s: day in the past, or today.
+#, php-format
+msgid "since %s"
+msgstr ""
+
+#. translators: 1: first day, 2: last day.
+#, php-format
+msgid "%1$s to %2$s"
 msgstr ""
 
 #. translators: 1: name of a field, such as "Role", 2: its new value, 3: its old value.
@@ -1125,6 +1151,27 @@ msgstr ""
 msgid "Assignment deleted"
 msgstr ""
 
+msgid "Single capabilities added"
+msgstr ""
+
+msgid "Single capabilities removed"
+msgstr ""
+
+msgid "Capabilities added to a role of WordPress"
+msgstr ""
+
+msgid "Capabilities removed from a role of WordPress"
+msgstr ""
+
+msgid "Intranet role granted"
+msgstr ""
+
+msgid "Days of an intranet role changed"
+msgstr ""
+
+msgid "Intranet role withdrawn"
+msgstr ""
+
 msgid "Role"
 msgstr ""
 
@@ -1132,6 +1179,15 @@ msgid "Super Admin"
 msgstr ""
 
 msgid "Parent Department"
+msgstr ""
+
+msgid "Capabilities"
+msgstr ""
+
+msgid "Denied capabilities"
+msgstr ""
+
+msgid "Area"
 msgstr ""
 
 msgid "Delete all data with the plugin"
@@ -1154,6 +1210,12 @@ msgstr ""
 msgid "Setting"
 msgstr ""
 
+msgid "Role of WordPress"
+msgstr ""
+
+msgid "Intranet role"
+msgstr ""
+
 msgid "Not logged in"
 msgstr ""
 
@@ -1166,7 +1228,7 @@ msgstr ""
 msgid "Somebody else is changing the organization right now, so nothing was changed. Please try again."
 msgstr ""
 
-msgid "A location cannot be deleted while people are or were assigned to it or a department exists there. It can stay in the Trash."
+msgid "A location cannot be deleted while people are or were assigned to it, somebody has or had a role for it, or a department exists there. It can stay in the Trash."
 msgstr ""
 
 #. translators: %s: name of a location.
@@ -1424,6 +1486,9 @@ msgstr ""
 msgid "A department cannot be put under itself, one of its sub-departments or a department that does not exist."
 msgstr ""
 
+msgid "Sorry, you are not allowed to move a department or to change its inheritance. That decides who gets the rights of others."
+msgstr ""
+
 msgid "The department was not moved, because somebody else is changing the organization right now. Please try again."
 msgstr ""
 
@@ -1498,6 +1563,9 @@ msgstr ""
 msgid "People are or were assigned"
 msgstr ""
 
+msgid "Somebody has or had a role for it"
+msgstr ""
+
 msgid "Cannot be deleted now"
 msgstr ""
 
@@ -1510,10 +1578,126 @@ msgstr ""
 msgid "A department cannot be deleted while people are or were assigned to it."
 msgstr ""
 
-msgid "The assignments could not be read, so nothing was deleted."
+msgid "A department cannot be deleted while somebody has or had a role for it."
+msgstr ""
+
+msgid "The assignments or roles could not be read, so nothing was deleted."
 msgstr ""
 
 msgid "Somebody else is changing the organization right now, so nothing was deleted. Please try again."
+msgstr ""
+
+msgid "This is the last intranet administrator. Without one nobody could grant a role any more. Make somebody else intranet administrator first, without a last day."
+msgstr ""
+
+msgid "This version of IntraPress does not know the area of this role."
+msgstr ""
+
+msgid "This role was withdrawn in the meantime."
+msgstr ""
+
+msgid "The role could not be stored. The log of the server says why."
+msgstr ""
+
+msgid "The granted roles could not be read. The log of the server says why."
+msgstr ""
+
+msgid "Last intranet administrator"
+msgstr ""
+
+msgid "IntraPress roles"
+msgstr ""
+
+msgid "Intranet roles"
+msgstr ""
+
+msgid "Roles that give the person rights in the intranet, or gave them."
+msgstr ""
+
+#. translators: %s: number of roles.
+#, php-format
+msgid "%s role in IntraPress was kept, because it gives rights now or later. It is deleted with the account."
+msgid_plural "%s roles in IntraPress were kept, because they give rights now or later. They are deleted with the account."
+msgstr[0] ""
+msgstr[1] ""
+
+msgid "IntraPress stores who has which role in which area of the intranet, from when to when, and who granted it. Ended roles stay as long as the account exists, so that you can say later who was allowed to do what. If you have to delete them earlier, use the tool to erase personal data."
+msgstr ""
+
+msgid "We store which roles you have and have had in the intranet, for which department or location, with the first and the last day and the person who granted them. They decide what you can do in the intranet. They are deleted together with your account."
+msgstr ""
+
+msgid "IntraPress: Roles"
+msgstr ""
+
+msgctxt "intranet role"
+msgid "Editor"
+msgstr ""
+
+msgctxt "intranet role"
+msgid "Team Lead"
+msgstr ""
+
+msgctxt "intranet role"
+msgid "Head of Department"
+msgstr ""
+
+msgctxt "intranet role"
+msgid "Head of Location"
+msgstr ""
+
+msgctxt "intranet role"
+msgid "Human Resources"
+msgstr ""
+
+msgctxt "intranet role"
+msgid "Committee Chair"
+msgstr ""
+
+msgctxt "intranet role"
+msgid "Auditor"
+msgstr ""
+
+msgctxt "intranet role"
+msgid "Intranet Administrator"
+msgstr ""
+
+msgctxt "intranet role"
+msgid "Employee"
+msgstr ""
+
+msgid "There is no such role that could be granted."
+msgstr ""
+
+#. translators: %s: name of a role.
+#, php-format
+msgid "The role %s cannot be granted for this kind of area."
+msgstr ""
+
+#. translators: %s: period, such as "since January 1, 2027".
+#, php-format
+msgid "The person already has this role in this area on some of these days: %s."
+msgstr ""
+
+msgid "The department does not exist at this location."
+msgstr ""
+
+msgid "The committee does not exist."
+msgstr ""
+
+msgid "Everybody has the rights for their own data. They cannot be granted."
+msgstr ""
+
+msgid "Whole organization"
+msgstr ""
+
+msgid "Department at one location"
+msgstr ""
+
+msgid "Committee"
+msgstr ""
+
+msgid "Own data"
 msgstr ""
 
 msgid "The ID of the assignment that ends on the day before this one begins, if it does not end earlier. Fields that are not given are taken from it."
@@ -1671,6 +1855,9 @@ msgstr ""
 msgid "A location needs a name."
 msgstr ""
 
+msgid "Sorry, you are not allowed to change the status of a location."
+msgstr ""
+
 msgid "Sorry, you are not allowed to choose the headquarters."
 msgstr ""
 
@@ -1680,7 +1867,7 @@ msgstr ""
 msgid "A name is required."
 msgstr ""
 
-msgid "The assignments could not be read."
+msgid "The assignments or roles could not be read."
 msgstr ""
 
 msgid "The text is not valid UTF-8."

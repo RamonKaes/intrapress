@@ -8,10 +8,8 @@
 
 namespace IntraPress\Assignments;
 
-use IntraPress\Database\DB;
-use IntraPress\Locations\Post_Type;
+use IntraPress\Database\Lookup;
 use IntraPress\Organization\Archive;
-use IntraPress\Organization\Department_Field;
 use IntraPress\Organization\Departments;
 use IntraPress\Organization\Positions;
 use WP_Error;
@@ -130,17 +128,10 @@ final class Rules {
 	 * @return WP_Error|null
 	 */
 	private static function check_person( int $user_id ): ?WP_Error {
-		$wpdb = DB::wpdb();
-		// phpcs:disable WordPress.DB.DirectDatabaseQuery -- See above.
-		$found = is_multisite()
-			? $wpdb->get_var( $wpdb->prepare( 'SELECT COUNT(*) FROM %i WHERE user_id = %d AND meta_key = %s', $wpdb->usermeta, $user_id, $wpdb->get_blog_prefix() . 'capabilities' ) )
-			: $wpdb->get_var( $wpdb->prepare( 'SELECT COUNT(*) FROM %i WHERE ID = %d', $wpdb->users, $user_id ) );
-		// phpcs:enable
-
-		return match ( $found ) {
-			null    => self::unknown(),
-			'0'     => self::missing( 'user' ),
-			default => null,
+		return match ( Lookup::has_person( $user_id ) ) {
+			null  => self::unknown(),
+			false => self::missing( 'user' ),
+			true  => null,
 		};
 	}
 
@@ -158,13 +149,11 @@ final class Rules {
 		if ( 0 === $term_id ) {
 			return null;
 		}
-		$wpdb = DB::wpdb();
-		// phpcs:ignore WordPress.DB.DirectDatabaseQuery -- See above.
-		$found = $wpdb->get_var( $wpdb->prepare( 'SELECT COUNT(*) FROM %i WHERE term_id = %d AND taxonomy = %s', $wpdb->term_taxonomy, $term_id, $taxonomy ) );
-		if ( null === $found ) {
+		$exists = Lookup::has_term( $term_id, $taxonomy );
+		if ( null === $exists ) {
 			return self::unknown();
 		}
-		if ( '0' === $found ) {
+		if ( ! $exists ) {
 			return self::missing( $name );
 		}
 		if ( ! Archive::has( $term_id ) ) {
@@ -186,13 +175,11 @@ final class Rules {
 		if ( 0 === $location_id ) {
 			return null;
 		}
-		$wpdb = DB::wpdb();
-		// phpcs:ignore WordPress.DB.DirectDatabaseQuery -- See above.
-		$status = $wpdb->get_var( $wpdb->prepare( 'SELECT post_status FROM %i WHERE ID = %d AND post_type = %s', $wpdb->posts, $location_id, Post_Type::NAME ) );
-		if ( '' !== $wpdb->last_error ) {
+		$status = Lookup::location_status( $location_id );
+		if ( null === $status ) {
 			return self::unknown();
 		}
-		if ( null === $status || 'auto-draft' === $status ) {
+		if ( '' === $status ) {
 			return self::missing( 'location' );
 		}
 
@@ -208,8 +195,7 @@ final class Rules {
 	 * @return WP_Error|null
 	 */
 	private static function check_place( Assignment $assignment ): ?WP_Error {
-		$places = (array) Department_Field::Locations->of( $assignment->department_id );
-		if ( $assignment->is_main_location() || 0 === $assignment->location_id || array() === $places || array( Department_Field::ALL ) === $places || in_array( $assignment->location_id, $places, true ) ) {
+		if ( $assignment->is_main_location() || 0 === $assignment->location_id || Departments::is_at( $assignment->department_id, $assignment->location_id ) ) {
 			return null;
 		}
 
@@ -234,39 +220,15 @@ final class Rules {
 			}
 			if ( $assignment->is_main_location() && $other->is_main_location() ) {
 				/* translators: %s: period, such as "since January 1, 2027". */
-				return self::refuse( 'first_day', sprintf( __( 'The person already has a main location on some of these days: %s. Transfer or end that one instead.', 'intrapress' ), self::period( $other ) ), 409 );
+				return self::refuse( 'first_day', sprintf( __( 'The person already has a main location on some of these days: %s. Transfer or end that one instead.', 'intrapress' ), $other->period() ), 409 );
 			}
 			if ( $assignment->is_same_work( $other ) ) {
 				/* translators: %s: period, such as "since January 1, 2027". */
-				return self::refuse( 'first_day', sprintf( __( 'The person already has the same assignment on some of these days: %s.', 'intrapress' ), self::period( $other ) ), 409 );
+				return self::refuse( 'first_day', sprintf( __( 'The person already has the same assignment on some of these days: %s.', 'intrapress' ), $other->period() ), 409 );
 			}
 		}
 
 		return null;
-	}
-
-	/**
-	 * Returns the period of an assignment as text for people.
-	 *
-	 * @since 0.1.0
-	 *
-	 * @param Assignment $assignment Assignment.
-	 * @return string
-	 */
-	public static function period( Assignment $assignment ): string {
-		$first = Days::text( $assignment->first_day );
-		if ( null === $assignment->last_day ) {
-			if ( Status::Future === $assignment->status( time() ) ) {
-				/* translators: %s: day in the future. */
-				return sprintf( __( 'from %s', 'intrapress' ), $first );
-			}
-
-			/* translators: %s: day in the past, or today. */
-			return sprintf( __( 'since %s', 'intrapress' ), $first );
-		}
-
-		/* translators: 1: first day, 2: last day. */
-		return sprintf( __( '%1$s to %2$s', 'intrapress' ), $first, Days::text( $assignment->last_day ) );
 	}
 
 	/**
