@@ -85,8 +85,8 @@ ID, as for any post.
 
 **A Head of Location** can change the name and the fields of their location. Its status, regions and the headquarters concern more than that one, so the
 form shows the status as text, the REST API answers 403, and `wp_update_post()` keeps the status for whoever is logged in without the
-right. Code without a login, such as WP-CLI, decides itself. They do not see the list yet, see
-[permissions.md](permissions.md#why-it-is-built-this-way).
+right, the way to the Trash and back included. The REST API takes a list of regions from them only if it changes nothing. Code without a
+login, such as WP-CLI, decides itself. They do not see the list yet, see [permissions.md](permissions.md#why-it-is-built-this-way).
 
 Nobody else learns of a location or region, with one exception: whoever may edit a department sees the names of the active locations in its form, to say
 where it exists. Blocks that name the taxonomy of the regions stay empty, see
