@@ -45,3 +45,4 @@ require_once dirname( __DIR__ ) . '/support/class-assignments.php';
 require_once dirname( __DIR__ ) . '/support/class-grants.php';
 require_once dirname( __DIR__ ) . '/support/class-parallel.php';
 require_once dirname( __DIR__ ) . '/support/class-leak-audit.php';
+require_once dirname( __DIR__ ) . '/support/class-clean-state.php';

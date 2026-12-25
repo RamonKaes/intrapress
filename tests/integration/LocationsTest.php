@@ -17,7 +17,6 @@ use IntraPress\Locations\Time_Zones;
 use IntraPress\Tests\Support\Grants;
 use IntraPress\Tests\Support\Locations;
 use IntraPress\Tests\Support\Log_Data;
-use IntraPress\Tests\Support\Table_Audit;
 use WP_UnitTestCase;
 
 /**
@@ -209,19 +208,23 @@ final class LocationsTest extends WP_UnitTestCase {
 		$this->assertNotFalse( wp_delete_post( $other, true ), 'Other types stay as they are.' );
 	}
 
-	public function test_nothing_is_deleted_while_the_assignments_cannot_be_read(): void {
+	public function test_nothing_is_deleted_while_what_refers_to_it_cannot_be_read(): void {
 		global $wpdb;
 		$post_id  = Locations::add();
 		$suppress = $wpdb->suppress_errors();
-		add_filter( 'query', array( Table_Audit::class, 'break_reading' ) );
-		$used   = Deletion::is_used( $post_id );
-		$result = wp_delete_post( $post_id, true );
-		remove_filter( 'query', array( Table_Audit::class, 'break_reading' ) );
-		$wpdb->suppress_errors( $suppress );
+		foreach ( array( 'intrapress_assignments', 'intrapress_grants', 'termmeta' ) as $table ) {
+			$break  = static fn ( string $query ): string => 1 === preg_match( "/^SELECT .* FROM `\w*$table`/", $query ) ? 'SELECT NOTHING FROM' : $query;
+			add_filter( 'query', $break );
+			$used   = Deletion::is_used( $post_id );
+			$result = wp_delete_post( $post_id, true );
+			remove_filter( 'query', $break );
 
-		$this->assertNull( $used );
-		$this->assertFalse( $result );
-		$this->assertSame( 'publish', get_post_status( $post_id ) );
+			$this->assertNull( $used, $table );
+			$this->assertFalse( $result, $table );
+			$this->assertSame( 'publish', get_post_status( $post_id ), $table );
+		}
+		$wpdb->suppress_errors( $suppress );
+		$this->assertFalse( Deletion::is_used( $post_id ) );
 	}
 
 	public function test_locations_stay_when_their_author_is_deleted(): void {

@@ -411,4 +411,29 @@ final class LocationsScreenTest extends WP_UnitTestCase {
 		$this->assertSame( 'draft', get_post_status( $active ), 'Code of the system decides itself.' );
 		$this->assertNull( Post_Type::keep_status( null, null ), 'Another plugin may break the data.' );
 	}
+
+	/**
+	 * The form has no such button for them, but whoever sends it can write any status into it.
+	 */
+	public function test_somebody_who_may_only_edit_neither_moves_it_to_the_trash_nor_takes_it_back(): void {
+		$active  = Locations::add( array(), array( 'post_title' => 'Hamburg' ) );
+		$trashed = Locations::add( array(), array( 'post_title' => 'Kiel' ) );
+		wp_trash_post( $trashed );
+		$admin = get_current_user_id();
+		$head  = Grants::person( 'head_of_location', Scope::location( $active ) );
+		Grants::add( $head, 'head_of_location', Scope::location( $trashed ) );
+
+		wp_set_current_user( $head );
+		$this->save( $active, 'Hamburg 2', array(), array( 'post_status' => 'trash' ) );
+		$this->assertSame( array( 'Hamburg 2', 'publish' ), array( get_the_title( $active ), get_post_status( $active ) ) );
+		foreach ( array( 'draft', 'publish', 'private' ) as $status ) {
+			$this->save( $trashed, 'Kiel', array(), array( 'post_status' => $status ) );
+			$this->assertSame( 'trash', get_post_status( $trashed ), $status );
+		}
+
+		wp_set_current_user( $admin );
+		wp_trash_post( $active );
+		wp_untrash_post( $trashed );
+		$this->assertSame( array( 'trash', 'publish' ), array( get_post_status( $active ), get_post_status( $trashed ) ) );
+	}
 }

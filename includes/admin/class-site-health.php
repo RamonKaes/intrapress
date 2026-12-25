@@ -137,6 +137,12 @@ final class Site_Health {
 			}
 		}
 
+		require_once ABSPATH . 'wp-admin/includes/plugin.php';
+		if ( is_plugin_active_for_network( plugin_basename( \IntraPress\PLUGIN_FILE ) ) ) {
+			// Activating it again reaches the main site only.
+			return __( 'Nobody is intranet administrator of this site any more. That can happen if somebody is removed from the site while the plugin is off. A super admin of the network has all rights in the intranet and can make somebody intranet administrator.', 'intrapress' );
+		}
+
 		return __( 'Nobody is intranet administrator any more, so nobody can grant a role. That can happen if an account is deleted while the plugin is off. Deactivate the plugin and activate it again: everybody who manages this site becomes intranet administrator then.', 'intrapress' );
 	}
 

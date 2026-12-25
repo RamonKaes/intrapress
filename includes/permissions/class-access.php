@@ -8,6 +8,7 @@
 
 namespace IntraPress\Permissions;
 
+use IntraPress\Database\Lookup;
 use WP_Error;
 
 defined( 'ABSPATH' ) || exit;
@@ -52,8 +53,8 @@ final class Access {
 			}
 		}
 		if ( ! self::is_active( $user_id ) ) {
-			// Without a role in WordPress nobody has rights here either, unless nobody could give any back.
-			return true === Administrators::is_last( $user_id ) ? array_values( array_filter( $found, static fn ( Permission $permission ): bool => Roles::ADMINISTRATOR === $permission->role->key ) ) : array();
+			// Without a role in WordPress nobody has rights here either, unless nobody could give any back. Who has left the site has none.
+			return true === Administrators::is_last( $user_id ) && true === Lookup::has_person( $user_id ) ? array_values( array_filter( $found, static fn ( Permission $permission ): bool => Roles::ADMINISTRATOR === $permission->role->key ) ) : array();
 		}
 
 		$own = Roles::get( Roles::EMPLOYEE );

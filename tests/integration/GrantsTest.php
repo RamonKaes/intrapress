@@ -233,6 +233,33 @@ final class GrantsTest extends WP_UnitTestCase {
 		$this->assertEquals( array( $grant ), Reader::read( $this->person ) );
 	}
 
+	/**
+	 * If the connection is lost and cannot be made again, WordPress returns an empty list and no error. In a cache that outlives the request
+	 * it would take the rights from people for a day.
+	 */
+	public function test_a_lost_connection_is_no_empty_list(): void {
+		$grant   = Grants::add( $this->person, 'auditor' );
+		$lose    = static fn ( string $query ): string => 1 === preg_match( '/^SELECT \* FROM \S+intrapress_/', $query ) ? '' : $query;
+		$empty   = static fn (): mixed => $GLOBALS['wpdb']->get_var( 'SELECT 1 FROM DUAL WHERE 1 = 0' );
+		add_filter( 'query', $lose );
+		$answers = array();
+		foreach ( array(
+			fn (): mixed => Reader::of( $this->person ),
+			fn (): mixed => Reader::read( $this->person ),
+			static fn (): mixed => Reader::get( $grant->id ),
+			static fn (): mixed => Reader::of_administrators(),
+			static fn (): mixed => Reader::of_administrators( true ),
+		) as $read ) {
+			$empty();
+			$answers[] = $read();
+		}
+		remove_filter( 'query', $lose );
+		foreach ( $answers as $key => $answer ) {
+			$this->assertInstanceOf( WP_Error::class, $answer, "Answer $key" );
+		}
+		$this->assertEquals( array( $grant ), Reader::of( $this->person ), 'Nothing wrong was kept.' );
+	}
+
 	public function test_a_grant_of_another_version_can_be_deleted_but_not_changed(): void {
 		$GLOBALS['wpdb']->insert(
 			Schema::table( 'grants' ),
@@ -290,6 +317,30 @@ final class GrantsTest extends WP_UnitTestCase {
 		$this->assertSame( array(), Reader::of( $this->person ) );
 	}
 
+	/**
+	 * `WP_User::remove_all_caps()` for another site does not switch to it.
+	 *
+	 * @group ms-required
+	 */
+	public function test_grants_go_with_a_membership_that_is_deleted_from_another_site(): void {
+		$here  = Grants::add( $this->person, 'auditor' );
+		$other = self::factory()->blog->create();
+		add_user_to_blog( $other, $this->person, 'subscriber' );
+		switch_to_blog( $other );
+		Installer::maybe_upgrade();
+		Grants::add( $this->person, 'human_resources' );
+		$work = Assignments::add( $this->person, array( 'department' => Departments::add() ) );
+		restore_current_blog();
+
+		( new \WP_User( $this->person, '', $other ) )->remove_all_caps();
+		$this->assertFalse( is_user_member_of_blog( $this->person, $other ) );
+		$this->assertEquals( array( $here ), Reader::of( $this->person ) );
+		switch_to_blog( $other );
+		$this->assertSame( array(), Reader::of( $this->person ) );
+		$this->assertNull( \IntraPress\Assignments\Assignments::get( $work->id ) );
+		restore_current_blog();
+	}
+
 	public function test_what_was_missed_is_made_up_for_once_a_day(): void {
 		global $wpdb;
 		Grants::add( $this->person, 'auditor' );
@@ -309,6 +360,19 @@ final class GrantsTest extends WP_UnitTestCase {
 		do_action( Upkeep::CRON_HOOK ); // phpcs:ignore WordPress.NamingConventions.PrefixAllGlobals -- The event.
 		$this->assertSame( array(), Reader::of( $this->person ) );
 		$this->assertCount( 1, Reader::of( $other ) );
+	}
+
+	/**
+	 * More likely its tables have another prefix now than that everybody has left it.
+	 *
+	 * @group ms-required
+	 */
+	public function test_nothing_is_cleaned_up_on_a_site_without_a_single_member(): void {
+		global $wpdb;
+		$grant = Grants::add( $this->person, 'auditor' );
+		$wpdb->query( $wpdb->prepare( 'DELETE FROM %i WHERE meta_key = %s', $wpdb->usermeta, $wpdb->get_blog_prefix() . 'capabilities' ) );
+		do_action( Upkeep::CRON_HOOK ); // phpcs:ignore WordPress.NamingConventions.PrefixAllGlobals -- The event.
+		$this->assertEquals( array( $grant ), Reader::read( $this->person ) );
 	}
 
 	public function test_the_days_stay_if_a_time_zone_changes(): void {
