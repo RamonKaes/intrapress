@@ -11,7 +11,7 @@
 
 IntraPress macht aus WordPress ein Intranet, in dem alle genau die Inhalte ihrer Standorte, Abteilungen und Gremien sehen.
 
-> **Status:** frühe Entwicklung. Version 0.1.0 ist das Grundgerüst, mit Standorten, Regionen, Abteilungen, Positionen, Zuordnungen von Personen und einem Protokoll der Rechte. Inhalte für bestimmte Standorte gibt es noch nicht. IntraPress ist ein Arbeitstitel.
+> **Status:** frühe Entwicklung. Version 0.1.0 ist das Grundgerüst, mit Standorten, Regionen, Abteilungen, Positionen, Zuordnungen von Personen, Rollen mit Rechten in einem Bereich und einem Protokoll der Rechte. Eine Seite zum Vergeben der Rollen gibt es noch nicht. Inhalte für bestimmte Standorte gibt es noch nicht. IntraPress ist ein Arbeitstitel.
 
 ## Voraussetzungen
 
@@ -41,21 +41,27 @@ Was wo gespeichert ist, steht in [docs/data-model.md](docs/data-model.md) (auf E
 
 ## Standorte und Regionen
 
-Unter **Organisation > Standorte** erfassen Administratoren die Orte, an denen gearbeitet wird, mit Adresse, Land, Zeitzone und Sprachen. Einer davon kann die Hauptstelle sein. **Regionen** fassen die Standorte zusammen, zum Beispiel nach Land oder Vertriebsgebiet. Alle anderen sehen davon bisher nichts. Ein Standort, dem jemals Personen zugeordnet waren oder an dem es eine Abteilung gibt, kann in den Papierkorb, aber nicht endgültig gelöscht werden. So lässt sich auch später sagen, wer wo gearbeitet hat. Mehr dazu in [docs/locations.md](docs/locations.md) (auf Englisch).
+Unter **Organisation > Standorte** erfassen Intranet-Administratoren die Orte, an denen gearbeitet wird, mit Adresse, Land, Zeitzone und Sprachen. Einer davon kann die Hauptstelle sein. **Regionen** fassen die Standorte zusammen, zum Beispiel nach Land oder Vertriebsgebiet. Ein Standort, dem jemals Personen zugeordnet waren, für den jemand eine Rolle hatte oder an dem es eine Abteilung gibt, kann in den Papierkorb, aber nicht endgültig gelöscht werden. So lässt sich auch später sagen, wer wo gearbeitet hat. Mehr dazu in [docs/locations.md](docs/locations.md) (auf Englisch).
 
 Die Namen der Länder und Sprachen kommen aus der PHP-Erweiterung `intl`, die auch WordPress empfiehlt. Ohne sie siehst du Kürzel wie `DE`.
 
 ## Abteilungen und Positionen
 
-Unter **Organisation > Abteilungen** erfassen Administratoren die Bereiche der Organisation mit ihren Unterabteilungen. Eine Abteilung gibt es an einem Standort, an mehreren oder an allen. Ein Team vor Ort, etwa der Vertrieb in Hamburg, ist keine eigene Abteilung, sondern die Abteilung Vertrieb zusammen mit dem Standort Hamburg. **Positions** sagen, was jemand in einer Abteilung ist, zum Beispiel Teamleitung. Alle anderen sehen von Abteilungen und Positionen bisher nichts. Waren jemals Personen zugeordnet, lassen sie sich nicht löschen, aber archivieren. Mehr dazu in [docs/departments.md](docs/departments.md) (auf Englisch).
+Unter **Organisation > Abteilungen** erfassen Intranet-Administratoren die Bereiche der Organisation mit ihren Unterabteilungen. Eine Abteilung gibt es an einem Standort, an mehreren oder an allen. Ein Team vor Ort, etwa der Vertrieb in Hamburg, ist keine eigene Abteilung, sondern die Abteilung Vertrieb zusammen mit dem Standort Hamburg. **Positions** sagen, was jemand in einer Abteilung ist, zum Beispiel Teamleitung. Waren jemals Personen zugeordnet, lassen sie sich nicht löschen, aber archivieren. Mehr dazu in [docs/departments.md](docs/departments.md) (auf Englisch).
 
 ## Zuordnungen
 
-Unter **Organisation > Zuordnungen** legen Administratoren fest, wer in welcher Abteilung, an welchem Standort und in welcher Position arbeitet, und von wann bis wann. Jemand kann mehrere Zuordnungen gleichzeitig haben, zum Beispiel Teamleitung im Vertrieb in Hamburg und Stellvertretung im Vertrieb in München; eine davon ist die Hauptaufgabe. Eine Versetzung kannst du im Voraus eintragen: Die alte Zuordnung endet am Tag vor dem Beginn der neuen und bleibt lesbar. Die Tage gelten nach der Zeitzone des Standorts. Alle sehen in ihrem Profil die eigenen Zuordnungen, aber nicht die der anderen. Gelöscht werden sie zusammen mit dem Benutzerkonto. Mehr dazu in [docs/assignments.md](docs/assignments.md) (auf Englisch).
+Unter **Organisation > Zuordnungen** legen Intranet-Administratoren und die Personalabteilung fest, wer in welcher Abteilung, an welchem Standort und in welcher Position arbeitet, und von wann bis wann. Jemand kann mehrere Zuordnungen gleichzeitig haben, zum Beispiel Teamleitung im Vertrieb in Hamburg und Stellvertretung im Vertrieb in München; eine davon ist die Hauptaufgabe. Eine Versetzung kannst du im Voraus eintragen: Die alte Zuordnung endet am Tag vor dem Beginn der neuen und bleibt lesbar. Die Tage gelten nach der Zeitzone des Standorts. Alle sehen in ihrem Profil die eigenen Zuordnungen; für die der anderen braucht es eine Rolle. Gelöscht werden sie zusammen mit dem Benutzerkonto. Mehr dazu in [docs/assignments.md](docs/assignments.md) (auf Englisch).
+
+## Rollen und Rechte
+
+Was jemand im Intranet darf, sagen Rollen wie Redaktion, Abteilungsleitung oder Revision. Eine Rolle gilt in einem Bereich, von einem ersten bis zu einem letzten Tag oder mit offenem Ende: Anna kann bis Jahresende Teamleitung im Vertrieb in Hamburg sein und in München keine Rechte haben. Rollen ergänzen sich, und ohne Rolle ist nichts erlaubt. Mit den Rollen von WordPress haben sie nichts zu tun, denn die kennen weder Bereiche noch Tage.
+
+Wenn du das Plugin aktivierst oder von einer Version ohne Rollen aktualisierst, werden alle Intranet-Administratoren, die die Website verwalten. Der letzte lässt sich nicht löschen. Die Seiten zum Vergeben der Rollen gibt es noch nicht. Mehr dazu in [docs/permissions.md](docs/permissions.md) (auf Englisch).
 
 ## Änderungsprotokoll
 
-Unter **Werkzeuge > Änderungsprotokoll** sehen Administratoren, wer wann welche Rolle vergeben oder entzogen, einen Standort, eine Abteilung oder eine Position angelegt oder gelöscht, eine Abteilung verschoben, eine Zuordnung oder eine Einstellung geändert hat. Lesen wird nie protokolliert, IP-Adressen und Browser auch nicht. Einträge werden nach einem Jahr gelöscht; einen anderen Zeitraum wählst du unter **Einstellungen > IntraPress**. Mehr dazu in [docs/audit-log.md](docs/audit-log.md) (auf Englisch).
+Unter **Werkzeuge > Änderungsprotokoll** sehen Intranet-Administratoren und die Revision, wer wann welche Rolle oder Berechtigung vergeben oder entzogen, einen Standort, eine Abteilung oder eine Position angelegt oder gelöscht, eine Abteilung verschoben, eine Zuordnung oder eine Einstellung geändert hat. Lesen wird nie protokolliert, IP-Adressen und Browser auch nicht. Einträge werden nach einem Jahr gelöscht; einen anderen Zeitraum wählst du unter **Einstellungen > IntraPress**. Mehr dazu in [docs/audit-log.md](docs/audit-log.md) (auf Englisch).
 
 ## Sprachen
 
@@ -69,7 +75,7 @@ Die Texte im Code sind englisch, eine deutsche Übersetzung mit „du“ liegt d
 | `uninstall.php` | Läuft, wenn das Plugin gelöscht wird |
 | `includes/` | Klassen im Namensraum `IntraPress` |
 | `languages/` | Übersetzungen, geschrieben von `npm run i18n` |
-| `docs/` | [Datenmodell](docs/data-model.md), [Standorte](docs/locations.md), [Abteilungen](docs/departments.md), [Zuordnungen](docs/assignments.md), [Protokoll](docs/audit-log.md), [Hooks](docs/hooks.md) und die [Prüfmatrix](docs/review.md), alle auf Englisch |
+| `docs/` | [Datenmodell](docs/data-model.md), [Standorte](docs/locations.md), [Abteilungen](docs/departments.md), [Zuordnungen](docs/assignments.md), [Rechte](docs/permissions.md), [Protokoll](docs/audit-log.md), [Hooks](docs/hooks.md) und die [Prüfmatrix](docs/review.md), alle auf Englisch |
 | `tests/support/` | Gemeinsamer Code der Wachen |
 | `tests/unit/` | Tests ohne WordPress |
 | `tests/integration/` | Tests mit der WordPress-Testsuite |
@@ -103,6 +109,7 @@ npm install
 | `npm run measure` | Vergleicht auf der Entwicklungssite Tabellen mit den Strukturen von WordPress, etwa zwei Minuten; siehe [docs/data-model.md](docs/data-model.md#measurement) |
 | `npm run measure:audit-log` | Dasselbe für das Protokoll, mit `-- 100000 1000000` etwa drei Minuten |
 | `npm run measure:assignments` | Fragt mit 5.000 Personen ab, wer wo arbeitet, weniger als eine Minute |
+| `npm run measure:grants` | Vergleicht Wege, die vergebenen Rollen zu speichern, mit `-- 2000 20000` etwa zwei Minuten |
 | `npm run env:stop` | Stoppt beide Sites |
 
 ## Hilfe und Mitarbeit

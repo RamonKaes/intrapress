@@ -116,11 +116,22 @@ everywhere in WordPress.
 | `intrapress_edit_assignments` | Add, transfer, end and correct |
 | `intrapress_delete_assignments` | Delete |
 
-They are meta capabilities that `Capabilities` maps to `manage_options`, so only administrators have them for now. Ask with the
-ID of the person if it is about one: `current_user_can( Capabilities::READ_ASSIGNMENTS, $user_id )`. **Everybody may read
-their own** this way, and nobody may change them unless they have the right for others as well.
+Who has them, and where, stands in [permissions.md](permissions.md#roles): Human Resources and the Intranet Administrator everywhere, a Team Lead and a
+Head of Department in their area. Only the first two delete.
 
-A subscriber who asks for the assignment of somebody else gets the same answer as for one that does not exist.
+| Ask with | It is about |
+| --- | --- |
+| Nothing | All assignments, such as the list |
+| The ID of a person: `current_user_can( Capabilities::READ_ASSIGNMENTS, $user_id )` | All of that person. **Everybody may read their own.** |
+| An `Assignment` | That one: its place or its person |
+
+- **A change needs the right for the old and for the new place,** and `Editor` asks for both while nobody else can change them, see
+  [permissions.md](permissions.md#assignments). Nobody can pull people out of another department, or push them into one.
+- **The main task** is about all tasks of a person, so it needs the right for the person. If somebody without it begins a marked
+  assignment earlier, two can have the mark, and the later one counts.
+- A main location belongs to no department, so nobody but the first two sets it.
+- Who asks for an assignment without the right for it gets the same answer as for one that does not exist.
+- The list shows all or nothing. What belongs to an area comes with step 11; until then the REST API answers for a single one.
 
 ## How long they stay
 
@@ -179,11 +190,12 @@ erase personal data.
 | Who is in these departments, at this location? | `People::find( array( new Unit( $department_ids, $location_id ) ), $page, $per_page )` |
 | How many people would that reach? | `People::count( $units )`; somebody who fits twice counts once |
 | Does this assignment belong there? | `( new Unit( $department_ids, $location_id ) )->has( $assignment )` |
-| Change something | `Editor::add()`, `change()`, `transfer()`, `delete()` |
+| Change something | `Editor::add()`, `change()`, `transfer()`, `delete()`, with `$may` for whoever is logged in |
 
 - A `WP_Error` means that the database did not answer. **It is never "no assignments":** whoever decides about access has to refuse then.
 - `Unit` takes IDs as they are. Whether the sub-departments belong to it is decided by whoever builds it.
-- None of these classes asks for a right.
+- **None of these classes decides about a right.** `Assignments`, `People` and `Query` ask nobody. `Editor` asks what it is given as `$may`, for the
+  old and the new place, right before it writes. Without `$may` it is a change by the system. A guard holds that every form and route hands it over.
 - Something else that must not change while an assignment is written has to take the `Lock` as well.
 
 The times of these questions with 5,000 people are in [data-model.md](data-model.md#assignments).
