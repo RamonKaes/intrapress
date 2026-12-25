@@ -10,6 +10,7 @@ namespace IntraPress\Tests\Integration;
 use IntraPress\Admin\Departments_Screen;
 use IntraPress\Admin\Positions_Screen;
 use IntraPress\Locations\Post_Type;
+use IntraPress\Organization\Archive;
 use IntraPress\Organization\Department_Field;
 use IntraPress\Organization\Departments as Type;
 use IntraPress\Organization\Positions;
@@ -365,5 +366,23 @@ final class DepartmentsScreenTest extends WP_UnitTestCase {
 		wp_update_term( $sales, Type::NAME, array( 'parent' => $other ) );
 		$this->assertSame( $other, get_term( $sales )->parent, 'Code of the system decides itself.' );
 		$this->assertNull( Departments_Screen::limit_parents( null, Type::NAME, 'edit' ), 'Another plugin may break the arguments.' );
+	}
+
+	/**
+	 * The form was opened with the right, which has ended since then. WordPress refuses to save it, but other code can still store the term.
+	 */
+	public function test_a_form_without_the_right_stores_nothing(): void {
+		$sales = Departments::add( 'Sales', 0, array( 'inheritance' => true ) );
+		wp_set_current_user( Grants::person() );
+		$this->fill_in( $sales, array( 'locations' => array() ) );
+		$_POST += array(
+			'intrapress_archived'       => '1',
+			'intrapress_archived_nonce' => wp_create_nonce( "intrapress_archived_$sales" ),
+		);
+		wp_update_term( $sales, Type::NAME, array( 'description' => 'Changed' ) );
+		$_POST = array();
+		$this->assertSame( 'Changed', get_term( $sales )->description );
+		$this->assertFalse( Archive::has( $sales ) );
+		$this->assertTrue( Department_Field::Inheritance->of( $sales ) );
 	}
 }

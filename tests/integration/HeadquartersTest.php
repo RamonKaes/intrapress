@@ -156,6 +156,10 @@ final class HeadquartersTest extends WP_UnitTestCase {
 			)->get_status()
 		);
 		$this->assertEquals( $count, wp_count_posts( Post_Type::NAME ), 'Nothing is stored.' );
+
+		// A route of another plugin has another controller, but the same field.
+		$GLOBALS['wp_rest_additional_fields'][ Post_Type::NAME ][ Headquarters::NAME ]['update_callback']( true, get_post( $hamburg ) );
+		$this->assertSame( $berlin, Headquarters::id() );
 	}
 
 	public function test_the_rest_api_reads_and_changes_it(): void {
