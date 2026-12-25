@@ -65,18 +65,22 @@ final class Source_Audit {
 	}
 
 	/**
-	 * Finds the calls of functions, and `new` with a class.
+	 * Finds the calls of functions, and `new` with a class, or the calls of the static methods of one class.
 	 *
-	 * @param string $source PHP source.
+	 * @param string $source  PHP source.
+	 * @param string $of_class Name of the class as it stands in the source, or empty for functions.
 	 * @return array<int, array{name: string, line: int, position: int, arguments: array<int, PhpToken[]>}>
 	 */
-	private static function calls( string $source ): array {
+	private static function calls( string $source, string $of_class = '' ): array {
 		$tokens = self::tokens( $source );
 		$calls  = array();
 		foreach ( $tokens as $index => $token ) {
 			$previous = $tokens[ $index - 1 ] ?? null;
-			if ( ! $token->is( array( T_STRING, T_NAME_FULLY_QUALIFIED ) ) || '(' !== ( $tokens[ $index + 1 ]->text ?? '' )
-				|| ( null !== $previous && $previous->is( array( T_OBJECT_OPERATOR, T_NULLSAFE_OBJECT_OPERATOR, T_DOUBLE_COLON, T_FUNCTION ) ) ) ) {
+			if ( ! $token->is( array( T_STRING, T_NAME_FULLY_QUALIFIED ) ) || '(' !== ( $tokens[ $index + 1 ]->text ?? '' ) ) {
+				continue;
+			}
+			$is_method = null !== $previous && $previous->is( array( T_OBJECT_OPERATOR, T_NULLSAFE_OBJECT_OPERATOR, T_DOUBLE_COLON, T_FUNCTION ) );
+			if ( '' === $of_class ? $is_method : ! $is_method || ! $previous->is( T_DOUBLE_COLON ) || ( $tokens[ $index - 2 ]->text ?? '' ) !== $of_class ) {
 				continue;
 			}
 
@@ -261,6 +265,38 @@ final class Source_Audit {
 			$loops = 'delete_option' === $call['name'] && in_array( $text, array( '$name' ), true );
 			if ( ! $ours && ! $wp && ! $loops ) {
 				$found[] = $call['name'] . ', line ' . $call['line'];
+			}
+		}
+
+		return $found;
+	}
+
+	/**
+	 * Finds changes of assignments that do not hand on the question whether whoever is logged in has the right. The editor asks it for the
+	 * old and the new place while nobody else can change the assignment; a check before that is about a place that can be another one by then.
+	 *
+	 * It does not see whether the question that is handed on is the right one, nor an editor under another name.
+	 *
+	 * @param string $source PHP source of a screen or a route.
+	 * @return string[]
+	 */
+	public static function changes_without_right( string $source ): array {
+		if ( 1 !== preg_match( '/^use IntraPress\\\\Assignments\\\\Editor;/m', $source ) ) {
+			return array();
+		}
+		// Position of the question among the arguments.
+		$positions = array(
+			'add'      => 1,
+			'change'   => 3,
+			'transfer' => 3,
+			'delete'   => 2,
+		);
+		$found     = array();
+		foreach ( self::calls( $source, 'Editor' ) as $call ) {
+			$at       = $positions[ $call['name'] ] ?? null;
+			$question = null === $at ? array() : $call['arguments'][ $at ] ?? array();
+			if ( array() === $question || 'null' === strtolower( $question[0]->text ) ) {
+				$found[] = "Editor::{$call['name']}, line {$call['line']}";
 			}
 		}
 

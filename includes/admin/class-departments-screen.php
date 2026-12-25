@@ -79,6 +79,7 @@ final class Departments_Screen {
 		add_filter( "{$name}_row_actions", array( self::class, 'row_actions' ), 10, 2 );
 		add_action( "after-{$name}-table", array( Term_Deletion::class, 'forget' ) );
 		add_filter( 'term_updated_messages', array( self::class, 'add_messages' ) );
+		add_filter( 'taxonomy_parent_dropdown_args', array( self::class, 'limit_parents' ), 10, 3 );
 		add_action( 'load-edit-tags.php', array( self::class, 'load_list' ) );
 		add_action( 'load-term.php', array( self::class, 'load_form' ) );
 	}
@@ -185,11 +186,12 @@ final class Departments_Screen {
 	 */
 	private static function show_inheritance( bool $is_on ): void {
 		printf(
-			'<label for="%1$s-inheritance"><input type="checkbox" name="%1$s[inheritance]" id="%1$s-inheritance" value="1" aria-describedby="%1$s-inheritance-description"%2$s /> %3$s</label><p class="description" id="%1$s-inheritance-description">%4$s</p>',
+			'<label for="%1$s-inheritance"><input type="checkbox" name="%1$s[inheritance]" id="%1$s-inheritance" value="1" aria-describedby="%1$s-inheritance-description"%2$s%5$s /> %3$s</label><p class="description" id="%1$s-inheritance-description">%4$s</p>',
 			esc_attr( self::FORM ),
 			checked( $is_on, true, false ),
 			esc_html__( 'Rights and content also hold for sub-departments', 'intrapress' ),
-			esc_html__( 'Whoever leads the department then leads its sub-departments as well, and what is meant for it reaches them too.', 'intrapress' )
+			esc_html__( 'Whoever leads the department then leads its sub-departments as well, and what is meant for it reaches them too.', 'intrapress' ),
+			disabled( current_user_can( Capabilities::MANAGE_DEPARTMENTS ), false, false )
 		);
 	}
 
@@ -252,16 +254,20 @@ final class Departments_Screen {
 		}
 
 		self::$refused = array();
+		$may_move      = current_user_can( Capabilities::MANAGE_DEPARTMENTS );
 		// phpcs:ignore WordPress.Security.ValidatedSanitizedInput -- Only compared as a number.
 		$parent = wp_unslash( $_POST['parent'] ?? 0 );
 		$term   = get_term( $term_id, Departments::NAME );
 		if ( is_numeric( $parent ) && $term instanceof WP_Term && max( 0, (int) $parent ) !== $term->parent ) {
-			self::$refused[] = Departments::is_possible_parent( max( 0, (int) $parent ), $term_id ) ? 'lock' : 'parent';
+			self::$refused[] = $may_move ? ( Departments::is_possible_parent( max( 0, (int) $parent ), $term_id ) ? 'lock' : 'parent' ) : 'right';
 		}
 		// phpcs:ignore WordPress.Security.ValidatedSanitizedInput -- Each value is checked and brought into its form below.
 		$values = wp_unslash( $_POST[ self::FORM ] ?? array() );
 		$values = is_array( $values ) ? $values : array();
 		foreach ( Department_Field::cases() as $field ) {
+			if ( Department_Field::Inheritance === $field && ! $may_move ) {
+				continue;
+			}
 			// A browser sends nothing for empty boxes.
 			$value = $field->normalize( $values[ $field->value ] ?? ( Department_Field::Locations === $field ? array() : false ) );
 			if ( null === $value ) {
@@ -317,6 +323,7 @@ final class Departments_Screen {
 			$reason = match ( $name ) {
 				'parent' => Departments::parent_refusal(),
 				'lock'   => Departments::lock_refusal(),
+				'right'  => Departments::right_refusal(),
 				default  => Department_Field::tryFrom( $name )?->refusal(),
 			};
 			if ( null !== $reason ) {
@@ -378,6 +385,26 @@ final class Departments_Screen {
 			self::FORM . '_inheritance' => esc_html( Department_Field::Inheritance->of( $term_id ) ? __( 'On', 'intrapress' ) : __( 'Off', 'intrapress' ) ),
 			default                     => $html,
 		};
+	}
+
+	/**
+	 * Offers no other parent to somebody who may edit a department, but not move it.
+	 *
+	 * @since 0.1.0
+	 *
+	 * @param mixed  $args     Arguments of `wp_dropdown_categories()`.
+	 * @param string $taxonomy Taxonomy.
+	 * @param string $context  `new` or `edit`.
+	 * @return mixed
+	 */
+	public static function limit_parents( mixed $args, string $taxonomy, string $context ): mixed {
+		if ( ! is_array( $args ) || Departments::NAME !== $taxonomy || 'edit' !== $context || current_user_can( Capabilities::MANAGE_DEPARTMENTS ) ) {
+			return $args;
+		}
+		$parent = is_numeric( $args['selected'] ?? null ) ? (int) $args['selected'] : 0;
+
+		// Without a parent, the ID of no term leaves only the choice for none.
+		return array( 'include' => 0 === $parent ? array( -1 ) : array( $parent ) ) + ( 0 === $parent ? array() : array( 'show_option_none' => '' ) ) + $args;
 	}
 
 	/**
@@ -509,7 +536,7 @@ final class Departments_Screen {
 			array(
 				'id'      => 'overview',
 				'title'   => __( 'Overview', 'intrapress' ),
-				'content' => '<p>' . esc_html__( 'Departments are the divisions of your organization by the work they do, such as Sales or IT. Only administrators see this list.', 'intrapress' ) . '</p>'
+				'content' => '<p>' . esc_html__( 'Departments are the divisions of your organization by the work they do, such as Sales or IT. Only intranet administrators see this list.', 'intrapress' ) . '</p>'
 					. '<p>' . esc_html__( 'A department can exist at one location, at several or at all. Sales in Hamburg and Sales in Munich are not two departments: people are assigned to Sales and to a location, and that is the local team.', 'intrapress' ) . '</p>'
 					. '<p>' . esc_html__( 'Sub-departments are for real divisions of the work only, such as Inside Sales and Field Sales in Sales.', 'intrapress' ) . '</p>'
 					. '<p>' . esc_html__( 'After you add a department, its parent, locations and inheritance stay chosen for the next one.', 'intrapress' ) . '</p>',
@@ -527,7 +554,7 @@ final class Departments_Screen {
 			array(
 				'id'      => 'deletion',
 				'title'   => __( 'Deletion', 'intrapress' ),
-				'content' => '<p>' . esc_html__( 'Departments have no Trash. One with sub-departments cannot be deleted: move or delete them first. One to which people are or were assigned cannot be deleted either, so that it can still be said later who worked where.', 'intrapress' ) . '</p>'
+				'content' => '<p>' . esc_html__( 'Departments have no Trash. One with sub-departments cannot be deleted: move or delete them first. One to which people are or were assigned, or for which somebody has or had a role, cannot be deleted either, so that it can still be said later who worked where and who was allowed to do what.', 'intrapress' ) . '</p>'
 					. '<p>' . esc_html__( 'Such a department has no link to delete it and no box to select it. If it no longer exists, archive it in its form: then it is not offered for new assignments, and the history stays.', 'intrapress' ) . '</p>',
 			)
 		);

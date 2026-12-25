@@ -134,7 +134,7 @@ final class Assignment_Form {
 			self::require_right( $right, 0 );
 			self::stop( null === $found ? __( 'The assignment does not exist any more.', 'intrapress' ) : $found->get_error_message(), null === $found ? 404 : 500 );
 		}
-		self::require_right( $right, $found->user_id );
+		self::require_right( $right, $found );
 
 		return new self( $does, $found, $found->user_id, $found->is_main_location() );
 	}
@@ -144,11 +144,11 @@ final class Assignment_Form {
 	 *
 	 * @since 0.1.0
 	 *
-	 * @param string $right   Right.
-	 * @param int    $user_id ID of the person it is needed for.
+	 * @param string         $right Right.
+	 * @param Assignment|int $about Assignment or ID of the person it is needed for.
 	 */
-	private static function require_right( string $right, int $user_id ): void {
-		if ( ! current_user_can( $right, $user_id ) ) {
+	private static function require_right( string $right, Assignment|int $about ): void {
+		if ( ! current_user_can( $right, $about ) ) {
 			self::stop( __( 'Sorry, you are not allowed to do that.', 'intrapress' ), 403 );
 		}
 	}
@@ -246,12 +246,14 @@ final class Assignment_Form {
 	 * @return Assignment|WP_Error
 	 */
 	private function write( string $state ): Assignment|WP_Error {
-		$id = $this->assignment->id ?? 0;
+		$id    = $this->assignment->id ?? 0;
+		$right = 'delete' === $this->does ? Capabilities::DELETE_ASSIGNMENTS : Capabilities::EDIT_ASSIGNMENTS;
+		$may   = static fn ( Assignment|int $about ): bool => current_user_can( $right, $about );
 		if ( 'delete' === $this->does ) {
-			return Editor::delete( $id, $state );
+			return Editor::delete( $id, $state, $may );
 		}
 		if ( 'end' === $this->does ) {
-			return '' === $this->values['last_day'] ? Rules::refuse( 'last_day', __( 'Enter the last day.', 'intrapress' ) ) : Editor::change( $id, array( 'last_day' => $this->values['last_day'] ), $state );
+			return '' === $this->values['last_day'] ? Rules::refuse( 'last_day', __( 'Enter the last day.', 'intrapress' ) ) : Editor::change( $id, array( 'last_day' => $this->values['last_day'] ), $state, $may );
 		}
 
 		$values = array(
@@ -276,10 +278,10 @@ final class Assignment_Form {
 		if ( 'add' === $this->does ) {
 			$user_id = $this->person();
 
-			return $user_id instanceof WP_Error ? $user_id : Editor::add( array( 'user' => $user_id ) + $values );
+			return $user_id instanceof WP_Error ? $user_id : Editor::add( array( 'user' => $user_id ) + $values, $may );
 		}
 
-		return 'transfer' === $this->does ? Editor::transfer( $id, $values, $state ) : Editor::change( $id, $values, $state );
+		return 'transfer' === $this->does ? Editor::transfer( $id, $values, $state, $may ) : Editor::change( $id, $values, $state, $may );
 	}
 
 	/**
@@ -309,7 +311,7 @@ final class Assignment_Form {
 	 */
 	private function reload(): void {
 		$current = Assignments::get( $this->assignment->id ?? 0 );
-		if ( ! $current instanceof Assignment ) {
+		if ( ! $current instanceof Assignment || ! current_user_can( Capabilities::READ_ASSIGNMENTS, $current ) ) {
 			return;
 		}
 		$this->assignment = $current;
@@ -319,7 +321,7 @@ final class Assignment_Form {
 				/* translators: 1: assignment, such as "Sales, Hamburg", 2: period, such as "since January 1, 2027". */
 				__( 'Somebody has changed this assignment in the meantime, so nothing was changed. It is now: %1$s, %2$s. The form has what you entered; send it again if you still want that.', 'intrapress' ),
 				Labels::text( $current ),
-				Rules::period( $current )
+				$current->period()
 			)
 		);
 	}
@@ -396,7 +398,7 @@ final class Assignment_Form {
 			self::show_text( __( 'Person', 'intrapress' ), Assignments_List_Table::name( $this->user_id ) );
 		}
 		if ( null !== $this->assignment ) {
-			self::show_text( 'transfer' === $this->does ? __( 'So far', 'intrapress' ) : __( 'Assignment', 'intrapress' ), Labels::text( $this->assignment ) . wp_get_list_item_separator() . Rules::period( $this->assignment ) );
+			self::show_text( 'transfer' === $this->does ? __( 'So far', 'intrapress' ) : __( 'Assignment', 'intrapress' ), Labels::text( $this->assignment ) . wp_get_list_item_separator() . $this->assignment->period() );
 		}
 		if ( in_array( $this->does, array( 'add', 'transfer', 'edit' ), true ) ) {
 			$this->show_place();

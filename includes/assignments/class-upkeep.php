@@ -1,6 +1,6 @@
 <?php
 /**
- * Upkeep of the assignments.
+ * Upkeep of assignments and granted roles.
  *
  * @package IntraPress
  * @since 0.1.0
@@ -10,16 +10,18 @@ namespace IntraPress\Assignments;
 
 use IntraPress\Database\DB;
 use IntraPress\Database\Lock;
+use IntraPress\Database\Person_Table;
 use IntraPress\Database\Schema;
 use IntraPress\Locations\Field;
 use IntraPress\Options;
+use IntraPress\Permissions\Editor as Permissions_Editor;
 
 defined( 'ABSPATH' ) || exit;
 
 /**
- * Keeps the table right when something else changes: an account goes, or a time zone.
+ * Keeps the tables of the assignments and the granted roles right when something else changes: an account goes, or a time zone.
  *
- * - Assignments go with the account, or on a network with the membership of the site. They are no content, so whoever inherits the
+ * - Both go with the account, or on a network with the membership of the site. They are no content, so whoever inherits the
  *   content of a deleted account does not inherit them.
  * - If a location or the site gets another time zone, the days stay and the moments are worked out again.
  *
@@ -98,33 +100,59 @@ final class Upkeep {
 	}
 
 	/**
-	 * Tells whether the current site has the table with all its columns.
+	 * Returns the tables that the current site has with all their columns. Each has rows of people, with days and a location.
 	 *
 	 * @since 0.1.0
 	 *
-	 * @return bool
+	 * @return list<'assignments'|'grants'>
 	 */
-	private static function is_ready(): bool {
+	private static function tables(): array {
 		$version = get_option( Options::DB_VERSION );
+		$version = is_numeric( $version ) ? (int) $version : 0;
 
-		return is_numeric( $version ) && (int) $version >= Schema::SINCE_DAYS;
+		return array_keys(
+			array_filter(
+				array(
+					'assignments' => $version >= Schema::SINCE_DAYS,
+					'grants'      => $version >= Schema::SINCE_GRANTS,
+				)
+			)
+		);
 	}
 
 	/**
-	 * Deletes the assignments of a deleted account. On a network the site is left first, see `membership_deleted()`.
+	 * Deletes everything of a person in one of the tables.
+	 *
+	 * @since 0.1.0
+	 *
+	 * @param 'assignments'|'grants' $table   Table.
+	 * @param int                    $user_id ID of the person.
+	 */
+	private static function delete_all_of( string $table, int $user_id ): void {
+		match ( $table ) {
+			'assignments' => Editor::delete_all_of( $user_id ),
+			'grants'      => Permissions_Editor::delete_all_of( $user_id ),
+		};
+	}
+
+	/**
+	 * Deletes the assignments and granted roles of a deleted account. On a network the site is left first, see `membership_deleted()`.
 	 *
 	 * @since 0.1.0
 	 *
 	 * @param int $user_id ID of the user.
 	 */
 	public static function account_deleted( int $user_id ): void {
-		if ( ! is_multisite() && self::is_ready() ) {
-			Editor::delete_all_of( $user_id );
+		if ( is_multisite() ) {
+			return;
+		}
+		foreach ( self::tables() as $table ) {
+			self::delete_all_of( $table, $user_id );
 		}
 	}
 
 	/**
-	 * Deletes the assignments of somebody who is no longer a member of a site of the network.
+	 * Deletes the assignments and granted roles of somebody who is no longer a member of a site of the network.
 	 *
 	 * The action `remove_user_from_blog` comes too early: somebody else could still assign the person.
 	 *
@@ -143,13 +171,13 @@ final class Upkeep {
 			// WordPress switches to the site first. For any other the daily event looks.
 			return;
 		}
-		if ( self::is_ready() ) {
-			Editor::delete_all_of( $user_id );
+		foreach ( self::tables() as $table ) {
+			self::delete_all_of( $table, $user_id );
 		}
 	}
 
 	/**
-	 * Deletes assignments of people who have no account on this site any more.
+	 * Deletes assignments and granted roles of people who have no account on this site any more.
 	 *
 	 * On a network, a site without a single member is more likely one whose tables were renamed than one that everybody
 	 * left. Nothing is deleted there.
@@ -157,25 +185,25 @@ final class Upkeep {
 	 * @since 0.1.0
 	 */
 	private static function delete_left_behind(): void {
-		if ( ! self::is_ready() ) {
+		$wpdb = DB::wpdb();
+		$key  = $wpdb->get_blog_prefix() . 'capabilities';
+		// phpcs:ignore WordPress.DB.DirectDatabaseQuery -- The answer has to be current.
+		if ( is_multisite() && null === $wpdb->get_var( $wpdb->prepare( 'SELECT user_id FROM %i WHERE meta_key = %s LIMIT 1', $wpdb->usermeta, $key ) ) ) {
 			return;
 		}
-		$wpdb = DB::wpdb();
-		// phpcs:disable WordPress.DB.DirectDatabaseQuery -- A table of the plugin, and the answer has to be current.
-		if ( is_multisite() ) {
-			$key = $wpdb->get_blog_prefix() . 'capabilities';
-			if ( null === $wpdb->get_var( $wpdb->prepare( 'SELECT user_id FROM %i WHERE meta_key = %s LIMIT 1', $wpdb->usermeta, $key ) ) ) {
-				return;
+		$is_done = true;
+		foreach ( self::tables() as $table ) {
+			// phpcs:disable WordPress.DB.DirectDatabaseQuery -- A table of the plugin, and the answer has to be current.
+			$ids = is_multisite()
+				? $wpdb->get_col( (string) $wpdb->prepare( 'SELECT DISTINCT item.user_id FROM %i AS item LEFT JOIN %i AS member ON member.user_id = item.user_id AND member.meta_key = %s WHERE member.user_id IS NULL LIMIT %d', Schema::table( $table ), $wpdb->usermeta, $key, self::BATCH ) )
+				: $wpdb->get_col( (string) $wpdb->prepare( 'SELECT DISTINCT item.user_id FROM %i AS item LEFT JOIN %i AS person ON person.ID = item.user_id WHERE person.ID IS NULL LIMIT %d', Schema::table( $table ), $wpdb->users, self::BATCH ) );
+			// phpcs:enable
+			foreach ( $ids as $id ) {
+				self::delete_all_of( $table, (int) $id );
 			}
-			$ids = $wpdb->get_col( (string) $wpdb->prepare( 'SELECT DISTINCT item.user_id FROM %i AS item LEFT JOIN %i AS member ON member.user_id = item.user_id AND member.meta_key = %s WHERE member.user_id IS NULL LIMIT %d', Schema::table( 'assignments' ), $wpdb->usermeta, $key, self::BATCH ) );
-		} else {
-			$ids = $wpdb->get_col( (string) $wpdb->prepare( 'SELECT DISTINCT item.user_id FROM %i AS item LEFT JOIN %i AS person ON person.ID = item.user_id WHERE person.ID IS NULL LIMIT %d', Schema::table( 'assignments' ), $wpdb->users, self::BATCH ) );
+			$is_done = $is_done && count( $ids ) < self::BATCH;
 		}
-		// phpcs:enable
-		foreach ( $ids as $id ) {
-			Editor::delete_all_of( (int) $id );
-		}
-		if ( count( $ids ) === self::BATCH ) {
+		if ( ! $is_done ) {
 			wp_schedule_single_event( time() + MINUTE_IN_SECONDS, self::CRON_HOOK );
 		}
 	}
@@ -196,23 +224,41 @@ final class Upkeep {
 	}
 
 	/**
-	 * Works out the moments of all assignments from their days, and writes those that are different.
+	 * Works out the moments of all assignments and granted roles from their days, and writes those that are different.
 	 *
 	 * It can be repeated at any time.
 	 *
 	 * @since 0.1.0
 	 */
 	public static function refresh_moments(): void {
-		if ( wp_installing() || ! self::is_ready() || ! Lock::take() ) {
+		$tables = self::tables();
+		if ( wp_installing() || array() === $tables || ! Lock::take() ) {
 			return;
 		}
+		foreach ( $tables as $table ) {
+			if ( self::refresh_table( $table ) ) {
+				( new Person_Table( $table ) )->forget();
+			}
+		}
+		Lock::release();
+	}
+
+	/**
+	 * Writes the moments of one table that are wrong.
+	 *
+	 * @since 0.1.0
+	 *
+	 * @param string $table Table, without prefixes.
+	 * @return bool Whether there were any.
+	 */
+	private static function refresh_table( string $table ): bool {
 		$wpdb    = DB::wpdb();
 		$changed = false;
 		foreach ( array(
 			'first_day' => 'starts_at',
 			'last_day'  => 'ends_at',
 		) as $day => $moment ) {
-			list( $later, $earlier ) = self::wrong_periods( $day, $moment );
+			list( $later, $earlier ) = self::wrong_periods( $table, $day, $moment );
 			// The last day first if moments get later: the new one of a day can be the old one of the next, and the key
 			// allows it only once.
 			foreach ( array(
@@ -222,14 +268,12 @@ final class Upkeep {
 				foreach ( $periods as $period ) {
 					$changed = true;
 					// phpcs:ignore WordPress.DB.DirectDatabaseQuery, WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- A table of the plugin, and one of two fixed words.
-					$wpdb->query( (string) $wpdb->prepare( "UPDATE %i SET %i = %i - INTERVAL %d SECOND WHERE location_id = %d AND %i BETWEEN %s AND %s ORDER BY %i $way", Schema::table( 'assignments' ), $moment, $day, $period['seconds'], $period['location'], $day, $period['from'], $period['to'], $day ) );
+					$wpdb->query( (string) $wpdb->prepare( "UPDATE %i SET %i = %i - INTERVAL %d SECOND WHERE location_id = %d AND %i BETWEEN %s AND %s ORDER BY %i $way", Schema::table( $table ), $moment, $day, $period['seconds'], $period['location'], $day, $period['from'], $period['to'], $day ) );
 				}
 			}
 		}
-		if ( $changed ) {
-			Assignments::forget();
-		}
-		Lock::release();
+
+		return $changed;
 	}
 
 	/**
@@ -240,16 +284,17 @@ final class Upkeep {
 	 *
 	 * @since 0.1.0
 	 *
+	 * @param string $table  Table, without prefixes.
 	 * @param string $day    Column of the day, `first_day` or `last_day`.
 	 * @param string $moment Column of its moment.
 	 * @return array{list<array{location: int, seconds: int, from: string, to: string}>, list<array{location: int, seconds: int, from: string, to: string}>}
 	 *               Periods whose moments get later and those whose moments get earlier, by location and day. `seconds` lie between the
 	 *               moment and midnight of the day in UTC.
 	 */
-	private static function wrong_periods( string $day, string $moment ): array {
+	private static function wrong_periods( string $table, string $day, string $moment ): array {
 		$wpdb = DB::wpdb();
 		// phpcs:ignore WordPress.DB.DirectDatabaseQuery -- A table of the plugin.
-		$rows  = $wpdb->get_results( $wpdb->prepare( 'SELECT DISTINCT location_id, %i AS day, %i AS moment FROM %i WHERE %i IS NOT NULL ORDER BY location_id, %i', $day, $moment, Schema::table( 'assignments' ), $day, $day ), ARRAY_A );
+		$rows  = $wpdb->get_results( $wpdb->prepare( 'SELECT DISTINCT location_id, %i AS day, %i AS moment FROM %i WHERE %i IS NOT NULL ORDER BY location_id, %i', $day, $moment, Schema::table( $table ), $day, $day ), ARRAY_A );
 		$found = array( array(), array() );
 		$last  = '';
 		foreach ( is_array( $rows ) ? $rows : array() as $row ) {

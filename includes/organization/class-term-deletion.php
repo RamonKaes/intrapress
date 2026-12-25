@@ -11,6 +11,7 @@ namespace IntraPress\Organization;
 use IntraPress\Database\DB;
 use IntraPress\Database\Lock;
 use IntraPress\Database\Schema;
+use IntraPress\Permissions\Grants;
 use WP_Term;
 
 defined( 'ABSPATH' ) || exit;
@@ -20,7 +21,7 @@ defined( 'ABSPATH' ) || exit;
  *
  * WordPress deletes a term at once, without a Trash, and moves its children up to its parent. Rights could then
  * reach sub-departments that a switched off inheritance had kept them from, and assignments would point to
- * nothing. So a department goes only without sub-departments, and both only if nobody is or was assigned.
+ * nothing. So a department goes only without sub-departments and if nobody has or had a role for it, and both only if nobody is or was assigned.
  *
  * WordPress keeps its default category in the same way: nobody has the right `delete_term` for it, so the
  * screens offer no deletion. Code that does not ask for rights, such as WP-CLI, is stopped with the reason
@@ -160,7 +161,15 @@ final class Term_Deletion {
 			return Obstacle::Unknown;
 		}
 
-		return '0' === $used ? null : Obstacle::Assignments;
+		if ( '0' !== $used ) {
+			return Obstacle::Assignments;
+		}
+
+		return match ( Departments::NAME === $taxonomy ? Grants::have_department( $term_id ) : false ) {
+			null  => Obstacle::Unknown,
+			true  => Obstacle::Grants,
+			false => null,
+		};
 	}
 
 	/**
@@ -179,14 +188,15 @@ final class Term_Deletion {
 		}
 		$wpdb = DB::wpdb();
 		// phpcs:ignore WordPress.DB.DirectDatabaseQuery -- A table of the plugin, and the answer has to be current.
-		$used  = $wpdb->get_col( (string) $wpdb->prepare( 'SELECT DISTINCT %i FROM %i', self::COLUMNS[ $taxonomy ], Schema::table( 'assignments' ) ) );
-		$error = $wpdb->last_error;
+		$used    = $wpdb->get_col( (string) $wpdb->prepare( 'SELECT DISTINCT %i FROM %i', self::COLUMNS[ $taxonomy ], Schema::table( 'assignments' ) ) );
+		$error   = $wpdb->last_error;
+		$granted = Departments::NAME === $taxonomy ? Grants::departments() : array();
 		// phpcs:ignore WordPress.DB.DirectDatabaseQuery -- The answer has to be current.
 		$parents = $wpdb->get_col( (string) $wpdb->prepare( 'SELECT DISTINCT parent FROM %i WHERE taxonomy = %s', $wpdb->term_taxonomy, $taxonomy ) );
-		if ( '' !== $error . $wpdb->last_error ) {
+		if ( null === $granted || '' !== $error . $wpdb->last_error ) {
 			return false;
 		}
-		$known                    = array_fill_keys( array_map( 'intval', $parents ), Obstacle::Children ) + array_fill_keys( array_map( 'intval', $used ), Obstacle::Assignments );
+		$known                    = array_fill_keys( array_map( 'intval', $parents ), Obstacle::Children ) + array_fill_keys( array_map( 'intval', $used ), Obstacle::Assignments ) + array_fill_keys( $granted, Obstacle::Grants );
 		self::$known[ $taxonomy ] = $known;
 
 		return true;

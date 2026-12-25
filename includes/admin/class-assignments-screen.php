@@ -217,7 +217,8 @@ final class Assignments_Screen {
 		}
 
 		self::$table->views();
-		echo '<form method="get"><input type="hidden" name="post_type" value="' . esc_attr( Post_Type::NAME ) . '" /><input type="hidden" name="page" value="' . esc_attr( self::PAGE ) . '" />';
+		// Who may see no other entry of the menu gets here through `admin.php?page=`, which WordPress does not know together with a post type.
+		echo '<form method="get" action="' . esc_url( admin_url( 'edit.php' ) ) . '"><input type="hidden" name="post_type" value="' . esc_attr( Post_Type::NAME ) . '" /><input type="hidden" name="page" value="' . esc_attr( self::PAGE ) . '" />';
 		self::$table->search_box( __( 'Search People', 'intrapress' ), 'intrapress-assignments' );
 		self::$table->display();
 		echo '</form></div>';

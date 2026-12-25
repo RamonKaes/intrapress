@@ -133,6 +133,21 @@ final class Departments {
 	}
 
 	/**
+	 * Tells whether a department exists at a location. One whose locations nobody has stated can be anywhere.
+	 *
+	 * @since 0.1.0
+	 *
+	 * @param int $term_id     ID of the department.
+	 * @param int $location_id ID of the location.
+	 * @return bool
+	 */
+	public static function is_at( int $term_id, int $location_id ): bool {
+		$places = (array) Department_Field::Locations->of( $term_id );
+
+		return array() === $places || array( Department_Field::ALL ) === $places || in_array( $location_id, $places, true );
+	}
+
+	/**
 	 * Tells whether a department can be put under another one: it exists, and is neither the department itself
 	 * nor one below it.
 	 *
@@ -229,6 +244,17 @@ final class Departments {
 	}
 
 	/**
+	 * Says why somebody cannot move a department they may edit.
+	 *
+	 * @since 0.1.0
+	 *
+	 * @return string
+	 */
+	public static function right_refusal(): string {
+		return __( 'Sorry, you are not allowed to move a department or to change its inheritance. That decides who gets the rights of others.', 'intrapress' );
+	}
+
+	/**
 	 * Says why a possible parent was not taken.
 	 *
 	 * @since 0.1.0
@@ -268,7 +294,7 @@ final class Departments {
 	}
 
 	/**
-	 * Keeps the parent of a department if the new one is not possible.
+	 * Keeps the parent of a department if the new one is not possible, or if whoever is logged in may not move departments.
 	 *
 	 * @since 0.1.0
 	 *
@@ -281,13 +307,14 @@ final class Departments {
 		if ( self::NAME !== $taxonomy ) {
 			return $parent_id;
 		}
-		$new = self::parent_id( $parent_id );
-		if ( self::lock( $new ) && self::is_possible_parent( $new, $term_id ) ) {
-			return $parent_id;
-		}
+		$new  = self::parent_id( $parent_id );
 		$term = get_term( $term_id, self::NAME );
+		$old  = $term instanceof WP_Term ? $term->parent : 0;
+		if ( $new !== $old && is_user_logged_in() && ! current_user_can( Capabilities::MANAGE_DEPARTMENTS ) ) {
+			return $old;
+		}
 
-		return $term instanceof WP_Term ? $term->parent : 0;
+		return self::lock( $new ) && self::is_possible_parent( $new, $term_id ) ? $parent_id : $old;
 	}
 
 	/**

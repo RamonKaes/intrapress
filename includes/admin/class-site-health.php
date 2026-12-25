@@ -10,6 +10,9 @@ namespace IntraPress\Admin;
 
 use IntraPress\Audit\Log;
 use IntraPress\Capabilities;
+use IntraPress\Database\Lookup;
+use IntraPress\Permissions\Administrators;
+use IntraPress\Permissions\Grants;
 
 defined( 'ABSPATH' ) || exit;
 
@@ -28,6 +31,15 @@ final class Site_Health {
 	 * @var string
 	 */
 	private const TEST = 'intrapress_audit_log';
+
+	/**
+	 * Name of the test for the administrators.
+	 *
+	 * @since 0.1.0
+	 *
+	 * @var string
+	 */
+	private const ADMINISTRATORS = 'intrapress_administrators';
 
 	/**
 	 * Registers the hooks.
@@ -51,6 +63,11 @@ final class Site_Health {
 			$tests['direct'][ self::TEST ] = array(
 				'label' => __( 'IntraPress audit log', 'intrapress' ),
 				'test'  => array( self::class, 'run' ),
+			);
+
+			$tests['direct'][ self::ADMINISTRATORS ] = array(
+				'label' => __( 'IntraPress administrators', 'intrapress' ),
+				'test'  => array( self::class, 'run_administrators' ),
 			);
 		}
 
@@ -99,6 +116,50 @@ final class Site_Health {
 			'description' => '<p>' . esc_html( '' === $problem ? __( 'Every change of rights has to be recorded, so that it can be proven later who had which rights.', 'intrapress' ) : $problem ) . '</p>',
 			'actions'     => current_user_can( Capabilities::READ_AUDIT_LOG ) ? sprintf( '<p><a href="%1$s">%2$s</a></p>', esc_url( Audit_Log_Screen::url() ), esc_html__( 'Open the audit log', 'intrapress' ) ) : '',
 			'test'        => self::TEST,
+		);
+	}
+
+	/**
+	 * Says why nobody can manage the intranet.
+	 *
+	 * @since 0.1.0
+	 *
+	 * @return string Empty if somebody can.
+	 */
+	public static function problem_with_administrators(): string {
+		$ids = Grants::exist() ? Administrators::ids( true ) : null;
+		if ( null === $ids ) {
+			return __( 'The table of the granted roles is missing or cannot be read, so nobody has rights in the intranet. IntraPress tries to create it again every hour, and at once if you deactivate and activate the plugin. The log of the server says why it failed.', 'intrapress' );
+		}
+		foreach ( $ids as $id ) {
+			if ( false !== Lookup::has_person( $id ) ) {
+				return '';
+			}
+		}
+
+		return __( 'Nobody is intranet administrator any more, so nobody can grant a role. That can happen if an account is deleted while the plugin is off. Deactivate the plugin and activate it again: everybody who manages this site becomes intranet administrator then.', 'intrapress' );
+	}
+
+	/**
+	 * Runs the test for the administrators.
+	 *
+	 * @since 0.1.0
+	 *
+	 * @return array<string, mixed>
+	 */
+	public static function run_administrators(): array {
+		$problem = self::problem_with_administrators();
+
+		return array(
+			'label'       => '' === $problem ? __( 'IntraPress has an administrator', 'intrapress' ) : __( 'IntraPress has no administrator', 'intrapress' ),
+			'status'      => '' === $problem ? 'good' : 'critical',
+			'badge'       => array(
+				'label' => __( 'Security' ), // phpcs:ignore WordPress.WP.I18n.MissingArgDomain -- The badge of WordPress, with its translation.
+				'color' => 'blue',
+			),
+			'description' => '<p>' . esc_html( '' === $problem ? __( 'Somebody has to be intranet administrator without a last day. Only they can grant roles.', 'intrapress' ) : $problem ) . '</p>',
+			'actions'     => '',
+			'test'        => self::ADMINISTRATORS,
 		);
 	}
 }

@@ -8,8 +8,12 @@
 namespace IntraPress\Tests\Integration;
 
 use IntraPress\Assignments\Assignment;
+use IntraPress\Assignments\Assignments as Reader;
+use IntraPress\Assignments\Editor;
+use IntraPress\Permissions\Scope;
 use IntraPress\Tests\Support\Assignments;
 use IntraPress\Tests\Support\Departments;
+use IntraPress\Tests\Support\Grants;
 use IntraPress\Tests\Support\Locations;
 use IntraPress\Tests\Support\Query_Count;
 use WP_REST_Request;
@@ -51,7 +55,7 @@ final class AssignmentsControllerTest extends WP_UnitTestCase {
 				'last_day'   => '2198-12-31',
 			)
 		);
-		wp_set_current_user( self::factory()->user->create( array( 'role' => 'administrator' ) ) );
+		wp_set_current_user( Grants::administrator() );
 	}
 
 	/**
@@ -225,5 +229,141 @@ final class AssignmentsControllerTest extends WP_UnitTestCase {
 			Assignments::add( $person, array( 'department' => $this->it->department_id ) );
 		}
 		$this->assertSame( array(), Query_Count::grown( $few, Query_Count::of( $list ) ) );
+	}
+
+	/**
+	 * Logs in somebody who leads departments.
+	 *
+	 * @param int ...$departments IDs.
+	 */
+	private function log_in_head_of( int ...$departments ): void {
+		$head = Grants::person();
+		foreach ( $departments as $department_id ) {
+			Grants::add( $head, 'head_of_department', Scope::department( $department_id ) );
+		}
+		wp_set_current_user( $head );
+	}
+
+	public function test_the_old_and_the_new_place_need_the_right(): void {
+		$sales   = $this->it->department_id;
+		$service = Departments::add( 'Service' );
+		$theirs  = Assignments::add( $this->ann, array( 'department' => $service ) );
+		$before  = Assignments::of( $this->ann );
+		$path    = '/' . $this->it->id;
+		$new     = array(
+			'user'      => $this->ann,
+			'first_day' => '2021-01-01',
+		);
+		$this->log_in_head_of( $sales );
+		$refused = array(
+			'out of the area'                         => $this->send( 'PATCH', $path, array( 'department' => $service ) ),
+			'into the area'                           => $this->send( 'PATCH', "/$theirs->id", array( 'department' => $sales ) ),
+			'one of another area'                     => $this->send( 'PATCH', "/$theirs->id", array( 'last_day' => '2030-12-31' ) ),
+			'one that does not exist'                 => $this->send( 'PATCH', '/999999', array( 'last_day' => '2030-12-31' ) ),
+			'a new one elsewhere'                     => $this->send( 'POST', '', array( 'department' => $service ) + $new ),
+			'a new one with the mark'                 => $this->send( 'POST', '', array( 'department' => $sales ) + array( 'position' => Departments::add_position( 'Deputy' ) ) + array( 'main_task' => true ) + $new ),
+			'a main location'                         => $this->send( 'POST', '', array( 'location' => Locations::add() ) + $new ),
+			'a transfer out'                          => $this->send(
+				'POST',
+				'',
+				array(
+					'department' => $service,
+					'replaces'   => $this->it->id,
+				) + $new
+			),
+			'a transfer in'                           => $this->send(
+				'POST',
+				'',
+				array(
+					'department' => $sales,
+					'replaces'   => $theirs->id,
+				) + $new
+			),
+			'the mark, which is about all their work' => $this->send( 'PATCH', $path, array( 'main_task' => true ) ),
+			'deleted'                                 => $this->send( 'DELETE', $path, array( 'force' => true ) ),
+			'the list of everybody'                   => $this->send( 'GET' ),
+			'the list of a person'                    => $this->send( 'GET', '', array( 'user' => $this->ann ) ),
+			'one to read'                             => $this->send( 'GET', "/$theirs->id" ),
+		);
+		$this->assertSame( array_fill_keys( array_keys( $refused ), 403 ), array_map( static fn ( WP_REST_Response $answer ): int => $answer->get_status(), $refused ) );
+		$this->assertEquals( $refused['one that does not exist']->get_data(), $refused['one of another area']->get_data(), 'Whether it exists is not told.' );
+		$this->assertSame( $before, Assignments::of( $this->ann ) );
+
+		$this->assertSame( 200, $this->send( 'GET', $path )->get_status() );
+		$this->assertSame( 200, $this->send( 'PATCH', $path, array( 'last_day' => '2030-12-31' ) )->get_status() );
+		$bob = Grants::person();
+		$this->assertSame( 201, $this->send( 'POST', '', array( 'user' => $bob ) + array( 'department' => $sales ) + $new )->get_status() );
+
+		$this->log_in_head_of( $sales, $service );
+		$this->assertSame( 201, $this->send( 'POST', '', array( 'department' => $service ) + array( 'replaces' => $this->it->id ) + array( 'position' => Departments::add_position() ) + $new )->get_status() );
+	}
+
+	public function test_a_team_is_a_department_at_one_location(): void {
+		$sales   = $this->it->department_id;
+		$hamburg = Locations::add();
+		$new     = array(
+			'user'       => Grants::person(),
+			'department' => $sales,
+			'first_day'  => '2021-01-01',
+		);
+		wp_set_current_user( Grants::person( 'team_lead', Scope::team( $sales, $hamburg ) ) );
+		$this->assertSame( 403, $this->send( 'POST', '', $new )->get_status(), 'At all locations.' );
+		$this->assertSame( 403, $this->send( 'POST', '', $new + array( 'location' => Locations::add() ) )->get_status() );
+		$answer = $this->send( 'POST', '', $new + array( 'location' => $hamburg ) );
+		$this->assertSame( 201, $answer->get_status() );
+		$this->assertSame( 403, $this->send( 'PATCH', "/{$answer->get_data()['id']}", array( 'location' => 0 ) )->get_status() );
+	}
+
+	/**
+	 * Somebody else moves the assignment between the check of the rights and the change. Without the new department, the new place is
+	 * refused; with it, only the old one is.
+	 */
+	public function test_the_right_is_asked_again_when_nobody_else_can_change_it(): void {
+		$service = Departments::add( 'Service' );
+		$move    = function ( mixed $answer ) use ( $service ): mixed {
+			if ( Reader::get( $this->it->id )?->department_id !== $service ) {
+				Editor::change( $this->it->id, array( 'department' => $service ) );
+			}
+			return $answer;
+		};
+		$sales   = $this->it->department_id;
+		$new     = array(
+			'user'      => $this->ann,
+			'position'  => Departments::add_position(),
+			'first_day' => '2021-01-01',
+			'replaces'  => $this->it->id,
+		);
+		$this->log_in_head_of( $sales );
+		foreach ( array(
+			array( 'PATCH', '/' . $this->it->id, array( 'last_day' => '2030-12-31' ) ),
+			array( 'PATCH', '/' . $this->it->id, array( 'department' => $sales ) ),
+			array( 'POST', '', $new ),
+			array( 'POST', '', array( 'department' => $sales ) + $new ),
+		) as $request ) {
+			Editor::change( $this->it->id, array( 'department' => $sales ) );
+			add_filter( 'rest_dispatch_request', $move );
+			$answer = $this->send( ...$request );
+			remove_filter( 'rest_dispatch_request', $move );
+			$this->assertSame( array( 403, 'intrapress_assignment_forbidden' ), array( $answer->get_status(), $answer->get_data()['code'] ) );
+			$this->assertSame( array( "$service at 0 as 0: 2020-01-01 to 2198-12-31" ), Assignments::of( $this->ann ) );
+		}
+	}
+
+	public function test_the_mark_of_another_area_stays(): void {
+		$service = Departments::add( 'Service' );
+		$sales   = $this->it->department_id;
+		Editor::change( $this->it->id, array( 'main_task' => true ) );
+		$theirs = Assignments::add(
+			$this->ann,
+			array(
+				'department' => $service,
+				'main_task'  => true,
+				'first_day'  => '2199-01-01',
+			)
+		);
+		$this->log_in_head_of( $service );
+		// The mark was set by somebody who may, and the days are changed by somebody who may only that.
+		$this->assertSame( 200, $this->send( 'PATCH', "/$theirs->id", array( 'first_day' => '2020-01-01' ) )->get_status() );
+		$this->assertSame( array( "$sales at 0 as 0: 2020-01-01 to 2198-12-31 main", "$service at 0 as 0: 2020-01-01 to open main" ), Assignments::of( $this->ann ) );
 	}
 }

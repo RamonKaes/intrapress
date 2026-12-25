@@ -47,7 +47,7 @@ final class Archive {
 				'single'            => true,
 				'default'           => false,
 				'sanitize_callback' => 'rest_sanitize_boolean',
-				'auth_callback'     => static fn ( bool $allowed, string $key, int $term_id ): bool => current_user_can( 'edit_term', $term_id ),
+				'auth_callback'     => static fn ( bool $allowed, string $key, int $term_id, int $user_id ): bool => user_can( $user_id, 'edit_term', $term_id ),
 				'show_in_rest'      => array( 'name' => 'archived' ),
 			)
 		);

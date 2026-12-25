@@ -9,6 +9,7 @@ namespace IntraPress\Tests\Integration;
 
 use IntraPress\Audit\People;
 use IntraPress\Capabilities;
+use IntraPress\Tests\Support\Grants;
 use IntraPress\Tests\Support\Log_Data;
 use IntraPress\Tests\Support\Query_Count;
 use WP_REST_Request;
@@ -33,7 +34,7 @@ final class AuditLogControllerTest extends WP_UnitTestCase {
 	public function set_up(): void {
 		parent::set_up();
 		$GLOBALS['wp_rest_server'] = null;
-		$this->reader              = self::factory()->user->create( array( 'role' => 'administrator' ) );
+		$this->reader              = Grants::administrator();
 		wp_set_current_user( $this->reader );
 		Log_Data::clear();
 	}

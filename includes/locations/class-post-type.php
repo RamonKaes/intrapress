@@ -54,6 +54,7 @@ final class Post_Type {
 	 */
 	public static function register(): void {
 		add_action( 'init', array( self::class, 'register_types' ) );
+		add_filter( 'wp_insert_post_data', array( self::class, 'keep_status' ), 10, 2 );
 		add_filter( 'wp_insert_post_data', array( self::class, 'require_name' ), 10, 2 );
 		add_filter( 'wp_insert_post_data', array( self::class, 'remove_author' ) );
 		add_filter( 'wp_untrash_post_status', array( self::class, 'restore_status' ), 10, 3 );
@@ -117,7 +118,8 @@ final class Post_Type {
 					'edit_others_posts'      => Capabilities::EDIT_LOCATIONS,
 					'edit_private_posts'     => Capabilities::EDIT_LOCATIONS,
 					'edit_published_posts'   => Capabilities::EDIT_LOCATIONS,
-					'publish_posts'          => Capabilities::EDIT_LOCATIONS,
+					// Also asked for with every change of the status, see `keep_status()`.
+					'publish_posts'          => Capabilities::CREATE_LOCATIONS,
 					'delete_posts'           => Capabilities::DELETE_LOCATIONS,
 					'delete_others_posts'    => Capabilities::DELETE_LOCATIONS,
 					'delete_private_posts'   => Capabilities::DELETE_LOCATIONS,
@@ -242,6 +244,31 @@ final class Post_Type {
 			$data['post_title'] = wp_slash( $old->post_title );
 		} else {
 			$data['post_status'] = 'draft';
+		}
+
+		return $data;
+	}
+
+	/**
+	 * Keeps the status of a location if somebody has the right to edit it, but not the one to add locations. A draft is offered to
+	 * nobody, so the status is about the whole organization.
+	 *
+	 * WordPress asks whether somebody may publish, but not whether they may withdraw what is published. The Trash has a right of its own.
+	 *
+	 * @since 0.1.0
+	 *
+	 * @param mixed $data    Slashed data of the post; another plugin may have made something else of it.
+	 * @param mixed $postarr Slashed data as it was handed to WordPress.
+	 * @return mixed
+	 */
+	public static function keep_status( mixed $data, mixed $postarr ): mixed {
+		if ( ! is_array( $data ) || self::NAME !== ( $data['post_type'] ?? '' ) || 'trash' === ( $data['post_status'] ?? '' ) || ! is_user_logged_in() ) {
+			return $data;
+		}
+		$id  = is_array( $postarr ) ? $postarr['ID'] ?? 0 : 0;
+		$old = is_numeric( $id ) && (int) $id > 0 ? get_post_status( (int) $id ) : false;
+		if ( in_array( $old, array( 'publish', 'draft' ), true ) && ! current_user_can( Capabilities::CREATE_LOCATIONS ) ) {
+			$data['post_status'] = $old;
 		}
 
 		return $data;

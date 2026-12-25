@@ -20,7 +20,11 @@ defined( 'ABSPATH' ) || exit;
  * The only way to change assignments.
  *
  * Every change reads the assignments of the person again while it has the lock, checks them, writes, makes the cache
- * forget, and records what it did in the audit log. It asks for no rights; whoever calls it has to, as with `wp_insert_post()`.
+ * forget, and records what it did in the audit log.
+ *
+ * It decides about no rights; whoever calls it has to, as with `wp_insert_post()`. But a right for the place an assignment had a moment ago says
+ * nothing about the place it has now. So everything that acts for somebody hands over the question, `$may`, and it is asked while
+ * nobody else can change anything. It gets an assignment as it was or as it will be, or the ID of a person for what is about all of their tasks.
  *
  * @since 0.1.0
  */
@@ -31,15 +35,20 @@ final class Editor {
 	 *
 	 * @since 0.1.0
 	 *
-	 * @param array<mixed> $values Values by field, see `Assignment::values()`.
+	 * @param array<mixed>                          $values Values by field, see `Assignment::values()`.
+	 * @param (callable(Assignment|int): bool)|null $may    Whether whoever wants it has the right, or null for a change by the system.
 	 * @return Assignment|WP_Error
 	 */
-	public static function add( array $values ): Assignment|WP_Error {
+	public static function add( array $values, ?callable $may = null ): Assignment|WP_Error {
 		$values = Rules::values( $values );
 
 		return $values instanceof WP_Error ? $values : self::locked(
-			static function () use ( $values ): Assignment|WP_Error {
-				$new    = Assignment::make( $values );
+			static function () use ( $values, $may ): Assignment|WP_Error {
+				$new     = Assignment::make( $values );
+				$refusal = self::refuse( $may, $new, false );
+				if ( null !== $refusal ) {
+					return $refusal;
+				}
 				$others = Assignments::read( array( $new->user_id ) );
 				if ( $others instanceof WP_Error ) {
 					return $others;
@@ -52,7 +61,7 @@ final class Editor {
 				if ( $new instanceof WP_Error ) {
 					return $new;
 				}
-				self::move_mark( $new, $others );
+				self::move_mark( $new, $others, $may );
 				Assignment_Changes::added( $new );
 
 				return $new;
@@ -65,15 +74,16 @@ final class Editor {
 	 *
 	 * @since 0.1.0
 	 *
-	 * @param int          $id     ID.
-	 * @param array<mixed> $values Values to change, by field.
-	 * @param string       $state  What `Assignment::state()` said when somebody began to edit, or an empty text for any.
+	 * @param int                                   $id     ID.
+	 * @param array<mixed>                          $values Values to change, by field.
+	 * @param string                                $state  What `Assignment::state()` said when somebody began to edit, or an empty text for any.
+	 * @param (callable(Assignment|int): bool)|null $may    Whether whoever wants it has the right, or null for a change by the system.
 	 * @return Assignment|WP_Error
 	 */
-	public static function change( int $id, array $values, string $state = '' ): Assignment|WP_Error {
+	public static function change( int $id, array $values, string $state = '', ?callable $may = null ): Assignment|WP_Error {
 		return self::locked(
-			static function () use ( $id, $values, $state ): Assignment|WP_Error {
-				$found = self::find( $id, $state );
+			static function () use ( $id, $values, $state, $may ): Assignment|WP_Error {
+				$found = self::find( $id, $state, $may );
 				if ( $found instanceof WP_Error ) {
 					return $found;
 				}
@@ -84,14 +94,14 @@ final class Editor {
 					return $values;
 				}
 				$after = Assignment::make( $values, $id );
-				$error = Rules::check( $after, $before, $others );
+				$error = self::refuse( $may, $after, $before->is_primary ) ?? Rules::check( $after, $before, $others );
 				if ( null !== $error ) {
 					return $error;
 				}
 				if ( ! self::update( $after ) ) {
 					return self::not_written();
 				}
-				self::move_mark( $after, $others );
+				self::move_mark( $after, $others, $may );
 				Assignment_Changes::changed( $before, $after );
 
 				return $after;
@@ -104,15 +114,16 @@ final class Editor {
 	 *
 	 * @since 0.1.0
 	 *
-	 * @param int          $id     ID of the old assignment.
-	 * @param array<mixed> $values Values of the new one by field. What is missing stays as in the old one; the end is open.
-	 * @param string       $state  What `Assignment::state()` said when somebody began to edit, or an empty text for any.
+	 * @param int                                   $id     ID of the old assignment.
+	 * @param array<mixed>                          $values Values of the new one by field. What is missing stays as in the old one; the end is open.
+	 * @param string                                $state  What `Assignment::state()` said when somebody began to edit, or an empty text for any.
+	 * @param (callable(Assignment|int): bool)|null $may    Whether whoever wants it has the right, or null for a change by the system.
 	 * @return Assignment|WP_Error The new assignment.
 	 */
-	public static function transfer( int $id, array $values, string $state = '' ): Assignment|WP_Error {
+	public static function transfer( int $id, array $values, string $state = '', ?callable $may = null ): Assignment|WP_Error {
 		return self::locked(
-			static function () use ( $id, $values, $state ): Assignment|WP_Error {
-				$found = self::find( $id, $state );
+			static function () use ( $id, $values, $state, $may ): Assignment|WP_Error {
+				$found = self::find( $id, $state, $may );
 				if ( $found instanceof WP_Error ) {
 					return $found;
 				}
@@ -123,7 +134,7 @@ final class Editor {
 					return $values;
 				}
 				$new   = Assignment::make( $values );
-				$error = self::check_transfer( $before, $new );
+				$error = self::refuse( $may, $new, $before->is_primary ) ?? self::check_transfer( $before, $new );
 				if ( null !== $error ) {
 					return $error;
 				}
@@ -144,7 +155,7 @@ final class Editor {
 
 					return self::not_written();
 				}
-				self::move_mark( $new, $others );
+				self::move_mark( $new, $others, $may );
 				Assignment_Changes::changed( $before, $ended );
 				Assignment_Changes::added( $new );
 
@@ -181,14 +192,15 @@ final class Editor {
 	 *
 	 * @since 0.1.0
 	 *
-	 * @param int    $id    ID.
-	 * @param string $state What `Assignment::state()` said when somebody began, or an empty text for any.
+	 * @param int                                   $id    ID.
+	 * @param string                                $state What `Assignment::state()` said when somebody began, or an empty text for any.
+	 * @param (callable(Assignment|int): bool)|null $may   Whether whoever wants it has the right, or null for a change by the system.
 	 * @return Assignment|WP_Error The deleted assignment.
 	 */
-	public static function delete( int $id, string $state = '' ): Assignment|WP_Error {
+	public static function delete( int $id, string $state = '', ?callable $may = null ): Assignment|WP_Error {
 		return self::locked(
-			static function () use ( $id, $state ): Assignment|WP_Error {
-				$found = self::find( $id, $state );
+			static function () use ( $id, $state, $may ): Assignment|WP_Error {
+				$found = self::find( $id, $state, $may );
 				if ( $found instanceof WP_Error ) {
 					return $found;
 				}
@@ -255,21 +267,56 @@ final class Editor {
 	}
 
 	/**
+	 * Refuses an assignment at a place for which somebody has no right. That comes before the check whether the place exists or the person is
+	 * already there, so that the answer tells nothing.
+	 *
+	 * @since 0.1.0
+	 *
+	 * @param (callable(Assignment|int): bool)|null $may        Whether somebody has the right for it.
+	 * @param Assignment                            $assignment Assignment as it will be.
+	 * @param bool                                  $was_marked Whether it was marked as the main task before. The mark is about all tasks of the person.
+	 * @return WP_Error|null
+	 */
+	private static function refuse( ?callable $may, Assignment $assignment, bool $was_marked ): ?WP_Error {
+		if ( null === $may || ( $may( $assignment ) && ( $was_marked === $assignment->is_primary || $may( $assignment->user_id ) ) ) ) {
+			return null;
+		}
+
+		return self::forbidden();
+	}
+
+	/**
+	 * Returns the refusal for somebody without the right.
+	 *
+	 * @since 0.1.0
+	 *
+	 * @return WP_Error
+	 */
+	private static function forbidden(): WP_Error {
+		return new WP_Error( 'intrapress_assignment_forbidden', __( 'Sorry, you are not allowed to assign people there.', 'intrapress' ), array( 'status' => rest_authorization_required_code() ) );
+	}
+
+	/**
 	 * Finds an assignment and the others of the same person.
 	 *
 	 * @since 0.1.0
 	 *
-	 * @param int    $id    ID.
-	 * @param string $state State it has to have, or an empty text for any.
+	 * @param int                                   $id    ID.
+	 * @param string                                $state State it has to have, or an empty text for any.
+	 * @param (callable(Assignment|int): bool)|null $may   Whether somebody has the right for it.
 	 * @return array{Assignment, list<Assignment>}|WP_Error
 	 */
-	private static function find( int $id, string $state ): array|WP_Error {
+	private static function find( int $id, string $state, ?callable $may ): array|WP_Error {
 		$it = Assignments::get( $id );
 		if ( null === $it ) {
 			return new WP_Error( 'intrapress_assignment_missing', __( 'The assignment does not exist any more.', 'intrapress' ), array( 'status' => 404 ) );
 		}
 		if ( $it instanceof WP_Error ) {
 			return $it;
+		}
+		// Before its state, which would tell somebody without the right that it was changed.
+		if ( null !== $may && ! $may( $it ) ) {
+			return self::forbidden();
 		}
 		if ( '' !== $state && $it->state() !== $state ) {
 			return new WP_Error( 'intrapress_assignment_changed', __( 'Somebody has changed this assignment in the meantime, so nothing was changed.', 'intrapress' ), array( 'status' => 409 ) );
@@ -282,22 +329,24 @@ final class Editor {
 	/**
 	 * Takes the mark of the main task from the others that hold now, if the assignment has it and holds now.
 	 *
-	 * Those that have not begun keep theirs: from then on they are the main task, see `Assignments::main_task()`.
+	 * Those that have not begun keep theirs: from then on they are the main task, see `Assignments::main_task()`. So do those for which
+	 * somebody has no right: a marked assignment they may change can begin to hold now, and of two marks the later one counts.
 	 *
 	 * @since 0.1.0
 	 *
-	 * @param Assignment   $assignment Assignment that was stored.
-	 * @param Assignment[] $others     All other assignments of the person.
+	 * @param Assignment                            $assignment Assignment that was stored.
+	 * @param Assignment[]                          $others     All other assignments of the person.
+	 * @param (callable(Assignment|int): bool)|null $may        Whether somebody has the right for one.
 	 *
 	 * @phpstan-param list<Assignment> $others
 	 */
-	private static function move_mark( Assignment $assignment, array $others ): void {
+	private static function move_mark( Assignment $assignment, array $others, ?callable $may ): void {
 		$now = time();
 		if ( ! $assignment->is_primary || ! $assignment->holds_at( $now ) ) {
 			return;
 		}
 		foreach ( $others as $other ) {
-			if ( ! $other->is_primary || ! $other->holds_at( $now ) ) {
+			if ( ! $other->is_primary || ! $other->holds_at( $now ) || ( null !== $may && ! $may( $other ) ) ) {
 				continue;
 			}
 			$without = Assignment::make( array( 'main_task' => false ) + $other->values(), $other->id );

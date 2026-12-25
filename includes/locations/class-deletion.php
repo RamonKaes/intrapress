@@ -12,6 +12,7 @@ use IntraPress\Database\DB;
 use IntraPress\Database\Lock;
 use IntraPress\Database\Schema;
 use IntraPress\Organization\Department_Field;
+use IntraPress\Permissions\Grants;
 use WP_Post;
 
 defined( 'ABSPATH' ) || exit;
@@ -95,7 +96,7 @@ final class Deletion {
 	}
 
 	/**
-	 * Tells whether something refers to a location: a department that exists there, or an assignment. Those that
+	 * Tells whether something refers to a location: a department that exists there, a granted role, or an assignment. Those that
 	 * are over count as well: they say who worked where.
 	 *
 	 * @since 0.1.0
@@ -110,6 +111,10 @@ final class Deletion {
 
 		if ( '0' !== $found ) {
 			return null === $found ? null : true;
+		}
+		$is_granted = Grants::have_location( $post_id );
+		if ( false !== $is_granted ) {
+			return $is_granted;
 		}
 
 		// WordPress stores the list as text, in which the number of a place looks like an ID. So what the database
@@ -138,6 +143,6 @@ final class Deletion {
 	 * @return string
 	 */
 	public static function refusal( int $post_id = 0 ): string {
-		return Headquarters::is( $post_id ) ? Headquarters::refusal() : __( 'A location cannot be deleted while people are or were assigned to it or a department exists there. It can stay in the Trash.', 'intrapress' );
+		return Headquarters::is( $post_id ) ? Headquarters::refusal() : __( 'A location cannot be deleted while people are or were assigned to it, somebody has or had a role for it, or a department exists there. It can stay in the Trash.', 'intrapress' );
 	}
 }

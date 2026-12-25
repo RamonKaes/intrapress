@@ -16,6 +16,7 @@ use IntraPress\Assignments\Unit;
 use IntraPress\Database\Schema;
 use IntraPress\Tests\Support\Assignments;
 use IntraPress\Tests\Support\Departments;
+use IntraPress\Tests\Support\Grants;
 use IntraPress\Tests\Support\Locations;
 use IntraPress\Tests\Support\Query_Count;
 use IntraPress\Tests\Support\Table_Audit;
@@ -201,7 +202,7 @@ final class AssignmentPeopleTest extends WP_UnitTestCase {
 		$this->assertSame( array( $now ), $ids( array( 'search' => '100%' ) ) );
 		$this->assertSame( array(), $ids( array( 'search' => '1%0' ) ), 'A percent sign is no wildcard.' );
 		$this->assertSame( array(), $ids( array( 'search' => 'secret@' ) ), 'Addresses only for those who may see them.' );
-		wp_set_current_user( self::factory()->user->create( array( 'role' => 'administrator' ) ) );
+		wp_set_current_user( Grants::administrator() );
 		if ( is_multisite() ) {
 			grant_super_admin( get_current_user_id() );
 		}

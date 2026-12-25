@@ -8,6 +8,7 @@
 
 namespace IntraPress\REST;
 
+use IntraPress\Permissions\Scope;
 use WP_Error;
 use WP_REST_Request;
 
@@ -73,14 +74,29 @@ trait Hidden_Objects {
 	}
 
 	/**
+	 * Returns the area a request for a single object is about. As long as a controller says nothing else, that is the whole organization.
+	 *
+	 * @since 0.1.0
+	 *
+	 * @param WP_REST_Request $request Request.
+	 * @return Scope
+	 *
+	 * @phpstan-param WP_REST_Request<array<string, mixed>> $request
+	 */
+	protected function area( WP_REST_Request $request ): Scope { // phpcs:ignore Generic.CodeAnalysis.UnusedFunctionParameter -- For controllers with another answer.
+		return Scope::organization();
+	}
+
+	/**
 	 * Refuses everybody without the right to read.
 	 *
 	 * @since 0.1.0
 	 *
+	 * @param Scope|null $area Area of the object, or null for a list or a new object.
 	 * @return ?WP_Error Null for those who have it.
 	 */
-	private function refuse(): ?WP_Error {
-		return current_user_can( $this->read_capability() ) ? null : new WP_Error( 'rest_forbidden', __( 'Sorry, you are not allowed to do that.', 'intrapress' ), array( 'status' => rest_authorization_required_code() ) );
+	private function refuse( ?Scope $area = null ): ?WP_Error {
+		return current_user_can( $this->read_capability(), $area ?? Scope::organization() ) ? null : new WP_Error( 'rest_forbidden', __( 'Sorry, you are not allowed to do that.', 'intrapress' ), array( 'status' => rest_authorization_required_code() ) );
 	}
 
 	/**
@@ -104,7 +120,7 @@ trait Hidden_Objects {
 	 * @return bool|WP_Error
 	 */
 	public function get_item_permissions_check( $request ) {
-		return $this->refuse() ?? parent::get_item_permissions_check( $request );
+		return $this->refuse( $this->area( $request ) ) ?? parent::get_item_permissions_check( $request );
 	}
 
 	/**
@@ -128,7 +144,7 @@ trait Hidden_Objects {
 	 * @return bool|WP_Error
 	 */
 	public function update_item_permissions_check( $request ) {
-		return $this->refuse() ?? parent::update_item_permissions_check( $request );
+		return $this->refuse( $this->area( $request ) ) ?? parent::update_item_permissions_check( $request );
 	}
 
 	/**
@@ -140,6 +156,6 @@ trait Hidden_Objects {
 	 * @return bool|WP_Error
 	 */
 	public function delete_item_permissions_check( $request ) {
-		return $this->refuse() ?? parent::delete_item_permissions_check( $request );
+		return $this->refuse( $this->area( $request ) ) ?? parent::delete_item_permissions_check( $request );
 	}
 }
