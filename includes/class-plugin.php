@@ -48,15 +48,23 @@ final class Plugin {
 		REST\Unreadable_Rights::register();
 		REST\Audit_Log_Controller::register();
 		REST\Assignments_Controller::register();
+		REST\Grants_Controller::register();
+		REST\Confirmations_Controller::register();
 		Admin\Settings_Screen::register();
+		Admin\Administrator_Offer::register();
 		Admin\Audit_Log_Screen::register();
 		Admin\Locations_Screen::register();
 		Admin\Location_Form::register();
 		Admin\Departments_Screen::register();
 		Admin\Positions_Screen::register();
 		Admin\Archive_Box::register();
+		Admin\Position_Role_Field::register();
+		Admin\People_Page::register();
 		Admin\Assignments_Screen::register();
+		Admin\Grants_Screen::register();
+		Admin\Position_Roles_Screen::register();
 		Admin\User_Assignments::register();
+		Admin\User_Roles::register();
 		Admin\Site_Health::register();
 
 		/**

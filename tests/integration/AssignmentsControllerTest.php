@@ -144,6 +144,8 @@ final class AssignmentsControllerTest extends WP_UnitTestCase {
 				'last_day'      => '',
 				'starts_at_gmt' => '2027-01-01T00:00:00',
 				'ends_at_gmt'   => null,
+				'role'          => '',
+				'role_status'   => '',
 			),
 			array_diff_key(
 				$data,

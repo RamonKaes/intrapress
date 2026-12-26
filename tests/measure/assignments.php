@@ -13,6 +13,7 @@
 
 use IntraPress\Assignments\Assignment;
 use IntraPress\Assignments\Assignments;
+use IntraPress\Assignments\Decision;
 use IntraPress\Assignments\Editor;
 use IntraPress\Assignments\People;
 use IntraPress\Assignments\Query;
@@ -23,6 +24,14 @@ use IntraPress\Database\Schema;
 use IntraPress\Locations\Post_Type;
 use IntraPress\Options;
 use IntraPress\Organization\Departments;
+use IntraPress\Organization\Position_Role;
+use IntraPress\Organization\Positions;
+use IntraPress\Permissions\Access;
+use IntraPress\Permissions\Editor as Grants_Editor;
+use IntraPress\Permissions\Position_Role_Query;
+use IntraPress\Permissions\Role_By_Position;
+use IntraPress\Permissions\Role_Status;
+use IntraPress\Permissions\Scope;
 use IntraPress\Tests\Measure\Bench;
 use IntraPress\Tests\Measure\Rows;
 
@@ -48,33 +57,43 @@ require_once __DIR__ . '/class-rows.php';
 			$below[ $above ][] = $id;
 		}
 	}
+	// 15 positions, of which five come with a role.
+	$positions = array();
+	foreach ( array( 'head_of_department', 'team_lead', 'team_lead', 'editor', 'head_of_location' ) as $index => $role ) {
+		$positions[ 301 + $index ] = $role;
+	}
+	Rows::insert( $wpdb->termmeta, 'term_id,meta_key,meta_value', array_map( static fn ( int $id, string $role ): array => array( $id, Position_Role::KEY, $role ), array_keys( $positions ), $positions ) );
+	Rows::insert( $wpdb->term_taxonomy, 'term_taxonomy_id,term_id,taxonomy,parent,description', array_map( static fn ( int $id ): array => array( $id, $id, Positions::NAME, 0, '' ), range( 301, 315 ) ) );
 	Rows::insert( $wpdb->terms, 'term_id,name,slug', array_map( static fn ( array $term ): array => array( $term[0], "Department $term[0]", "department-$term[0]" ), $terms ) );
 	Rows::insert( $wpdb->term_taxonomy, 'term_taxonomy_id,term_id,taxonomy,parent,description', $terms );
 	$now = gmdate( 'Y-m-d H:i:s' );
 	Rows::insert( $wpdb->posts, 'ID,post_author,post_date,post_date_gmt,post_content,post_title,post_status,post_name,post_type,post_modified,post_modified_gmt,post_excerpt,to_ping,pinged,post_content_filtered', array_map( static fn ( int $id ): array => array( $id, 1, $now, $now, '', "Location $id", 'publish', "location-$id", Post_Type::NAME, $now, $now, '', '', '', '' ), range( 1, 50 ) ) );
 
 	// Everybody has a main location and a task, half of them had another one before, one in five has a second one, one
-	// in ten is transferred soon. One in a hundred works for a department at all locations.
+	// in ten is transferred soon. One in a hundred works for a department at all locations. A role that comes with the position waits for one in twenty.
 	$people = array();
 	$rows   = array();
 	$all    = array();
-	$add    = static function ( int $person, int $department, int $location, int $first, ?int $last ) use ( &$rows, &$all, $date ): void {
+	$add    = static function ( int $person, int $department, int $location, int $first, ?int $last ) use ( &$rows, &$all, $date, $positions ): void {
 		$values = array(
 			'user'       => $person,
 			'department' => $department,
 			'location'   => $location,
-			'position'   => 0 === $department ? 0 : mt_rand( 0, 15 ),
+			'position'   => 0 === $department ? 0 : array( 0, ...range( 301, 315 ) )[ mt_rand( 0, 15 ) ],
 			'main_task'  => false,
 			'first_day'  => $date( $first ),
 			'last_day'   => null === $last ? '' : $date( $last ),
 		);
 		$it     = Assignment::make( $values, count( $rows ) + 1 );
+		if ( isset( $positions[ $it->position_id ] ) && 0 !== mt_rand( 0, 19 ) ) {
+			$it = $it->with_decision( new Decision( $positions[ $it->position_id ], $it->first_day, $it->last_day ) );
+		}
 		$rows[] = array( $it->id, ...array_values( $it->to_row() ) );
 		$all[]  = $it;
 	};
 	for ( $person = 1; $person <= $size; $person++ ) {
 		$name     = sprintf( '%s %05d', array( 'Ann', 'Ben', 'Cem', 'Dana', 'Eva' )[ $person % 5 ], mt_rand( 0, 99999 ) );
-		$people[] = array( $person, "person$person", $name, "person$person@example.org" );
+		$people[] = array( $person, "person$person", $name, "person$person@example.org", "person$person" );
 		$location = mt_rand( 1, 50 );
 		$add( $person, 0, $location, -900, null );
 		$start = -mt_rand( 10, 800 );
@@ -90,7 +109,7 @@ require_once __DIR__ . '/class-rows.php';
 			$add( $person, mt_rand( 1, 200 ), mt_rand( 1, 50 ), -mt_rand( 1, 400 ), null );
 		}
 	}
-	Rows::insert( $wpdb->users, 'ID,user_login,display_name,user_email', $people );
+	Rows::insert( $wpdb->users, 'ID,user_login,display_name,user_email,user_nicename', $people );
 	Rows::insert( $table, 'id,' . implode( ',', array_keys( $all[0]->to_row() ) ), $rows );
 	Bench::analyze();
 
@@ -166,6 +185,19 @@ require_once __DIR__ . '/class-rows.php';
 		$answers( static fn ( array $asked ): int => count( array_filter( $current, array( $asked['top'][0], 'has' ) ) ) )
 	);
 	$ask( 'List: a search by name', static fn ( array $asked ): int => Query::find( array( 'search' => $asked['number'] ), 1, 20 )['total'], $answers( static fn ( array $asked ): int => count( array_filter( $all, static fn ( Assignment $it ): bool => str_contains( $people[ $it->user_id - 1 ][2], $asked['number'] ) ) ) ) );
+	// An administrator, and the head of a division. The number in the menu is asked on every screen of theirs.
+	foreach ( array( 1, 2 ) as $person ) {
+		update_user_meta( $person, $wpdb->get_blog_prefix() . 'capabilities', array( 'subscriber' => true ) );
+	}
+	Grants_Editor::add( 1, 'administrator', Scope::organization(), '2020-01-01' );
+	Grants_Editor::add( 2, 'head_of_department', Scope::department( 1 ), '2020-01-01' );
+	foreach ( array(
+		'an administrator'       => 1,
+		'the head of a division' => 2,
+	) as $who => $person ) {
+		$waiting = count( array_filter( array_map( array( Role_By_Position::class, 'of' ), array_filter( $all, static fn ( Assignment $it ): bool => Status::Ended !== $it->status( $time ) ) ), static fn ( ?Role_By_Position $role ): bool => null !== $role && Role_Status::Waiting === $role->status() && Access::may_give( $person, $role->wanted() ) ) );
+		$ask( "How many roles wait for $who", static fn (): int => Position_Role_Query::count_for( $person ), array_fill( 0, 5, $waiting ) );
+	}
 	$ask( 'List: the number of each status', static fn (): int => array_sum( Query::count_by_status( array() ) ), $answers( static fn (): int => count( $all ) ) );
 
 	$clock = static function ( Closure $work, int $times ): array {

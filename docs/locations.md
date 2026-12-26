@@ -13,7 +13,7 @@ Only the name is required.
 | Status | `status` | `publish`, shown as "Active", or `draft`, a location in preparation |
 | Address | `meta.address` | Text with line breaks, at most 500 characters. No separate fields for street and town: their order and number differ from country to country. |
 | Country | `meta.country` | Code of ISO 3166-1, such as `DE`; also `XK` for Kosovo |
-| Time zone | `meta.time_zone` | Name such as `Europe/Berlin`. Without one, that of the site holds. Offsets such as UTC+2 are refused: they know no daylight saving time. |
+| Time zone | `meta.time_zone` | Name such as `Europe/Berlin`. Without one, that of the site holds. Offsets such as UTC+2 are refused: they know no daylight saving time. Only intranet administrators change it, see [below](#who-may-do-what). |
 | Languages | `meta.languages` | Language tags such as `de` or `zh-Hans`, at most 20, the main one first |
 | Regions | `regions` | Any number |
 | Headquarters | `headquarters` | `true` for one location at most, see [below](#the-headquarters) |
@@ -74,7 +74,7 @@ There is no location that stands for "all locations". That is the 0 in the colum
 | Right | For |
 | --- | --- |
 | `intrapress_read_locations` | See locations and regions in the admin and the REST API |
-| `intrapress_create_locations` | Add a location, and make one active or a draft |
+| `intrapress_create_locations` | Add a location, make one active or a draft, and change its time zone |
 | `intrapress_edit_locations` | Edit locations. For the whole organization also put them into regions |
 | `intrapress_delete_locations` | Trash, restore and delete |
 | `intrapress_choose_headquarters` | Say which location is the headquarters. A right of its own, since it takes the mark from another location. |
@@ -83,9 +83,10 @@ There is no location that stands for "all locations". That is the 0 in the colum
 Who has them, and where, stands in [permissions.md](permissions.md#roles). For a single location ask with `edit_post`, `read_post` or `delete_post` and its
 ID, as for any post.
 
-**A Head of Location** can change the name and the fields of their location. Its status, regions and the headquarters concern more than that one, so the
-form shows the status as text, the REST API answers 403, and `wp_update_post()` keeps the status for whoever is logged in without the
-right, the way to the Trash and back included. The REST API takes a list of regions from them only if it changes nothing. Code without a
+**A Head of Location** can change the name and the fields of their location, except the time zone. Its status, regions, time zone and the headquarters concern more than that one: the time zone says when a day begins there, and with
+it when each role and each assignment begins and ends. So the
+form shows status and time zone as text, the REST API answers 403, and `wp_update_post()` and `update_post_meta()` keep the old value for whoever is logged in without the
+right, the way to the Trash and back and an earlier revision included: whoever restores one gets its name and fields, but not its time zone. The REST API takes regions and time zone from them only if that changes nothing. Code without a
 login, such as WP-CLI, decides itself. They do not see the list yet, see [permissions.md](permissions.md#why-it-is-built-this-way).
 
 Nobody else learns of a location or region, with one exception: whoever may edit a department sees the names of the active locations in its form, to say

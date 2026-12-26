@@ -13,9 +13,18 @@ Only the name is required.
 | Parent | `parent` | Another department, not the department itself and none below it |
 | Description | `description` | A note for those who manage departments |
 | Locations | `meta.locations` | List of IDs, see below |
-| Inheritance | `meta.inheritance` | Whether rights and content also hold for its sub-departments; on by default. It is only stored so far: steps 9 and 10 apply it. Who changes it needs the right to move departments. |
+| Inheritance | `meta.inheritance` | Whether rights also hold for its sub-departments; on by default. What a chain of several levels does stands in [permissions.md](permissions.md#inheritance). Step 10 applies it to audiences. Who changes it needs the right to move departments. |
 
-A position has a name and a description.
+### Positions
+
+A position has a name, a description and a role.
+
+| Field | In the REST API | Rule |
+| --- | --- | --- |
+| Role | `meta.role` | Key of the role that comes with the position, or empty. Only `editor`, `team_lead`, `head_of_department` and `head_of_location`: the others hold for the whole organization or a committee, and an assignment has a place. |
+
+Whoever is assigned in the position gets the role there once somebody who may grant it has confirmed it, see [permissions.md](permissions.md#roles-by-position). If the position gets another
+role, that waits for everybody in it, and the old one ends at once. The form says so.
 
 **Local teams are no departments.** Sales in Hamburg and Sales in Munich are one department, Sales, at two
 locations. Somebody belongs to the team in Hamburg by an assignment to Sales and to Hamburg. The form says so
@@ -43,7 +52,7 @@ The form offers active locations, and those that are chosen already in any statu
 | Event | Effect | Counterpart in WordPress |
 | --- | --- | --- |
 | Renamed | None for its people: everything refers to the ID. | A renamed category |
-| Moved | What is below goes with it. From step 9 on this can change rights, so it is in the audit log. | A category with another parent |
+| Moved | What is below goes with it. The rights that come from above are those of the new place at once, see [permissions.md](permissions.md#inheritance). So it is in the audit log. | A category with another parent |
 | Moved under itself, into its own sub-departments or under something that is no department | Refused, and the old parent stays. | `wp_check_term_hierarchy_for_loops()` ends a loop as well, but puts the category at the top without a word. |
 | Deleted with sub-departments | Refused. WordPress would move them up a level, and rights would go with them. | – |
 | Deleted while people are or were assigned, or somebody has or had a role for it | Refused. Otherwise nobody could say any more who worked where and as what, and who was allowed to do what. | The default category cannot be deleted |
@@ -78,7 +87,7 @@ the form says why.
 | `intrapress_manage_departments` | Move departments and switch their inheritance |
 | `intrapress_delete_departments` | Delete departments |
 | `intrapress_read_positions` | See positions in the REST API, and their names in the audit log |
-| `intrapress_manage_positions` | Add, rename and delete positions, and see the list |
+| `intrapress_manage_positions` | Add, rename and delete positions, choose their role, and see the list |
 
 Who has them, and where, stands in [permissions.md](permissions.md#roles). For a single one ask with `edit_term` or `delete_term` and its ID.
 
@@ -98,9 +107,10 @@ plugin is deactivated, WordPress does not know the taxonomies and shows nothing 
 | Change | Values |
 | --- | --- |
 | A department is added, moved, deleted, or its inheritance switched | Parent and inheritance |
-| A position is added or deleted | None |
+| A position is added | None |
+| The role of a position is changed, or a position with a role is deleted | The role |
 
-Names and descriptions are free text and change nobody's rights, and neither do the locations of a department:
+A position that is added with a role has two entries. Names and descriptions are free text and change nobody's rights, and neither do the locations of a department:
 they say where it exists, not who belongs to it. None of them is recorded, see [audit-log.md](audit-log.md).
 
 ## REST API
@@ -138,6 +148,7 @@ site. An import does not translate them.
 ## For the code of later steps
 
 - `Department_Field::Locations->of( $term_id )` and `Department_Field::Inheritance->of( $term_id )` return the values.
+- `Position_Role::all()` returns the roles of all positions, and `Inheritance` whose rights reach a department. Nothing but the permission core needs them.
 - `Archive::has( $term_id )` says whether one is archived. Show its name where it is chosen already, but do not offer it.
 - `Term_Deletion::obstacle( $term_id, $taxonomy )` says why a term has to stay. It looks into the tables of assignments and granted roles. A step
   that refers to departments or positions from another place has to add it there.

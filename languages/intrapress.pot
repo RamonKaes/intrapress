@@ -8,7 +8,7 @@ msgstr ""
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "MIME-Version: 1.0\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
-"POT-Creation-Date: 2026-12-25T14:02:12+00:00\n"
+"POT-Creation-Date: 2026-12-26T13:39:29+00:00\n"
 "Project-Id-Version: IntraPress 0.1.0\n"
 "Report-Msgid-Bugs-To: https://wordpress.org/support/plugin/intrapress\n"
 "X-Domain: intrapress\n"
@@ -30,6 +30,33 @@ msgstr ""
 msgid "https://github.com/RamonKaes"
 msgstr ""
 
+msgid "You are intranet administrator now."
+msgstr ""
+
+msgid "You are not an administrator of the intranet."
+msgstr ""
+
+msgid "You manage this site, but in IntraPress you can neither manage locations and departments nor grant roles. That is a role of its own, which you can take if you need it."
+msgstr ""
+
+msgid "Go to the settings of IntraPress"
+msgstr ""
+
+msgid "Do not remind me again"
+msgstr ""
+
+msgid "Intranet administrator"
+msgstr ""
+
+msgid "You manage this site in WordPress, but you are not an administrator of the intranet. As intranet administrator you manage locations, departments, positions and assignments, and you grant roles to others."
+msgstr ""
+
+msgid "If you take the role, it begins today and has no last day. The audit log says that you took it."
+msgstr ""
+
+msgid "Become Intranet Administrator"
+msgstr ""
+
 msgid "Archive"
 msgstr ""
 
@@ -48,21 +75,6 @@ msgstr ""
 msgid "Active"
 msgstr ""
 
-#. translators: %s: name of a location.
-#, php-format
-msgid "%s (Draft)"
-msgstr ""
-
-#. translators: %s: name of a location.
-#, php-format
-msgid "%s (Trash)"
-msgstr ""
-
-#. translators: %s: name of a department or position.
-#, php-format
-msgid "%s (Archived)"
-msgstr ""
-
 msgid "There is no such person on this site."
 msgstr ""
 
@@ -79,12 +91,6 @@ msgid "Choose a department."
 msgstr ""
 
 msgid "Choose a location."
-msgstr ""
-
-msgid "There is no person with this username or email address on this site."
-msgstr ""
-
-msgid "Sorry, you are not allowed to assign this person."
 msgstr ""
 
 #. translators: 1: assignment, such as "Sales, Hamburg", 2: period, such as "since January 1, 2027".
@@ -140,12 +146,6 @@ msgstr ""
 msgid "The department in which the person works, at which location, and as what."
 msgstr ""
 
-msgid "Person"
-msgstr ""
-
-msgid "Username or email address."
-msgstr ""
-
 msgid "So far"
 msgstr ""
 
@@ -165,9 +165,6 @@ msgid "This day still counts."
 msgstr ""
 
 msgid "This day still counts. Leave it empty if the end is open."
-msgstr ""
-
-msgid "Cancel"
 msgstr ""
 
 msgid "— Select —"
@@ -191,18 +188,19 @@ msgstr ""
 msgid "None"
 msgstr ""
 
+msgid "If a role comes with the position, it holds once somebody who may grant it has confirmed it. If you may do so yourself, it is confirmed when you save."
+msgstr ""
+
 msgid "Main task"
 msgstr ""
 
 msgid "If another one is marked at the same time, the mark moves here. If none is, the one that began first is the main task."
 msgstr ""
 
-msgid "(required)"
+msgid "Person"
 msgstr ""
 
-#. translators: %s: search terms.
-#, php-format
-msgid "Search results for: %s"
+msgid "Period"
 msgstr ""
 
 #. translators: %s: name of a person.
@@ -210,27 +208,7 @@ msgstr ""
 msgid "Assignments of: %s"
 msgstr ""
 
-#. translators: %d: user ID.
-#, php-format
-msgid "Unknown person (ID %d)"
-msgstr ""
-
-msgid "Period"
-msgstr ""
-
-msgid "Table ordered by Person."
-msgstr ""
-
-msgid "Table ordered by first day."
-msgstr ""
-
-msgctxt "assignments"
-msgid "All"
-msgstr ""
-
-#. translators: 1: status, such as "Current", 2: number of assignments.
-#, php-format
-msgid "%1$s <span class=\"count\">(%2$s)</span>"
+msgid "Show all assignments"
 msgstr ""
 
 msgid "Filter by department"
@@ -257,12 +235,6 @@ msgstr ""
 msgid "All positions"
 msgstr ""
 
-msgid "Filter"
-msgstr ""
-
-msgid "Show all assignments"
-msgstr ""
-
 msgid "No assignments found."
 msgstr ""
 
@@ -274,6 +246,11 @@ msgstr ""
 msgid "No position"
 msgstr ""
 
+#. translators: 1: name of a role, 2: what became of it, such as "Waiting".
+#, php-format
+msgid "Role %1$s: %2$s"
+msgstr ""
+
 msgid "End"
 msgstr ""
 
@@ -281,11 +258,6 @@ msgid "Correct"
 msgstr ""
 
 msgid "Delete"
-msgstr ""
-
-#. translators: 1: what the link does, such as "Transfer", 2: name of the person, 3: assignment.
-#, php-format
-msgid "%1$s: %2$s, %3$s"
 msgstr ""
 
 msgid "Assignments"
@@ -297,6 +269,9 @@ msgstr ""
 msgid "Assignment corrected."
 msgstr ""
 
+msgid "Person transferred."
+msgstr ""
+
 msgid "Person transferred. The list has the old assignment and the new one."
 msgstr ""
 
@@ -306,7 +281,38 @@ msgstr ""
 msgid "Assignment deleted."
 msgstr ""
 
-msgid "Search People"
+#. translators: %s: name of a role.
+#, php-format
+msgid "The role %s that comes with the position holds once somebody who may grant it has confirmed it."
+msgstr ""
+
+#. translators: %s: name of a role.
+#, php-format
+msgid "The role %s that comes with the position is confirmed."
+msgstr ""
+
+#. translators: %s: name of a role.
+#, php-format
+msgid "The role %s that comes with the position holds only on the days that were confirmed."
+msgstr ""
+
+#. translators: %s: name of a role.
+#, php-format
+msgid "The role %s that comes with the position was declined. The person is assigned without it."
+msgstr ""
+
+#. translators: %s: area, such as "Sales, Hamburg".
+#, php-format
+msgid "You can assign people in your area: %s."
+msgstr ""
+
+msgid "You can assign people in your areas."
+msgstr ""
+
+msgid "The list of all assignments is only for those who may see the whole organization."
+msgstr ""
+
+msgid "Last change"
 msgstr ""
 
 msgid "Overview"
@@ -351,7 +357,13 @@ msgstr ""
 msgid "Whoever has a task has exactly one main task. If none is marked, it is the one that began first. If you mark another one, the mark moves."
 msgstr ""
 
-msgid "For more information:"
+msgid "Roles"
+msgstr ""
+
+msgid "A role can come with a position. The assignment holds at once, the role as soon as somebody who may grant it has confirmed it. If you may do so yourself, saving the form confirms it."
+msgstr ""
+
+msgid "After a transfer the role waits again. If the assignment ends, the role ends as well."
 msgstr ""
 
 msgid "Documentation on assignments"
@@ -378,6 +390,7 @@ msgstr ""
 #. translators: 1: name of a field, such as "Role", or what was done, 2: its value, or what it is about.
 #. translators: 1: name of the location, 2: reason, a whole sentence.
 #. translators: 1: name of the department or position, 2: reason, a whole sentence.
+#. translators: 1: name of a role, 2: what became of it, such as "Waiting".
 #, php-format
 msgid "%1$s: %2$s"
 msgstr ""
@@ -385,6 +398,11 @@ msgstr ""
 #. translators: 1: kind of object, 2: its ID.
 #, php-format
 msgid "%1$s (ID %2$d)"
+msgstr ""
+
+#. translators: %s: search terms.
+#, php-format
+msgid "Search results for: %s"
 msgstr ""
 
 #. translators: %s: name of a user.
@@ -427,6 +445,9 @@ msgstr ""
 msgid "To"
 msgstr ""
 
+msgid "Filter"
+msgstr ""
+
 msgid "Show all entries"
 msgstr ""
 
@@ -462,6 +483,9 @@ msgstr ""
 msgid "If an account is deleted, its entries stay until then and show its ID instead of a name."
 msgstr ""
 
+msgid "For more information:"
+msgstr ""
+
 msgid "Documentation on the audit log"
 msgstr ""
 
@@ -477,6 +501,44 @@ msgid "Entries are deleted after %s days."
 msgstr ""
 
 msgid "Change the period"
+msgstr ""
+
+msgid "Search People"
+msgstr ""
+
+#. translators: 1: name of a position, 2: name of a role.
+#, php-format
+msgid "%1$s (role: %2$s)"
+msgstr ""
+
+#. translators: %s: name of a role.
+#, php-format
+msgid "%s (whole organization)"
+msgstr ""
+
+#. translators: %s: name of a role.
+#, php-format
+msgid "%s (department)"
+msgstr ""
+
+#. translators: %s: name of a role.
+#, php-format
+msgid "%s (location)"
+msgstr ""
+
+#. translators: %s: name of a location.
+#, php-format
+msgid "%s (Draft)"
+msgstr ""
+
+#. translators: %s: name of a location.
+#, php-format
+msgid "%s (Trash)"
+msgstr ""
+
+#. translators: %s: name of a department or position.
+#, php-format
+msgid "%s (Archived)"
 msgstr ""
 
 msgid "Departments"
@@ -561,6 +623,124 @@ msgstr ""
 msgid "Documentation on departments and positions"
 msgstr ""
 
+msgid "The person does not have this role any more."
+msgstr ""
+
+msgid "Choose a role."
+msgstr ""
+
+msgid "Choose a department, or all of them."
+msgstr ""
+
+msgid "Choose a location, or all of them."
+msgstr ""
+
+#. translators: %s: period, such as "since January 1, 2027".
+#, php-format
+msgid "Somebody has changed this role in the meantime, so nothing was changed. It is now: %s. The form has what you entered; send it again if you still want that."
+msgstr ""
+
+msgid "Change Days of a Role"
+msgstr ""
+
+msgid "Save Days"
+msgstr ""
+
+msgid "For another role or another area, withdraw this one and grant the other."
+msgstr ""
+
+msgid "Grant Role"
+msgstr ""
+
+msgid "The role holds in the area you choose, with its sub-departments and local teams."
+msgstr ""
+
+msgid "Delete Role"
+msgstr ""
+
+msgid "This role is over already. Deleting it takes it out of the list. The audit log still says that the person had it."
+msgstr ""
+
+msgid "Withdraw Role"
+msgstr ""
+
+msgid "The person loses the rights of this role at once. If they should have it for some more days, change the last day instead."
+msgstr ""
+
+msgid "Role"
+msgstr ""
+
+msgid "Area"
+msgstr ""
+
+#. translators: %s: day.
+#, php-format
+msgid "This day still counts. It can be %s at the latest, since your own role ends then."
+msgstr ""
+
+msgid "All departments is for a role that holds for a whole location, or for the whole organization."
+msgstr ""
+
+msgid "All locations is for a role that holds for the department wherever it is."
+msgstr ""
+
+msgid "Change Days"
+msgstr ""
+
+msgid "Withdraw"
+msgstr ""
+
+msgid "Granted Roles"
+msgstr ""
+
+msgid "Role granted."
+msgstr ""
+
+msgid "Days changed."
+msgstr ""
+
+msgid "Role withdrawn."
+msgstr ""
+
+msgid "A role says what somebody may do in the intranet, in which area, and from when to when. It has nothing to do with the role of their account in WordPress."
+msgstr ""
+
+msgid "This list has the roles that were given to a person. Those that come with a position are under Roles by Position."
+msgstr ""
+
+msgid "Everybody sees their own roles in their profile."
+msgstr ""
+
+msgid "Areas"
+msgstr ""
+
+msgid "A role for a department also holds for its teams at all locations and for its sub-departments, unless the inheritance of a department is switched off. A role for a location holds for all departments there."
+msgstr ""
+
+msgid "Who May Grant What"
+msgstr ""
+
+msgid "A Head of Department grants the roles Editor and Team Lead in their department, a Head of Location the role Editor at their location, and an Intranet Administrator all roles."
+msgstr ""
+
+msgid "Nobody can grant a role for longer than they have their own, and nobody can grant one to themselves. Somebody who may grant a role in an area may also withdraw it there, whoever granted it."
+msgstr ""
+
+msgid "Both days count. They begin and end at midnight at the location, or by the time zone of the site if the area is not at one location. A role begins and ends by itself."
+msgstr ""
+
+msgid "Documentation on permissions"
+msgstr ""
+
+msgid "Filter roles by status"
+msgstr ""
+
+msgid "Roles list navigation"
+msgstr ""
+
+msgid "Roles list"
+msgstr ""
+
 msgid "Save"
 msgstr ""
 
@@ -595,7 +775,10 @@ msgstr ""
 msgid "Same as the site (%s)"
 msgstr ""
 
-msgid "Choose a city in the same time zone. Times of this location are shown in it."
+msgid "Only intranet administrators change it, since it decides when roles and assignments at this location begin and end."
+msgstr ""
+
+msgid "Choose a city in the same time zone. Roles and assignments at this location begin and end by it."
 msgstr ""
 
 msgid "There is one headquarters at most. It comes first where a location is chosen, and gives nobody rights."
@@ -630,6 +813,9 @@ msgid "A location needs a name. It stays a draft until it has one."
 msgstr ""
 
 msgid "A location needs a name. The old one was kept."
+msgstr ""
+
+msgid "Only intranet administrators change the time zone. The old value was kept."
 msgstr ""
 
 msgid "Location saved."
@@ -748,6 +934,126 @@ msgstr ""
 msgid "Documentation on locations"
 msgstr ""
 
+#. translators: %d: user ID.
+#, php-format
+msgid "Unknown person (ID %d)"
+msgstr ""
+
+msgid "Table ordered by Person."
+msgstr ""
+
+msgid "Table ordered by first day."
+msgstr ""
+
+msgctxt "list of people"
+msgid "All"
+msgstr ""
+
+#. translators: 1: status, such as "Current", 2: number of rows.
+#, php-format
+msgid "%1$s <span class=\"count\">(%2$s)</span>"
+msgstr ""
+
+#. translators: 1: what the link does, such as "Transfer", 2: name of the person, 3: what it is about, such as "Sales, Hamburg".
+#, php-format
+msgid "%1$s: %2$s, %3$s"
+msgstr ""
+
+msgid "Whoever is assigned in this position gets this role for the place of the assignment, once somebody who may grant it has confirmed it."
+msgstr ""
+
+msgid "Whoever is assigned in this position gets this role for the place of the assignment, once somebody who may grant it has confirmed it. If you choose another role, everybody in this position loses the old one at once and has to be confirmed again."
+msgstr ""
+
+msgid "No role"
+msgstr ""
+
+msgid "Confirm"
+msgstr ""
+
+msgid "Decline"
+msgstr ""
+
+#. translators: 1: name of a person, 2: role and area, such as "Editor, Sales, Hamburg".
+#, php-format
+msgid "Select %1$s: %2$s"
+msgstr ""
+
+#. translators: %s: period, such as "January 1, 2027 to June 30, 2027".
+#, php-format
+msgid "Confirmed: %s"
+msgstr ""
+
+msgid "Roles by Position"
+msgstr ""
+
+#. translators: %s: number of roles.
+#, php-format
+msgid "%s role waiting for your decision"
+msgid_plural "%s roles waiting for your decision"
+msgstr[0] ""
+msgstr[1] ""
+
+#. translators: %s: number of roles.
+#, php-format
+msgid "%s role confirmed."
+msgid_plural "%s roles confirmed."
+msgstr[0] ""
+msgstr[1] ""
+
+#. translators: %s: number of roles.
+#, php-format
+msgid "%s role declined."
+msgid_plural "%s roles declined."
+msgstr[0] ""
+msgstr[1] ""
+
+msgid "Role withdrawn. The assignment stays as it is."
+msgstr ""
+
+msgid "Somebody has changed this assignment or the role of the position in the meantime, so nothing was changed. The list shows how it is now."
+msgstr ""
+
+#. translators: %s: number of roles.
+#, php-format
+msgid "%s role was left as it was: it has changed in the meantime, or you are not allowed to decide about it."
+msgid_plural "%s roles were left as they were: they have changed in the meantime, or you are not allowed to decide about them."
+msgstr[0] ""
+msgstr[1] ""
+
+msgid "A position can come with a role, such as Team Lead. Whoever is assigned in this position gets the role for the place of the assignment as soon as somebody who may grant it has confirmed it."
+msgstr ""
+
+msgid "So whoever assigns people, such as Human Resources, cannot give rights that way. If the person who assigns may grant the role as well, it is confirmed at once."
+msgstr ""
+
+msgid "The number in the menu says how many roles wait for you."
+msgstr ""
+
+msgid "Confirm, Decline, Withdraw"
+msgstr ""
+
+msgid "Confirm: the person has the role on the days of the assignment. It ends with the assignment."
+msgstr ""
+
+msgid "Decline: the person stays assigned, but does not get the role. You can still confirm it later."
+msgstr ""
+
+msgid "Withdraw: a role that was confirmed ends at once. The person stays assigned."
+msgstr ""
+
+msgid "Nobody can confirm a role for themselves."
+msgstr ""
+
+msgid "When a Role Waits Again"
+msgstr ""
+
+msgid "A confirmation is for this person, this place and this position. After a transfer the role waits again, and also if the position gets another role."
+msgstr ""
+
+msgid "If an assignment is extended, the days that were confirmed stay confirmed, and the new ones wait."
+msgstr ""
+
 msgid "Positions"
 msgstr ""
 
@@ -772,10 +1078,38 @@ msgstr ""
 msgid "A position says what somebody is in a department at a location, such as Team Lead. The same person can be Team Lead in Hamburg and Deputy in Munich. Only administrators see this list."
 msgstr ""
 
-msgid "A position by itself gives nobody rights."
+msgid "A position can come with a role. It gives nobody rights by itself: somebody who may grant the role has to confirm it for each person, under Roles by Position."
 msgstr ""
 
 msgid "Positions have no Trash. One that somebody has or had cannot be deleted, so that it can still be said later who was what. It has no link to delete it and no box to select it. If it no longer exists, archive it in its form: then it is not offered for new assignments."
+msgstr ""
+
+#. translators: %s: area, such as "Sales, All locations".
+#, php-format
+msgid "You see the roles in your area: %s. People can have other roles elsewhere."
+msgstr ""
+
+msgid "You see the roles in your areas. People can have other roles elsewhere."
+msgstr ""
+
+msgid "Any department"
+msgstr ""
+
+msgid "Filter by role"
+msgstr ""
+
+msgid "All roles"
+msgstr ""
+
+#. translators: %s: name of a person.
+#, php-format
+msgid "Roles of: %s"
+msgstr ""
+
+msgid "Show all roles"
+msgstr ""
+
+msgid "No roles found."
 msgstr ""
 
 msgid "Days to keep entries of the audit log"
@@ -802,7 +1136,7 @@ msgstr ""
 msgid "Delete all data when the plugin is deleted"
 msgstr ""
 
-msgid "This deletes all locations, regions, departments, positions and assignments, the audit log and these settings. It cannot be undone."
+msgid "This deletes all locations, regions, departments, positions, assignments and granted roles, the audit log and these settings. It cannot be undone."
 msgstr ""
 
 msgid "Without it everything stays in the database, and installing the plugin again brings it back. Deactivating the plugin never deletes anything."
@@ -857,10 +1191,7 @@ msgstr ""
 msgid "The table of the granted roles is missing or cannot be read, so nobody has rights in the intranet. IntraPress tries to create it again every hour, and at once if you deactivate and activate the plugin. The log of the server says why it failed."
 msgstr ""
 
-msgid "Nobody is intranet administrator of this site any more. That can happen if somebody is removed from the site while the plugin is off. A super admin of the network has all rights in the intranet and can make somebody intranet administrator."
-msgstr ""
-
-msgid "Nobody is intranet administrator any more, so nobody can grant a role. That can happen if an account is deleted while the plugin is off. Deactivate the plugin and activate it again: everybody who manages this site becomes intranet administrator then."
+msgid "Nobody is intranet administrator any more, so nobody can grant a role. That can happen if an account is deleted, or somebody is removed from the site, while the plugin is off. Whoever manages this site in WordPress can take the role under Settings > IntraPress."
 msgstr ""
 
 msgid "IntraPress has an administrator"
@@ -870,6 +1201,9 @@ msgid "IntraPress has no administrator"
 msgstr ""
 
 msgid "Somebody has to be intranet administrator without a last day. Only they can grant roles."
+msgstr ""
+
+msgid "Open the settings of IntraPress"
 msgstr ""
 
 msgid "Departments, locations and positions in this organization, with the newest first."
@@ -889,6 +1223,49 @@ msgstr ""
 msgid "Assignments of %s"
 msgstr ""
 
+msgid "Origin"
+msgstr ""
+
+msgid "No roles."
+msgstr ""
+
+msgid "Granted"
+msgstr ""
+
+#. translators: %s: name of a position.
+#, php-format
+msgid "Position: %s"
+msgstr ""
+
+msgid "Roles in the Intranet"
+msgstr ""
+
+msgid "What somebody may do in the intranet, and where."
+msgstr ""
+
+msgid "Manage roles"
+msgstr ""
+
+#. translators: %s: name of a person.
+#, php-format
+msgid "Roles of %s in the intranet"
+msgstr ""
+
+msgid "Intranet Roles"
+msgstr ""
+
+msgid "There is no person with this username or email address on this site."
+msgstr ""
+
+msgid "Cancel"
+msgstr ""
+
+msgid "Username or email address."
+msgstr ""
+
+msgid "(required)"
+msgstr ""
+
 msgid "The assignments could not be read. The log of the server says why."
 msgstr ""
 
@@ -902,6 +1279,24 @@ msgid "The new assignment has to begin after the first day of the old one. If th
 msgstr ""
 
 msgid "This assignment is over. Add a new one instead."
+msgstr ""
+
+msgid "This role is confirmed already."
+msgstr ""
+
+msgid "Nothing of this role is waiting for a decision."
+msgstr ""
+
+msgid "The person does not have this role."
+msgstr ""
+
+msgid "There is no role to decide about any more."
+msgstr ""
+
+msgid "Somebody has changed this assignment or the role of the position in the meantime, so nothing was changed."
+msgstr ""
+
+msgid "This assignment is over, so there is nothing to decide about any more."
 msgstr ""
 
 msgid "Sorry, you are not allowed to assign people there."
@@ -929,6 +1324,14 @@ msgstr ""
 #. translators: %d: ID of a position.
 #, php-format
 msgid "Deleted position (ID %d)"
+msgstr ""
+
+msgid "Unknown area"
+msgstr ""
+
+#. translators: %d: ID of a committee.
+#, php-format
+msgid "Committee (ID %d)"
 msgstr ""
 
 msgid "IntraPress assignments"
@@ -1142,6 +1545,9 @@ msgstr ""
 msgid "Position added"
 msgstr ""
 
+msgid "Role of a position changed"
+msgstr ""
+
 msgid "Position deleted"
 msgstr ""
 
@@ -1175,7 +1581,16 @@ msgstr ""
 msgid "Intranet role withdrawn"
 msgstr ""
 
-msgid "Role"
+msgid "Role of the intranet administrator taken"
+msgstr ""
+
+msgid "Role by position confirmed"
+msgstr ""
+
+msgid "Role by position declined"
+msgstr ""
+
+msgid "Role by position withdrawn"
 msgstr ""
 
 msgid "Super Admin"
@@ -1188,9 +1603,6 @@ msgid "Capabilities"
 msgstr ""
 
 msgid "Denied capabilities"
-msgstr ""
-
-msgid "Area"
 msgstr ""
 
 msgid "Delete all data with the plugin"
@@ -1495,6 +1907,12 @@ msgstr ""
 msgid "The department was not moved, because somebody else is changing the organization right now. Please try again."
 msgstr ""
 
+msgid "The departments could not be read. The log of the server says why."
+msgstr ""
+
+msgid "The role that comes with the position, or an empty text for none. It holds for a person once somebody who may grant it has confirmed it."
+msgstr ""
+
 msgid "Positions people have in their department, such as team lead."
 msgstr ""
 
@@ -1593,10 +2011,25 @@ msgstr ""
 msgid "This is the last intranet administrator. Without one nobody could grant a role any more. Make somebody else intranet administrator first, without a last day."
 msgstr ""
 
+msgid "Sorry, only somebody who manages this site in WordPress can take the role of the intranet administrator."
+msgstr ""
+
+msgid "You are intranet administrator already."
+msgstr ""
+
 msgid "This version of IntraPress does not know the area of this role."
 msgstr ""
 
 msgid "This role was withdrawn in the meantime."
+msgstr ""
+
+msgid "Somebody has changed this role in the meantime, so nothing was changed."
+msgstr ""
+
+msgid "Sorry, nobody can give themselves a role or more days for one."
+msgstr ""
+
+msgid "Sorry, you are not allowed to do that with this role in this area for this time."
 msgstr ""
 
 msgid "The role could not be stored. The log of the server says why."
@@ -1631,6 +2064,9 @@ msgid "We store which roles you have and have had in the intranet, for which dep
 msgstr ""
 
 msgid "IntraPress: Roles"
+msgstr ""
+
+msgid "The positions could not be read. The log of the server says why."
 msgstr ""
 
 msgctxt "intranet role"
@@ -1691,6 +2127,18 @@ msgstr ""
 msgid "Everybody has the rights for their own data. They cannot be granted."
 msgstr ""
 
+msgctxt "role by position"
+msgid "Waiting"
+msgstr ""
+
+msgctxt "role by position"
+msgid "Confirmed"
+msgstr ""
+
+msgctxt "role by position"
+msgid "Declined"
+msgstr ""
+
 msgid "Whole organization"
 msgstr ""
 
@@ -1710,9 +2158,6 @@ msgid "Unique identifier for the assignment."
 msgstr ""
 
 msgid "Required to be true, as assignments do not support trashing."
-msgstr ""
-
-msgid "The page number requested is larger than the number of pages available."
 msgstr ""
 
 msgid "Invalid assignment ID."
@@ -1759,6 +2204,12 @@ msgstr ""
 msgid "Whether it holds now, later or no longer."
 msgstr ""
 
+msgid "The role that comes with the position, or an empty text if there is none."
+msgstr ""
+
+msgid "What became of that role. Only days somebody has confirmed count. An empty text if there is none."
+msgstr ""
+
 msgid "Limit results to people whose name contains this. For those who may list users, also whose username or email address contains it."
 msgstr ""
 
@@ -1777,16 +2228,13 @@ msgstr ""
 msgid "Limit results to assignments that hold now, later or no longer."
 msgstr ""
 
-msgid "Sort by the name of the person or by the first day."
-msgstr ""
-
-msgid "Order sort attribute ascending or descending."
-msgstr ""
-
 msgid "Unique identifier for the entry."
 msgstr ""
 
 msgid "Sorry, you are not allowed to read the audit log."
+msgstr ""
+
+msgid "The page number requested is larger than the number of pages available."
 msgstr ""
 
 msgid "The kind and the ID of an object belong together."
@@ -1855,7 +2303,54 @@ msgstr ""
 msgid "Limit results to changes before a given ISO8601 compliant date."
 msgstr ""
 
+msgid "Order sort attribute ascending or descending."
+msgstr ""
+
+msgid "The decision: confirmed for all days of the assignment, or declined for those that wait."
+msgstr ""
+
+msgid "The ID of the position the role comes with."
+msgstr ""
+
+msgid "Whether the role is confirmed for every day of the assignment, waits for a decision about all or some of them, or was declined."
+msgstr ""
+
+msgid "The first day on which the role holds, or an empty text if it holds on none."
+msgstr ""
+
+msgid "The last day on which the role holds. An empty text if the end is open or it holds on none."
+msgstr ""
+
+msgid "The ID of the assignment."
+msgstr ""
+
+msgid "Limit results to roles that are confirmed, declined or wait for a decision."
+msgstr ""
+
+msgid "The kind of area. It has to fit to department and location: organization has neither, team has both."
+msgstr ""
+
+msgid "Required to be true, as roles do not support trashing."
+msgstr ""
+
+msgid "The kind of area does not fit to department and location."
+msgstr ""
+
+msgid "Only the days of a role can be changed. Take it back and give another one."
+msgstr ""
+
+#. translators: %s: force=true.
+#, php-format
+msgid "Roles do not support trashing. Set '%s' to take it back, or set the last day to end it."
+msgstr ""
+
+msgid "Limit results to roles that hold now, later or no longer."
+msgstr ""
+
 msgid "A location needs a name."
+msgstr ""
+
+msgid "Sorry, you are not allowed to change the time zone of a location."
 msgstr ""
 
 msgid "Sorry, you are not allowed to change the status of a location."
@@ -1865,6 +2360,36 @@ msgid "Sorry, you are not allowed to choose the headquarters."
 msgstr ""
 
 msgid "It could not be found out whether the location is in use, so it was not deleted."
+msgstr ""
+
+msgid "Unique identifier for the role of a person."
+msgstr ""
+
+msgid "Invalid ID of the role of a person."
+msgstr ""
+
+msgid "The ID of the person."
+msgstr ""
+
+msgid "The key of the role."
+msgstr ""
+
+msgid "The kind of area: organization, location, department, team for a department at one location, or committee. An empty text if this version does not know it."
+msgstr ""
+
+msgid "The ID of the department, or 0 if the area is none."
+msgstr ""
+
+msgid "The ID of the location, or 0 if the area is not at one location."
+msgstr ""
+
+msgid "Limit results to a department with its local teams, without its sub-departments."
+msgstr ""
+
+msgid "Limit results to a location with the departments there."
+msgstr ""
+
+msgid "Limit results to a role, by its key."
 msgstr ""
 
 msgid "A name is required."
@@ -1879,4 +2404,7 @@ msgstr ""
 #. translators: %s: number of characters.
 #, php-format
 msgid "The text is longer than %s characters."
+msgstr ""
+
+msgid "Sort by the name of the person or by the first day."
 msgstr ""

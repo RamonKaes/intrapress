@@ -31,7 +31,7 @@ final class Schema {
 	 *
 	 * @var int
 	 */
-	public const VERSION = 4;
+	public const VERSION = 5;
 
 	/**
 	 * Version since which assignments have their days and not only their moments.
@@ -50,6 +50,15 @@ final class Schema {
 	 * @var int
 	 */
 	public const SINCE_GRANTS = 4;
+
+	/**
+	 * Version since which an assignment says whether the role of its position was confirmed.
+	 *
+	 * @since 0.1.0
+	 *
+	 * @var int
+	 */
+	public const SINCE_DECISIONS = 5;
 
 	/**
 	 * Returns the full name of a table of the current site.
@@ -96,6 +105,11 @@ first_day date NOT NULL,
 last_day date default NULL,
 starts_at datetime NOT NULL,
 ends_at datetime default NULL,
+role varchar(50) NOT NULL default '',
+role_first_day date default NULL,
+role_last_day date default NULL,
+role_declined tinyint(1) NOT NULL default '0',
+role_decided_by bigint(20) unsigned NOT NULL default '0',
 PRIMARY KEY  (id),
 UNIQUE KEY assignment (user_id,department_id,location_id,position_id,starts_at),
 KEY department_location (department_id,location_id),

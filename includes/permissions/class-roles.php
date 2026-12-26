@@ -70,6 +70,7 @@ final class Roles {
 	private static function define(): array {
 		$write = array( Right::Create, Right::Edit, Right::Publish, Right::Delete );
 		$read  = array( Right::Read );
+		$give  = array( Right::Read, Right::Edit, Right::Delete );
 		$list  = array(
 			new Role(
 				'editor',
@@ -91,7 +92,9 @@ final class Roles {
 					Module::News->value        => array( ...$write, Right::Approve ),
 					Module::Assignments->value => array( Right::Read, Right::Edit ),
 					Module::Departments->value => array( Right::Read, Right::Edit ),
-				)
+					Module::Grants->value      => $give,
+				),
+				array( 'editor', 'team_lead' )
 			),
 			new Role(
 				'head_of_location',
@@ -99,7 +102,9 @@ final class Roles {
 				array(
 					Module::News->value      => array( ...$write, Right::Approve ),
 					Module::Locations->value => array( Right::Read, Right::Edit ),
-				)
+					Module::Grants->value    => $give,
+				),
+				array( 'editor' )
 			),
 			new Role(
 				'human_resources',
@@ -127,8 +132,22 @@ final class Roles {
 					Module::Positions->value   => $read,
 				)
 			),
-			new Role( self::ADMINISTRATOR, array( Scope_Type::Organization ), array_fill_keys( array_column( Module::cases(), 'value' ), Right::cases() ) ),
-			new Role( self::EMPLOYEE, array(), array( Module::Assignments->value => $read ) ),
+			new Role(
+				self::EMPLOYEE,
+				array(),
+				array(
+					Module::Assignments->value => $read,
+					Module::Grants->value      => $read,
+				)
+			),
+		);
+		// Everything but what is only for committees and what cannot be granted.
+		$open   = array_filter( $list, static fn ( Role $role ): bool => array() !== array_filter( $role->scopes, static fn ( Scope_Type $type ): bool => ! $type->is_protected() ) );
+		$list[] = new Role(
+			self::ADMINISTRATOR,
+			array( Scope_Type::Organization ),
+			array_fill_keys( array_column( Module::cases(), 'value' ), Right::cases() ),
+			array( ...array_values( array_column( $open, 'key' ) ), self::ADMINISTRATOR )
 		);
 
 		return array_combine( array_column( $list, 'key' ), $list );

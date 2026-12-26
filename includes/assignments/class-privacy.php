@@ -8,6 +8,7 @@
 
 namespace IntraPress\Assignments;
 
+use IntraPress\Permissions\Role_By_Position;
 use WP_Error;
 use WP_User;
 
@@ -111,10 +112,15 @@ final class Privacy {
 		Labels::prime( $all );
 		$data = array();
 		foreach ( $all as $assignment ) {
+			$role = Role_By_Position::of( $assignment );
+			if ( $role instanceof WP_Error ) {
+				return $role;
+			}
 			$values = array(
 				__( 'Department', 'intrapress' ) => Labels::department( $assignment->department_id ),
 				__( 'Location', 'intrapress' )   => Labels::location( $assignment->location_id ),
 				__( 'Position', 'intrapress' )   => Labels::position( $assignment->position_id ),
+				__( 'Role', 'intrapress' )       => null === $role ? '' : $role->text(),
 				__( 'Main task', 'intrapress' )  => $assignment->is_primary ? __( 'Yes', 'intrapress' ) : '',
 				__( 'First day', 'intrapress' )  => Days::text( $assignment->first_day ),
 				__( 'Last day', 'intrapress' )   => null === $assignment->last_day ? __( 'Open', 'intrapress' ) : Days::text( $assignment->last_day ),

@@ -271,7 +271,7 @@ final class AssignmentUpkeepTest extends WP_UnitTestCase {
 			$this->person,
 			array(
 				'department' => Departments::add( 'Field Sales', $sales ),
-				'position'   => Departments::add_position(),
+				'position'   => Departments::add_position( 'Team Lead', 'editor' ),
 				'main_task'  => true,
 				'last_day'   => '2020-12-31',
 			)
@@ -288,6 +288,7 @@ final class AssignmentUpkeepTest extends WP_UnitTestCase {
 					'Department' => 'Field Sales (Sales &amp; Co)',
 					'Location'   => 'All locations',
 					'Position'   => 'Team Lead',
+					'Role'       => 'Editor: Waiting',
 					'Main task'  => 'Yes',
 					'First day'  => 'January 1, 2020',
 					'Last day'   => 'December 31, 2020',

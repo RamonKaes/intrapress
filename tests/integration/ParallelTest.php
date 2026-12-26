@@ -16,6 +16,8 @@ use IntraPress\Organization\Positions;
 use IntraPress\Permissions\Administrators;
 use IntraPress\Permissions\Editor as Permissions_Editor;
 use IntraPress\Permissions\Grants as Reader;
+use IntraPress\Permissions\Role_By_Position;
+use IntraPress\Permissions\Role_Status;
 use IntraPress\Tests\Support\Assignments;
 use IntraPress\Tests\Support\Departments;
 use IntraPress\Tests\Support\Grants;
@@ -398,5 +400,33 @@ final class ParallelTest extends WP_UnitTestCase {
 		$this->assertNotSame( 'ok' === $deleted, 'ok' === $added, "One of both, not: $deleted, $added" );
 		$this->assertCount( 'ok' === $added ? 1 : 0, Reader::read( $person ) );
 		$this->assertSame( 'ok' === $added, is_object( get_term( $gone ) ) );
+	}
+
+	/**
+	 * Somebody confirms the role in Sales while the person is moved to IT. Without the lock the confirmation brings the person back to Sales, or
+	 * holds for IT, about which nobody was asked.
+	 */
+	public function test_a_role_is_not_confirmed_for_a_place_the_person_gets_in_that_moment(): void {
+		$sales = Departments::add( 'Sales' );
+		$it    = Departments::add( 'IT' );
+		$old   = Assignments::add(
+			self::factory()->user->create(),
+			array(
+				'department' => $sales,
+				'position'   => Departments::add_position( 'Team Lead', 'team_lead' ),
+			)
+		);
+		$state = Role_By_Position::of( $old )->state();
+		$calls = array(
+			array( array( Editor::class, 'confirm' ), array( $old->id, $state ), 60 ),
+			array( array( Editor::class, 'change' ), array( $old->id, array( 'department' => $it ) ), 30 ),
+		);
+
+		list( $confirmed, $moved ) = $this->run_at_once( $calls );
+		$this->assertContains( $confirmed, array( 'ok', 'intrapress_assignment_changed' ) );
+		$this->assertSame( 'ok', $moved );
+		$now = \IntraPress\Assignments\Assignments::get( $old->id );
+		$this->assertSame( $it, $now->department_id );
+		$this->assertSame( Role_Status::Waiting, Role_By_Position::of( $now )->status() );
 	}
 }

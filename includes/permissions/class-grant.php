@@ -8,6 +8,7 @@
 
 namespace IntraPress\Permissions;
 
+use IntraPress\Assignments\Assignment;
 use IntraPress\Assignments\Days;
 use IntraPress\Assignments\Has_Days;
 
@@ -64,6 +65,21 @@ final class Grant {
 	 */
 	public static function make( int $user_id, string $role, Scope $scope, string $first_day, string $last_day, int $granted_by ): self {
 		return self::with( 0, $user_id, $role, $scope, $first_day, $last_day, $granted_by );
+	}
+
+	/**
+	 * Describes a role that comes with a position as a grant for the days of the assignment. It has no ID and is not stored as one.
+	 *
+	 * @since 0.1.0
+	 *
+	 * @param Assignment $assignment Assignment.
+	 * @param string     $role       Key of the role.
+	 * @param Scope      $scope      Area.
+	 * @param int        $granted_by ID of whoever confirmed it, or 0.
+	 * @return self
+	 */
+	public static function by_position( Assignment $assignment, string $role, Scope $scope, int $granted_by ): self {
+		return new self( 0, $assignment->user_id, $role, $scope, $assignment->first_day, $assignment->last_day, $assignment->starts_at, $assignment->ends_at, $granted_by );
 	}
 
 	/**
@@ -157,6 +173,18 @@ final class Grant {
 			'ends_at'     => $this->ends_at,
 			'granted_by'  => $this->granted_by,
 		);
+	}
+
+	/**
+	 * Returns a text that is another one as soon as something changes. A form sends it back, so that a change somebody else made in the
+	 * meantime is noticed.
+	 *
+	 * @since 0.1.0
+	 *
+	 * @return string
+	 */
+	public function state(): string {
+		return md5( (string) wp_json_encode( array_diff_key( $this->to_row(), array_flip( array( 'starts_at', 'ends_at' ) ) ) ) );
 	}
 
 	/**

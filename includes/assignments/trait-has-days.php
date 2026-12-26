@@ -62,6 +62,18 @@ trait Has_Days {
 	}
 
 	/**
+	 * Tells whether another one has all of its days. They are compared as days, whatever the clock says at the two places.
+	 *
+	 * @since 0.1.0
+	 *
+	 * @param self $other Other one.
+	 * @return bool
+	 */
+	public function is_within( self $other ): bool {
+		return $this->first_day >= $other->first_day && ( null === $other->last_day || ( null !== $this->last_day && $this->last_day <= $other->last_day ) );
+	}
+
+	/**
 	 * Returns its period as text for people.
 	 *
 	 * @since 0.1.0

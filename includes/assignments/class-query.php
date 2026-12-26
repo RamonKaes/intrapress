@@ -39,33 +39,12 @@ final class Query {
 	 * @phpstan-param Filters $filters
 	 */
 	public static function find( array $filters, int $page, int $per_page, string $by = 'person', bool $is_up = true ): array|WP_Error {
-		$wpdb   = DB::wpdb();
-		$source = self::from( $filters );
-		// phpcs:disable WordPress.DB.DirectDatabaseQuery, WordPress.DB.PreparedSQL.InterpolatedNotPrepared, WordPress.DB.PreparedSQL.NotPrepared, PluginCheck.Security.DirectDB.UnescapedDBParameter -- A table of the plugin; from() is prepared, and the order is made of fixed words.
-		$total = $wpdb->get_var( 'SELECT COUNT(*) FROM ' . $source );
-		if ( null === $total ) {
-			return Assignments::unreadable();
-		}
-		$found = array(
-			'items' => array(),
-			'total' => (int) $total,
+		$found = List_Query::page( self::from( $filters ), $page, $per_page, $by, $is_up );
+
+		return null === $found ? Assignments::unreadable() : array(
+			'items' => array_map( array( Assignment::class, 'from_row' ), $found['rows'] ),
+			'total' => $found['total'],
 		);
-		// Compared before it becomes part of a statement: the number of a page can be larger than any the database knows.
-		$offset = ( $page - 1 ) * $per_page;
-		if ( $offset >= $found['total'] ) {
-			return $found;
-		}
-
-		$way   = $is_up ? 'ASC' : 'DESC';
-		$order = 'person' === $by ? "person.display_name $way, item.user_id $way, item.starts_at, item.id" : "item.starts_at $way, item.id $way";
-		$rows  = $wpdb->get_results( 'SELECT item.* FROM ' . $source . $wpdb->prepare( " ORDER BY $order LIMIT %d OFFSET %d", $per_page, $offset ), ARRAY_A );
-		// phpcs:enable
-		if ( ! is_array( $rows ) || '' !== $wpdb->last_error ) {
-			return Assignments::unreadable();
-		}
-		$found['items'] = array_values( array_map( array( Assignment::class, 'from_row' ), array_filter( $rows, 'is_array' ) ) );
-
-		return $found;
 	}
 
 	/**
@@ -80,41 +59,8 @@ final class Query {
 	 */
 	public static function count_by_status( array $filters ): array|WP_Error {
 		unset( $filters['status'] );
-		$parts = array();
-		foreach ( Status::cases() as $status ) {
-			$parts[] = 'COALESCE( SUM( ' . self::holds( $status ) . " ), 0 ) AS {$status->value}_items";
-		}
-		// phpcs:ignore WordPress.DB.DirectDatabaseQuery, WordPress.DB.PreparedSQL.NotPrepared, PluginCheck.Security.DirectDB.UnescapedDBParameter -- A table of the plugin; both parts are prepared.
-		$row = DB::wpdb()->get_row( 'SELECT ' . implode( ', ', $parts ) . ' FROM ' . self::from( $filters ), ARRAY_A );
-		if ( ! is_array( $row ) ) {
-			return Assignments::unreadable();
-		}
-		$counts = array();
-		foreach ( Status::cases() as $status ) {
-			$number                   = $row[ "{$status->value}_items" ] ?? 0;
-			$counts[ $status->value ] = is_numeric( $number ) ? (int) $number : 0;
-		}
 
-		return $counts;
-	}
-
-	/**
-	 * Returns the condition for a status.
-	 *
-	 * @since 0.1.0
-	 *
-	 * @param Status $status Status.
-	 * @return string Prepared SQL.
-	 */
-	private static function holds( Status $status ): string {
-		$wpdb = DB::wpdb();
-		$now  = gmdate( 'Y-m-d H:i:s' );
-
-		return (string) match ( $status ) {
-			Status::Current => $wpdb->prepare( '( item.starts_at <= %s AND ( item.ends_at IS NULL OR item.ends_at > %s ) )', $now, $now ),
-			Status::Future  => $wpdb->prepare( '( item.starts_at > %s )', $now ),
-			Status::Ended   => $wpdb->prepare( '( item.starts_at <= %s AND item.ends_at IS NOT NULL AND item.ends_at <= %s )', $now, $now ),
-		};
+		return List_Query::count_by_status( self::from( $filters ) ) ?? Assignments::unreadable();
 	}
 
 	/**
@@ -140,19 +86,13 @@ final class Query {
 			}
 		}
 		if ( isset( $filters['departments'] ) ) {
-			$parts[] = 'item.department_id IN ( ' . implode( ',', array_map( 'intval', array( -1, ...$filters['departments'] ) ) ) . ' )';
+			$parts[] = List_Query::is_one_of( 'department_id', $filters['departments'] );
 		}
 		if ( isset( $filters['status'] ) ) {
-			$parts[] = self::holds( $filters['status'] );
+			$parts[] = List_Query::holds( $filters['status'] );
 		}
 		if ( '' !== ( $filters['search'] ?? '' ) ) {
-			$like     = '%' . $wpdb->esc_like( $filters['search'] ) . '%';
-			$searched = array( $wpdb->prepare( 'person.display_name LIKE %s', $like ) );
-			// As in the list of users, but only for those who may see it.
-			foreach ( current_user_can( 'list_users' ) ? array( 'user_login', 'user_email' ) : array() as $column ) {
-				$searched[] = $wpdb->prepare( 'person.%i LIKE %s', $column, $like );
-			}
-			$parts[] = '( ' . implode( ' OR ', $searched ) . ' )';
+			$parts[] = List_Query::name_contains( $filters['search'] );
 		}
 
 		return $wpdb->prepare( '%i AS item LEFT JOIN %i AS person ON person.ID = item.user_id WHERE ', Schema::table( 'assignments' ), $wpdb->users ) . implode( ' AND ', $parts );

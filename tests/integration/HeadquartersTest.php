@@ -7,7 +7,7 @@
 
 namespace IntraPress\Tests\Integration;
 
-use IntraPress\Admin\Assignment_Choices;
+use IntraPress\Admin\Choices;
 use IntraPress\Admin\Location_Form;
 use IntraPress\Admin\Locations_Screen;
 use IntraPress\Capabilities;
@@ -255,7 +255,7 @@ final class HeadquartersTest extends WP_UnitTestCase {
 		$last = Locations::add( array(), array( 'post_title' => 'Zwickau' ) );
 		Headquarters::set( $last, true );
 
-		preg_match_all( '#>([^<]+)</option>#', Assignment_Choices::locations( null, false ), $names );
+		preg_match_all( '#>([^<]+)</option>#', Choices::locations( null, false ), $names );
 		$this->assertSame( array( 'Zwickau (Headquarters)', 'Aachen', 'Berlin' ), $names[1] );
 		ob_start();
 		do_action( 'intrapress_department_add_form_fields', 'intrapress_department' ); // phpcs:ignore WordPress.NamingConventions.PrefixAllGlobals -- A hook of WordPress.

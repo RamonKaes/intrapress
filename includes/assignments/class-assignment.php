@@ -37,6 +37,7 @@ final class Assignment {
 	 * @param string|null $last_day      Last day, which still counts, or null for open.
 	 * @param string      $starts_at     First moment in UTC.
 	 * @param string|null $ends_at       Moment in UTC from which it no longer holds, or null for open.
+	 * @param Decision    $decision      What was decided about the role that comes with the position.
 	 */
 	private function __construct(
 		public readonly int $id,
@@ -49,10 +50,12 @@ final class Assignment {
 		public readonly ?string $last_day,
 		public readonly string $starts_at,
 		public readonly ?string $ends_at,
+		public readonly Decision $decision,
 	) {}
 
 	/**
-	 * Makes an assignment from values that `Rules::values()` let through. The moments follow from the days.
+	 * Makes an assignment from values that `Rules::values()` let through. The moments follow from the days, and nobody has decided about the role
+	 * of its position.
 	 *
 	 * @since 0.1.0
 	 *
@@ -74,8 +77,33 @@ final class Assignment {
 			$values['first_day'],
 			$last,
 			Days::start( $values['first_day'], $zone ),
-			null === $last ? null : Days::end( $last, $zone )
+			null === $last ? null : Days::end( $last, $zone ),
+			new Decision()
 		);
+	}
+
+	/**
+	 * Returns the same assignment with an ID.
+	 *
+	 * @since 0.1.0
+	 *
+	 * @param int $id ID.
+	 * @return self
+	 */
+	public function with_id( int $id ): self {
+		return new self( $id, $this->user_id, $this->department_id, $this->location_id, $this->position_id, $this->is_primary, $this->first_day, $this->last_day, $this->starts_at, $this->ends_at, $this->decision );
+	}
+
+	/**
+	 * Returns the same assignment with another decision about the role of its position.
+	 *
+	 * @since 0.1.0
+	 *
+	 * @param Decision $decision Decision.
+	 * @return self
+	 */
+	public function with_decision( Decision $decision ): self {
+		return new self( $this->id, $this->user_id, $this->department_id, $this->location_id, $this->position_id, $this->is_primary, $this->first_day, $this->last_day, $this->starts_at, $this->ends_at, $decision );
 	}
 
 	/**
@@ -100,7 +128,8 @@ final class Assignment {
 			$row['first_day'] ?? '',
 			$row['last_day'] ?? null,
 			$row['starts_at'] ?? '',
-			$row['ends_at'] ?? null
+			$row['ends_at'] ?? null,
+			Decision::from_row( $row )
 		);
 	}
 
@@ -122,7 +151,7 @@ final class Assignment {
 			'last_day'      => $this->last_day,
 			'starts_at'     => $this->starts_at,
 			'ends_at'       => $this->ends_at,
-		);
+		) + $this->decision->to_row();
 	}
 
 	/**

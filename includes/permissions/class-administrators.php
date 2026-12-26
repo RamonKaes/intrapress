@@ -10,6 +10,7 @@ namespace IntraPress\Permissions;
 
 use DateTimeZone;
 use IntraPress\Assignments\Days;
+use IntraPress\Capabilities;
 use IntraPress\Database\Lookup;
 use WP_Error;
 
@@ -108,27 +109,25 @@ final class Administrators {
 			)
 		);
 		foreach ( array_diff( array_map( 'intval', array_filter( $users, 'is_numeric' ) ), $ids ) as $id ) {
-			self::end_limited( $id );
-			$is_done = ! Editor::add( $id, Roles::ADMINISTRATOR, Scope::organization(), $today ) instanceof WP_Error && $is_done;
+			$is_done = ! Editor::appoint( $id, $today ) instanceof WP_Error && $is_done;
 		}
 
 		return $is_done;
 	}
 
 	/**
-	 * Takes back the role of administrator from somebody who has it for a time only, because they get it without a last day now. Nobody has the
-	 * same role twice on one day.
+	 * Tells whether whoever is logged in can take the role: they manage the site in WordPress and are not administrator of the intranet yet.
 	 *
 	 * @since 0.1.0
 	 *
-	 * @param int $user_id ID of the person.
+	 * @return bool False also if the database does not answer.
 	 */
-	private static function end_limited( int $user_id ): void {
-		$grants = Grants::read( $user_id );
-		foreach ( $grants instanceof WP_Error ? array() : $grants as $grant ) {
-			if ( Roles::ADMINISTRATOR === $grant->role && ( null === $grant->ends_at || $grant->ends_at > gmdate( 'Y-m-d H:i:s' ) ) ) {
-				Editor::delete( $grant->id );
-			}
+	public static function can_take(): bool {
+		if ( ! current_user_can( Capabilities::BECOME_ADMINISTRATOR ) || ! Grants::exist() ) {
+			return false;
 		}
+		$own = Grants::of( get_current_user_id() );
+
+		return ! $own instanceof WP_Error && array() === array_filter( $own, static fn ( Grant $grant ): bool => $grant->is_lasting_administrator() );
 	}
 }
