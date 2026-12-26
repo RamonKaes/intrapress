@@ -7,6 +7,8 @@
 
 namespace IntraPress\Tests\Integration;
 
+use IntraPress\Admin\Audience_Panel;
+use IntraPress\Tests\Support\Notices;
 use WP_Textdomain_Registry;
 use WP_Translation_Controller;
 use WP_UnitTestCase;
@@ -82,6 +84,34 @@ final class TranslationsTest extends WP_UnitTestCase {
 		$this->assertSame( $text, __( 'Departments', 'intrapress' ) );
 	}
 
+	/**
+	 * The texts of a script come from a file of their own, which WordPress looks for by another way.
+	 *
+	 * @dataProvider languages
+	 *
+	 * @param string $locale Language in the profile.
+	 * @param string $text   Expected text in the admin.
+	 */
+	public function test_a_script_speaks_the_language_of_the_user( string $locale, string $text ): void {
+		wp_set_current_user( self::factory()->user->create( array( 'locale' => $locale ) ) );
+		set_current_screen( 'dashboard' );
+		$screen            = get_current_screen();
+		$screen->base      = 'post';
+		$screen->post_type = Notices::TYPE;
+		Notices::register();
+		Audience_Panel::enqueue();
+
+		$json = load_script_textdomain( Audience_Panel::SCRIPT, 'intrapress', \IntraPress\PLUGIN_DIR . '/languages' );
+		if ( 'Abteilungen' === $text ) {
+			$this->assertSame( array( 'Zielgruppe' ), json_decode( (string) $json, true )['locale_data']['messages']['Audience'] ?? null );
+		} else {
+			$this->assertFalse( $json );
+		}
+		wp_dequeue_script( Audience_Panel::SCRIPT );
+		wp_deregister_script( Audience_Panel::SCRIPT );
+		Notices::unregister();
+	}
+
 	public function test_the_site_keeps_its_language_outside_of_the_admin(): void {
 		wp_set_current_user( self::factory()->user->create( array( 'locale' => 'de_DE' ) ) );
 
@@ -97,5 +127,6 @@ final class TranslationsTest extends WP_UnitTestCase {
 	public function test_other_domains_are_left_alone(): void {
 		$this->assertFalse( apply_filters( 'lang_dir_for_domain', false, 'other', 'de_DE' ) ); // phpcs:ignore WordPress.NamingConventions.PrefixAllGlobals.NonPrefixedHooknameFound -- Hook of WordPress.
 		$this->assertSame( '/other-de_AT.mo', apply_filters( 'load_textdomain_mofile', '/other-de_AT.mo', 'other' ) ); // phpcs:ignore WordPress.NamingConventions.PrefixAllGlobals.NonPrefixedHooknameFound -- Hook of WordPress.
+		$this->assertSame( '/other-de_AT-1.json', apply_filters( 'load_script_translation_file', '/other-de_AT-1.json', 'script', 'other' ) ); // phpcs:ignore WordPress.NamingConventions.PrefixAllGlobals.NonPrefixedHooknameFound -- Hook of WordPress.
 	}
 }

@@ -1,0 +1,388 @@
+<?php
+/**
+ * Tests for the rules of an audience and how they are stored.
+ *
+ * @package IntraPress
+ */
+
+namespace IntraPress\Tests\Integration;
+
+use IntraPress\Audience\Areas;
+use IntraPress\Audience\Audiences;
+use IntraPress\Audience\Editor;
+use IntraPress\Audience\Rule;
+use IntraPress\Capabilities;
+use IntraPress\Locations\Post_Type;
+use IntraPress\Options;
+use IntraPress\Organization\Archive;
+use IntraPress\Organization\Department_Field;
+use IntraPress\Permissions\Scope;
+use IntraPress\Tests\Support\Departments;
+use IntraPress\Tests\Support\Grants;
+use IntraPress\Tests\Support\Locations;
+use IntraPress\Tests\Support\Log_Data;
+use IntraPress\Tests\Support\Notices;
+use WP_Error;
+use WP_UnitTestCase;
+
+/**
+ * Covers what a rule can say, who may choose it, and that only the editor writes it.
+ *
+ * @covers \IntraPress\Audience\Rule
+ * @covers \IntraPress\Audience\Rules
+ * @covers \IntraPress\Audience\Areas
+ * @covers \IntraPress\Audience\Audiences
+ * @covers \IntraPress\Audience\Editor
+ * @covers \IntraPress\Audit\Audience_Changes
+ */
+final class AudienceRulesTest extends WP_UnitTestCase {
+
+	public function set_up(): void {
+		parent::set_up();
+		Notices::register();
+	}
+
+	public function tear_down(): void {
+		Notices::unregister();
+		parent::tear_down();
+	}
+
+	/**
+	 * Returns keys and whether this version knows them.
+	 *
+	 * @return array<string, array{string, bool}>
+	 */
+	public function data_keys(): array {
+		$known   = array( 'organization', 'department-12', 'departments-12', 'location-3', 'region-5', 'position-7', 'committee-9', 'departments-12-location-3', 'department-12-region-5', 'departments-12-location-3-position-7', 'department-12-position-7', 'location-3-position-7', 'region-5-position-7' );
+		$unknown = array(
+			'',
+			'everybody',
+			'project-group-4',
+			'organization-1',
+			'organization-location-3',
+			'department',
+			'department-',
+			'department-0',
+			'department-012',
+			'department--12',
+			'department-12-',
+			'department-12-project-group-4',
+			'project-group-4-department-12',
+			'department-12-department-13',
+			'department-12-departments-12',
+			'location-3-department-12',
+			'location-3-region-5',
+			'location-3-location-3',
+			'committee-9-location-3',
+			'committees-9',
+			'Department-12',
+			"department-12\n",
+			'department-99999999999999999999',
+			'departments-12-location-3-position-7-2',
+		);
+		$data    = array();
+		foreach ( $known as $key ) {
+			$data[ $key ] = array( $key, true );
+		}
+		foreach ( $unknown as $key ) {
+			$data[ "unknown: $key" ] = array( $key, false );
+		}
+
+		return $data;
+	}
+
+	/**
+	 * A part that is not understood must not get lost, since the rule would reach more people without it.
+	 *
+	 * @dataProvider data_keys
+	 *
+	 * @param string $key      Key.
+	 * @param bool   $is_known Whether it is a rule.
+	 */
+	public function test_a_key_is_read_as_a_whole_or_not_at_all( string $key, bool $is_known ): void {
+		$this->assertSame( $is_known ? $key : null, Rule::from_key( $key )?->key(), 'A part that got lost would open a content to more people.' );
+	}
+
+	public function test_a_rule_that_says_nothing_cannot_be_made(): void {
+		$this->assertNull( Rule::place() );
+		$this->assertNull( Rule::place( with_sub_departments: true ) );
+		$this->assertNull( Rule::place( -1, 3 ) );
+		$this->assertNull( Rule::place( 0, 3, 5 ), 'A location is in a region or not, so both are no rule.' );
+		$this->assertNull( Rule::committee( 0 ) );
+	}
+
+	public function test_a_rule_is_named_for_people(): void {
+		$company = Departments::add( 'Company' );
+		$sales   = Departments::add( 'Sales', $company );
+		$lead    = Departments::add_position( 'Lead' );
+		$hamburg = Locations::add( array(), array( 'post_title' => 'Hamburg' ) );
+		$north   = self::factory()->term->create(
+			array(
+				'taxonomy' => Post_Type::REGION,
+				'name'     => 'North',
+			)
+		);
+		$this->assertSame( 'The whole organization', Rule::organization()->label() );
+		$this->assertSame( 'Sales (Company) with sub-departments, Hamburg, Lead', Rule::place( $sales, $hamburg, 0, $lead )->label() );
+		$this->assertSame( 'Sales (Company) without sub-departments, North', Rule::place( $sales, 0, $north, 0, false )->label() );
+		$this->assertSame( 'Committee (ID 9)', Rule::committee( 9 )->label() );
+		$this->assertSame( 'Deleted region (ID 999999)', Rule::place( 0, 0, 999999 )->label() );
+	}
+
+	public function test_the_editor_replaces_the_rules_and_records_it(): void {
+		$sales   = Departments::add( 'Sales' );
+		$hamburg = Locations::add();
+		$id      = Notices::add();
+		$this->assertSame( array(), Audiences::of( $id ) );
+		Log_Data::clear();
+
+		$first = array( Rule::place( $sales, $hamburg ), Rule::place( $sales, $hamburg ), Rule::organization() );
+		$this->assertSame( array( "departments-$sales-location-$hamburg", 'organization' ), array_map( static fn ( Rule $rule ): string => $rule->key(), Editor::set( $id, $first ) ) );
+		$this->assertSame( array( "departments-$sales-location-$hamburg", 'organization' ), Notices::keys( $id ) );
+		Editor::set( $id, $first );
+		Editor::set( $id, array( Rule::place( $sales, 0, 0, 0, false ) ) );
+		$this->assertSame( array( "department-$sales" ), Notices::keys( $id ) );
+		$this->assertSame( array( "department-$sales" ), array_map( static fn ( Rule $rule ): string => $rule->key(), Audiences::of( $id ) ), 'The cache of WordPress is told.' );
+		Editor::set( $id, array() );
+		$this->assertSame( array(), Notices::keys( $id ) );
+
+		$this->assertSame(
+			array(
+				'audience_changed 0 {"audience":""}>{"audience":"departments-' . $sales . '-location-' . $hamburg . ', organization"}',
+				'audience_changed 0 {"audience":"departments-' . $sales . '-location-' . $hamburg . ', organization"}>{"audience":"department-' . $sales . '"}',
+				'audience_changed 0 {"audience":"department-' . $sales . '"}>{"audience":""}',
+			),
+			Log_Data::lines(),
+			'One entry for each change, and none for the same again.'
+		);
+		$this->assertSame( array( 'content', (string) $id ), array( Log_Data::rows()[0]['object_type'], Log_Data::rows()[0]['object_id'] ) );
+	}
+
+	public function test_what_a_content_has_is_never_refused_and_what_is_new_has_to_be_offered(): void {
+		$sales   = Departments::add( 'Sales' );
+		$closed  = Departments::add( 'Closed' );
+		$lead    = Departments::add_position();
+		$draft   = Locations::add( array(), array( 'post_status' => 'draft' ) );
+		$hamburg = Locations::add();
+		update_term_meta( $closed, Archive::KEY, true );
+		$id = Notices::add( array( Rule::place( $sales, 0, 0, $lead ), Rule::place( 0, $hamburg ) ) );
+
+		foreach ( array(
+			'is archived'     => Rule::place( $closed ),
+			'is a draft'      => Rule::place( $sales, $draft ),
+			'does not exist'  => Rule::place( 0, 0, 0, 999999 ),
+			'department does' => Rule::place( 999999 ),
+			'location does'   => Rule::place( 0, 999999 ),
+			'not used'        => Rule::place( 0, 0, 5 ),
+			'no committees'   => Rule::committee( 5 ),
+		) as $reason => $rule ) {
+			$error = Editor::set( $id, array( Rule::place( 0, $hamburg ), $rule ) );
+			$this->assertInstanceOf( WP_Error::class, $error, $reason );
+			$this->assertSame( array( 400, array( 'audience[1]' ) ), array( $error->get_error_data()['status'], array_keys( $error->get_error_data()['params'] ) ), $reason );
+			$this->assertStringContainsString( $reason, $error->get_error_message() );
+			$this->assertStringStartsWith( 'Rule 2 of the audience: ', $error->get_error_message() );
+		}
+		$this->assertSame( array( "departments-$sales-position-$lead", "location-$hamburg" ), Notices::keys( $id ), 'Nothing of a refused change is stored.' );
+
+		update_term_meta( $sales, Archive::KEY, true );
+		update_term_meta( $lead, Archive::KEY, true );
+		wp_trash_post( $hamburg );
+		$kept = array( Rule::place( $sales, 0, 0, $lead ), Rule::place( 0, $hamburg ), Rule::organization() );
+		$this->assertCount( 3, Editor::set( $id, $kept ), 'Whoever adds a rule may keep those that could not be chosen any more.' );
+		Editor::set( $id, array( Rule::organization() ) );
+		$this->assertInstanceOf( WP_Error::class, Editor::set( $id, $kept ), 'But not bring one back.' );
+	}
+
+	public function test_a_content_has_a_limit_of_rules(): void {
+		$rules = array_map( static fn ( int $number ): Rule => Rule::place( 0, 0, 0, Departments::add_position( "Position $number" ) ), range( 1, Audiences::LIMIT + 1 ) );
+		$id    = Notices::add( array_slice( $rules, 1 ) );
+		$error = Editor::set( $id, $rules );
+		$this->assertSame( 'An audience can have 50 rules at most.', $error->get_error_message() );
+		$this->assertCount( Audiences::LIMIT, Notices::keys( $id ) );
+		$this->assertCount( Audiences::LIMIT, Editor::set( $id, array( ...array_slice( $rules, 1 ), $rules[1] ) ), 'The same rule twice counts once.' );
+	}
+
+	public function test_only_contents_with_an_audience_get_one(): void {
+		$post     = self::factory()->post->create();
+		$revision = wp_save_post_revision( Notices::add( array(), array( 'post_content' => 'Text' ) ) );
+		foreach ( array( $post, 0, 999999, (int) $revision ) as $id ) {
+			$this->assertSame( 'intrapress_audience_unknown', Editor::set( $id, array( Rule::organization() ) )->get_error_code() );
+		}
+		$this->assertSame( array( Notices::TYPE ), Audiences::types() );
+	}
+
+	public function test_nothing_in_wordpress_writes_an_audience(): void {
+		wp_set_current_user( Grants::administrator() );
+		if ( is_multisite() ) {
+			grant_super_admin( get_current_user_id() );
+		}
+		$taxonomy = get_taxonomy( Audiences::TAXONOMY );
+		foreach ( array( 'manage_terms', 'edit_terms', 'delete_terms', 'assign_terms' ) as $right ) {
+			$this->assertFalse( current_user_can( $taxonomy->cap->$right ), $right );
+		}
+		$id = Notices::add();
+		wp_update_post(
+			array(
+				'ID'        => $id,
+				'tax_input' => array( Audiences::TAXONOMY => array( 'organization' ) ),
+			)
+		);
+		$this->assertSame( array(), Notices::keys( $id ) );
+		$this->assertFalse( $taxonomy->show_in_rest || $taxonomy->publicly_queryable || $taxonomy->show_ui );
+	}
+
+	public function test_an_unknown_rule_stays_until_somebody_saves_another_audience(): void {
+		$id = Notices::add( array( Rule::organization() ) );
+		Notices::force( $id, 'project-group-4' );
+		$this->assertSame( array( 'organization' ), array_map( static fn ( Rule $rule ): string => $rule->key(), Audiences::of( $id ) ) );
+		$this->assertSame( array( 'organization', 'project-group-4' ), Notices::keys( $id ) );
+		Log_Data::clear();
+		Editor::set( $id, array( Rule::organization() ) );
+		$this->assertSame( array( 'organization' ), Notices::keys( $id ) );
+		$this->assertSame( array( 'audience_changed 0 {"audience":"organization, project-group-4"}>{"audience":"organization"}' ), Log_Data::lines() );
+	}
+
+	public function test_a_rule_whose_key_another_plugin_changes_is_not_stored(): void {
+		$sales  = Departments::add( 'Sales' );
+		$id     = Notices::add( array( Rule::organization() ) );
+		$change = static fn ( string $slug, object $term ): string => Audiences::TAXONOMY === $term->taxonomy ? 'location-1' : $slug;
+		add_filter( 'wp_unique_term_slug', $change, 10, 2 );
+		$error  = Editor::set( $id, array( Rule::place( $sales ) ) );
+		remove_filter( 'wp_unique_term_slug', $change );
+
+		$this->assertSame( 'intrapress_audience_unwritten', $error->get_error_code() );
+		$this->assertSame( array(), Notices::keys( $id ), 'Rather nobody than somebody else.' );
+	}
+
+	public function test_a_content_for_a_committee_is_recorded_without_saying_what(): void {
+		$id = Notices::add();
+		Notices::force( $id, 'committee-9' );
+		Log_Data::clear();
+		Editor::set( $id, array( Rule::organization() ) );
+		$this->assertSame( array( 'audience_changed 0 >' ), Log_Data::lines() );
+	}
+
+	public function test_an_import_brings_no_audience(): void {
+		$terms = array(
+			array(
+				'domain' => 'category',
+				'slug'   => 'news',
+			),
+			array(
+				'domain' => Audiences::TAXONOMY,
+				'slug'   => 'organization',
+			),
+		);
+		$this->assertSame( array( $terms[0] ), apply_filters( 'wp_import_post_terms', $terms, 1, array() ) ); // phpcs:ignore WordPress.NamingConventions.PrefixAllGlobals -- A hook of the importer.
+	}
+
+	/**
+	 * Returns the areas of a rule in short.
+	 *
+	 * @param Rule $rule Rule.
+	 * @return string[]
+	 */
+	private function areas( Rule $rule ): array {
+		return array_map( static fn ( Scope $scope ): string => trim( "{$scope->type->value} $scope->id $scope->location_id" ), Areas::of( array( $rule ) ) );
+	}
+
+	public function test_the_areas_of_a_rule_cover_all_it_can_reach(): void {
+		$company = Departments::add( 'Company' );
+		$sales   = Departments::add( 'Sales', $company );
+		$field   = Departments::add( 'Field', $sales );
+		$north   = Departments::add( 'North', $field );
+		$this->assertSame( array( 'organization 0 0' ), $this->areas( Rule::organization() ) );
+		$this->assertSame( array( 'organization 0 0' ), $this->areas( Rule::place( 0, 0, 0, 7 ) ), 'A position is everywhere.' );
+		$this->assertSame( array( 'organization 0 0' ), $this->areas( Rule::place( 0, 0, 5 ) ), 'Any location can join a region.' );
+		$this->assertSame( array( 'location 0 3' ), $this->areas( Rule::place( 0, 3, 0, 7 ) ) );
+		$this->assertSame( array( "department $company 0" ), $this->areas( Rule::place( $company, 0, 5 ) ) );
+		$this->assertSame( array( "department $company 0" ), $this->areas( Rule::place( $company ) ) );
+		$this->assertSame( array( "team $company 3" ), $this->areas( Rule::place( $company, 3, 0, 7 ) ) );
+		$this->assertSame( array( 'committee 9 0' ), $this->areas( Rule::committee( 9 ) ) );
+
+		update_term_meta( $sales, Department_Field::Inheritance->key(), false );
+		$this->assertSame( array( "department $company 0", "department $field 0", "department $north 0" ), $this->areas( Rule::place( $company ) ), 'The rule reaches Field, but a right for Company does not.' );
+		$this->assertSame( array( "team $company 3", "team $field 3", "team $north 3" ), $this->areas( Rule::place( $company, 3 ) ) );
+		$this->assertSame( array( "department $company 0" ), $this->areas( Rule::place( $company, 0, 0, 0, false ) ) );
+	}
+
+	public function test_somebody_writes_only_to_areas_for_which_they_may_publish(): void {
+		update_option( Options::AUDIENCE_REGIONS, '1' );
+		$sales   = Departments::add( 'Sales' );
+		$field   = Departments::add( 'Field', $sales );
+		$north   = Departments::add( 'North', $field );
+		$it      = Departments::add( 'IT' );
+		$lead    = Departments::add_position();
+		$hamburg = Locations::add();
+		$munich  = Locations::add();
+		$region  = self::factory()->term->create( array( 'taxonomy' => Post_Type::REGION ) );
+		$rules   = array(
+			'all'           => Rule::organization(),
+			'sales'         => Rule::place( $sales ),
+			'sales lead'    => Rule::place( $sales, 0, 0, $lead ),
+			'sales region'  => Rule::place( $sales, 0, $region ),
+			'sales hamburg' => Rule::place( $sales, $hamburg ),
+			'sales munich'  => Rule::place( $sales, $munich ),
+			'field'         => Rule::place( $field ),
+			'it'            => Rule::place( $it ),
+			'it hamburg'    => Rule::place( $it, $hamburg ),
+			'hamburg'       => Rule::place( 0, $hamburg ),
+			'hamburg lead'  => Rule::place( 0, $hamburg, 0, $lead ),
+			'munich'        => Rule::place( 0, $munich ),
+			'region'        => Rule::place( 0, 0, $region ),
+			'lead'          => Rule::place( 0, 0, 0, $lead ),
+		);
+		$allowed = static function ( int $user_id ) use ( $rules ): array {
+			wp_set_current_user( $user_id );
+			$found = array();
+			foreach ( $rules as $name => $rule ) {
+				$result = Editor::set( Notices::add(), array( $rule ), Capabilities::may_address() );
+				if ( ! $result instanceof WP_Error ) {
+					$found[] = $name;
+				} elseif ( 403 !== $result->get_error_data()['status'] ) {
+					$found[] = $result->get_error_message();
+				}
+			}
+
+			return $found;
+		};
+		$head    = Grants::person( 'head_of_department', Scope::department( $sales ) );
+		$this->assertSame( array_keys( $rules ), $allowed( Grants::person( 'editor' ) ) );
+		$this->assertSame( array( 'sales', 'sales lead', 'sales region', 'sales hamburg', 'sales munich', 'field' ), $allowed( $head ) );
+		$this->assertSame( array( 'sales hamburg' ), $allowed( Grants::person( 'team_lead', Scope::team( $sales, $hamburg ) ) ) );
+		$this->assertSame( array( 'sales hamburg', 'it hamburg', 'hamburg', 'hamburg lead' ), $allowed( Grants::person( 'head_of_location', Scope::location( $hamburg ) ) ) );
+		$this->assertSame( array(), $allowed( Grants::person() ) );
+		$this->assertSame( array(), $allowed( Grants::person( 'auditor' ) ) );
+		$this->assertSame( array(), $allowed( Grants::person( '', null, array( 'role' => 'administrator' ) ) ), 'An administrator of WordPress is no author of the intranet.' );
+
+		update_term_meta( $field, Department_Field::Inheritance->key(), false );
+		$this->assertSame( array(), $allowed( $head ), 'The rules with sub-departments reach North, for which the head has no right.' );
+		wp_set_current_user( $head );
+		$this->assertCount( 1, Editor::set( Notices::add(), array( Rule::place( $field, 0, 0, 0, false ) ), Capabilities::may_address() ) );
+		Grants::add( $head, 'head_of_department', Scope::department( $north ) );
+		$this->assertSame( array( 'sales', 'sales lead', 'sales region', 'sales hamburg', 'sales munich', 'field' ), $allowed( $head ) );
+	}
+
+	public function test_a_refusal_does_not_tell_what_exists(): void {
+		wp_set_current_user( Grants::person( 'head_of_department', Scope::department( Departments::add( 'Sales' ) ) ) );
+		$id      = Notices::add();
+		$answer  = static fn ( Rule $rule ): array => array( Editor::set( $id, array( $rule ), Capabilities::may_address() )->get_error_message(), Editor::set( $id, array( $rule ), Capabilities::may_address() )->get_error_data() );
+		$there   = array( Rule::place( Departments::add( 'Secret plans' ) ), Rule::place( 0, Locations::add() ), Rule::place( 0, 0, 0, Departments::add_position() ), Rule::place( 0, 0, 5 ) );
+		$gone    = array( Rule::place( 999999 ), Rule::place( 0, 999999 ), Rule::place( 0, 0, 0, 999999 ), Rule::committee( 5 ) );
+		$answers = array_map( $answer, array( ...$there, ...$gone ) );
+		$this->assertCount( 1, array_unique( array_map( 'serialize', $answers ) ) );
+		$this->assertSame( 'Rule 1 of the audience: You are not allowed to write to everybody this rule reaches.', $answers[0][0] );
+	}
+
+	public function test_a_rule_of_somebody_else_stays_and_can_be_removed_but_not_added(): void {
+		$sales = Departments::add( 'Sales' );
+		$it    = Departments::add( 'IT' );
+		$id    = Notices::add( array( Rule::organization(), Rule::place( $it ) ) );
+		wp_set_current_user( Grants::person( 'head_of_department', Scope::department( $sales ) ) );
+		$may = Capabilities::may_address();
+		$this->assertCount( 3, Editor::set( $id, array( Rule::organization(), Rule::place( $it ), Rule::place( $sales ) ), $may ) );
+		$this->assertCount( 2, Editor::set( $id, array( Rule::place( $it ), Rule::place( $sales ) ), $may ) );
+		$this->assertSame( 403, Editor::set( $id, array( Rule::organization(), Rule::place( $sales ) ), $may )->get_error_data()['status'] );
+		$this->assertSame( array( "departments-$sales", "departments-$it" ), Notices::keys( $id ) );
+	}
+}

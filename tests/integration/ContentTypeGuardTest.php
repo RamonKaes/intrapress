@@ -107,6 +107,10 @@ final class ContentTypeGuardTest extends WP_UnitTestCase {
 				if ( 'term' === $kind && is_taxonomy_hierarchical( $name ) && ! in_array( "{$name}_children", Options::names(), true ) ) {
 					$found[] = "{$name}_children is left by the uninstall";
 				}
+				// WordPress shows no list of what has no screen, so nobody can set one up.
+				if ( 'term' === $kind && ! get_taxonomy( $name )->show_ui ) {
+					continue;
+				}
 				foreach ( array_diff( array( "edit_{$name}_per_page", "manageedit-{$name}columnshidden" ), User_Options::names() ) as $option ) {
 					$found[] = "$option is left by the uninstall";
 				}

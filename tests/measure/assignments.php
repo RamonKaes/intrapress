@@ -136,11 +136,11 @@ require_once __DIR__ . '/class-rows.php';
 		$top      = mt_rand( 1, 8 );
 		$rounds[] = array(
 			'person' => mt_rand( 1, $size ),
-			'team'   => array( new Unit( $below[ mt_rand( 9, 40 ) ], mt_rand( 1, 50 ) ) ),
+			'team'   => array( new Unit( $below[ mt_rand( 9, 40 ) ], array( mt_rand( 1, 50 ) ) ) ),
 			'top'    => array( new Unit( $below[ $top ] ) ),
-			'place'  => array( new Unit( array(), mt_rand( 1, 50 ) ) ),
+			'place'  => array( new Unit( null, array( mt_rand( 1, 50 ) ) ) ),
 			// "Two divisions, a team and three locations."
-			'rule'   => array( new Unit( $below[ $top ] ), new Unit( $below[ $top % 8 + 1 ] ), new Unit( $below[ mt_rand( 9, 40 ) ], mt_rand( 1, 50 ) ), new Unit( array(), mt_rand( 1, 50 ) ), new Unit( array(), mt_rand( 1, 50 ) ), new Unit( array(), mt_rand( 1, 50 ) ) ),
+			'rule'   => array( new Unit( $below[ $top ] ), new Unit( $below[ $top % 8 + 1 ] ), new Unit( $below[ mt_rand( 9, 40 ) ], array( mt_rand( 1, 50 ) ) ), new Unit( null, array( mt_rand( 1, 50 ) ) ), new Unit( null, array( mt_rand( 1, 50 ) ) ), new Unit( null, array( mt_rand( 1, 50 ) ) ) ),
 			'page'   => mt_rand( 1, 100 ),
 			'number' => (string) mt_rand( 100, 999 ),
 		);

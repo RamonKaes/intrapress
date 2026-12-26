@@ -15,8 +15,10 @@ use IntraPress\Admin\Settings_Screen;
 use IntraPress\Admin\Site_Health;
 use IntraPress\Assignments\Editor;
 use IntraPress\Assignments\Labels;
+use IntraPress\Audience\Editor as Audience_Editor;
 use IntraPress\Audit\Retention;
 use IntraPress\Capabilities;
+use IntraPress\Locations\Post_Type;
 use IntraPress\Options;
 use IntraPress\Permissions\Roles;
 use IntraPress\Permissions\Scope;
@@ -25,6 +27,7 @@ use IntraPress\Tests\Support\Departments;
 use IntraPress\Tests\Support\Grants;
 use IntraPress\Tests\Support\Locations;
 use IntraPress\Tests\Support\Log_Data;
+use IntraPress\Tests\Support\Notices;
 use IntraPress\Tests\Support\Query_Count;
 use IntraPress\Tests\Support\Table_Audit;
 use IntraPress\User_Options;
@@ -66,6 +69,7 @@ final class AuditLogScreenTest extends WP_UnitTestCase {
 		$GLOBALS['title']       = null; // phpcs:ignore WordPress.WP.GlobalVariablesOverride.Prohibited -- As before the test.
 		$GLOBALS['hook_suffix'] = null; // phpcs:ignore WordPress.WP.GlobalVariablesOverride.Prohibited -- As before the test.
 		set_current_screen( 'front' );
+		Notices::unregister();
 		parent::tear_down();
 	}
 
@@ -423,7 +427,46 @@ final class AuditLogScreenTest extends WP_UnitTestCase {
 		$this->assertStringNotContainsString( Labels::text( $kept ), $this->cells( $this->show(), 'about' )[2] );
 	}
 
+	public function test_an_audience_is_shown_with_its_names_to_those_who_may_see_them(): void {
+		Notices::register();
+		update_option( Options::AUDIENCE_REGIONS, '1' );
+		Log_Data::clear();
+		$sales   = Departments::add( 'Sales' );
+		$hamburg = Locations::add( array(), array( 'post_title' => 'Hamburg <i>' ) );
+		$north   = self::factory()->term->create(
+			array(
+				'taxonomy' => Post_Type::REGION,
+				'name'     => 'North',
+			)
+		);
+		wp_set_object_terms( $hamburg, array( $north ), Post_Type::REGION );
+		$notice = Notices::add( array( "departments-$sales-location-$hamburg", "department-$sales-region-$north" ), array( 'post_title' => 'Closing of the plant' ) );
+		Notices::force( $notice, 'project-4' );
+		Audience_Editor::set( $notice, array() );
+
+		$hide   = static fn ( array $caps, string $cap ): array => 'edit_post' === $cap ? array( 'do_not_allow' ) : $caps;
+		add_filter( 'map_meta_cap', $hide, 20, 2 );
+		$html   = $this->show( array( 'order' => 'asc' ) );
+		$change = $this->cells( $html, 'change' );
+		$about  = $this->cells( $html, 'about' );
+		$this->assertSame( 'Region added | Parent Region: None', $change[2] );
+		$this->assertSame( 'Region: North', $about[2] );
+		$this->assertSame( 'Region: North', substr( $change[3], -13 ) );
+		$this->assertSame( 'Audience: Sales without sub-departments, North or Sales with sub-departments, Hamburg &lt;i&gt; (before: Nobody)', explode( ' | ', $change[4] )[1] );
+		$this->assertStringContainsString( '(before: Sales without sub-departments, North or Sales with sub-departments, Hamburg &lt;i&gt; or project-4)', $change[5] );
+		$this->assertSame( "Content (ID $notice)", $about[4], 'Whoever may not edit it does not read its title here.' );
+		$this->assertStringNotContainsString( 'Closing', $html );
+
+		remove_filter( 'map_meta_cap', $hide, 20 );
+		$this->assertSame( 'Content: Closing of the plant', $this->cells( $this->show(), 'about' )[0] );
+		$deny = static fn ( array $caps, string $cap ): array => Capabilities::READ_POSITIONS === $cap ? array( 'do_not_allow' ) : $caps;
+		add_filter( 'map_meta_cap', $deny, 20, 2 );
+		$this->assertStringContainsString( "Audience: department-$sales-region-$north, departments-$sales-location-$hamburg (before: Nobody)", $this->cells( $this->show(), 'change' )[1] );
+	}
+
 	public function test_more_entries_need_no_more_queries(): void {
+		Notices::register();
+		update_option( Options::AUDIENCE_REGIONS, '1' );
 		update_user_meta( $this->reader, User_Options::AUDIT_LOG_PER_PAGE, 200 );
 		$add = static function ( int $count ): void {
 			foreach ( self::factory()->user->create_many( $count ) as $id ) {
@@ -448,12 +491,17 @@ final class AuditLogScreenTest extends WP_UnitTestCase {
 						'position'   => Departments::add_position( "Position $id" ),
 					)
 				);
+				$region = self::factory()->term->create( array( 'taxonomy' => Post_Type::REGION ) );
+				Notices::add( array( 'departments-' . Departments::add( "Below $id", Departments::add( "Above $id" ) ) . '-location-' . Locations::add() . '-position-' . Departments::add_position( "Task $id" ) ) );
+				Notices::add( array( "region-$region" ) );
 			}
 		};
 
 		$add( 2 );
 		$few = Query_Count::of( fn (): string => $this->show() );
-		$add( 20 );
+		// So many that all of them still fit on the page.
+		$add( 10 );
+		$this->assertLessThan( 200, count( Log_Data::rows() ) );
 		$this->assertSame( array(), Query_Count::grown( $few, Query_Count::of( fn (): string => $this->show() ) ) );
 	}
 

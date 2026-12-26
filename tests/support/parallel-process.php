@@ -36,5 +36,6 @@ tests_add_filter(
 require ABSPATH . 'wp-settings.php';
 require ABSPATH . 'wp-admin/includes/user.php';
 require __DIR__ . '/class-parallel.php';
+require __DIR__ . '/class-notices.php';
 
 Parallel::work( $argv[2] );

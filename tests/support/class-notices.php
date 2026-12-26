@@ -1,0 +1,103 @@
+<?php
+/**
+ * Content type with an audience for tests.
+ *
+ * @package IntraPress
+ */
+
+namespace IntraPress\Tests\Support;
+
+use IntraPress\Audience\Audiences;
+use IntraPress\Audience\Editor;
+use IntraPress\Audience\Rule;
+use RuntimeException;
+use WP_Error;
+
+/**
+ * Stands for news and other contents, as long as the plugin has none. It is connected as docs/audiences.md says.
+ *
+ * Its rights are those of posts, so it shows nothing about who may write what.
+ */
+final class Notices {
+
+	/**
+	 * Name of the type. It has not the prefix of the plugin, since it is no part of it.
+	 */
+	public const TYPE = 'test_notice';
+
+	/**
+	 * Registers the type.
+	 */
+	public static function register(): void {
+		register_post_type(
+			self::TYPE,
+			array(
+				'labels'       => array(
+					'name'          => 'Notices',
+					'singular_name' => 'Notice',
+				),
+				'public'       => true,
+				'show_in_rest' => true,
+				'rest_base'    => 'notices',
+				'supports'     => array( 'title', 'editor', 'author', 'revisions' ),
+				'taxonomies'   => array( Audiences::TAXONOMY ),
+			)
+		);
+	}
+
+	/**
+	 * Takes the type away.
+	 */
+	public static function unregister(): void {
+		if ( post_type_exists( self::TYPE ) ) {
+			unregister_post_type( self::TYPE );
+		}
+	}
+
+	/**
+	 * Adds a content.
+	 *
+	 * @param array<string|Rule>   $rules Rules or their keys.
+	 * @param array<string, mixed> $post  Data of the post.
+	 * @return int ID.
+	 * @throws RuntimeException If the audience is refused.
+	 */
+	public static function add( array $rules = array(), array $post = array() ): int {
+		$post_id = wp_insert_post(
+			$post + array(
+				'post_type'   => self::TYPE,
+				'post_title'  => 'Notice',
+				'post_status' => 'publish',
+			)
+		);
+		$stored  = Editor::set( $post_id, array_map( static fn ( string|Rule $rule ): Rule => $rule instanceof Rule ? $rule : Rule::from_key( $rule ), $rules ) );
+		if ( $stored instanceof WP_Error ) {
+			throw new RuntimeException( $stored->get_error_message() ); // phpcs:ignore WordPress.Security.EscapeOutput -- Read by developers only.
+		}
+
+		return $post_id;
+	}
+
+	/**
+	 * Stores a rule past the code under test, such as one that names something that is gone or that a later version knows.
+	 *
+	 * @param int    $post_id ID of the content.
+	 * @param string $key     Key.
+	 */
+	public static function force( int $post_id, string $key ): void {
+		wp_set_object_terms( $post_id, $key, Audiences::TAXONOMY, true );
+	}
+
+	/**
+	 * Returns the keys of the rules a content has.
+	 *
+	 * @param int $post_id ID of the content.
+	 * @return string[]
+	 */
+	public static function keys( int $post_id ): array {
+		$keys = Audiences::keys( $post_id );
+		natsort( $keys );
+
+		return array_values( $keys );
+	}
+}
