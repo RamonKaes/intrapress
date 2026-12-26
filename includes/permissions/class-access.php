@@ -177,8 +177,24 @@ final class Access {
 	}
 
 	/**
-	 * Returns the areas in which somebody has a right now, for a query that has to find what they may see. What belongs to them as a person is not
-	 * among them.
+	 * Returns the permissions that give somebody a right now, wherever that is, for a query that has to find what they may see or do. What belongs to them
+	 * as a person is not among them.
+	 *
+	 * @since 0.1.0
+	 *
+	 * @param int    $user_id ID of the person.
+	 * @param Module $module  Module.
+	 * @param Right  $right   Right.
+	 * @return list<Permission>|WP_Error
+	 */
+	public static function with_right( int $user_id, Module $module, Right $right ): array|WP_Error {
+		$all = self::permissions( $user_id );
+
+		return $all instanceof WP_Error ? $all : array_values( array_filter( $all, static fn ( Permission $permission ): bool => $permission->role->allows( $module, $right ) && Scope_Type::Person !== $permission->scope->type ) );
+	}
+
+	/**
+	 * Returns the areas in which somebody has a right now.
 	 *
 	 * @since 0.1.0
 	 *
@@ -188,18 +204,9 @@ final class Access {
 	 * @return list<Scope>|WP_Error
 	 */
 	public static function areas( int $user_id, Module $module, Right $right ): array|WP_Error {
-		$all = self::permissions( $user_id );
-		if ( $all instanceof WP_Error ) {
-			return $all;
-		}
-		$areas = array();
-		foreach ( $all as $permission ) {
-			if ( $permission->role->allows( $module, $right ) && Scope_Type::Person !== $permission->scope->type ) {
-				$areas[] = $permission->scope;
-			}
-		}
+		$found = self::with_right( $user_id, $module, $right );
 
-		return $areas;
+		return $found instanceof WP_Error ? $found : array_column( $found, 'scope' );
 	}
 
 	/**
