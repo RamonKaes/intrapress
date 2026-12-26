@@ -12,6 +12,7 @@ use IntraPress\Locations\Deletion;
 use IntraPress\Organization\Department_Field;
 use IntraPress\Organization\Departments as Type;
 use IntraPress\Organization\Hidden_Terms;
+use IntraPress\Organization\Position_Role;
 use IntraPress\Organization\Positions;
 use IntraPress\Organization\Term_Deletion;
 use IntraPress\Tests\Support\Departments;
@@ -224,6 +225,14 @@ final class DepartmentsTest extends WP_UnitTestCase {
 		delete_term_meta( $field, Department_Field::Inheritance->key() );
 		wp_delete_term( $field, Type::NAME );
 		wp_delete_term( Departments::add_position(), Positions::NAME );
+		$position = Departments::add_position( 'Editor in chief' );
+		add_term_meta( $position, Position_Role::KEY, 'editor' );
+		update_term_meta( $position, Position_Role::KEY, 'editor' );
+		update_term_meta( $position, Position_Role::KEY, 'team_lead' );
+		update_term_meta( $position, Position_Role::KEY, 'administrator' );
+		update_term_meta( $position, Position_Role::KEY, 'editor' );
+		wp_update_term( $position, Positions::NAME, array( 'name' => 'Head of news' ) );
+		wp_delete_term( $position, Positions::NAME );
 
 		$this->assertSame(
 			array(
@@ -234,7 +243,13 @@ final class DepartmentsTest extends WP_UnitTestCase {
 				'department_changed 0 {"inheritance":false}>{"inheritance":true}',
 				'department_deleted 0 {"parent_department":0,"inheritance":true}>',
 				'position_added 0 >',
-				'position_deleted 0 >',
+				'position_deleted 0 {"granted_role":""}>',
+				'position_added 0 >',
+				'position_changed 0 {"granted_role":""}>{"granted_role":"editor"}',
+				'position_changed 0 {"granted_role":"editor"}>{"granted_role":"team_lead"}',
+				'position_changed 0 {"granted_role":"team_lead"}>{"granted_role":""}',
+				'position_changed 0 {"granted_role":""}>{"granted_role":"editor"}',
+				'position_deleted 0 {"granted_role":"editor"}>',
 			),
 			Log_Data::lines()
 		);
@@ -242,6 +257,7 @@ final class DepartmentsTest extends WP_UnitTestCase {
 		Log_Data::clear();
 		$category = self::factory()->category->create();
 		add_term_meta( $category, Department_Field::Inheritance->key(), '0' );
+		add_term_meta( $category, Position_Role::KEY, 'editor' );
 		wp_update_term( $category, 'category', array( 'name' => 'New' ) );
 		wp_delete_term( $category, 'category' );
 		Organization_Changes::department_changed( $sales );

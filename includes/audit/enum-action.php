@@ -112,6 +112,13 @@ enum Action: string {
 	case Position_Added = 'position_added';
 
 	/**
+	 * Another role comes with a position, or none any more.
+	 *
+	 * @since 0.1.0
+	 */
+	case Position_Changed = 'position_changed';
+
+	/**
 	 * A position was deleted.
 	 *
 	 * @since 0.1.0
@@ -189,6 +196,34 @@ enum Action: string {
 	case Grant_Deleted = 'grant_deleted';
 
 	/**
+	 * An administrator of WordPress took the role of the intranet administrator.
+	 *
+	 * @since 0.1.0
+	 */
+	case Administrator_Taken = 'administrator_taken';
+
+	/**
+	 * Somebody confirmed the role that comes with the position of a person, or confirmed it for more days or another place.
+	 *
+	 * @since 0.1.0
+	 */
+	case Position_Role_Confirmed = 'position_role_confirmed';
+
+	/**
+	 * Somebody declined such a role before it held, or declined more days of it.
+	 *
+	 * @since 0.1.0
+	 */
+	case Position_Role_Declined = 'position_role_declined';
+
+	/**
+	 * Such a role holds no longer: somebody withdrew it, or the place or the position of the person was changed.
+	 *
+	 * @since 0.1.0
+	 */
+	case Position_Role_Withdrawn = 'position_role_withdrawn';
+
+	/**
 	 * Returns what the change is about.
 	 *
 	 * @since 0.1.0
@@ -202,9 +237,9 @@ enum Action: string {
 			self::Setting_Changed => Object_Type::Setting,
 			self::Location_Added, self::Location_Status_Changed, self::Location_Headquarters_Changed, self::Location_Deleted => Object_Type::Location,
 			self::Department_Added, self::Department_Changed, self::Department_Deleted => Object_Type::Department,
-			self::Position_Added, self::Position_Deleted => Object_Type::Position,
-			self::Assignment_Added, self::Assignment_Changed, self::Assignment_Deleted => Object_Type::Assignment,
-			self::Grant_Added, self::Grant_Changed, self::Grant_Deleted => Object_Type::Grant,
+			self::Position_Added, self::Position_Changed, self::Position_Deleted => Object_Type::Position,
+			self::Assignment_Added, self::Assignment_Changed, self::Assignment_Deleted, self::Position_Role_Confirmed, self::Position_Role_Declined, self::Position_Role_Withdrawn => Object_Type::Assignment,
+			self::Grant_Added, self::Grant_Changed, self::Grant_Deleted, self::Administrator_Taken => Object_Type::Grant,
 		};
 	}
 
@@ -225,10 +260,11 @@ enum Action: string {
 			self::Location_Added, self::Location_Status_Changed, self::Location_Deleted => array( Field::Status ),
 			self::Location_Headquarters_Changed                  => array( Field::Headquarters ),
 			self::Department_Added, self::Department_Changed, self::Department_Deleted => array( Field::Parent_Department, Field::Inheritance ),
-			// A position is there or not; its name is free text.
-			self::Position_Added, self::Position_Deleted => array(),
+			// Its name is free text. It gets its role after it was added, which is a change.
+			self::Position_Added => array(),
+			self::Position_Changed, self::Position_Deleted => array( Field::Granted_Role ),
 			self::Assignment_Added, self::Assignment_Changed, self::Assignment_Deleted => array( Field::Department, Field::Location, Field::Position, Field::Main_Task, Field::First_Day, Field::Last_Day ),
-			self::Grant_Added, self::Grant_Changed, self::Grant_Deleted => array( Field::Granted_Role, Field::Scope, Field::Department, Field::Location, Field::First_Day, Field::Last_Day ),
+			self::Grant_Added, self::Grant_Changed, self::Grant_Deleted, self::Administrator_Taken, self::Position_Role_Confirmed, self::Position_Role_Declined, self::Position_Role_Withdrawn => array( Field::Granted_Role, Field::Scope, Field::Department, Field::Location, Field::First_Day, Field::Last_Day ),
 		};
 	}
 
@@ -254,6 +290,7 @@ enum Action: string {
 			self::Department_Changed => __( 'Department changed', 'intrapress' ),
 			self::Department_Deleted => __( 'Department deleted', 'intrapress' ),
 			self::Position_Added => __( 'Position added', 'intrapress' ),
+			self::Position_Changed => __( 'Role of a position changed', 'intrapress' ),
 			self::Position_Deleted => __( 'Position deleted', 'intrapress' ),
 			self::Assignment_Added => __( 'Assignment added', 'intrapress' ),
 			self::Assignment_Changed => __( 'Assignment changed', 'intrapress' ),
@@ -265,6 +302,10 @@ enum Action: string {
 			self::Grant_Added => __( 'Intranet role granted', 'intrapress' ),
 			self::Grant_Changed => __( 'Days of an intranet role changed', 'intrapress' ),
 			self::Grant_Deleted => __( 'Intranet role withdrawn', 'intrapress' ),
+			self::Administrator_Taken => __( 'Role of the intranet administrator taken', 'intrapress' ),
+			self::Position_Role_Confirmed => __( 'Role by position confirmed', 'intrapress' ),
+			self::Position_Role_Declined => __( 'Role by position declined', 'intrapress' ),
+			self::Position_Role_Withdrawn => __( 'Role by position withdrawn', 'intrapress' ),
 		};
 	}
 }

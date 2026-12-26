@@ -529,6 +529,8 @@ final class AssignmentsScreenTest extends WP_UnitTestCase {
 
 	public function test_a_database_that_does_not_answer_is_said(): void {
 		Assignments::add( $this->ann, array( 'department' => $this->sales ) );
+		// Whoever looks has one as well. Their own are read with their rights, before the database stops to answer.
+		Assignments::add( get_current_user_id(), array( 'department' => $this->sales ) );
 		$suppress = $GLOBALS['wpdb']->suppress_errors();
 		wp_cache_flush();
 		$this->assertTrue( current_user_can( Capabilities::READ_ASSIGNMENTS ), 'From now on it is in the cache.' );

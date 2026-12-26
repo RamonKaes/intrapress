@@ -30,7 +30,7 @@ final class Grant_Changes {
 	 * @param Grant $grant Grant.
 	 * @return array<string, int|string>
 	 */
-	private static function values( Grant $grant ): array {
+	public static function values( Grant $grant ): array {
 		$scope  = $grant->scope;
 		$values = array(
 			Field::Granted_Role->value => $grant->role,
@@ -70,6 +70,17 @@ final class Grant_Changes {
 	 */
 	public static function added( Grant $grant ): void {
 		self::record( Action::Grant_Added, null, $grant );
+	}
+
+	/**
+	 * Records that somebody took the role of the administrator. It is no grant like others: nobody gave it to them.
+	 *
+	 * @since 0.1.0
+	 *
+	 * @param Grant $grant Grant.
+	 */
+	public static function taken( Grant $grant ): void {
+		self::record( Action::Administrator_Taken, null, $grant );
 	}
 
 	/**

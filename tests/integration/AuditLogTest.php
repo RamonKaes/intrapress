@@ -211,8 +211,8 @@ final class AuditLogTest extends WP_UnitTestCase {
 			}
 		}
 		foreach ( Action::cases() as $action ) {
-			// Of a position nothing but its coming and going is recorded.
-			$this->assertSame( Object_Type::Position === $action->object_type(), array() === $action->fields(), $action->value );
+			// A new position gets its role afterwards, and its name is free text.
+			$this->assertSame( Action::Position_Added === $action, array() === $action->fields(), $action->value );
 			$this->assertIsBool( $action->object_type()->is_protected() );
 		}
 	}

@@ -8,10 +8,12 @@
 
 namespace IntraPress;
 
+use Closure;
 use IntraPress\Assignments\Assignment;
 use IntraPress\Locations\Post_Type;
 use IntraPress\Organization\Departments;
 use IntraPress\Permissions\Access;
+use IntraPress\Permissions\Grant;
 use IntraPress\Permissions\Module;
 use IntraPress\Permissions\Publishing;
 use IntraPress\Permissions\Right;
@@ -180,6 +182,60 @@ final class Capabilities {
 	public const DELETE_ASSIGNMENTS = 'intrapress_delete_assignments';
 
 	/**
+	 * Right to assign people in at least one area, or everywhere. It opens the screen and says nothing about any assignment.
+	 *
+	 * @since 0.1.0
+	 *
+	 * @var string
+	 */
+	public const EDIT_SOME_ASSIGNMENTS = 'intrapress_edit_some_assignments';
+
+	/**
+	 * Right to see who has which role in the intranet. With the ID of a person, right to see all of theirs; with a `Grant`, right to see that one.
+	 *
+	 * @since 0.1.0
+	 *
+	 * @var string
+	 */
+	public const READ_GRANTS = 'intrapress_read_grants';
+
+	/**
+	 * Right to see the roles in at least one area, or everywhere. It opens the screen and says nothing about any role.
+	 *
+	 * @since 0.1.0
+	 *
+	 * @var string
+	 */
+	public const READ_SOME_GRANTS = 'intrapress_read_some_grants';
+
+	/**
+	 * Right to give roles. With a `Grant`, right to give exactly this one: the role, in its area, on its days, to that person.
+	 *
+	 * @since 0.1.0
+	 *
+	 * @var string
+	 */
+	public const EDIT_GRANTS = 'intrapress_edit_grants';
+
+	/**
+	 * Right to take roles away. With a `Grant`, right to take this one away.
+	 *
+	 * @since 0.1.0
+	 *
+	 * @var string
+	 */
+	public const DELETE_GRANTS = 'intrapress_delete_grants';
+
+	/**
+	 * Right of an administrator of WordPress to take the role of the intranet administrator. It is no right in the intranet, but in WordPress.
+	 *
+	 * @since 0.1.0
+	 *
+	 * @var string
+	 */
+	public const BECOME_ADMINISTRATOR = 'intrapress_become_administrator';
+
+	/**
 	 * Right to publish news. It needs the `Scope` of the sender and a list of those of the audiences, see `Publishing`.
 	 *
 	 * @since 0.1.0
@@ -221,8 +277,23 @@ final class Capabilities {
 		self::READ_ASSIGNMENTS    => array( Module::Assignments, Right::Read ),
 		self::EDIT_ASSIGNMENTS    => array( Module::Assignments, Right::Edit ),
 		self::DELETE_ASSIGNMENTS  => array( Module::Assignments, Right::Delete ),
+		self::READ_GRANTS         => array( Module::Grants, Right::Read ),
+		self::EDIT_GRANTS         => array( Module::Grants, Right::Edit ),
+		self::DELETE_GRANTS       => array( Module::Grants, Right::Delete ),
 		self::PUBLISH_NEWS        => array( Module::News, Right::Publish ),
 		self::APPROVE_NEWS        => array( Module::News, Right::Approve ),
+	);
+
+	/**
+	 * Capabilities that ask whether somebody has a right in any area at all.
+	 *
+	 * @since 0.1.0
+	 *
+	 * @var array<string, array{Module, Right}>
+	 */
+	private const SOMEWHERE = array(
+		self::EDIT_SOME_ASSIGNMENTS => array( Module::Assignments, Right::Edit ),
+		self::READ_SOME_GRANTS      => array( Module::Grants, Right::Read ),
 	);
 
 	/**
@@ -265,6 +336,14 @@ final class Capabilities {
 
 		return array_map(
 			static function ( mixed $needed ) use ( $cap, $user_id, $args ): mixed {
+				if ( self::BECOME_ADMINISTRATOR === $needed ) {
+					return 'manage_options';
+				}
+				if ( is_string( $needed ) && isset( self::SOMEWHERE[ $needed ] ) ) {
+					$areas = Access::areas( $user_id, ...self::SOMEWHERE[ $needed ] );
+
+					return is_array( $areas ) && array() !== $areas ? 'exist' : 'do_not_allow';
+				}
 				if ( ! is_string( $needed ) || ! isset( self::RIGHTS[ $needed ] ) ) {
 					return $needed;
 				}
@@ -297,8 +376,42 @@ final class Capabilities {
 			// One that is no area must not get lost: it would be an audience nobody has asked for.
 			return ( $args[0] ?? null ) instanceof Scope && count( $scopes ) === count( $audiences ) && Publishing::may( $user_id, $right, $args[0], $scopes );
 		}
+		$about = $args[0] ?? null;
+		if ( $about instanceof Grant && Module::Grants === $module ) {
+			return match ( $right ) {
+				Right::Read   => Access::may_read( $user_id, $about ),
+				Right::Delete => Access::may_withdraw( $user_id, $about ),
+				default       => Access::may_give( $user_id, $about ),
+			};
+		}
 
-		return Access::may( $user_id, $module, $right, self::targets( $module, $cap, $args[0] ?? null ) );
+		return Access::may( $user_id, $module, $right, self::targets( $module, $cap, $about ) );
+	}
+
+	/**
+	 * Returns the question whether whoever is logged in has a right, for the editor of the assignments, which asks it again while nobody else can change
+	 * anything.
+	 *
+	 * It gets an assignment, the ID of a person, or a role that would be confirmed by the change.
+	 *
+	 * @since 0.1.0
+	 *
+	 * @param string $right Right for assignments.
+	 * @return Closure(Assignment|Grant|int): bool
+	 */
+	public static function may_assign( string $right ): Closure {
+		return static fn ( Assignment|Grant|int $about ): bool => current_user_can( $about instanceof Grant ? self::EDIT_GRANTS : $right, $about );
+	}
+
+	/**
+	 * Returns the question whether whoever is logged in may give a role or take it away, in the same way.
+	 *
+	 * @since 0.1.0
+	 *
+	 * @return Closure(Grant, Right): bool
+	 */
+	public static function may_grant(): Closure {
+		return static fn ( Grant $grant, Right $right ): bool => current_user_can( Right::Delete === $right ? self::DELETE_GRANTS : self::EDIT_GRANTS, $grant );
 	}
 
 	/**
@@ -329,13 +442,13 @@ final class Capabilities {
 			default                   => 0,
 		};
 		$is_known = match ( $module ) {
-			Module::Assignments => isset( self::RIGHTS[ $cap ] ),
+			Module::Assignments, Module::Grants => isset( self::RIGHTS[ $cap ] ),
 			Module::Locations   => in_array( $cap, self::ABOUT_POSTS, true ),
 			Module::Departments => get_term( $id, Departments::NAME ) instanceof WP_Term,
 			default             => false,
 		};
 		$target = $id < 1 || ! $is_known ? null : match ( $module ) {
-			Module::Assignments => Scope::person( $id ),
+			Module::Assignments, Module::Grants => Scope::person( $id ),
 			Module::Locations   => self::location( $id ),
 			default             => Scope::department( $id ),
 		};

@@ -34,4 +34,21 @@ final class DB {
 
 		return $wpdb;
 	}
+
+	/**
+	 * Runs a query and returns its rows.
+	 *
+	 * `wpdb::get_results()` returns an empty list without an error if the connection was lost and could not be made again. Only
+	 * `wpdb::query()` says that there was no answer.
+	 *
+	 * @since 0.1.0
+	 *
+	 * @param string $sql Prepared statement.
+	 * @return list<array<mixed>>|null Null if the database did not answer.
+	 */
+	public static function rows( string $sql ): ?array {
+		$wpdb = self::wpdb();
+		// phpcs:ignore WordPress.DB.DirectDatabaseQuery, WordPress.DB.PreparedSQL.NotPrepared -- Prepared and cached by the caller.
+		return false === $wpdb->query( $sql ) ? null : array_values( array_map( 'get_object_vars', $wpdb->last_result ?? array() ) );
+	}
 }

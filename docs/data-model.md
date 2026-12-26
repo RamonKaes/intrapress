@@ -215,6 +215,14 @@ Who works where, and when. The main location of a person is an assignment withou
 | `last_day` | Last day, which still counts, or `NULL` for open |
 | `starts_at` | First moment, worked out from the first day |
 | `ends_at` | Moment from which it no longer holds, worked out from the last day, or `NULL` for open |
+| `role` | Role somebody has decided about, which came with the position; empty if nobody has |
+| `role_first_day` | First day for which it was confirmed, or `NULL` for none |
+| `role_last_day` | Last day for which it was confirmed, or `NULL` for open |
+| `role_declined` | 1 if the days that are not confirmed were declined |
+| `role_decided_by` | Who decided, ID of the WordPress user, or 0. It stays after that account is deleted. |
+
+The last five are the decision about the role that comes with the position, see [permissions.md](permissions.md#roles-by-position). They stand in this table and not in
+that of the grants, so that place and decision are written in one statement. They are from version 5 of the tables.
 
 The days are what somebody entered, the moments are what a query compares, as `post_date` and `post_date_gmt` of `wp_posts`.
 Which moment a day begins depends on the time zone of the location, so if that changes, the moments are worked out
@@ -325,6 +333,7 @@ Fields of a department are term meta. The rules are in [departments.md](departme
 | `_intrapress_locations` | List of IDs of locations; only 0 for all, empty as long as it is not stated |
 | `_intrapress_inheritance` | `1` or empty; without a value it is on |
 | `_intrapress_archived` | `1` if a department or position is archived; empty or missing if not |
+| `_intrapress_role` | Key of the role that comes with a position; empty or missing for none |
 
 ## Options
 

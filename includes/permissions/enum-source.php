@@ -25,6 +25,13 @@ enum Source: string {
 	case Grant = 'grant';
 
 	/**
+	 * It came with a position, and somebody confirmed it.
+	 *
+	 * @since 0.1.0
+	 */
+	case Position = 'position';
+
+	/**
 	 * Everybody has it for what belongs to themselves.
 	 *
 	 * @since 0.1.0

@@ -248,7 +248,7 @@ final class Assignment_Form {
 	private function write( string $state ): Assignment|WP_Error {
 		$id    = $this->assignment->id ?? 0;
 		$right = 'delete' === $this->does ? Capabilities::DELETE_ASSIGNMENTS : Capabilities::EDIT_ASSIGNMENTS;
-		$may   = static fn ( Assignment|int $about ): bool => current_user_can( $right, $about );
+		$may   = Capabilities::may_assign( $right );
 		if ( 'delete' === $this->does ) {
 			return Editor::delete( $id, $state, $may );
 		}

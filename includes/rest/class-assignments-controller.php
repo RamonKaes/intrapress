@@ -175,19 +175,6 @@ final class Assignments_Controller extends WP_REST_Controller {
 	}
 
 	/**
-	 * Returns the question whether the current user has a right for an assignment or a person. The editor asks it again while nobody else
-	 * can change the assignment.
-	 *
-	 * @since 0.1.0
-	 *
-	 * @param string $right Right.
-	 * @return callable(Assignment|int): bool
-	 */
-	private static function may( string $right ): callable {
-		return static fn ( Assignment|int $about ): bool => current_user_can( $right, $about );
-	}
-
-	/**
 	 * Checks a right for an assignment, which is one for its place or for its person.
 	 *
 	 * Whoever has the right for everybody learns that an assignment does not exist. Others are refused in the same way then.
@@ -415,7 +402,7 @@ final class Assignments_Controller extends WP_REST_Controller {
 				return new WP_Error( 'rest_invalid_param', __( 'The person has no assignment with this ID that could be replaced.', 'intrapress' ), array( 'status' => 400 ) );
 			}
 		}
-		$new = $old > 0 ? Editor::transfer( $old, self::values( $request ), '', self::may( Capabilities::EDIT_ASSIGNMENTS ) ) : Editor::add( self::values( $request ), self::may( Capabilities::EDIT_ASSIGNMENTS ) );
+		$new = $old > 0 ? Editor::transfer( $old, self::values( $request ), '', Capabilities::may_assign( Capabilities::EDIT_ASSIGNMENTS ) ) : Editor::add( self::values( $request ), Capabilities::may_assign( Capabilities::EDIT_ASSIGNMENTS ) );
 		if ( $new instanceof WP_Error ) {
 			return $new;
 		}
@@ -446,7 +433,7 @@ final class Assignments_Controller extends WP_REST_Controller {
 				return new WP_Error( 'rest_invalid_param', __( 'An assignment stays with its person. Delete it and add a new one.', 'intrapress' ), array( 'status' => 400 ) );
 			}
 		}
-		$after = Editor::change( $id, $values, '', self::may( Capabilities::EDIT_ASSIGNMENTS ) );
+		$after = Editor::change( $id, $values, '', Capabilities::may_assign( Capabilities::EDIT_ASSIGNMENTS ) );
 		if ( $after instanceof WP_Error ) {
 			return $after;
 		}
@@ -470,7 +457,7 @@ final class Assignments_Controller extends WP_REST_Controller {
 			/* translators: %s: force=true. */
 			return new WP_Error( 'rest_trash_not_supported', sprintf( __( "Assignments do not support trashing. Set '%s' to delete, or set the last day to end one.", 'intrapress' ), 'force=true' ), array( 'status' => 501 ) );
 		}
-		$deleted = Editor::delete( self::int( $request['id'] ), '', self::may( Capabilities::DELETE_ASSIGNMENTS ) );
+		$deleted = Editor::delete( self::int( $request['id'] ), '', Capabilities::may_assign( Capabilities::DELETE_ASSIGNMENTS ) );
 		if ( $deleted instanceof WP_Error ) {
 			return $deleted;
 		}

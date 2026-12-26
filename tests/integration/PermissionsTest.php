@@ -58,10 +58,12 @@ final class PermissionsTest extends WP_UnitTestCase {
 			'news'        => 'create edit publish approve delete',
 			'assignments' => 'read edit',
 			'departments' => 'read edit',
+			'grants'      => 'read edit delete',
 		),
 		'head_of_location'   => array(
 			'news'      => 'create edit publish approve delete',
 			'locations' => 'read edit',
+			'grants'    => 'read edit delete',
 		),
 		'human_resources'    => array(
 			'assignments' => 'read edit delete',
@@ -81,10 +83,23 @@ final class PermissionsTest extends WP_UnitTestCase {
 			'departments' => 'read create edit publish approve delete manage',
 			'positions'   => 'read create edit publish approve delete manage',
 			'assignments' => 'read create edit publish approve delete manage',
+			'grants'      => 'read create edit publish approve delete manage',
 			'audit_log'   => 'read create edit publish approve delete manage',
 			'news'        => 'read create edit publish approve delete manage',
 		),
-		'employee'           => array( 'assignments' => 'read' ),
+		'employee'           => array(
+			'assignments' => 'read',
+			'grants'      => 'read',
+		),
+	);
+
+	/**
+	 * Every role that may grant others, with those roles.
+	 */
+	private const GRANTS = array(
+		'head_of_department' => array( 'editor', 'team_lead' ),
+		'head_of_location'   => array( 'editor' ),
+		'administrator'      => array( 'editor', 'team_lead', 'head_of_department', 'head_of_location', 'human_resources', 'auditor', 'administrator' ),
 	);
 
 	/**
@@ -159,6 +174,7 @@ final class PermissionsTest extends WP_UnitTestCase {
 			}
 		}
 		$this->assertEquals( self::RIGHTS, $found );
+		$this->assertEquals( self::GRANTS, array_filter( array_map( static fn ( Role $role ): array => $role->grants, Roles::all() ) ) );
 		$this->assertSame( 'x', Roles::label( 'x' ), 'A role of another version.' );
 	}
 
@@ -171,7 +187,8 @@ final class PermissionsTest extends WP_UnitTestCase {
 		}
 		foreach ( Roles::all() as $role ) {
 			if ( array() !== $role->scopes ) {
-				$this->assertStringContainsString( '| ' . $role->label() . " | `$role->key` |", $document );
+				$grants = Roles::ADMINISTRATOR === $role->key ? 'All but Committee Chair' : implode( ', ', array_map( array( Roles::class, 'label' ), $role->grants ) );
+				$this->assertMatchesRegularExpression( '/^\\| ' . $role->label() . " \\| `$role->key` \\|.*\\| " . ( '' === $grants ? '–' : $grants ) . ' \\|$/mu', $document );
 			}
 		}
 	}
@@ -184,9 +201,11 @@ final class PermissionsTest extends WP_UnitTestCase {
 		foreach ( array( '', ...array_keys( wp_roles()->roles ) ) as $role ) {
 			$people[ "WordPress: $role" ] = self::factory()->user->create( array( 'role' => $role ) );
 		}
-		$this->assertCount( 18, self::capabilities() );
+		$this->assertCount( 24, self::capabilities() );
 		foreach ( $people as $name => $user_id ) {
-			foreach ( self::capabilities() as $capability ) {
+			// That one is a right in WordPress.
+			$this->assertSame( user_can( $user_id, 'manage_options' ), user_can( $user_id, Capabilities::BECOME_ADMINISTRATOR ) );
+			foreach ( array_diff( self::capabilities(), array( Capabilities::BECOME_ADMINISTRATOR ) ) as $capability ) {
 				$this->assertFalse( user_can( $user_id, $capability ), "$name, $capability" );
 			}
 			foreach ( $location as $capability ) {
@@ -205,8 +224,8 @@ final class PermissionsTest extends WP_UnitTestCase {
 		$admin  = Grants::person( Roles::ADMINISTRATOR );
 		$region = self::factory()->term->create( array( 'taxonomy' => Post_Type::REGION ) );
 		foreach ( self::capabilities() as $capability ) {
-			$is_news = in_array( $capability, array( Capabilities::PUBLISH_NEWS, Capabilities::APPROVE_NEWS ), true );
-			$this->assertSame( ! $is_news, user_can( $admin, $capability ), "$capability. News needs a sender and audiences." );
+			$is_other = in_array( $capability, array( Capabilities::PUBLISH_NEWS, Capabilities::APPROVE_NEWS, Capabilities::BECOME_ADMINISTRATOR ), true );
+			$this->assertSame( ! $is_other, user_can( $admin, $capability ), "$capability. News needs a sender and audiences, and the last one is a right in WordPress." );
 		}
 		foreach ( array( 'read_post', 'edit_post', 'delete_post', 'publish_post' ) as $capability ) {
 			$this->assertTrue( user_can( $admin, $capability, $this->hamburg ), $capability );
@@ -342,9 +361,11 @@ final class PermissionsTest extends WP_UnitTestCase {
 	 * WordPress asks `assign_term` with the right to edit locations and the ID of a region.
 	 */
 	public function test_a_term_with_the_id_of_a_location_opens_nothing(): void {
-		$head   = Grants::person( 'head_of_location', Scope::location( $this->hamburg ) );
-		$region = self::factory()->term->create( array( 'taxonomy' => Post_Type::REGION ) );
-		$place  = $GLOBALS['wpdb']->insert(
+		$head = Grants::person( 'head_of_location', Scope::location( $this->hamburg ) );
+		do {
+			$region = self::factory()->term->create( array( 'taxonomy' => Post_Type::REGION ) );
+		} while ( null !== get_post( $region ) );
+		$GLOBALS['wpdb']->insert(
 			$GLOBALS['wpdb']->posts,
 			array(
 				'ID'                    => $region,
@@ -358,9 +379,6 @@ final class PermissionsTest extends WP_UnitTestCase {
 				'post_content_filtered' => '',
 			)
 		);
-		if ( 1 !== $place ) {
-			$GLOBALS['wpdb']->update( $GLOBALS['wpdb']->posts, array( 'post_type' => Post_Type::NAME ), array( 'ID' => $region ) );
-		}
 		clean_post_cache( $region );
 		self::store(
 			$head,
@@ -428,7 +446,9 @@ final class PermissionsTest extends WP_UnitTestCase {
 		// Another post of a loop must not be taken for it.
 		$GLOBALS['post'] = get_post( $this->hamburg ); // phpcs:ignore WordPress.WP.GlobalVariablesOverride.Prohibited -- As in a loop.
 		foreach ( self::capabilities() as $capability ) {
-			$this->assertFalse( user_can( $user_id, $capability, $about ), $capability );
+			// These two ask whether there is any area, whatever comes with the question.
+			$is_somewhere = in_array( $capability, array( Capabilities::EDIT_SOME_ASSIGNMENTS, Capabilities::READ_SOME_GRANTS ), true );
+			$this->assertSame( $is_somewhere, user_can( $user_id, $capability, $about ), $capability );
 		}
 		unset( $GLOBALS['post'] );
 		$this->assertTrue( user_can( Grants::person( Roles::ADMINISTRATOR ), Capabilities::EDIT_ASSIGNMENTS, $about ) );
@@ -690,8 +710,8 @@ final class PermissionsTest extends WP_UnitTestCase {
 		$user_id = Grants::person( 'team_lead', Scope::department( $this->sales ) );
 		Grants::add( $user_id, 'auditor' );
 		$assignment = Assignment::make( self::values( $this->sales, $this->hamburg ) );
-		$ask        = static function ( int $times ) use ( $user_id, $assignment ): int {
-			Reader::forget();
+		$ask        = static function ( int $times ) use ( $user_id, &$assignment ): int {
+			Access::forget();
 			$before = $GLOBALS['wpdb']->num_queries;
 			for ( $i = 0; $i < $times; $i++ ) {
 				user_can( $user_id, Capabilities::EDIT_ASSIGNMENTS, $assignment );
@@ -701,8 +721,21 @@ final class PermissionsTest extends WP_UnitTestCase {
 			return $GLOBALS['wpdb']->num_queries - $before;
 		};
 		$ask( 1 ); // WordPress reads the person once.
-		$this->assertSame( 1, $ask( 1 ) );
-		$this->assertSame( 1, $ask( 50 ) );
+		$this->assertSame( 2, $ask( 1 ), 'Their grants and their assignments.' );
+		$this->assertSame( 2, $ask( 50 ) );
+
+		$below = Assignment::make( self::values( Departments::add( 'Field Sales', $this->sales ), $this->hamburg ) );
+		Assignments::add(
+			$user_id,
+			array(
+				'department' => $this->sales,
+				'position'   => Departments::add_position( 'Team Lead', 'team_lead' ),
+			)
+		);
+		$assignment = $below;
+		$this->assertTrue( user_can( $user_id, Capabilities::EDIT_ASSIGNMENTS, $below ) );
+		$this->assertSame( 4, $ask( 1 ), 'And the tree and the positions, each with one query.' );
+		$this->assertSame( 4, $ask( 50 ) );
 	}
 
 	public function test_broken_values_of_other_plugins_do_no_harm(): void {

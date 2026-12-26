@@ -10,14 +10,15 @@ namespace IntraPress\Audit;
 
 use IntraPress\Organization\Department_Field;
 use IntraPress\Organization\Departments;
+use IntraPress\Organization\Position_Role;
 use IntraPress\Organization\Positions;
 use WP_Term;
 
 defined( 'ABSPATH' ) || exit;
 
 /**
- * Records when a department or position comes or goes, and what decides who inherits rights: the place of a
- * department in the tree, and its inheritance.
+ * Records when a department or position comes or goes, what decides who inherits rights, which is the place of a
+ * department in the tree and its inheritance, and which role comes with a position.
  *
  * Name and description are free text. The locations of a department give nobody rights: where somebody works
  * stands in the assignment.
@@ -27,16 +28,16 @@ defined( 'ABSPATH' ) || exit;
 final class Organization_Changes {
 
 	/**
-	 * Values of the departments that are being changed.
+	 * Values of the departments and positions that are being changed.
 	 *
 	 * @since 0.1.0
 	 *
-	 * @var array<int, array<string, int|bool>>
+	 * @var array<int, array<string, int|bool|string>>
 	 */
 	private static array $before = array();
 
 	/**
-	 * Department that is being deleted, 0 for none. Its fields go first, which is no change of its own.
+	 * Department or position that is being deleted, 0 for none. Its fields go first, which is no change of its own.
 	 *
 	 * @since 0.1.0
 	 *
@@ -51,10 +52,10 @@ final class Organization_Changes {
 	 */
 	public static function register(): void {
 		add_action( 'created_' . Departments::NAME, array( self::class, 'department_added' ) );
-		add_action( 'edit_terms', array( self::class, 'department_will_change' ), 10, 2 );
+		add_action( 'edit_terms', array( self::class, 'term_will_change' ), 10, 2 );
 		add_action( 'edited_' . Departments::NAME, array( self::class, 'department_changed' ) );
 		// After the deletion could be refused.
-		add_action( 'pre_delete_term', array( self::class, 'department_will_go' ), 20, 2 );
+		add_action( 'pre_delete_term', array( self::class, 'term_will_go' ), 20, 2 );
 		add_action( 'delete_' . Departments::NAME, array( self::class, 'department_deleted' ) );
 
 		add_action( 'update_term_meta', array( self::class, 'field_will_change' ), 10, 3 );
@@ -68,20 +69,27 @@ final class Organization_Changes {
 	}
 
 	/**
-	 * Returns the values of a department that the log keeps.
+	 * Returns the values of a department or position that the log keeps.
 	 *
 	 * @since 0.1.0
 	 *
 	 * @param int $term_id ID of the term.
-	 * @return array<string, int|bool> Empty if it is no department.
+	 * @return array<string, int|bool|string> Empty if it is neither.
 	 */
 	private static function values( int $term_id ): array {
-		$term = get_term( $term_id, Departments::NAME );
+		$term = get_term( $term_id );
+		if ( ! $term instanceof WP_Term ) {
+			return array();
+		}
 
-		return $term instanceof WP_Term ? array(
-			Field::Parent_Department->value => $term->parent,
-			Field::Inheritance->value       => Department_Field::Inheritance->of( $term_id ),
-		) : array();
+		return match ( $term->taxonomy ) {
+			Departments::NAME => array(
+				Field::Parent_Department->value => $term->parent,
+				Field::Inheritance->value       => (bool) Department_Field::Inheritance->of( $term_id ),
+			),
+			Positions::NAME   => array( Field::Granted_Role->value => Position_Role::normalize( get_metadata_raw( 'term', $term_id, Position_Role::KEY, true ) ) ),
+			default           => array(),
+		};
 	}
 
 	/**
@@ -96,21 +104,21 @@ final class Organization_Changes {
 	}
 
 	/**
-	 * Remembers a department before it is changed.
+	 * Remembers a department or position before it is changed.
 	 *
 	 * @since 0.1.0
 	 *
 	 * @param int    $term_id  ID of the term.
 	 * @param string $taxonomy Taxonomy.
 	 */
-	public static function department_will_change( int $term_id, string $taxonomy ): void {
-		if ( Departments::NAME === $taxonomy ) {
+	public static function term_will_change( int $term_id, string $taxonomy ): void {
+		if ( in_array( $taxonomy, array( Departments::NAME, Positions::NAME ), true ) ) {
 			self::$before[ $term_id ] = self::values( $term_id );
 		}
 	}
 
 	/**
-	 * Records what has changed.
+	 * Records what has changed of a department.
 	 *
 	 * @since 0.1.0
 	 *
@@ -125,16 +133,16 @@ final class Organization_Changes {
 	}
 
 	/**
-	 * Remembers a department before it is deleted.
+	 * Remembers a department or position before it is deleted.
 	 *
 	 * @since 0.1.0
 	 *
 	 * @param int    $term_id  ID of the term.
 	 * @param string $taxonomy Taxonomy.
 	 */
-	public static function department_will_go( int $term_id, string $taxonomy ): void {
-		self::department_will_change( $term_id, $taxonomy );
-		self::$deleting = Departments::NAME === $taxonomy ? $term_id : 0;
+	public static function term_will_go( int $term_id, string $taxonomy ): void {
+		self::term_will_change( $term_id, $taxonomy );
+		self::$deleting = in_array( $taxonomy, array( Departments::NAME, Positions::NAME ), true ) ? $term_id : 0;
 	}
 
 	/**
@@ -154,20 +162,24 @@ final class Organization_Changes {
 	}
 
 	/**
-	 * Tells whether a term meta is the inheritance of a department that stays.
+	 * Returns the action for a field that decides about rights.
 	 *
 	 * @since 0.1.0
 	 *
 	 * @param int    $term_id  ID of the term.
 	 * @param string $meta_key Key of the meta.
-	 * @return bool
+	 * @return Action|null Null if it is another field, or if the term is being deleted.
 	 */
-	private static function is_inheritance( int $term_id, string $meta_key ): bool {
-		return Department_Field::Inheritance->key() === $meta_key && self::$deleting !== $term_id;
+	private static function action( int $term_id, string $meta_key ): ?Action {
+		return self::$deleting === $term_id ? null : match ( $meta_key ) {
+			Department_Field::Inheritance->key() => Action::Department_Changed,
+			Position_Role::KEY                   => Action::Position_Changed,
+			default                              => null,
+		};
 	}
 
 	/**
-	 * Remembers a department before its inheritance is changed.
+	 * Remembers a department before its inheritance is changed, or a position before its role is.
 	 *
 	 * @since 0.1.0
 	 *
@@ -176,13 +188,13 @@ final class Organization_Changes {
 	 * @param string $meta_key Key of the meta.
 	 */
 	public static function field_will_change( mixed $meta_id, int $term_id, string $meta_key ): void {
-		if ( self::is_inheritance( $term_id, $meta_key ) ) {
-			self::department_will_change( $term_id, Departments::NAME );
+		if ( null !== self::action( $term_id, $meta_key ) ) {
+			self::$before[ $term_id ] = self::values( $term_id );
 		}
 	}
 
 	/**
-	 * Records the first choice of the inheritance. Before it, inheritance was on.
+	 * Records the first choice. Before it, inheritance was on, and the position had no role.
 	 *
 	 * @since 0.1.0
 	 *
@@ -191,16 +203,15 @@ final class Organization_Changes {
 	 * @param string $meta_key Key of the meta.
 	 */
 	public static function field_added( mixed $meta_id, int $term_id, string $meta_key ): void {
-		if ( self::is_inheritance( $term_id, $meta_key ) ) {
-			$after = self::values( $term_id );
-			if ( array() !== $after ) {
-				Log::record( Action::Department_Changed, $term_id, array( Field::Inheritance->value => true ) + $after, $after );
-			}
+		$action = self::action( $term_id, $meta_key );
+		$after  = self::values( $term_id );
+		if ( null !== $action && array() !== $after ) {
+			Log::record( $action, $term_id, ( Action::Department_Changed === $action ? array( Field::Inheritance->value => true ) : array( Field::Granted_Role->value => '' ) ) + $after, $after );
 		}
 	}
 
 	/**
-	 * Records a switched inheritance.
+	 * Records a switched inheritance or another role.
 	 *
 	 * @since 0.1.0
 	 *
@@ -209,8 +220,14 @@ final class Organization_Changes {
 	 * @param string $meta_key Key of the meta.
 	 */
 	public static function field_changed( mixed $meta_id, int $term_id, string $meta_key ): void {
-		if ( self::is_inheritance( $term_id, $meta_key ) ) {
-			self::department_changed( $term_id );
+		$action = self::action( $term_id, $meta_key );
+		if ( null === $action ) {
+			return;
+		}
+		$before = self::$before[ $term_id ] ?? array();
+		unset( self::$before[ $term_id ] );
+		if ( array() !== $before ) {
+			Log::record( $action, $term_id, $before, self::values( $term_id ) );
 		}
 	}
 
@@ -233,6 +250,9 @@ final class Organization_Changes {
 	 * @param int $term_id ID of the term.
 	 */
 	public static function position_deleted( int $term_id ): void {
-		Log::record( Action::Position_Deleted, $term_id, array(), array() );
+		$before         = self::$before[ $term_id ] ?? array( Field::Granted_Role->value => '' );
+		self::$deleting = 0;
+		unset( self::$before[ $term_id ] );
+		Log::record( Action::Position_Deleted, $term_id, $before, array() );
 	}
 }
