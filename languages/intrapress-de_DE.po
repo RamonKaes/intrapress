@@ -6,7 +6,7 @@ msgstr ""
 "Language-Team: German\n"
 "Last-Translator: Ramon Kaes\n"
 "MIME-Version: 1.0\n"
-"PO-Revision-Date: 2026-12-26T13:08:34+00:00\n"
+"PO-Revision-Date: 2026-12-26T13:13:40+00:00\n"
 "POT-Creation-Date: 2026-12-22T18:59:36+00:00\n"
 "Plural-Forms: nplurals=2; plural=(n != 1);\n"
 "Project-Id-Version: IntraPress 0.1.0\n"
@@ -663,7 +663,7 @@ msgstr "Bereich"
 #. translators: %s: day.
 #, php-format
 msgid "This day still counts. It can be %s at the latest, since your own role ends then."
-msgstr "Dieser Tag zählt noch mit. Er kann spätestens der %s sein, weil dann deine eigene Rolle endet."
+msgstr "Dieser Tag zählt noch mit. Spätester Tag: %s, denn dann endet deine eigene Rolle."
 
 msgid "All departments is for a role that holds for a whole location, or for the whole organization."
 msgstr "Alle Abteilungen ist für eine Rolle, die für einen ganzen Standort oder für die ganze Organisation gilt."
@@ -693,7 +693,7 @@ msgid "A role says what somebody may do in the intranet, in which area, and from
 msgstr "Eine Rolle sagt, was jemand im Intranet darf, in welchem Bereich, und von wann bis wann. Mit der Rolle des Kontos in WordPress hat sie nichts zu tun."
 
 msgid "This list has the roles that were given to a person. Those that come with a position are under Roles by Position."
-msgstr "In dieser Liste stehen die Rollen, die einer Person vergeben wurden. Rollen, die zu einer Position gehören, findest du unter „Rollen durch Position“."
+msgstr "In dieser Liste stehen die Rollen, die einer Person vergeben wurden. Rollen, die zu einer Position gehören, findest du unter „Positionsrollen“."
 
 msgid "Everybody sees their own roles in their profile."
 msgstr "Jeder sieht die eigenen Rollen in seinem Profil."
@@ -972,7 +972,7 @@ msgid "Confirmed: %s"
 msgstr "Bestätigt: %s"
 
 msgid "Roles by Position"
-msgstr "Rollen durch Position"
+msgstr "Positionsrollen"
 
 #. translators: %s: number of roles.
 #, php-format
@@ -1066,7 +1066,7 @@ msgid "A position says what somebody is in a department at a location, such as T
 msgstr "Eine Position sagt, was jemand in einer Abteilung an einem Standort ist, zum Beispiel Teamleitung. Dieselbe Person kann in Hamburg Teamleitung und in München Vertretung sein. Nur Administratoren sehen diese Liste."
 
 msgid "A position can come with a role. It gives nobody rights by itself: somebody who may grant the role has to confirm it for each person, under Roles by Position."
-msgstr "Zu einer Position kann eine Rolle gehören. Allein gibt sie niemandem Rechte: Wer die Rolle vergeben darf, muss sie für jede Person unter „Rollen durch Position“ bestätigen."
+msgstr "Zu einer Position kann eine Rolle gehören. Allein gibt sie niemandem Rechte: Wer die Rolle vergeben darf, muss sie für jede Person unter „Positionsrollen“ bestätigen."
 
 msgid "Positions have no Trash. One that somebody has or had cannot be deleted, so that it can still be said later who was what. It has no link to delete it and no box to select it. If it no longer exists, archive it in its form: then it is not offered for new assignments."
 msgstr "Für Positionen gibt es keinen Papierkorb. Eine Position, die jemand hat oder hatte, lässt sich nicht löschen, damit sich später noch sagen lässt, wer was war. Sie hat keinen Link zum Löschen und kein Kästchen zum Auswählen. Gibt es sie nicht mehr, archiviere sie in ihrem Formular: Dann wird sie für neue Zuordnungen nicht mehr angeboten."
@@ -1123,8 +1123,8 @@ msgstr "Daten dieser Website"
 msgid "Delete all data when the plugin is deleted"
 msgstr "Alle Daten löschen, wenn das Plugin gelöscht wird"
 
-msgid "This deletes all locations, regions, departments, positions and assignments, the audit log and these settings. It cannot be undone."
-msgstr "Das löscht alle Standorte, Regionen, Abteilungen, Positionen und Zuordnungen, das Änderungsprotokoll und diese Einstellungen. Es lässt sich nicht rückgängig machen."
+msgid "This deletes all locations, regions, departments, positions, assignments and granted roles, the audit log and these settings. It cannot be undone."
+msgstr "Das löscht alle Standorte, Regionen, Abteilungen, Positionen, Zuordnungen und vergebenen Rollen, das Änderungsprotokoll und diese Einstellungen. Es lässt sich nicht rückgängig machen."
 
 msgid "Without it everything stays in the database, and installing the plugin again brings it back. Deactivating the plugin never deletes anything."
 msgstr "Ohne diese Auswahl bleibt alles in der Datenbank und ist wieder da, wenn du das Plugin erneut installierst. Beim Deaktivieren des Plugins wird nie etwas gelöscht."
@@ -1572,13 +1572,13 @@ msgid "Role of the intranet administrator taken"
 msgstr "Rolle des Intranet-Administrators übernommen"
 
 msgid "Role by position confirmed"
-msgstr "Rolle durch Position bestätigt"
+msgstr "Positionsrolle bestätigt"
 
 msgid "Role by position declined"
-msgstr "Rolle durch Position abgelehnt"
+msgstr "Positionsrolle abgelehnt"
 
 msgid "Role by position withdrawn"
-msgstr "Rolle durch Position entzogen"
+msgstr "Positionsrolle entzogen"
 
 msgid "Super Admin"
 msgstr "Super-Admin"

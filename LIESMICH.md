@@ -60,13 +60,13 @@ Was jemand im Intranet darf, sagen Rollen wie Redaktion, Abteilungsleitung oder 
 Eine Rolle bekommt man auf zwei Wegen:
 
 - **Jemand vergibt sie.** Unter **Organisation > Vergebene Rollen** vergeben Intranet-Administratoren jede Rolle. Die Leitung einer Abteilung vergibt dort Redaktion und Teamleitung, die Leitung eines Standorts dort Redaktion. Niemand kann mehr geben, als sie oder er vergeben darf, nichts für länger, als die eigene Rolle gilt, und nichts sich selbst.
-- **Sie gehört zu einer Position.** Unter **Organisation > Positionen** wählst du, welche Rolle zu einer Position gehört. Wer darin zugeordnet ist, bekommt die Rolle, sobald sie unter **Organisation > Rollen durch Position** jemand bestätigt hat, der sie vergeben darf. So kann die Personalabteilung Personen zuordnen, ohne Rechte zu verteilen. Die Rolle endet mit der Zuordnung.
+- **Sie gehört zu einer Position.** Unter **Organisation > Positionen** wählst du, welche Rolle zu einer Position gehört. Wer darin zugeordnet ist, bekommt die Rolle, sobald sie unter **Organisation > Positionsrollen** jemand bestätigt hat, der sie vergeben darf. So kann die Personalabteilung Personen zuordnen, ohne Rechte zu verteilen. Die Rolle endet mit der Zuordnung.
 
 Wenn du das Plugin aktivierst oder von einer Version ohne Rollen aktualisierst, werden alle Intranet-Administratoren, die die Website verwalten. Der letzte lässt sich nicht löschen. Wer erst später Administrator von WordPress wird, ist damit noch kein Intranet-Administrator, kann die Rolle aber unter **Einstellungen > IntraPress** übernehmen; das steht dann im Änderungsprotokoll. Kann sich niemand mehr als Intranet-Administrator anmelden, [findest du hier den Weg zurück](docs/permissions.md#locked-out) (auf Englisch). Mehr dazu in [docs/permissions.md](docs/permissions.md) (auf Englisch).
 
 ## Änderungsprotokoll
 
-Unter **Werkzeuge > Änderungsprotokoll** sehen Intranet-Administratoren und die Revision, wer wann welche Rolle oder Berechtigung vergeben oder entzogen, einen Standort, eine Abteilung oder eine Position angelegt oder gelöscht, eine Abteilung verschoben, eine Zuordnung oder eine Einstellung geändert, eine Rolle durch Position bestätigt oder die Rolle des Intranet-Administrators übernommen hat. Lesen wird nie protokolliert, IP-Adressen und Browser auch nicht. Einträge werden nach einem Jahr gelöscht; einen anderen Zeitraum wählst du unter **Einstellungen > IntraPress**. Mehr dazu in [docs/audit-log.md](docs/audit-log.md) (auf Englisch).
+Unter **Werkzeuge > Änderungsprotokoll** sehen Intranet-Administratoren und die Revision, wer wann welche Rolle oder Berechtigung vergeben oder entzogen, einen Standort, eine Abteilung oder eine Position angelegt oder gelöscht, eine Abteilung verschoben, eine Zuordnung oder eine Einstellung geändert, eine Positionsrolle bestätigt oder die Rolle des Intranet-Administrators übernommen hat. Lesen wird nie protokolliert, IP-Adressen und Browser auch nicht. Einträge werden nach einem Jahr gelöscht; einen anderen Zeitraum wählst du unter **Einstellungen > IntraPress**. Mehr dazu in [docs/audit-log.md](docs/audit-log.md) (auf Englisch).
 
 ## Sprachen
 

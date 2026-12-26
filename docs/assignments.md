@@ -135,7 +135,7 @@ Head of Department in their area. Only the first two delete.
 - **A change needs the right for the old and for the new place,** and `Editor` asks for both while nobody else can change them, see
   [permissions.md](permissions.md#assignments). Nobody can pull people out of another department, or push them into one.
 - **The main task** is about all tasks of a person, so it needs the right for the person. If somebody without it begins a marked
-  assignment earlier, two can have the mark, and the later one counts.
+  assignment earlier, two can have the mark, and the later one counts. The form has the field only for those with that right.
 - A main location belongs to no department, so nobody but the first two sets it.
 - Who asks for an assignment without the right for it gets the same answer as for one that does not exist.
 - The list shows all or nothing, in the REST API as well. What belongs to an area comes with step 11.

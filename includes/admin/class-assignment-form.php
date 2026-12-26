@@ -236,8 +236,10 @@ final class Assignment_Form {
 			$values += array(
 				'department' => $this->values['department'],
 				'position'   => $this->values['position'],
-				'main_task'  => '1' === $this->values['main_task'],
 			);
+			if ( $this->may_mark() ) {
+				$values['main_task'] = '1' === $this->values['main_task'];
+			}
 			if ( in_array( $values['department'], array( '', '0' ), true ) ) {
 				return Rules::refuse( 'department', __( 'Choose a department.', 'intrapress' ) );
 			}
@@ -253,6 +255,18 @@ final class Assignment_Form {
 		}
 
 		return 'transfer' === $this->does ? Editor::transfer( $id, $values, $state, $may ) : Editor::change( $id, $values, $state, $may );
+	}
+
+	/**
+	 * Tells whether the user may say what the main task is. That is about all tasks of the person, so an area is not enough. The mark stays as it
+	 * is then, and the form does not have it.
+	 *
+	 * @since 0.1.0
+	 *
+	 * @return bool
+	 */
+	private function may_mark(): bool {
+		return current_user_can( Capabilities::EDIT_ASSIGNMENTS, $this->user_id );
 	}
 
 	/**
@@ -396,6 +410,8 @@ final class Assignment_Form {
 		);
 		if ( ! $this->is_main_location ) {
 			$this->show_field( 'position', __( 'Position', 'intrapress' ), '<select>' . Choices::option( 0, __( 'None', 'intrapress' ), $this->number( 'position' ) ?? 0 ) . Choices::positions( $this->number( 'position' ), false ) . '</select>', __( 'If a role comes with the position, it holds once somebody who may grant it has confirmed it. If you may do so yourself, it is confirmed when you save.', 'intrapress' ) );
+		}
+		if ( ! $this->is_main_location && $this->may_mark() ) {
 			$this->show_field( 'main_task', __( 'Main task', 'intrapress' ), sprintf( '<input type="checkbox" value="1"%s ', checked( $this->values['main_task'], '1', false ) ), __( 'If another one is marked at the same time, the mark moves here. If none is, the one that began first is the main task.', 'intrapress' ) );
 		}
 	}

@@ -340,8 +340,9 @@ An entry that fits no row is a new row.
   - Display: tried by hand on 2026-12-22 with WordPress 7.2 in Chromium: 1,280 and 320 pixels without
     scrolling sideways, all of it with the keyboard, and right to left. Locations, regions,
     departments, positions, assignments, the profile and the settings were tried in the same way. On narrow screens a row does not say why a
-    department cannot be deleted; its form does. Missing: a test in a browser,
-    a screen reader, WordPress 6.7.
+    department cannot be deleted; its form does. On 2026-12-26 the granted roles, the roles by position, the role of a position, the reminder and
+    the button for administrators of WordPress, the time zone as text and the assignments without the list followed, each as the people who get to see
+    it, in English and German. Missing: a test in a browser, a screen reader, WordPress 6.7.
   - Multisite: the suite runs on a network as well. Missing: the screens as a super admin who is not
     a member of the site.
   - Core: `WP_List_Table`, the Settings API, screen options and help tabs. There is no script of our own, and

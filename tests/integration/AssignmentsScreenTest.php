@@ -700,6 +700,27 @@ final class AssignmentsScreenTest extends WP_UnitTestCase {
 		$this->assertSame( array( 'transfer', 'end', 'edit' ), $links[1], 'No right to delete.' );
 		$this->assertSame( array( $query['id'] ), array_values( array_unique( $links[2] ) ) );
 
+		// It is the main task because it is the only one now. That is not theirs to say, so the form does not ask, and saves all the same.
+		$ben  = self::factory()->user->create( array( 'user_login' => 'ben' ) );
+		$only = Assignments::add(
+			$ben,
+			array(
+				'department' => $this->sales,
+				'location'   => $this->hamburg,
+			)
+		);
+		foreach ( array( 'edit', 'transfer' ) as $do ) {
+			$form = array(
+				'do' => $do,
+				'id' => $only->id,
+			);
+			$this->assertStringNotContainsString( 'main_task', $this->show( $form ) );
+			$address = $this->send( $form, array( 'state' => $only->state() ) + $this->fields( 'edit' === $do ? array( 'first_day' => '2020-02-01' ) : array( 'first_day' => '2021-01-01' ) + array( 'department' => (string) $field ) ) );
+			$this->assertStringContainsString( "message=$do", $address );
+			$only = \IntraPress\Assignments\Assignments::get( $only->id );
+		}
+		$this->assertSame( array( "$this->sales at $this->hamburg as 0: 2020-02-01 to 2020-12-31", "$field at $this->hamburg as 0: 2021-01-01 to open" ), Assignments::of( $ben ) );
+
 		$last = array(
 			'do' => 'end',
 			'id' => (int) $query['id'],

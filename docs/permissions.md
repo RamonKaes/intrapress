@@ -196,6 +196,7 @@ Who assigns people changes who gets rights and contents. So the right is asked f
 - **Before anything else.** A refusal comes before the check whether a department exists or the person is already there, so it tells
   nothing.
 - **The mark of the main task** is about all tasks of a person. To set it or to take it away, somebody needs the right for the whole person.
+  The form does not ask the others for it, and the mark stays as it is.
 
 `Editor` still asks for no rights by itself. The caller hands the question over, and a guard holds that every form and route
 does.
