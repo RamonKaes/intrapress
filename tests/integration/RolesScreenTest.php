@@ -709,7 +709,7 @@ final class RolesScreenTest extends WP_UnitTestCase {
 	/**
 	 * Roles of committees are for the committees. The own ones are always there.
 	 */
-	public function test_the_profile_of_somebody_else_keeps_protected_areas(): void {
+	public function test_the_profile_of_somebody_else_and_the_forms_keep_protected_areas(): void {
 		$GLOBALS['wpdb']->insert(
 			Schema::table( 'grants' ),
 			array(
@@ -725,7 +725,18 @@ final class RolesScreenTest extends WP_UnitTestCase {
 		);
 		$this->assertSame( '', $GLOBALS['wpdb']->last_error );
 		Reader::forget();
+		$id = $GLOBALS['wpdb']->insert_id;
 		$this->assertStringNotContainsString( 'Committee', $this->profile( $this->ann ) );
+		foreach ( array( 'edit', 'withdraw' ) as $does ) {
+			$refused = $this->open(
+				'grants',
+				array(
+					'do' => $does,
+					'id' => $id,
+				)
+			);
+			$this->assertSame( 'refused: The person does not have this role any more.', $refused, 'As if it did not exist.' );
+		}
 		wp_set_current_user( $this->ann );
 		$this->assertStringContainsString( 'Committee (ID 5)', $this->profile( $this->ann ) );
 	}
@@ -763,6 +774,11 @@ final class RolesScreenTest extends WP_UnitTestCase {
 		$_POST = array();
 		wp_update_term( $this->lead, Positions::NAME, array( 'description' => 'By code' ) );
 		$this->assertSame( 'editor', $role(), 'Only the form changes it.' );
+		// Other code can change a position while somebody sends the field who may not.
+		wp_set_current_user( $this->head );
+		$send( 'team_lead' );
+		$this->assertSame( 'editor', $role() );
+		wp_set_current_user( Grants::administrator() );
 		$send( '' );
 		$this->assertNull( $role() );
 

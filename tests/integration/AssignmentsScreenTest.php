@@ -544,6 +544,17 @@ final class AssignmentsScreenTest extends WP_UnitTestCase {
 		}
 	}
 
+	/**
+	 * No role of ours reads all assignments without changing them, but another plugin can take the right.
+	 */
+	public function test_who_may_only_read_gets_no_button(): void {
+		$this->assertStringContainsString( 'Add Main Location', $this->show() );
+		add_filter( 'map_meta_cap', static fn ( array $needed, string $asked ): array => Capabilities::EDIT_ASSIGNMENTS === $asked ? array( 'do_not_allow' ) : $needed, 99, 2 );
+		$html = $this->show();
+		$this->assertStringContainsString( 'wp-list-table', $html );
+		$this->assertStringNotContainsString( 'do=add', $html );
+	}
+
 	public function test_help_and_the_names_of_the_options_are_there(): void {
 		$this->show( array( 'do' => 'add' ) );
 		$this->assertSame( 'Add Assignment', $GLOBALS['title'], 'What the tab of the browser says.' );

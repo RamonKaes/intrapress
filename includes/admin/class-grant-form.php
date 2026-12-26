@@ -232,13 +232,14 @@ final class Grant_Form {
 	}
 
 	/**
-	 * Reads the grant again after somebody else has changed it, so that saving once more is a decision.
+	 * Reads the grant again after somebody else has changed it, so that saving once more is a decision. Person, role and area are the ones for which
+	 * the editor has just asked for the right: only the days can change.
 	 *
 	 * @since 0.1.0
 	 */
 	private function reload(): void {
 		$current = Grants::get( $this->grant->id ?? 0 );
-		if ( ! $current instanceof Grant || ! current_user_can( Capabilities::READ_GRANTS, $current ) ) {
+		if ( ! $current instanceof Grant ) {
 			return;
 		}
 		$this->grant = $current;
