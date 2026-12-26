@@ -370,6 +370,7 @@ final class LocationsScreenTest extends WP_UnitTestCase {
 		$this->assertNull( Location_Form::add_messages( null ) );
 		$this->assertSame( array( 'delete' => 'x' ), Locations_Screen::row_actions( array( 'delete' => 'x' ), $post ) );
 		$this->assertSame( array(), Locations_Screen::states( array(), $post ) );
+		$this->assertSame( array(), Locations_Screen::states( array(), null ), 'WordPress 6.7 asks like this for an item of a menu whose post was deleted.' );
 		$this->assertFalse( Locations_Screen::keep( false, $post ) );
 		$this->assertFalse( Locations_Screen::explain_refusal( false, $post ) );
 		$this->assertSame( array( false, true ), array( Locations_Screen::is_disabled( false, 'post' ), Locations_Screen::is_enabled( true, 'post' ) ) );

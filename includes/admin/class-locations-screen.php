@@ -342,15 +342,18 @@ final class Locations_Screen {
 	 *
 	 * @since 0.1.0
 	 *
-	 * @param mixed   $states States behind the name.
-	 * @param WP_Post $post   Post.
+	 * @param mixed $states States behind the name.
+	 * @param mixed $post   Post. WordPress 6.7 asks with null for an item of a menu whose post was deleted.
 	 * @return mixed
 	 */
-	public static function states( mixed $states, WP_Post $post ): mixed {
-		if ( is_array( $states ) && Headquarters::is( $post->ID ) ) {
+	public static function states( mixed $states, mixed $post ): mixed {
+		if ( ! is_array( $states ) || ! $post instanceof WP_Post ) {
+			return $states;
+		}
+		if ( Headquarters::is( $post->ID ) ) {
 			$states['intrapress_headquarters'] = __( 'Headquarters', 'intrapress' );
 		}
-		if ( is_array( $states ) && Post_Type::NAME === $post->post_type && 'trash' === $post->post_status && false !== Deletion::is_used( $post->ID ) ) {
+		if ( Post_Type::NAME === $post->post_type && 'trash' === $post->post_status && false !== Deletion::is_used( $post->ID ) ) {
 			$states['intrapress_used'] = __( 'In use', 'intrapress' );
 		}
 
