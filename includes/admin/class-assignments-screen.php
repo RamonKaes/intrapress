@@ -143,7 +143,7 @@ final class Assignments_Screen {
 		$done = match ( $_GET['message'] ?? '' ) {
 			'add'      => __( 'Assignment added.', 'intrapress' ),
 			'edit'     => __( 'Assignment corrected.', 'intrapress' ),
-			'transfer' => __( 'Person transferred. The list has the old assignment and the new one.', 'intrapress' ),
+			'transfer' => null === self::$table ? __( 'Person transferred.', 'intrapress' ) : __( 'Person transferred. The list has the old assignment and the new one.', 'intrapress' ),
 			'end'      => __( 'Last day set.', 'intrapress' ),
 			'delete'   => __( 'Assignment deleted.', 'intrapress' ),
 			default    => '',
@@ -160,6 +160,12 @@ final class Assignments_Screen {
 		if ( Role_Status::Confirmed === $role->status() ) {
 			/* translators: %s: name of a role. */
 			$text = __( 'The role %s that comes with the position is confirmed.', 'intrapress' );
+		} elseif ( null !== $role->confirmed() ) {
+			/* translators: %s: name of a role. */
+			$text = __( 'The role %s that comes with the position holds only on the days that were confirmed.', 'intrapress' );
+		} elseif ( Role_Status::Declined === $role->status() ) {
+			/* translators: %s: name of a role. */
+			$text = __( 'The role %s that comes with the position was declined. The person is assigned without it.', 'intrapress' );
 		}
 
 		return $done . ' ' . sprintf( $text, $role->role->label() );

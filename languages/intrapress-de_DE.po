@@ -6,7 +6,7 @@ msgstr ""
 "Language-Team: German\n"
 "Last-Translator: Ramon Kaes\n"
 "MIME-Version: 1.0\n"
-"PO-Revision-Date: 2026-12-26T13:13:40+00:00\n"
+"PO-Revision-Date: 2026-12-26T13:39:30+00:00\n"
 "POT-Creation-Date: 2026-12-22T18:59:36+00:00\n"
 "Plural-Forms: nplurals=2; plural=(n != 1);\n"
 "Project-Id-Version: IntraPress 0.1.0\n"
@@ -269,6 +269,9 @@ msgstr "Zuordnung hinzugefügt."
 msgid "Assignment corrected."
 msgstr "Zuordnung korrigiert."
 
+msgid "Person transferred."
+msgstr "Person versetzt."
+
 msgid "Person transferred. The list has the old assignment and the new one."
 msgstr "Person versetzt. In der Liste stehen die alte und die neue Zuordnung."
 
@@ -287,6 +290,16 @@ msgstr "Die Rolle %s, die zur Position gehört, gilt erst, wenn sie jemand best�
 #, php-format
 msgid "The role %s that comes with the position is confirmed."
 msgstr "Die Rolle %s, die zur Position gehört, ist bestätigt."
+
+#. translators: %s: name of a role.
+#, php-format
+msgid "The role %s that comes with the position holds only on the days that were confirmed."
+msgstr "Die Rolle %s, die zur Position gehört, gilt nur an den bestätigten Tagen."
+
+#. translators: %s: name of a role.
+#, php-format
+msgid "The role %s that comes with the position was declined. The person is assigned without it."
+msgstr "Die Rolle %s, die zur Position gehört, wurde abgelehnt. Die Person ist ohne sie zugeordnet."
 
 #. translators: %s: area, such as "Sales, Hamburg".
 #, php-format

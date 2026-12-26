@@ -728,6 +728,8 @@ final class AssignmentsScreenTest extends WP_UnitTestCase {
 			$this->assertStringNotContainsString( 'main_task', $this->show( $form ) );
 			$address = $this->send( $form, array( 'state' => $only->state() ) + $this->fields( 'edit' === $do ? array( 'first_day' => '2020-02-01' ) : array( 'first_day' => '2021-01-01' ) + array( 'department' => (string) $field ) ) );
 			$this->assertStringContainsString( "message=$do", $address );
+			wp_parse_str( (string) wp_parse_url( $address, PHP_URL_QUERY ), $done );
+			$this->assertStringContainsString( 'edit' === $do ? 'Assignment corrected.' : '<p>Person transferred.</p>', $this->show( $done ), 'They have no list that has both.' );
 			$only = \IntraPress\Assignments\Assignments::get( $only->id );
 		}
 		$this->assertSame( array( "$this->sales at $this->hamburg as 0: 2020-02-01 to 2020-12-31", "$field at $this->hamburg as 0: 2021-01-01 to open" ), Assignments::of( $ben ) );
@@ -834,6 +836,19 @@ final class AssignmentsScreenTest extends WP_UnitTestCase {
 		wp_set_current_user( Grants::person( 'head_of_department', Scope::department( $this->sales ) ) );
 		$html = $says( $this->send( array( 'do' => 'add' ), array( 'person' => get_userdata( 1 )->user_login ) + $fields ) );
 		$this->assertStringContainsString( 'Assignment added. The role Team Lead that comes with the position is confirmed.', $html );
+
+		$id = (int) ( $_GET['id'] ?? 0 );
+		wp_set_current_user( Grants::person( 'human_resources' ) );
+		\IntraPress\Assignments\Editor::change( $id, array( 'last_day' => '2030-12-31' ) );
+		\IntraPress\Assignments\Editor::change( $id, array( 'last_day' => '2031-12-31' ) );
+		$after = array(
+			'message' => 'edit',
+			'id'      => $id,
+		);
+		$this->assertStringContainsString( 'Assignment corrected. The role Team Lead that comes with the position holds only on the days that were confirmed.', $this->show( $after ) );
+		\IntraPress\Assignments\Editor::withdraw( $id );
+		\IntraPress\Assignments\Editor::decline( $id );
+		$this->assertStringContainsString( 'Assignment corrected. The role Team Lead that comes with the position was declined. The person is assigned without it.', $this->show( $after ) );
 	}
 
 	/**

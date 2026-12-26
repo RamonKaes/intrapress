@@ -8,7 +8,7 @@ msgstr ""
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "MIME-Version: 1.0\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
-"POT-Creation-Date: 2026-12-26T13:13:40+00:00\n"
+"POT-Creation-Date: 2026-12-26T13:39:29+00:00\n"
 "Project-Id-Version: IntraPress 0.1.0\n"
 "Report-Msgid-Bugs-To: https://wordpress.org/support/plugin/intrapress\n"
 "X-Domain: intrapress\n"
@@ -269,6 +269,9 @@ msgstr ""
 msgid "Assignment corrected."
 msgstr ""
 
+msgid "Person transferred."
+msgstr ""
+
 msgid "Person transferred. The list has the old assignment and the new one."
 msgstr ""
 
@@ -286,6 +289,16 @@ msgstr ""
 #. translators: %s: name of a role.
 #, php-format
 msgid "The role %s that comes with the position is confirmed."
+msgstr ""
+
+#. translators: %s: name of a role.
+#, php-format
+msgid "The role %s that comes with the position holds only on the days that were confirmed."
+msgstr ""
+
+#. translators: %s: name of a role.
+#, php-format
+msgid "The role %s that comes with the position was declined. The person is assigned without it."
 msgstr ""
 
 #. translators: %s: area, such as "Sales, Hamburg".
