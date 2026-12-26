@@ -6,7 +6,7 @@ msgstr ""
 "Language-Team: German\n"
 "Last-Translator: Ramon Kaes\n"
 "MIME-Version: 1.0\n"
-"PO-Revision-Date: 2026-12-26T13:39:30+00:00\n"
+"PO-Revision-Date: 2026-12-26T14:17:59+00:00\n"
 "POT-Creation-Date: 2026-12-22T18:59:36+00:00\n"
 "Plural-Forms: nplurals=2; plural=(n != 1);\n"
 "Project-Id-Version: IntraPress 0.1.0\n"
@@ -553,8 +553,8 @@ msgstr "Wo es diese Abteilung gibt: an einem Standort, zum Beispiel ein Lager, a
 msgid "Rights and content also hold for sub-departments"
 msgstr "Rechte und Inhalte gelten auch für Unterabteilungen"
 
-msgid "Whoever leads the department then leads its sub-departments as well, and what is meant for it reaches them too."
-msgstr "Wer die Abteilung leitet, leitet dann auch ihre Unterabteilungen, und was für sie bestimmt ist, erreicht auch diese."
+msgid "Whoever leads the department then leads its sub-departments as well, and what is meant for it reaches them too. If you switch it off, nothing reaches them from here, also not from the departments above this one. This department itself still gets what comes from above."
+msgstr "Wer die Abteilung leitet, leitet dann auch ihre Unterabteilungen, und was für sie bestimmt ist, erreicht auch diese. Schaltest du es aus, kommt von hier nichts mehr bei ihnen an, auch nicht von den Abteilungen über dieser. Diese Abteilung selbst bekommt weiterhin, was von oben kommt."
 
 #. translators: %s: reason, a whole sentence.
 #, php-format
@@ -611,6 +611,9 @@ msgstr "Vererbung"
 msgid "With inheritance, rights and content of a department also hold for its sub-departments. Switch it off for a department whose sub-departments work on their own."
 msgstr "Mit Vererbung gelten Rechte und Inhalte einer Abteilung auch für ihre Unterabteilungen. Schalte sie bei einer Abteilung aus, deren Unterabteilungen eigenständig arbeiten."
 
+msgid "Then nothing reaches the sub-departments from there, also not what comes from the departments above. The department itself still gets that, and so do its local teams."
+msgstr "Dann kommt von dort nichts mehr bei den Unterabteilungen an, auch nicht, was von den Abteilungen darüber kommt. Die Abteilung selbst bekommt das weiterhin, ebenso ihre Teams vor Ort."
+
 msgid "So moving a department can change who may do what in it. The audit log records moves and switched inheritance."
 msgstr "Eine Abteilung zu verschieben kann deshalb ändern, wer darin was darf. Das Änderungsprotokoll hält fest, wenn eine Abteilung verschoben oder die Vererbung umgeschaltet wird."
 
@@ -652,8 +655,8 @@ msgstr "Für eine andere Rolle oder einen anderen Bereich entziehe diese und ver
 msgid "Grant Role"
 msgstr "Rolle vergeben"
 
-msgid "The role holds in the area you choose, with its sub-departments and local teams."
-msgstr "Die Rolle gilt in dem Bereich, den du wählst, mit seinen Unterabteilungen und Teams vor Ort."
+msgid "The role holds in the area you choose, with its local teams and its sub-departments. It does not reach below a department whose inheritance is switched off."
+msgstr "Die Rolle gilt in dem Bereich, den du wählst, mit seinen Teams vor Ort und seinen Unterabteilungen. Unter eine Abteilung, deren Vererbung ausgeschaltet ist, reicht sie nicht."
 
 msgid "Delete Role"
 msgstr "Rolle löschen"
@@ -962,11 +965,20 @@ msgstr "%1$s: %2$s, %3$s"
 msgid "Whoever is assigned in this position gets this role for the place of the assignment, once somebody who may grant it has confirmed it."
 msgstr "Wer in dieser Position zugeordnet ist, bekommt diese Rolle für den Ort der Zuordnung, sobald sie jemand bestätigt hat, der sie vergeben darf."
 
-msgid "Whoever is assigned in this position gets this role for the place of the assignment, once somebody who may grant it has confirmed it. If you choose another role, everybody in this position loses the old one at once and has to be confirmed again."
-msgstr "Wer in dieser Position zugeordnet ist, bekommt diese Rolle für den Ort der Zuordnung, sobald sie jemand bestätigt hat, der sie vergeben darf. Wählst du eine andere Rolle, verlieren alle in dieser Position sofort die alte und müssen neu bestätigt werden."
+msgid "Whoever is assigned in this position gets this role for the place of the assignment, once somebody who may grant it has confirmed it. If you choose another role, everybody in this position loses the old one at once, and the new one has to be confirmed for each of them. If you choose the old one again later, what was confirmed for it counts again."
+msgstr "Wer in dieser Position zugeordnet ist, bekommt diese Rolle für den Ort der Zuordnung, sobald sie jemand bestätigt hat, der sie vergeben darf. Wählst du eine andere Rolle, verlieren alle in dieser Position sofort die alte, und die neue muss für jede Person bestätigt werden. Wählst du später wieder die alte, zählt wieder, was für sie bestätigt war."
 
 msgid "No role"
 msgstr "Keine Rolle"
+
+msgid "Somebody else has to confirm your own role."
+msgstr "Deine eigene Rolle muss jemand anderes bestätigen."
+
+msgid "It lasts longer than your own role, so you cannot confirm it."
+msgstr "Sie dauert länger als deine eigene Rolle, deshalb kannst du sie nicht bestätigen."
+
+msgid "You may not grant this role."
+msgstr "Du darfst diese Rolle nicht vergeben."
 
 msgid "Confirm"
 msgstr "Bestätigen"
@@ -1048,8 +1060,8 @@ msgstr "Niemand kann eine Rolle für sich selbst bestätigen."
 msgid "When a Role Waits Again"
 msgstr "Wann eine Rolle erneut wartet"
 
-msgid "A confirmation is for this person, this place and this position. After a transfer the role waits again, and also if the position gets another role."
-msgstr "Eine Bestätigung gilt für diese Person, diesen Ort und diese Position. Nach einer Versetzung wartet die Rolle erneut, und auch, wenn zur Position eine andere Rolle gehört."
+msgid "A confirmation is for this person, this place and this position. After a transfer the role waits again, and also if the position gets another role. If the position gets the old role back, what was confirmed for it counts again."
+msgstr "Eine Bestätigung gilt für diese Person, diesen Ort und diese Position. Nach einer Versetzung wartet die Rolle erneut, und auch, wenn zur Position eine andere Rolle gehört. Gehört später wieder die alte Rolle zur Position, zählt wieder, was für sie bestätigt war."
 
 msgid "If an assignment is extended, the days that were confirmed stay confirmed, and the new ones wait."
 msgstr "Wird eine Zuordnung verlängert, bleiben die bestätigten Tage bestätigt, und die neuen warten."
@@ -1530,6 +1542,9 @@ msgstr "Status eines Standorts geändert"
 msgid "Headquarters changed"
 msgstr "Hauptstelle geändert"
 
+msgid "Time zone of a location changed"
+msgstr "Zeitzone eines Standorts geändert"
+
 msgid "Location deleted"
 msgstr "Standort gelöscht"
 
@@ -1596,6 +1611,9 @@ msgstr "Positionsrolle entzogen"
 msgid "Super Admin"
 msgstr "Super-Admin"
 
+msgid "Time zone"
+msgstr "Zeitzone"
+
 msgid "Parent Department"
 msgstr "Übergeordnete Abteilung"
 
@@ -1615,6 +1633,9 @@ msgstr "Papierkorb"
 #, php-format
 msgid "ID %d"
 msgstr "ID %d"
+
+msgid "Same as the site"
+msgstr "Wie die Website"
 
 msgid "No"
 msgstr "Nein"
@@ -1799,9 +1820,6 @@ msgstr "Adresse"
 msgid "Country"
 msgstr "Land"
 
-msgid "Time zone"
-msgstr "Zeitzone"
-
 msgid "Languages"
 msgstr "Sprachen"
 
@@ -1969,8 +1987,8 @@ msgstr "&larr; Zu den Positionen"
 msgid "IDs of the locations the department exists at. Only 0 for all locations, also future ones; an empty list as long as it is not known."
 msgstr "IDs der Standorte, an denen es die Abteilung gibt. Nur 0 für alle Standorte, auch künftige; eine leere Liste, solange es nicht bekannt ist."
 
-msgid "Whether rights and content of the department also hold for its sub-departments."
-msgstr "Ob Rechte und Inhalte der Abteilung auch für ihre Unterabteilungen gelten."
+msgid "Whether rights and content of the department also hold for its sub-departments. If not, those of the departments above it do not reach them either."
+msgstr "Ob Rechte und Inhalte der Abteilung auch für ihre Unterabteilungen gelten. Wenn nicht, erreichen auch die der Abteilungen darüber sie nicht."
 
 msgid "One of the locations does not exist."
 msgstr "Einen der Standorte gibt es nicht."
