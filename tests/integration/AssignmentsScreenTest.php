@@ -834,10 +834,12 @@ final class AssignmentsScreenTest extends WP_UnitTestCase {
 		$this->assertStringContainsString( 'Role Team Lead: Waiting', $html );
 
 		wp_set_current_user( Grants::person( 'head_of_department', Scope::department( $this->sales ) ) );
-		$html = $says( $this->send( array( 'do' => 'add' ), array( 'person' => get_userdata( 1 )->user_login ) + $fields ) );
+		$address = $this->send( array( 'do' => 'add' ), array( 'person' => get_userdata( 1 )->user_login ) + $fields );
+		$html    = $says( $address );
 		$this->assertStringContainsString( 'Assignment added. The role Team Lead that comes with the position is confirmed.', $html );
 
-		$id = (int) ( $_GET['id'] ?? 0 );
+		wp_parse_str( (string) wp_parse_url( $address, PHP_URL_QUERY ), $query );
+		$id = (int) $query['id'];
 		wp_set_current_user( Grants::person( 'human_resources' ) );
 		\IntraPress\Assignments\Editor::change( $id, array( 'last_day' => '2030-12-31' ) );
 		\IntraPress\Assignments\Editor::change( $id, array( 'last_day' => '2031-12-31' ) );
