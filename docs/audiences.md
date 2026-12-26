@@ -74,8 +74,11 @@ The hidden taxonomy `intrapress_audience`. A term is a whole rule, and its slug 
 
 - Nothing in WordPress may assign its terms: every capability of the taxonomy is `do_not_allow`. So neither `tax_input`, nor XML-RPC, nor the REST API of
   WordPress gets past the check of the rights.
-- `Audience\Editor::set()` writes, and nothing else does. `SourceGuardTest` holds that whoever calls it hands over the question for the right. It checks, holds the
-  [lock](assignments.md#one-change-at-a-time) of the organization meanwhile, and records the change.
+- `Audience\Editor` writes, and nothing else does: `set()` replaces all rules of a content, and `change()` adds some and removes others. `SourceGuardTest` holds that whoever calls
+  it hands over the question for the right. It takes the [lock](assignments.md#one-change-at-a-time) of the organization, then reads everything again, checks, and records the
+  change. So a role that ended while the request waited does not count.
+- The field of the REST API replaces all rules, so of two changes the later one wins, as for the categories of a post. The box of the classic editor sends what was changed in it, and
+  what somebody else has chosen or removed meanwhile stays that way.
 - A content has 50 rules at most.
 - The rules have no revisions, as the categories of a post have none. The audit log has their history.
 
@@ -124,8 +127,10 @@ A number tells something about people: who asks for "Sales in Hamburg in the pos
 
 Whoever may see the assignments could count them. For an author the order of magnitude is what matters before publishing.
 
-**What this does not prevent.** Whoever asks for many combinations can still conclude something from where the rounded number jumps. And the exact number for a team counts those who
-are assigned to its department for all locations, whose assignments a Team Lead does not see one by one. Only people who may write to these areas can ask at all.
+**What this does not prevent.** Rounding hides a number from whoever asks once, and not from whoever asks often. They add a small group to other rules that have nothing to do with it, and see
+whether the number jumps to the next ten. In a test with 14 departments the first jump, which says that there is somebody in the group, came after 4 to 10 requests, and 120 requests gave the
+size of groups of one, two and four people, one person more or less. Repeated on another day, that shows when somebody comes or goes. And the exact number for a team counts those who are assigned to its
+department for all locations, whose assignments a Team Lead does not see one by one. Only people who may write to these areas can ask at all.
 
 ## REST API
 

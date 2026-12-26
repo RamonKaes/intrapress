@@ -12,6 +12,7 @@ use IntraPress\Audience\Audiences;
 use IntraPress\Audience\Editor;
 use IntraPress\Audience\Rule;
 use IntraPress\Capabilities;
+use IntraPress\Database\Schema;
 use IntraPress\Locations\Post_Type;
 use IntraPress\Options;
 use IntraPress\Organization\Archive;
@@ -22,6 +23,7 @@ use IntraPress\Tests\Support\Departments;
 use IntraPress\Tests\Support\Grants;
 use IntraPress\Tests\Support\Locations;
 use IntraPress\Tests\Support\Log_Data;
+use IntraPress\Tests\Support\Meanwhile;
 use IntraPress\Tests\Support\Notices;
 use IntraPress\Tests\Support\Query_Count;
 use IXR_Error;
@@ -168,17 +170,20 @@ final class AudienceRulesTest extends WP_UnitTestCase {
 		$lead    = Departments::add_position();
 		$draft   = Locations::add( array(), array( 'post_status' => 'draft' ) );
 		$hamburg = Locations::add();
+		$clerk   = Departments::add_position( 'Clerk' );
 		update_term_meta( $closed, Archive::KEY, true );
+		update_term_meta( $clerk, Archive::KEY, true );
 		$id = Notices::add( array( Rule::place( $sales, 0, 0, $lead ), Rule::place( 0, $hamburg ) ) );
 
 		foreach ( array(
-			'is archived'     => Rule::place( $closed ),
-			'is a draft'      => Rule::place( $sales, $draft ),
-			'does not exist'  => Rule::place( 0, 0, 0, 999999 ),
-			'department does' => Rule::place( 999999 ),
-			'location does'   => Rule::place( 0, 999999 ),
-			'not used'        => Rule::place( 0, 0, 5 ),
-			'no committees'   => Rule::committee( 5 ),
+			'department is archived' => Rule::place( $closed ),
+			'position is archived'   => Rule::place( $sales, 0, 0, $clerk ),
+			'is a draft'             => Rule::place( $sales, $draft ),
+			'does not exist'         => Rule::place( 0, 0, 0, 999999 ),
+			'department does'        => Rule::place( 999999 ),
+			'location does'          => Rule::place( 0, 999999 ),
+			'not used'               => Rule::place( 0, 0, 5 ),
+			'no committees'          => Rule::committee( 5 ),
 		) as $reason => $rule ) {
 			$error = Editor::set( $id, array( Rule::place( 0, $hamburg ), $rule ) );
 			$this->assertInstanceOf( WP_Error::class, $error, $reason );
@@ -521,6 +526,38 @@ final class AudienceRulesTest extends WP_UnitTestCase {
 		$this->assertCount( 1, Editor::set( Notices::add(), array( Rule::place( $field, 0, 0, 0, false ) ), Capabilities::may_address() ) );
 		Grants::add( $head, 'head_of_department', Scope::department( $north ) );
 		$this->assertSame( array( 'sales', 'sales lead', 'sales region', 'sales hamburg', 'sales munich', 'field' ), $allowed( $head ) );
+	}
+
+	/**
+	 * The right is asked for after the lock was taken and everything was read again, as for assignments and roles. Here somebody else withdraws the role, or
+	 * puts a department where the right does not reach it but the rule does, at the moment at which this request has the lock, and past the caches of WordPress.
+	 */
+	public function test_a_right_that_ended_while_the_request_waited_does_not_count(): void {
+		$sales  = Departments::add( 'Sales' );
+		$field  = Departments::add( 'Field Sales', $sales );
+		$secret = Departments::add( 'Secret' );
+		update_term_meta( $field, Department_Field::Inheritance->key(), false );
+		$head = Grants::person( 'head_of_department', Scope::department( $sales ) );
+		wp_set_current_user( $head );
+		$wpdb = $GLOBALS['wpdb'];
+		foreach ( array(
+			'withdrawn' => array(
+				static fn () => $wpdb->update( Schema::table( 'grants' ), array( 'ends_at' => '2020-01-02 00:00:00' ), array( 'user_id' => $head ) ),
+				static fn () => $wpdb->update( Schema::table( 'grants' ), array( 'ends_at' => null ), array( 'user_id' => $head ) ),
+			),
+			'moved'     => array(
+				static fn () => $wpdb->update( $wpdb->term_taxonomy, array( 'parent' => $field ), array( 'term_id' => $secret ) ),
+				static fn () => $wpdb->update( $wpdb->term_taxonomy, array( 'parent' => 0 ), array( 'term_id' => $secret ) ),
+			),
+		) as $what => list( $change, $back ) ) {
+			$set    = static fn (): array|WP_Error => Editor::set( Notices::add(), array( Rule::place( $sales ) ), Capabilities::may_address() );
+			$this->assertCount( 1, $set(), 'Before it, they may.' );
+			$answer = Meanwhile::change( $change, $set );
+			$this->assertInstanceOf( WP_Error::class, $answer, $what );
+			$this->assertSame( 403, $answer->get_error_data()['status'] );
+			$back();
+			Access::forget();
+		}
 	}
 
 	public function test_a_refusal_does_not_tell_what_exists(): void {

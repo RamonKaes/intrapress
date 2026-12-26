@@ -260,6 +260,15 @@ final class AudienceStructureTest extends WP_UnitTestCase {
 		$this->assertStringContainsString( '2 contents are meant for regions. Their rules for regions reach nobody now, and the people of the regions again with this choice.', $show() );
 		$this->assertStringNotContainsString( 'checked', $show() );
 		$this->assertSame( array( 'setting_changed 0 {"audience_regions":true}>{"audience_regions":false}' ), Log_Data::lines() );
+
+		global $wpdb;
+		$suppress = $wpdb->suppress_errors();
+		$break    = static fn ( string $query ): string => str_contains( $query, "'" . Audiences::TAXONOMY . "'" ) ? 'SELECT NOTHING FROM' : $query;
+		add_filter( 'query', $break );
+		$html     = $show();
+		remove_filter( 'query', $break );
+		$wpdb->suppress_errors( $suppress );
+		$this->assertStringContainsString( 'The audience could not be read.', $html, 'Not known is not none.' );
 	}
 
 	public function test_who_changes_a_region_that_contents_use_needs_the_right_for_all_of_them(): void {

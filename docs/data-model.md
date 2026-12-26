@@ -219,7 +219,11 @@ The target is 50 ms for 95 % of the queries with 50,000 contents.
   itself. With a buffer pool of 1 GB that way took 10 ms.
 - **`tax_query` alone would be a leak.** `WP_Query` leaves it out when it asks for a single post
   (`p`, `name`). A condition in `posts_where` holds there as well.
-- A list with a total grows with the number of contents: at 100,000 it is over the target.
+- **A list with a total grows with the number of contents, and WordPress has no way around it.** At 100,000 contents the news with their total are over the target of 50 ms, which is for
+  50,000. The time is not in the condition but in the total: every content that fits has to be found for it, 154,462 rows, and WordPress asks for that with
+  `SQL_CALC_FOUND_ROWS`. A page and a separate `COUNT(*)` gave the same answers and were only 5 to 13 % faster, and `WP_Query` has no setting for it: its statement would have to
+  be rewritten. So that is not done. What helps is what WordPress offers: `no_found_rows` wherever nobody needs the number of pages, as for the newest ten, and a persistent object cache, which
+  keeps the result of a query until a content or an audience changes.
 - `Audience\Contents::where()` returns this condition. `suppress_filters`, which `get_posts()` sets, leaves `posts_where` out.
 
 Not measured: MySQL, and databases older than MariaDB 10.11. MySQL before 5.6 runs such a condition

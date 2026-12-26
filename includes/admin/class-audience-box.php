@@ -215,15 +215,14 @@ final class Audience_Box {
 		}
 		unset( self::$refused[ $post_id ] );
 		// phpcs:ignore WordPress.Security.ValidatedSanitizedInput -- Only known keys and numbers are taken from it.
-		$sent   = wp_unslash( $_POST[ self::FORM ] ?? array() );
-		$sent   = is_array( $sent ) ? $sent : array();
-		$before = Audiences::keys( $post_id );
-		$added  = self::added( $sent );
-		$gone   = array_diff( self::texts( $sent['shown'] ?? array() ), self::texts( $sent['kept'] ?? array() ) );
+		$sent  = wp_unslash( $_POST[ self::FORM ] ?? array() );
+		$sent  = is_array( $sent ) ? $sent : array();
+		$added = self::added( $sent );
+		$gone  = array_diff( self::texts( $sent['shown'] ?? array() ), self::texts( $sent['kept'] ?? array() ) );
 		if ( array() === $added && array() === $gone ) {
 			return;
 		}
-		$result = $before instanceof WP_Error ? $before : Editor::set( $post_id, array( ...Audiences::rules( array_diff( $before, $gone ) ), ...$added ), Capabilities::may_address() );
+		$result = Editor::change( $post_id, $added, $gone, Capabilities::may_address() );
 		if ( $result instanceof WP_Error ) {
 			self::$refused[ $post_id ] = array_map( static fn ( Rule $rule ): string => $rule->key(), $added );
 		}

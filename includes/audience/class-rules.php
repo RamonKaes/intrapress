@@ -36,7 +36,7 @@ final class Rules {
 	 *
 	 * @since 0.1.0
 	 *
-	 * @param Rule[]                                                     $rules  Rules, each once.
+	 * @param Rule[]                                                     $rules  Rules.
 	 * @param string[]                                                   $before Keys of those the content has.
 	 * @param (callable(list<\IntraPress\Permissions\Scope>): bool)|null $may    Whether whoever wants it may write to all of these areas, or null for a change by the system.
 	 * @return WP_Error|null Null if they are possible.
