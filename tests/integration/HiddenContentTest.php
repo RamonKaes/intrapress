@@ -1,0 +1,602 @@
+<?php
+/**
+ * Tests for what WordPress does with a content somebody does not see, where no query is asked.
+ *
+ * @package IntraPress
+ */
+
+namespace IntraPress\Tests\Integration;
+
+use IntraPress\Audience\Audiences;
+use IntraPress\Locations\Post_Type;
+use IntraPress\Organization\Departments as Department_Terms;
+use IntraPress\Organization\Positions;
+use IntraPress\Permissions\Scope;
+use IntraPress\Tests\Support\Assignments;
+use IntraPress\Tests\Support\Departments;
+use IntraPress\Tests\Support\Grants;
+use IntraPress\Tests\Support\Locations;
+use IntraPress\Tests\Support\Notices;
+use IntraPress\Visibility\Export;
+use IntraPress\Visibility\Id_Kind;
+use IntraPress\Visibility\Known_Ids;
+use IntraPress\Visibility\Requests;
+use WP_Query;
+use WP_UnitTestCase;
+use WPDieException;
+
+/**
+ * Covers what the leak test does not ask: the screens of the admin, forms, tasks without a person, mails, the tools for personal data, menus that are saved, and numbers that are stored.
+ *
+ * @covers \IntraPress\Visibility\Known_Ids
+ * @covers \IntraPress\Visibility\Requests
+ * @covers \IntraPress\Visibility\Addresses
+ * @covers \IntraPress\Visibility\Comments
+ * @covers \IntraPress\Visibility\Counts
+ * @covers \IntraPress\Visibility\Export
+ * @covers \IntraPress\Visibility\Queries
+ * @covers \IntraPress\Visibility\References
+ * @covers \IntraPress\Visibility\Term_Counts
+ */
+final class HiddenContentTest extends WP_UnitTestCase {
+
+	/**
+	 * ID that no post has.
+	 */
+	private const MISSING = 987654321;
+
+	/**
+	 * Somebody of the audience.
+	 *
+	 * @var int
+	 */
+	private int $member = 0;
+
+	/**
+	 * Administrator of WordPress who does not belong to it.
+	 *
+	 * @var int
+	 */
+	private int $other = 0;
+
+	/**
+	 * Author of the content.
+	 *
+	 * @var int
+	 */
+	private int $author = 0;
+
+	/**
+	 * Key of the rule of the audience.
+	 *
+	 * @var string
+	 */
+	private string $rule = '';
+
+	/**
+	 * A content for one department.
+	 *
+	 * @var int
+	 */
+	private int $content = 0;
+
+	/**
+	 * A comment on it.
+	 *
+	 * @var int
+	 */
+	private int $comment = 0;
+
+	public function set_up(): void {
+		parent::set_up();
+		Notices::register();
+		$sales        = Departments::add( 'Sales' );
+		$this->rule   = "departments-$sales";
+		$this->member = self::factory()->user->create( array( 'role' => 'administrator' ) );
+		$this->other  = self::factory()->user->create( array( 'role' => 'administrator' ) );
+		$this->author = self::factory()->user->create( array( 'role' => 'editor' ) );
+		Assignments::add( $this->member, array( 'department' => $sales ) );
+		$this->content = $this->notice();
+		$this->comment = self::factory()->comment->create(
+			array(
+				'comment_post_ID'      => $this->content,
+				'comment_content'      => 'Mine',
+				'comment_author_email' => 'writer@example.org',
+			)
+		);
+		wp_set_current_user( $this->other );
+	}
+
+	public function tear_down(): void {
+		unset( $GLOBALS['pagenow'] );
+		Notices::unregister();
+		parent::tear_down();
+	}
+
+	/**
+	 * Adds a content for the department.
+	 *
+	 * @param array<string, mixed> $post Values of the post.
+	 * @return int ID.
+	 */
+	private function notice( array $post = array() ): int {
+		return Notices::add( array( $this->rule ), $post + array( 'post_author' => $this->author ) );
+	}
+
+	/**
+	 * Has the plugin look at a request.
+	 *
+	 * @param string               $screen File of the screen.
+	 * @param array<string, mixed> $values Values that were sent.
+	 * @param string               $hook   Hook that comes first.
+	 * @return array<string, mixed> The values as WordPress gets them.
+	 */
+	private function request( string $screen, array $values, string $hook = 'admin_init' ): array {
+		$GLOBALS['pagenow'] = $screen; // phpcs:ignore WordPress.WP.GlobalVariablesOverride.Prohibited -- As WordPress sets it.
+		$_GET               = $values;
+		$_POST              = $values;
+		$_REQUEST           = $values;
+		if ( 'admin_init' === $hook ) {
+			Requests::replace();
+		} else {
+			do_action( $hook );
+		}
+		// phpcs:disable WordPress.Security -- Read by the test.
+		$this->assertSame( array( $_GET, $_POST ), array( $_POST, $_GET ) );
+		$new                  = array( $_POST, $_REQUEST );
+		list( $_GET, $_POST ) = array( array(), array() );
+		$_REQUEST             = array();
+		// phpcs:enable
+		$this->assertSame( $new[0], $new[1] );
+
+		return $new[1];
+	}
+
+	public function test_the_hooks_are_there_before_anybody_reads_the_request(): void {
+		$this->assertSame( PHP_INT_MIN, has_action( 'admin_init', array( Requests::class, 'replace' ) ) );
+		$this->assertSame( PHP_INT_MIN, has_action( 'wp_loaded', array( Requests::class, 'replace_in_form' ) ) );
+	}
+
+	/**
+	 * WordPress takes much for an ID: a text that begins with one, a negative number, a list.
+	 */
+	public function test_an_id_is_known_in_every_form(): void {
+		$id      = $this->content;
+		$free    = self::factory()->post->create();
+		$comment = self::factory()->comment->create( array( 'comment_post_ID' => $free ) );
+		foreach ( array( $id, self::MISSING ) as $hidden ) {
+			foreach ( array( $hidden, (string) $hidden, "{$hidden}x", - $hidden, "-$hidden", " $hidden", (float) $hidden ) as $value ) {
+				$this->assertSame( Known_Ids::NONE, Known_Ids::in( $value, Id_Kind::Post ), wp_json_encode( $value ) );
+			}
+			$this->assertSame( array( $free, Known_Ids::NONE ), Known_Ids::in( array( $free, $hidden ), Id_Kind::Post ) );
+			$this->assertSame( $free . ',' . Known_Ids::NONE, Known_Ids::in( "$free, $hidden", Id_Kind::Post ) );
+			$this->assertSame( $free . ',' . Known_Ids::NONE, Known_Ids::in( "$free $hidden", Id_Kind::Post ) );
+		}
+		foreach ( array( $this->comment, self::MISSING ) as $hidden ) {
+			$this->assertSame( Known_Ids::NONE, Known_Ids::in( "$hidden", Id_Kind::Comment ) );
+		}
+		$this->assertSame( $comment, Known_Ids::in( $comment, Id_Kind::Comment ) );
+		foreach ( array( 0, '0', '', 'word', null, false, "$free", "{$free}x" ) as $value ) {
+			$this->assertSame( $value, Known_Ids::in( $value, Id_Kind::Post ), 'What is no hidden ID stays as it is.' );
+		}
+		wp_set_current_user( $this->member );
+		foreach ( array( $id, "$id", "{$id}x", array( $id, $free ) ) as $value ) {
+			$this->assertSame( $value, Known_Ids::in( $value, Id_Kind::Post ) );
+		}
+		$this->assertSame( $this->comment, Known_Ids::in( $this->comment, Id_Kind::Comment ) );
+	}
+
+	/**
+	 * Returns the parameters in which the screens of WordPress take the ID of a post or comment.
+	 *
+	 * @return array<string, array{string, string, string}>
+	 */
+	public function screens(): array {
+		$all = array();
+		foreach ( array(
+			'post.php'             => array( 'post' => 'post', 'post_ID' => 'post', '_thumbnail_id' => 'post' ), // phpcs:ignore WordPress.Arrays.ArrayDeclarationSpacing -- One line per screen.
+			'edit.php'             => array( 'post' => 'posts' ),
+			'upload.php'           => array( 'item' => 'post', 'media' => 'posts', 'found_post_id' => 'post' ), // phpcs:ignore WordPress.Arrays.ArrayDeclarationSpacing -- One line per screen.
+			'media.php'            => array( 'attachment_id' => 'post' ),
+			'media-upload.php'     => array( 'post_id' => 'post' ),
+			'async-upload.php'     => array( 'attachment_id' => 'post', 'post_id' => 'post' ), // phpcs:ignore WordPress.Arrays.ArrayDeclarationSpacing -- One line per screen.
+			'revision.php'         => array( 'revision' => 'post', 'from' => 'post', 'to' => 'post' ), // phpcs:ignore WordPress.Arrays.ArrayDeclarationSpacing -- One line per screen.
+			'comment.php'          => array( 'c' => 'comment', 'comment_ID' => 'comment', 'comment_post_ID' => 'post' ), // phpcs:ignore WordPress.Arrays.ArrayDeclarationSpacing -- One line per screen.
+			'edit-comments.php'    => array( 'p' => 'post', 'delete_comments' => 'comments' ), // phpcs:ignore WordPress.Arrays.ArrayDeclarationSpacing -- One line per screen.
+			'wp-comments-post.php' => array( 'comment_post_ID' => 'post', 'comment_parent' => 'comment' ), // phpcs:ignore WordPress.Arrays.ArrayDeclarationSpacing -- One line per screen.
+		) as $screen => $parameters ) {
+			foreach ( $parameters as $name => $kind ) {
+				$all[ "$screen?$name" ] = array( $screen, $name, $kind );
+			}
+		}
+
+		return $all;
+	}
+
+	/**
+	 * WordPress says something else for a post that is not there and for one somebody may not edit.
+	 *
+	 * @dataProvider screens
+	 *
+	 * @param string $screen File of the screen.
+	 * @param string $name   Name of the parameter.
+	 * @param string $kind   What the ID is of, in the plural for a list.
+	 */
+	public function test_a_screen_gets_the_same_id_for_a_hidden_content_as_for_a_missing_one( string $screen, string $name, string $kind ): void {
+		$id    = str_starts_with( $kind, 'comment' ) ? $this->comment : $this->content;
+		$value = static fn ( int $id ): int|array => str_ends_with( $kind, 's' ) ? array( $id ) : $id;
+		$ask   = fn ( int $id ): array => $this->request( $screen, array( $name => $value( $id ), 'action' => 'edit', 'word' => $id ), 'wp-comments-post.php' === $screen ? 'wp_loaded' : 'admin_init' ); // phpcs:ignore WordPress.Arrays.ArrayDeclarationSpacing -- One line.
+		foreach ( array( $id, self::MISSING ) as $hidden ) {
+			$this->assertSame( array( $name => $value( Known_Ids::NONE ), 'action' => 'edit', 'word' => $hidden ), $ask( $hidden ) ); // phpcs:ignore WordPress.Arrays.ArrayDeclarationSpacing -- One line.
+		}
+		wp_set_current_user( $this->member );
+		$this->assertSame( $value( $id ), $ask( $id )[ $name ] );
+	}
+
+	public function test_other_requests_are_left_alone(): void {
+		$values = array( 'post' => $this->content, 'comment_post_ID' => $this->content ); // phpcs:ignore WordPress.Arrays.ArrayDeclarationSpacing -- A pair.
+		$this->assertSame( $values, $this->request( 'index.php', $values, 'wp_loaded' ), 'Not the form for comments.' );
+		$this->assertSame( $values, $this->request( 'options.php', $values ) );
+		add_filter( 'wp_doing_ajax', '__return_true' );
+		$this->assertSame( $values + array( 'action' => 'of_another_plugin' ), $this->request( 'admin-ajax.php', $values + array( 'action' => 'of_another_plugin' ) ) );
+		remove_filter( 'wp_doing_ajax', '__return_true' );
+		Notices::unregister();
+		$this->assertSame( $values, $this->request( 'post.php', $values ) );
+	}
+
+	/**
+	 * WordPress would stop at the first one somebody may not delete, and say so.
+	 */
+	public function test_empty_trash_takes_only_what_somebody_sees(): void {
+		$own = $this->notice( array( 'post_author' => $this->other ) );
+		foreach ( array( $own, $this->content ) as $id ) {
+			wp_trash_post( $id );
+		}
+		foreach ( array( 'delete_all', 'delete_all2' ) as $button ) {
+			$values = $this->empty_trash( 'edit.php', array( $button => 'Empty Trash', 'post_type' => Notices::TYPE, 'post_status' => 'trash' ) ); // phpcs:ignore WordPress.Arrays.ArrayDeclarationSpacing -- One line.
+			$this->assertSame( array( 'delete', array( $own ) ), array( $values['action'], $values['post'] ) );
+			$this->assertArrayNotHasKey( $button, $values );
+		}
+		$files = array();
+		wp_set_current_user( 0 );
+		foreach ( array( $own, $this->content, 0 ) as $above ) {
+			$files[] = self::factory()->attachment->create( array( 'post_parent' => $above, 'post_status' => 'trash' ) ); // phpcs:ignore WordPress.Arrays.ArrayDeclarationSpacing -- A pair.
+		}
+		wp_set_current_user( $this->other );
+		$this->assertSame( array( $files[0], $files[2] ), $this->empty_trash( 'upload.php', array( 'delete_all' => 'Empty Trash' ) )['media'] );
+		// Posts of WordPress, and a status that is none.
+		foreach ( array( array( 'post_type' => 'post', 'post_status' => 'trash' ), array( 'post_type' => Notices::TYPE, 'post_status' => 'nothing' ) ) as $values ) { // phpcs:ignore WordPress.Arrays.ArrayDeclarationSpacing -- One line.
+			$values += array( 'delete_all' => 'Empty Trash' );
+			$this->assertSame( $values, $this->empty_trash( 'edit.php', $values ) );
+		}
+	}
+
+	/**
+	 * Has the plugin look at a click on "Empty Trash".
+	 *
+	 * @param string                $screen File of the screen.
+	 * @param array<string, string> $values Values that were sent.
+	 * @return array<string, mixed>
+	 */
+	private function empty_trash( string $screen, array $values ): array {
+		$GLOBALS['pagenow'] = $screen; // phpcs:ignore WordPress.WP.GlobalVariablesOverride.Prohibited -- As WordPress sets it.
+		$_REQUEST           = $values;
+		Requests::replace();
+		$new      = $_REQUEST; // phpcs:ignore WordPress.Security.NonceVerification -- Read by the test.
+		$_REQUEST = array();
+
+		return $new;
+	}
+
+	/**
+	 * `wp-trackback.php` takes the number at the end of the address by itself, and tells in its answer whether there is a post.
+	 */
+	public function test_a_trackback_does_not_tell_whether_there_is_a_content(): void {
+		$free = self::factory()->post->create();
+		foreach ( array( $this->content, self::MISSING, $free ) as $id ) {
+			$_GET['tb_id']                     = (string) $id;
+			$_SERVER['REQUEST_URI']            = "/wp-trackback.php/$id";
+			$GLOBALS['wp_query']               = new WP_Query(); // phpcs:ignore WordPress.WP.GlobalVariablesOverride.Prohibited -- As for a new request.
+			$GLOBALS['wp_query']->is_trackback = true;
+			// Also for a member: the program that sends it has no login.
+			foreach ( array( $this->other, $this->member ) as $person ) {
+				wp_set_current_user( $person );
+				do_action( 'wp', $GLOBALS['wp'] );
+			}
+			$known = $free === $id ? $id : Known_Ids::NONE;
+			$this->assertSame( array( "/wp-trackback.php/$known", (string) $known ), array( $_SERVER['REQUEST_URI'], (string) $_GET['tb_id'] ) ); // phpcs:ignore WordPress.Security -- Read by the test.
+			unset( $_GET['tb_id'] );
+		}
+		$_SERVER['REQUEST_URI'] = '';
+	}
+
+	/**
+	 * What is given out for others to embed is kept there, for everybody.
+	 */
+	public function test_a_content_has_no_embed_for_anybody(): void {
+		$free = self::factory()->post->create();
+		foreach ( array( $this->other, $this->member ) as $person ) {
+			wp_set_current_user( $person );
+			$this->assertFalse( get_oembed_response_data_for_url( home_url( "/?p=$this->content&post_type=" . Notices::TYPE ), array() ) );
+			$this->assertSame( 404, $this->embed( $this->content )->get_status() );
+		}
+		$this->assertSame( 200, $this->embed( $free )->get_status() );
+		wp_set_current_user( $this->member );
+		$this->go_to( "/?p=$this->content&post_type=" . Notices::TYPE );
+		$this->assertTrue( is_single() );
+		$this->assertStringNotContainsString( 'oembed', get_echo( 'wp_oembed_add_discovery_links' ) );
+		$this->go_to( "/?p=$free" );
+		$this->assertStringContainsString( 'oembed', get_echo( 'wp_oembed_add_discovery_links' ) );
+	}
+
+	/**
+	 * Asks for the data of an embed.
+	 *
+	 * @param int $id ID of the post.
+	 * @return \WP_REST_Response
+	 */
+	private function embed( int $id ): \WP_REST_Response {
+		$request = new \WP_REST_Request( 'GET', '/oembed/1.0/embed' );
+		$request->set_param( 'url', home_url( "/?p=$id" ) );
+
+		return rest_do_request( $request );
+	}
+
+	/**
+	 * The mails hold the title and the comment.
+	 */
+	public function test_mails_about_a_comment_go_only_to_those_who_see_the_content(): void {
+		update_option( 'admin_email', get_userdata( $this->other )->user_email );
+		$to   = array();
+		$note = static function ( mixed $is_sent, array $mail ) use ( &$to ): bool {
+			$to[] = $mail['to'];
+			return true;
+		};
+		add_filter( 'pre_wp_mail', $note, 10, 2 );
+		$add_member = fn ( array $addresses ): array => array( ...$addresses, get_userdata( $this->member )->user_email, 'nobody@example.org' );
+		add_filter( 'comment_moderation_recipients', $add_member );
+		wp_set_current_user( 0 );
+		wp_notify_postauthor( $this->comment );
+		$this->assertSame( array( get_userdata( $this->author )->user_email ), $to, 'The author of the content sees it.' );
+		$to = array();
+		wp_set_comment_status( $this->comment, 'hold' );
+		$to = array();
+		wp_notify_moderator( $this->comment );
+		$this->assertEqualsCanonicalizing( array( get_userdata( $this->author )->user_email, get_userdata( $this->member )->user_email ), $to );
+
+		$to      = array();
+		$free    = self::factory()->post->create();
+		$comment = self::factory()->comment->create( array( 'comment_post_ID' => $free, 'comment_approved' => '0' ) ); // phpcs:ignore WordPress.Arrays.ArrayDeclarationSpacing -- A pair.
+		wp_notify_moderator( $comment );
+		$this->assertContains( get_userdata( $this->other )->user_email, $to, 'Mails about other posts go as before.' );
+	}
+
+	/**
+	 * Whoever runs the tools may not see the content, but the person has a right to what they wrote.
+	 */
+	public function test_the_tools_for_personal_data_find_every_comment(): void {
+		$exporters = apply_filters( 'wp_privacy_personal_data_exporters', array() );
+		$export    = call_user_func( $exporters['wordpress-comments']['callback'], 'writer@example.org', 1 );
+		$text      = (string) wp_json_encode( $export );
+		$this->assertStringContainsString( 'Mine', $text );
+		$this->assertStringNotContainsString( 'Notice', $text );
+		$this->assertStringNotContainsString( 'notice', str_replace( Notices::TYPE . '=', '', $text ) );
+		$this->assertTrue( $export['done'] );
+		$this->assertSame( array(), get_comments(), 'Only the tool finds them.' );
+
+		$erasers = apply_filters( 'wp_privacy_personal_data_erasers', array() );
+		$erased  = call_user_func( $erasers['wordpress-comments']['callback'], 'writer@example.org', 1 );
+		$this->assertTrue( $erased['items_removed'] );
+		$this->assertTrue( $erased['done'] );
+		$this->assertSame( array(), get_comments() );
+		wp_set_current_user( $this->member );
+		clean_comment_cache( $this->comment );
+		$this->assertSame( '', get_comment( $this->comment )->comment_author_email );
+	}
+
+	/**
+	 * A task without a person sees nothing. WordPress must still find the revisions of the post it saves, or it writes one more each time and never deletes the old ones.
+	 */
+	public function test_saving_without_a_person_keeps_the_revisions_in_order(): void {
+		add_filter( 'wp_revisions_to_keep', static fn (): int => 2 );
+		wp_set_current_user( 0 );
+		foreach ( array( 'One', 'Two', 'Three', 'Three', 'Four' ) as $text ) {
+			wp_update_post( array( 'ID' => $this->content, 'post_content' => $text ) ); // phpcs:ignore WordPress.Arrays.ArrayDeclarationSpacing -- A pair.
+		}
+		$this->assertSame( array(), wp_get_post_revisions( $this->content ), 'Afterwards nobody sees them again.' );
+		wp_set_current_user( $this->member );
+		$this->assertSame( array( 'Four', 'Three' ), array_values( wp_list_pluck( wp_get_post_revisions( $this->content ), 'post_content' ) ) );
+	}
+
+	/**
+	 * Term counts are stored once for everybody.
+	 */
+	public function test_the_number_of_a_term_holds_no_contents(): void {
+		register_taxonomy( 'test_topic', array( Notices::TYPE, 'post', 'attachment' ), array( 'hierarchical' => true ) );
+		$above = self::factory()->term->create( array( 'taxonomy' => 'test_topic' ) );
+		$term  = self::factory()->term->create( array( 'taxonomy' => 'test_topic', 'parent' => $above ) ); // phpcs:ignore WordPress.Arrays.ArrayDeclarationSpacing -- A pair.
+		$post  = self::factory()->post->create();
+		$files = array_map( static fn ( int $id ): int => self::factory()->attachment->create( array( 'post_parent' => $id ) ), array( $post, $this->content ) );
+		foreach ( array( $this->content, $post, self::factory()->post->create( array( 'post_status' => 'draft' ) ), ...$files ) as $id ) {
+			wp_set_object_terms( $id, $term, 'test_topic' );
+		}
+		$count = static fn (): int => get_term( $term, 'test_topic' )->count;
+		$this->assertSame( 2, $count(), 'The post and its file.' );
+		wp_update_term_count_now( array( get_term( $term )->term_taxonomy_id ), 'test_topic' );
+		$this->assertSame( 2, $count() );
+		wp_trash_post( $post );
+		$this->assertSame( 0, $count() );
+		$terms = get_terms( array( 'taxonomy' => 'test_topic', 'pad_counts' => true, 'hide_empty' => false, 'hierarchical' => true ) ); // phpcs:ignore WordPress.Arrays.ArrayDeclarationSpacing -- One line.
+		$this->assertSame( array( 0, 0 ), wp_list_pluck( $terms, 'count' ), 'WordPress would count those below it itself.' );
+		unregister_taxonomy( 'test_topic' );
+
+		register_taxonomy( 'test_topic', Notices::TYPE, array( 'update_count_callback' => '_update_generic_term_count' ) );
+		$this->assertSame( '_update_generic_term_count', get_taxonomy( 'test_topic' )->update_count_callback, 'Whoever counts in their own way goes on.' );
+		unregister_taxonomy( 'test_topic' );
+	}
+
+	/**
+	 * The form of the menus sends back the label it showed, and that would stay for everybody.
+	 */
+	public function test_saving_a_menu_changes_no_item_with_a_hidden_content(): void {
+		$menu  = wp_create_nav_menu( 'Main' );
+		$add   = fn ( string $title, int $id = 0 ): int => wp_update_nav_menu_item( $menu, $id, array( 'menu-item-type' => 'post_type', 'menu-item-object' => Notices::TYPE, 'menu-item-object-id' => $this->content, 'menu-item-title' => $title, 'menu-item-status' => 'publish' ) ); // phpcs:ignore WordPress.Arrays.ArrayDeclarationSpacing -- One line.
+		wp_set_current_user( $this->member );
+		$item  = $add( '' );
+		$named = $add( 'Own label' );
+		wp_set_current_user( $this->other );
+		$shown = wp_get_nav_menu_items( $menu, array( 'post_status' => 'any' ) );
+		$this->assertSame( array(), $shown, 'It is left out of the menu.' );
+		$as_edited = wp_setup_nav_menu_item( get_post( $item ) );
+		$this->assertSame( "#$this->content (no title)", $as_edited->title );
+		$this->assertTrue( $as_edited->_invalid );
+		$this->assertSame( 'Own label', wp_setup_nav_menu_item( get_post( $named ) )->title );
+		$add( $as_edited->title, $item );
+		$add( 'New label', $named );
+		wp_set_current_user( $this->member );
+		$this->assertSame( array( 'Notice', 'New label' ), wp_list_pluck( wp_get_nav_menu_items( $menu ), 'title' ) );
+	}
+
+	/**
+	 * The address of a page below another one has the slug of that in it.
+	 */
+	public function test_nobody_puts_a_post_below_a_hidden_content(): void {
+		$page  = self::factory()->post->create( array( 'post_type' => 'page' ) );
+		$put   = static fn ( int $above ): int => get_post( wp_update_post( array( 'ID' => $page, 'post_parent' => $above ) ) )->post_parent; // phpcs:ignore WordPress.Arrays.ArrayDeclarationSpacing -- A pair.
+		$this->assertSame( 0, $put( $this->content ) );
+		$above = self::factory()->post->create( array( 'post_type' => 'page' ) );
+		$this->assertSame( $above, $put( $above ) );
+		$this->assertSame( $above, $put( $this->content ), 'The one before stays.' );
+		wp_set_current_user( $this->member );
+		$this->assertSame( $this->content, $put( $this->content ) );
+		wp_set_current_user( $this->other );
+		$this->assertSame( $this->content, $put( $this->content ), 'Saving a post does not move it.' );
+		wp_set_current_user( 0 );
+		$this->assertSame( $this->content, get_post( wp_insert_attachment( array( 'post_parent' => $this->content ) ) )->post_parent, 'A task without a person goes on.' );
+	}
+
+	/**
+	 * `export_wp()` reads the posts by itself. If a later version does it in a way this one does not know, the file must not be written.
+	 */
+	public function test_the_export_stops_at_a_hidden_content(): void {
+		Export::start();
+		$message = '';
+		try {
+			setup_postdata( get_post( self::factory()->post->create() ) );
+			setup_postdata( get_post( $this->content ) );
+		} catch ( WPDieException $stop ) {
+			$message = $stop->getMessage();
+		} finally {
+			Export::stop();
+		}
+		$this->assertSame( 'The export stopped, because it would have contained something you may not see.', $message );
+		setup_postdata( get_post( $this->content ) );
+		wp_reset_postdata();
+		$this->assertFalse( has_filter( 'query', array( Export::class, 'limit' ) ) );
+	}
+
+	/**
+	 * The right to export is one of WordPress and says nothing about the structure of the organization.
+	 */
+	/**
+	 * With and without a type of content that has an audience: the organization is there from the first day on.
+	 *
+	 * @testWith [true]
+	 *           [false]
+	 *
+	 * @param bool $has_contents Whether there is such a type.
+	 */
+	public function test_the_search_for_menus_finds_nothing_of_the_organization( bool $has_contents ): void {
+		require_once ABSPATH . 'wp-admin/includes/nav-menu.php';
+		wp_set_current_user( self::factory()->user->create( array( 'role' => 'administrator' ) ) );
+		$page     = self::factory()->post->create( array( 'post_type' => 'page', 'post_title' => 'Hamburg, a page' ) ); // phpcs:ignore WordPress.Arrays.ArrayDeclarationSpacing -- A pair.
+		$location = Locations::add( array(), array( 'post_title' => 'Hamburg' ) );
+		$names    = array(
+			'posttype-' . Post_Type::NAME        => $location,
+			'taxonomy-' . Post_Type::REGION      => self::factory()->term->create( array( 'taxonomy' => Post_Type::REGION, 'name' => 'Hamburg' ) ), // phpcs:ignore WordPress.Arrays.ArrayDeclarationSpacing -- A pair.
+			'taxonomy-' . Department_Terms::NAME => Departments::add( 'Hamburg' ),
+			'taxonomy-' . Positions::NAME        => Departments::add_position( 'Hamburg' ),
+		);
+		if ( ! $has_contents ) {
+			Notices::unregister();
+		}
+		add_filter( 'wp_doing_ajax', '__return_true' );
+		$ask = static function ( array $request ): string {
+			$_POST    = $request + array( 'action' => 'menu-quick-search', 'q' => 'Hamburg' ); // phpcs:ignore WordPress.Arrays.ArrayDeclarationSpacing -- A pair.
+			$_REQUEST = $_POST; // phpcs:ignore WordPress.Security -- As in a request.
+			Requests::replace();
+			ob_start();
+			_wp_ajax_menu_quick_search( $_POST ); // phpcs:ignore WordPress.Security -- As in a request.
+			return (string) ob_get_clean();
+		};
+		$this->assertStringContainsString( "\"ID\":$page", $ask( array( 'type' => 'quick-search-posttype-page' ) ) );
+		foreach ( $names as $name => $id ) {
+			$this->assertSame( '', $ask( array( 'type' => "quick-search-$name" ) ) );
+			$this->assertSame( '', $ask( array( 'type' => 'get-post-item', 'object_type' => explode( '-', $name )[1], 'ID' => $id ) ) ); // phpcs:ignore WordPress.Arrays.ArrayDeclarationSpacing -- One line.
+		}
+		$_POST    = array();
+		$_REQUEST = array();
+		Notices::register();
+	}
+
+	public function test_the_export_leaves_out_what_somebody_may_not_read(): void {
+		$location = Locations::add( array(), array( 'post_title' => 'Hamburg' ) );
+		$terms    = array( get_term( Departments::add( 'IT' ) ), get_terms( array( 'taxonomy' => Audiences::TAXONOMY, 'slug' => $this->rule, 'hide_empty' => false ) )[0] ); // phpcs:ignore WordPress.Arrays.ArrayDeclarationSpacing -- One line.
+		foreach ( array(
+			array( $this->other, false ),
+			array( Grants::administrator(), true ),
+		) as list( $person, $may ) ) {
+			wp_set_current_user( $person );
+			$type             = get_post_type_object( get_post_type( $location ) );
+			$type->can_export = true;
+			Export::start();
+			$left = apply_filters( 'get_terms', $terms, array(), array(), new \WP_Term_Query() );
+			Export::stop();
+			$this->assertSame( $may, $type->can_export );
+			$this->assertSame( $may ? array( 'IT' ) : array(), wp_list_pluck( $left, 'name' ), 'The rules of an audience are for this site only.' );
+		}
+		$type->can_export = true;
+	}
+
+	/**
+	 * A page that a proxy or a plugin keeps would be shown to the next one.
+	 */
+	public function test_pages_after_a_login_are_not_for_caches(): void {
+		$this->assertSame( PHP_INT_MIN, has_action( 'template_redirect', array( \IntraPress\Visibility\Addresses::class, 'keep_out_of_page_caches' ) ) );
+		\IntraPress\Visibility\Addresses::keep_out_of_page_caches();
+		$this->assertTrue( DONOTCACHEPAGE );
+		$headers = wp_get_nocache_headers();
+		$this->assertStringContainsString( 'private', $headers['Cache-Control'] );
+	}
+
+	/**
+	 * WordPress takes the first post with an old address, whoever may see it.
+	 */
+	public function test_an_old_address_leads_to_the_content_somebody_sees(): void {
+		$own = Notices::add( array(), array( 'post_author' => $this->other ) );
+		foreach ( array( $this->content, $own ) as $id ) {
+			add_post_meta( $id, '_wp_old_slug', 'before' );
+		}
+		$ask = function (): mixed {
+			$this->go_to( '/?name=before&post_type=' . Notices::TYPE );
+			return apply_filters( 'old_slug_redirect_post_id', _find_post_by_old_slug( Notices::TYPE ) );
+		};
+		$this->assertSame( $own, $ask() );
+		wp_set_current_user( $this->member );
+		$this->assertSame( $this->content, $ask() );
+		wp_set_current_user( self::factory()->user->create() );
+		$this->assertSame( 0, $ask() );
+	}
+
+	public function test_numbers_of_authors_count_what_somebody_sees(): void {
+		$ask = fn (): array => array( (int) count_user_posts( $this->author, Notices::TYPE ), array_map( 'intval', get_users( array( 'has_published_posts' => array( Notices::TYPE ), 'fields' => 'ID' ) ) ) ); // phpcs:ignore WordPress.Arrays.ArrayDeclarationSpacing -- One line.
+		$this->assertSame( array( 0, array() ), $ask() );
+		wp_set_current_user( $this->member );
+		$this->assertSame( array( 1, array( $this->author ) ), $ask() );
+		if ( is_wp_version_compatible( '6.8' ) ) {
+			$this->assertSame( array( $this->author => 1 ), array_map( 'intval', count_many_users_posts( array( $this->author ), Notices::TYPE ) ) );
+			wp_set_current_user( $this->other );
+			$this->assertSame( array( $this->author => 0 ), array_map( 'intval', count_many_users_posts( array( $this->author ), Notices::TYPE ) ) );
+		}
+	}
+}

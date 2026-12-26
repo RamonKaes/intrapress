@@ -1,0 +1,480 @@
+<?php
+/**
+ * Leak test for contents.
+ *
+ * @package IntraPress
+ */
+
+namespace IntraPress\Tests\Integration;
+
+use IntraPress\Audience\Audiences;
+use IntraPress\Permissions\Roles;
+use IntraPress\Permissions\Scope;
+use IntraPress\Tests\Support\Assignments;
+use IntraPress\Tests\Support\Departments;
+use IntraPress\Tests\Support\Grants;
+use IntraPress\Tests\Support\Notices;
+use IntraPress\Tests\Support\Secret;
+use IntraPress\Tests\Support\Ways;
+use WP_UnitTestCase;
+
+/**
+ * Holds that nobody gets a content they do not see, its title, its number or a trace of it, on any way of WordPress.
+ *
+ * Every way is asked twice, once with the content and once on the same site without it. Both answers have to be the same, letter by letter: then they tell nothing, whatever somebody
+ * knows or guesses about the content. Before, somebody who sees it asks on the same ways, so that anything WordPress keeps for the next one comes out as well.
+ *
+ * It runs for every content type that has an audience, and `Ways` finds new routes of the REST API and new actions of `admin-ajax.php` by itself.
+ *
+ * It takes some minutes. While working, leave it out with `--exclude-group leak`.
+ *
+ * @group leak
+ * @coversNothing
+ */
+final class LeakTest extends WP_UnitTestCase {
+
+	/**
+	 * Taxonomy that readers see, as a type of a later step could have one.
+	 */
+	private const TOPIC = 'test_topic';
+
+	/**
+	 * IDs of people by the name of their role in the test.
+	 *
+	 * @var array<string, int>
+	 */
+	private array $people = array();
+
+	/**
+	 * ID of a department.
+	 *
+	 * @var int
+	 */
+	private int $sales = 0;
+
+	public function set_up(): void {
+		parent::set_up();
+		Notices::register();
+		register_taxonomy(
+			self::TOPIC,
+			array( Notices::TYPE, 'post' ),
+			array(
+				'public'       => true,
+				'show_in_rest' => true,
+			)
+		);
+		require_once ABSPATH . 'wp-admin/includes/admin.php';
+		$GLOBALS['wp_rest_server'] = null;
+		self::allow_items_without_target();
+	}
+
+	public function tear_down(): void {
+		unregister_taxonomy( self::TOPIC );
+		Notices::unregister();
+		$GLOBALS['wp_rest_server'] = null;
+		restore_error_handler();
+		parent::tear_down();
+	}
+
+	/**
+	 * WordPress 6.7 warns in the admin about each item of a menu whose post was deleted. It is a fault of its own, and newer versions ask first whether the post is there.
+	 */
+	private static function allow_items_without_target(): void {
+		$others = set_error_handler( // phpcs:ignore WordPress.PHP.DevelopmentFunctions.error_log_set_error_handler -- All others stay errors.
+			static function ( int $level, string $message, string $file = '', int $line = 0 ) use ( &$others ): bool {
+				if ( str_ends_with( $file, '/wp-admin/includes/template.php' ) && preg_match( '/^Attempt to read property "(post_status|ID)" on null$/', $message ) ) {
+					return true;
+				}
+
+				return null !== $others && (bool) $others( $level, $message, $file, $line );
+			}
+		);
+	}
+
+	/**
+	 * Adds a person.
+	 *
+	 * @param string     $name       Name of the role in the test.
+	 * @param string     $wp_role    Role in WordPress.
+	 * @param int        $department Department they work in, or 0 for none.
+	 * @param string     $role       Role in the intranet, or empty for none.
+	 * @param Scope|null $scope      Area of it.
+	 */
+	private function person( string $name, string $wp_role, int $department = 0, string $role = '', ?Scope $scope = null ): void {
+		$this->people[ $name ] = Grants::person(
+			$role,
+			$scope,
+			array(
+				'role'       => $wp_role,
+				'user_login' => str_replace( ' ', '-', $name ),
+				'user_pass'  => Ways::PASSWORD,
+			)
+		);
+		if ( $department > 0 ) {
+			Assignments::add( $this->people[ $name ], array( 'department' => $department ) );
+		}
+	}
+
+	/**
+	 * Sets up a site: people, contents everybody sees, and places that name the hidden one.
+	 *
+	 * @param string $type Content type.
+	 * @param string $rule Rule of the hidden content, or empty for one department.
+	 * @return array{Secret, Ways}
+	 */
+	private function site( string $type, string $rule = '' ): array {
+		$this->sales = Departments::add( 'Sales' );
+		$it          = Departments::add( 'IT' );
+		$this->person( 'member', 'editor', $this->sales );
+		$this->person( 'author', 'editor', $it );
+		$this->person( 'other author', 'editor', $it );
+		$this->person( 'employee', 'subscriber', $it );
+		$this->person( 'editor of WordPress', 'editor', $it );
+		$this->person( 'administrator of WordPress', 'administrator', $it );
+		$this->person( 'head of another department', 'editor', $it, 'head_of_department', Scope::department( $it ) );
+		$this->person( 'head', 'editor', 0, 'head_of_department', Scope::department( $this->sales ) );
+		$this->person( 'administrator of the intranet', 'administrator', $it, Roles::ADMINISTRATOR );
+		$this->person( 'somebody without an assignment', 'author' );
+		$this->person( 'super admin', 'administrator' );
+		if ( is_multisite() ) {
+			grant_super_admin( $this->people['super admin'] );
+		}
+		$visible = array();
+		foreach ( array( '2024-02-01', '2024-03-02', '2024-04-01' ) as $day ) {
+			$visible[] = wp_insert_post(
+				array(
+					'post_type'      => $type,
+					'post_status'    => 'publish',
+					'post_title'     => "Visible $day",
+					'post_content'   => 'For all',
+					'post_date'      => "$day 12:00:00",
+					'post_author'    => $this->people['other author'],
+					'comment_status' => 'open',
+				)
+			);
+			Notices::force( end( $visible ), 'organization' );
+			wp_set_object_terms( end( $visible ), 'Common', self::TOPIC );
+		}
+		self::factory()->comment->create( array( 'comment_post_ID' => $visible[1] ) );
+		$menu = wp_create_nav_menu( 'Ways' );
+		foreach ( array( '', 'Own label' ) as $label ) {
+			wp_update_nav_menu_item(
+				$menu,
+				0,
+				array(
+					'menu-item-type'      => 'post_type',
+					'menu-item-object'    => $type,
+					'menu-item-object-id' => Secret::CONTENT,
+					'menu-item-title'     => $label,
+					'menu-item-status'    => 'publish',
+				)
+			);
+		}
+		$page = self::factory()->post->create(
+			array(
+				'post_type'    => 'page',
+				'post_title'   => 'With blocks',
+				'post_author'  => $this->people['other author'],
+				'post_content' => home_url( '/?p=' . Secret::CONTENT ) . "\n\n" . '[gallery id="' . Secret::CONTENT . '"]',
+			)
+		);
+		update_option( 'sticky_posts', array( Secret::CONTENT ) );
+		// Otherwise the first request for it adds one.
+		\WP_Theme_JSON_Resolver::get_user_global_styles_post_id();
+		$secret = new Secret( $type, '' === $rule ? "departments-$this->sales" : $rule, $this->people['author'] );
+
+		return array( $secret, new Ways( $secret, $visible[1], $page ) );
+	}
+
+	/**
+	 * Switches pretty permalinks on or off, as a group of ways needs them. WordPress keeps them from one test to the next.
+	 *
+	 * @param string $group Group of ways.
+	 */
+	private function prepare( string $group ): void {
+		$this->set_permalink_structure( 'pretty_pages' === $group ? '/%year%/%monthnum%/%day%/%postname%/' : '' );
+		create_initial_taxonomies();
+		Notices::register();
+		flush_rewrite_rules();
+	}
+
+	/**
+	 * Has somebody ask on the ways of a group.
+	 *
+	 * @param Ways     $ways  Ways.
+	 * @param string   $name  Name of the person, or `visitor`.
+	 * @param string   $group Group of ways.
+	 * @param string[] $only  Names of ways, or empty for all.
+	 * @return array<string, string>
+	 */
+	private function ask( Ways $ways, string $name, string $group, array $only = array() ): array {
+		wp_set_current_user( $this->people[ $name ] ?? 0 );
+		$answers = $ways->ask( $group, $only );
+		wp_set_current_user( 0 );
+
+		return $answers;
+	}
+
+	/**
+	 * Returns who must not see the content, with the rule it has, for each group of ways.
+	 *
+	 * @return array<string, array{string, string, string}>
+	 */
+	public function outsiders(): array {
+		// Whoever may do the most in WordPress and in the intranet, and whoever may do the least, ask on every way.
+		$people = array(
+			array( 'visitor', '', true ),
+			array( 'employee', '', true ),
+			array( 'administrator of WordPress', '', true ),
+			array( 'administrator of the intranet', 'committee-4', true ),
+			array( 'author', 'committee-4', true ),
+			array( 'editor of WordPress', '', false ),
+			array( 'head of another department', '', false ),
+			array( 'somebody without an assignment', 'organization', false ),
+		);
+		if ( is_multisite() ) {
+			$people[] = array( 'super admin', 'committee-4', false );
+		}
+		$all = array();
+		foreach ( $people as list( $name, $rule, $asks_everywhere ) ) {
+			foreach ( array( 'pages', 'pretty_pages', 'parts', 'admin', 'ajax', 'rest', 'rest_changes', 'xmlrpc' ) as $group ) {
+				// Those in between take many minutes and are asked if somebody wants it, see README.md.
+				if ( ! $asks_everywhere && in_array( $group, array( 'ajax', 'rest', 'rest_changes', 'xmlrpc' ), true ) && 'all' !== getenv( 'INTRAPRESS_LEAK_TEST' ) ) {
+					continue;
+				}
+				if ( 'visitor' !== $name || ! in_array( $group, array( 'ajax', 'admin' ), true ) ) {
+					$all[ "$group: $name" . ( str_starts_with( $rule, 'committee' ) ? ', committee' : '' ) ] = array( $name, $rule, $group );
+				}
+			}
+		}
+
+		return $all;
+	}
+
+	/**
+	 * What differs would tell somebody that there is something, whether or not a word of it is in the answer.
+	 *
+	 * @dataProvider outsiders
+	 *
+	 * @param string $name  Name of the person.
+	 * @param string $rule  Rule of the content, or empty for that of a department.
+	 * @param string $group Group of ways.
+	 */
+	public function test_an_outsider_gets_the_same_answers_as_without_the_content( string $name, string $rule, string $group ): void {
+		$this->prepare( $group );
+		foreach ( Audiences::types() as $type ) {
+			list( $secret, $ways ) = $this->site( $type, $rule );
+			$this->ask( $ways, 'member', str_ends_with( $group, 'pages' ) ? $group : 'parts' );
+			if ( 'admin' === $group ) {
+				// The lists do some things only once in a request.
+				$this->ask( $ways, $name, $group );
+			}
+			$with = $this->ask( $ways, $name, $group );
+			$secret->remove();
+			$without = $this->ask( $ways, $name, $group );
+			$told    = array();
+			foreach ( $with as $way => $answer ) {
+				if ( ( $without[ $way ] ?? '' ) !== $answer ) {
+					$told[ $way ] = self::difference( $answer, $without[ $way ] ?? '' );
+				}
+			}
+			$this->assertGreaterThan( 5, count( $with ) );
+			$this->assertSame( array(), $told, count( $told ) . ' of ' . count( $with ) . " ways tell the $name something about $type." );
+		}
+	}
+
+	/**
+	 * Returns who sees the content, with the words they find on some of the ways. These are examples of each kind: the others are asked in the same manner.
+	 *
+	 * @return array<string, array{string, string, array<string, string[]>}>
+	 */
+	public function insiders(): array {
+		$content = Secret::CONTENT;
+		$draft   = Secret::DRAFT;
+		$file    = Secret::ATTACHMENT;
+		$comment = Secret::COMMENT;
+		$pages   = array(
+			'archive'              => array( 'title', 'text' ),
+			'search'               => array( 'title', 'text' ),
+			'search for the start' => array( 'title' ),
+			'search for the file'  => array( 'file_title' ),
+			'year'                 => array( 'title' ),
+			'author with type'     => array( 'title' ),
+			'term of test_topic'   => array( 'title' ),
+			'by slug'              => array( 'title', 'text', 'comment' ),
+			'by the start of it'   => array( 'slug' ),
+			'by old slug'          => array( 'slug' ),
+			"$content by ID"       => array( 'slug' ),
+			"$content by embed"    => array( 'title' ),
+		);
+		$parts   = array(
+			'latest comments'      => array( 'title', 'comment' ),
+			'query'                => array( 'title', 'text' ),
+			'archives of the type' => array( 'title' ),
+			'menu'                 => array( 'title' ),
+			'link by name'         => array( 'title' ),
+			'queries'              => array( 'title', 'text', 'file_title' ),
+			'title and link'       => array( 'title', 'excerpt', 'slug', 'file_name' ),
+		);
+		$drafts  = array( 'queries' => array( 'draft_title', 'draft_text' ) );
+
+		return array(
+			'pages: member'                        => array( 'member', 'pages', $pages ),
+			'pages: author'                        => array( 'author', 'pages', $pages + array( "$draft by preview" => array( 'draft_title' ) ) ),
+			'pages: head'                          => array( 'head', 'pages', $pages + array( "$draft by preview" => array( 'draft_title' ) ) ),
+			'pages: administrator of the intranet' => array( 'administrator of the intranet', 'pages', $pages ),
+			'pretty pages: member'                 => array(
+				'member',
+				'pretty_pages',
+				array(
+					'pretty'             => array( 'title', 'text' ),
+					'pretty, start'      => array( 'slug' ),
+					'pretty, no type'    => array( 'slug' ),
+					'pretty, old slug'   => array( 'slug' ),
+					'pretty, with a day' => array( 'slug' ),
+					'pretty, month'      => array(),
+				),
+			),
+			'parts: member'                        => array( 'member', 'parts', $parts ),
+			'parts: author'                        => array( 'author', 'parts', array_merge_recursive( $parts, $drafts ) ),
+			'parts: head'                          => array( 'head', 'parts', array_merge_recursive( $parts, $drafts ) ),
+			'parts: administrator of the intranet' => array( 'administrator of the intranet', 'parts', array_merge_recursive( $parts, $drafts ) ),
+			'rest: author'                         => array(
+				'author',
+				'rest',
+				array(
+					'GET /wp/v2/notices '            => array( 'title', 'text' ),
+					'GET /wp/v2/notices with search' => array( 'title', 'text' ),
+					"GET /wp/v2/notices/$content "   => array( 'title', 'text' ),
+					"GET /wp/v2/notices/$draft in the context edit" => array( 'draft_title', 'draft_text' ),
+					"GET /wp/v2/notices/$content/revisions " => array( 'revision_title', 'revision_text' ),
+					'GET /wp/v2/search with search'  => array( 'title' ),
+					'GET /wp/v2/comments '           => array( 'title', 'comment' ),
+					"GET /wp/v2/comments/$comment "  => array( 'title', 'comment' ),
+					'GET /wp/v2/media '              => array( 'file_title', 'file_name' ),
+					"GET /wp/v2/media/$file "        => array( 'file_title', 'file_name' ),
+					'GET /wp/v2/menu-items '         => array( 'title' ),
+					"GET /wp/v2/block-renderer/core/post-content with post_id $content" => array( 'text' ),
+					"GET /wp/v2/block-renderer/core/navigation-link with post_id $content" => array( 'title' ),
+				),
+			),
+			'rest changes: author'                 => array(
+				'author',
+				'rest_changes',
+				array(
+					"change: POST /wp/v2/notices/$content " => array( 'slug' ),
+					"change: DELETE /wp/v2/notices/$draft " => array( 'draft_text' ),
+					"change: batch, normal, $content" => array( 'text' ),
+				),
+			),
+			'ajax: administrator of the intranet'  => array(
+				'administrator of the intranet',
+				'ajax',
+				array(
+					"change: ajax wp-link-ajax $content"  => array( 'title', 'slug' ),
+					"change: ajax find_posts $content"    => array( 'title' ),
+					"change: ajax menu-quick-search $content" => array( 'title' ),
+					"change: ajax menu-quick-search $draft, get-post-item" => array( 'draft_title' ),
+					"change: ajax add-menu-item $content" => array( 'title' ),
+					"change: ajax query-attachments $content" => array( 'file_title' ),
+					"change: ajax get-attachment $file"   => array( 'file_title' ),
+					"change: ajax send-attachment-to-editor $file" => array( 'file_name' ),
+					"change: ajax get-comments $content"  => array( 'comment' ),
+					"change: ajax get-revision-diffs $content" => array( 'title' ),
+					"change: ajax get-permalink $content" => array( 'slug' ),
+				),
+			),
+			'xmlrpc: author'                       => array(
+				'author',
+				'xmlrpc',
+				array(
+					"change: wp.getPost $content as the last one" => array( 'title', 'text' ),
+					"change: wp.getPosts $content as a filter" => array( 'title', 'text' ),
+					"change: wp.getRevisions $content with all fields" => array( 'revision_title' ),
+					"change: wp.getMediaItem $file as the last one" => array( 'file_title' ),
+					"change: wp.getMediaLibrary $content as a filter" => array( 'file_title' ),
+					"change: wp.getComments $content as a public filter" => array( 'comment' ),
+					"change: wp.getComment $comment as the last one" => array( 'comment' ),
+					"change: blogger.getPost $content before the login" => array( 'text' ),
+					"change: metaWeblog.getPost $content at the start" => array( 'title', 'text' ),
+					'change: several at once' => array( 'title', 'text' ),
+				),
+			),
+			'admin: administrator of the intranet' => array(
+				'administrator of the intranet',
+				'admin',
+				array(
+					'list of contents'      => array( 'title', 'draft_title' ),
+					'list of drafts'        => array( 'draft_title' ),
+					'list of the media'     => array( 'file_title' ),
+					'list of the comments'  => array( 'title', 'comment', 'held_comment' ),
+					'comments of a content' => array( 'title', 'comment' ),
+					'dashboard'             => array( 'title', 'comment' ),
+					'box of the menus'      => array( 'title' ),
+					'menu as it is edited'  => array( 'title' ),
+					'custom fields'         => array( 'key' ),
+					'links'                 => array( 'title' ),
+					'export of all'         => array( 'title', 'text', 'comment', 'file_title', 'key', 'value' ),
+					'export of attachment'  => array( 'file_title' ),
+				),
+			),
+		);
+	}
+
+	/**
+	 * Without this test the other one could be green because its questions are refused before WordPress looks for a post.
+	 *
+	 * @dataProvider insiders
+	 *
+	 * @param string                  $name  Name of the person.
+	 * @param string                  $group Group of ways.
+	 * @param array<string, string[]> $ways  Way to the places of the words that have to be in the answer.
+	 */
+	public function test_somebody_who_sees_the_content_finds_it_there( string $name, string $group, array $ways ): void {
+		foreach ( Audiences::types() as $type ) {
+			$this->prepare( $group );
+			list( $secret, $all ) = $this->site( $type );
+			$answers              = $this->ask( $all, $name, $group, array_keys( $ways ) );
+			$missing              = array();
+			foreach ( $ways as $way => $places ) {
+				$found = isset( $answers[ $way ] ) ? $secret->found_in( $answers[ $way ] ) : array( 'No such way.' );
+				if ( array() !== array_diff( $places, $found ) ) {
+					$missing[ $way ] = $found;
+				}
+			}
+			$this->assertSame( array(), $missing, "Too little on these ways to $type." );
+		}
+	}
+
+	/**
+	 * A new route of WordPress or of the plugin with a place nobody filled yet would not be asked at all.
+	 */
+	public function test_every_route_is_asked(): void {
+		list( , $ways ) = $this->site( Notices::TYPE );
+		wp_set_current_user( $this->people['administrator of the intranet'] );
+
+		$this->assertSame( array(), $ways->unknown_routes(), 'Say in REST_Ways::places() what to put into these routes.' );
+	}
+
+	/**
+	 * A type with other names in the REST API or without an archive has other ways. Whoever adds one has to look at them.
+	 */
+	public function test_every_content_type_is_known(): void {
+		Notices::unregister();
+
+		$this->assertSame( array(), Audiences::types(), 'Add the new type to the site of this test, and its own ways to `Ways`.' );
+	}
+
+	/**
+	 * Returns where two answers part.
+	 *
+	 * @param string $first  Answer.
+	 * @param string $second Other one.
+	 * @return string
+	 */
+	private static function difference( string $first, string $second ): string {
+		$start = strspn( $first ^ $second, "\0" );
+
+		return (string) preg_replace( '/\s+/', ' ', '…' . substr( $first, max( 0, $start - 90 ), 300 ) . ' ≠ …' . substr( $second, max( 0, $start - 90 ), 300 ) );
+	}
+}

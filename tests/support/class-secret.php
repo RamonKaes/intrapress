@@ -1,0 +1,223 @@
+<?php
+/**
+ * Content that is hidden from somebody.
+ *
+ * @package IntraPress
+ */
+
+namespace IntraPress\Tests\Support;
+
+use IntraPress\Audience\Audiences;
+
+/**
+ * A content with everything WordPress hangs on one: a draft next to it, an attachment, revisions, comments, a menu item. Each text is a word that stands nowhere else, and each ID a
+ * number nothing else has.
+ *
+ * `remove()` takes all of it out of the database, past WordPress, so that a test can ask the same question on a site that never had it.
+ */
+final class Secret {
+
+	/**
+	 * ID of the content. The others follow it.
+	 */
+	public const CONTENT = 918273001;
+
+	/**
+	 * ID of a second one that is not published.
+	 */
+	public const DRAFT = 918273002;
+
+	/**
+	 * ID of a file on the content.
+	 */
+	public const ATTACHMENT = 918273003;
+
+	/**
+	 * ID of a revision.
+	 */
+	public const REVISION = 918273004;
+
+	/**
+	 * ID of an approved comment.
+	 */
+	public const COMMENT = 817263011;
+
+	/**
+	 * ID of a comment that waits for approval.
+	 */
+	public const HELD_COMMENT = 817263012;
+
+	/**
+	 * Words by the place they stand in.
+	 *
+	 * @var array<string, string>
+	 */
+	public array $words = array();
+
+	/**
+	 * Adds the content.
+	 *
+	 * @param string $type   Content type.
+	 * @param string $rule   Key of the rule of its audience.
+	 * @param int    $author ID of the author.
+	 */
+	public function __construct( public readonly string $type, string $rule, public readonly int $author ) {
+		global $wpdb;
+		foreach ( array( 'title', 'text', 'excerpt', 'slug', 'old_slug', 'key', 'value', 'draft_title', 'draft_text', 'draft_slug', 'file_title', 'file_text', 'file_slug', 'file_alt', 'file_name', 'revision_title', 'revision_text', 'comment', 'commenter', 'held_comment', 'held_commenter' ) as $place ) {
+			$this->words[ $place ] = 'leak' . substr( md5( "$type $place" ), 0, 10 ) . 'leak';
+		}
+		$common = array(
+			'post_type'      => $type,
+			'post_author'    => $author,
+			'comment_status' => 'open',
+			'ping_status'    => 'open',
+		);
+		$this->post(
+			$common + array(
+				'import_id'    => self::CONTENT,
+				'post_status'  => 'publish',
+				'post_title'   => $this->words['title'],
+				'post_content' => $this->words['text'],
+				'post_excerpt' => $this->words['excerpt'],
+				'post_name'    => $this->words['slug'],
+				'post_date'    => '2024-03-15 12:00:00',
+			)
+		);
+		$this->post(
+			$common + array(
+				'import_id'    => self::DRAFT,
+				'post_status'  => 'draft',
+				'post_title'   => $this->words['draft_title'],
+				'post_content' => $this->words['draft_text'],
+				'post_name'    => $this->words['draft_slug'],
+			)
+		);
+		$this->post(
+			array(
+				'import_id'      => self::ATTACHMENT,
+				'post_type'      => 'attachment',
+				'post_author'    => $author,
+				'post_status'    => 'inherit',
+				'post_parent'    => self::CONTENT,
+				'post_title'     => $this->words['file_title'],
+				'post_content'   => $this->words['file_text'],
+				'post_name'      => $this->words['file_slug'],
+				'post_mime_type' => 'image/jpeg',
+				'post_date'      => '2024-03-16 12:00:00',
+				'comment_status' => 'open',
+				'ping_status'    => 'open',
+			)
+		);
+		update_post_meta( self::ATTACHMENT, '_wp_attached_file', "2024/03/{$this->words['file_name']}.jpg" );
+		wp_update_attachment_metadata( self::ATTACHMENT, array( 'width' => 100, 'height' => 100, 'file' => "2024/03/{$this->words['file_name']}.jpg", 'sizes' => array() ) ); // phpcs:ignore WordPress.Arrays.ArrayDeclarationSpacing -- One line.
+		update_post_meta( self::ATTACHMENT, '_wp_attachment_image_alt', $this->words['file_alt'] );
+		set_post_thumbnail( self::CONTENT, self::ATTACHMENT );
+		$this->post(
+			array(
+				'import_id'    => self::REVISION,
+				'post_type'    => 'revision',
+				'post_author'  => $author,
+				'post_status'  => 'inherit',
+				'post_parent'  => self::CONTENT,
+				'post_title'   => $this->words['revision_title'],
+				'post_content' => $this->words['revision_text'],
+				'post_name'    => self::CONTENT . '-revision-v1',
+			)
+		);
+		add_post_meta( self::CONTENT, '_wp_old_slug', $this->words['old_slug'] );
+		add_post_meta( self::CONTENT, $this->words['key'], $this->words['value'] );
+		foreach ( array(
+			self::COMMENT      => array( '1', 'comment', 'commenter' ),
+			self::HELD_COMMENT => array( '0', 'held_comment', 'held_commenter' ),
+		) as $id => list( $approved, $text, $name ) ) {
+			$wpdb->insert(
+				$wpdb->comments,
+				array(
+					'comment_ID'           => $id,
+					'comment_post_ID'      => self::CONTENT,
+					'comment_author'       => $this->words[ $name ],
+					'comment_author_email' => "{$this->words[ $name ]}@example.org",
+					'comment_content'      => $this->words[ $text ],
+					'comment_approved'     => $approved,
+					'comment_date'         => '2024-03-17 12:00:00',
+					'comment_date_gmt'     => '2024-03-17 12:00:00',
+				)
+			);
+		}
+		// Whatever is added from now on gets a number that stands nowhere else in an answer. Posts and comments do so already.
+		$wpdb->insert( $wpdb->terms, array( 'term_id' => self::CONTENT ) );
+		$wpdb->delete( $wpdb->terms, array( 'term_id' => self::CONTENT ) );
+		$wpdb->insert( $wpdb->term_taxonomy, array( 'term_taxonomy_id' => self::CONTENT, 'taxonomy' => 'none' ) ); // phpcs:ignore WordPress.Arrays.ArrayDeclarationSpacing -- A pair.
+		$wpdb->delete( $wpdb->term_taxonomy, array( 'term_taxonomy_id' => self::CONTENT ) );
+		wp_update_comment_count_now( self::CONTENT );
+		foreach ( array( self::CONTENT, self::DRAFT ) as $id ) {
+			Notices::force( $id, $rule );
+			foreach ( array_diff( get_object_taxonomies( $type ), array( Audiences::TAXONOMY ) ) as $taxonomy ) {
+				wp_set_object_terms( $id, 'Common', $taxonomy );
+			}
+		}
+		wp_cache_flush();
+	}
+
+	/**
+	 * Adds a post.
+	 *
+	 * @param array<string, mixed> $values Values.
+	 * @throws \RuntimeException If it is refused.
+	 */
+	private function post( array $values ): void {
+		$id = wp_insert_post( wp_slash( $values ), true );
+		if ( $id !== $values['import_id'] ) {
+			throw new \RuntimeException( 'The content was not added as asked.' );
+		}
+	}
+
+	/**
+	 * Returns the IDs of the posts.
+	 *
+	 * @return int[]
+	 */
+	public static function posts(): array {
+		return array( self::CONTENT, self::DRAFT, self::ATTACHMENT, self::REVISION );
+	}
+
+	/**
+	 * Takes everything out of the database.
+	 */
+	public function remove(): void {
+		global $wpdb;
+		$posts    = implode( ',', self::posts() );
+		$comments = implode( ',', array( self::COMMENT, self::HELD_COMMENT ) );
+		// phpcs:disable WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- Constants of this class.
+		foreach ( array(
+			"DELETE FROM $wpdb->posts WHERE ID IN ( $posts )",
+			"DELETE FROM $wpdb->postmeta WHERE post_id IN ( $posts )",
+			"DELETE FROM $wpdb->term_relationships WHERE object_id IN ( $posts )",
+			"DELETE FROM $wpdb->comments WHERE comment_ID IN ( $comments )",
+		) as $statement ) {
+			$wpdb->query( $statement ); // phpcs:ignore WordPress.DB.PreparedSQL.NotPrepared -- Constants of this class.
+		}
+		// phpcs:enable
+		// Its rules as well, unless another content has them.
+		$wpdb->query( $wpdb->prepare( "DELETE kind, term FROM $wpdb->term_taxonomy AS kind INNER JOIN $wpdb->terms AS term ON term.term_id = kind.term_id WHERE kind.taxonomy = %s AND kind.term_taxonomy_id NOT IN ( SELECT term_taxonomy_id FROM $wpdb->term_relationships )", Audiences::TAXONOMY ) );
+		// As if the terms had been counted without it.
+		foreach ( get_taxonomies() as $taxonomy ) {
+			$ids = $wpdb->get_col( $wpdb->prepare( "SELECT term_taxonomy_id FROM $wpdb->term_taxonomy WHERE taxonomy = %s", $taxonomy ) );
+			if ( array() !== $ids ) {
+				wp_update_term_count_now( $ids, $taxonomy );
+			}
+		}
+		wp_cache_flush();
+	}
+
+	/**
+	 * Returns the words that stand in a text.
+	 *
+	 * @param string   $text Text.
+	 * @param string[] $sent Words that were part of the question, which an answer may repeat.
+	 * @return string[] Places the words are from.
+	 */
+	public function found_in( string $text, array $sent = array() ): array {
+		return array_keys( array_filter( array_diff( $this->words, $sent ), static fn ( string $word ): bool => str_contains( $text, $word ) ) );
+	}
+}

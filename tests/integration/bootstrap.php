@@ -30,6 +30,10 @@ tests_add_filter(
 			$wpdb->query( $wpdb->prepare( 'DROP TABLE %i', $table ) );
 		}
 
+		// The test suite leaves out the abilities of WordPress. The leak test asks them as well.
+		remove_action( 'wp_abilities_api_categories_init', '_unhook_core_ability_categories_registration', 1 );
+		remove_action( 'wp_abilities_api_init', '_unhook_core_abilities_registration', 1 );
+
 		require dirname( __DIR__, 2 ) . '/intrapress.php';
 	}
 );
@@ -47,4 +51,11 @@ require_once dirname( __DIR__ ) . '/support/class-notices.php';
 require_once dirname( __DIR__ ) . '/support/class-parallel.php';
 require_once dirname( __DIR__ ) . '/support/class-meanwhile.php';
 require_once dirname( __DIR__ ) . '/support/class-leak-audit.php';
+require_once dirname( __DIR__ ) . '/support/class-stopped.php';
+require_once dirname( __DIR__ ) . '/support/class-secret.php';
+require_once dirname( __DIR__ ) . '/support/trait-page-ways.php';
+require_once dirname( __DIR__ ) . '/support/trait-rest-ways.php';
+require_once dirname( __DIR__ ) . '/support/trait-admin-ways.php';
+require_once dirname( __DIR__ ) . '/support/trait-xmlrpc-ways.php';
+require_once dirname( __DIR__ ) . '/support/class-ways.php';
 require_once dirname( __DIR__ ) . '/support/class-clean-state.php';

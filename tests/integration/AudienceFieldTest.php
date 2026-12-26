@@ -146,8 +146,10 @@ final class AudienceFieldTest extends WP_UnitTestCase {
 	}
 
 	public function test_readers_do_not_learn_who_else_gets_a_content(): void {
-		$id = Notices::add( array( 'organization' ) );
-		wp_set_current_user( self::factory()->user->create( array( 'role' => 'subscriber' ) ) );
+		$id     = Notices::add( array( 'organization' ) );
+		$reader = self::factory()->user->create( array( 'role' => 'subscriber' ) );
+		Assignments::add( $reader, array( 'location' => Locations::add() ) );
+		wp_set_current_user( $reader );
 		$this->assertArrayNotHasKey( 'audience', $this->send( 'GET', "/wp/v2/notices/$id" )->get_data() );
 		$this->assertArrayNotHasKey( 'audience', $this->send( 'GET', '/wp/v2/notices' )->get_data()[0] );
 		$this->assertSame( 403, $this->send( 'GET', "/wp/v2/notices/$id", array( 'context' => 'edit' ) )->get_status() );
@@ -636,6 +638,8 @@ final class AudienceFieldTest extends WP_UnitTestCase {
 		$this->log_in();
 		$this->assertStringContainsString( 'Reaches fewer than 10 people now, or nobody.', $this->box( $id ) );
 		$this->log_in( 'head_of_department', Scope::department( $sales ) );
+		// They see it, since they wrote it.
+		wp_update_post( array( 'ID' => $id, 'post_author' => get_current_user_id() ) ); // phpcs:ignore WordPress.Arrays.ArrayDeclarationSpacing -- A pair.
 		$this->assertStringNotContainsString( 'Reaches', $this->box( $id ), 'How many people an audience has is told only to those who may write to it.' );
 		$this->assertSame(
 			'The audience was not changed. You are not allowed to write to everybody this rule reaches.',

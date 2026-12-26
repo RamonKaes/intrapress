@@ -32,15 +32,16 @@ final class Notices {
 		register_post_type(
 			self::TYPE,
 			array(
-				'labels'       => array(
+				'labels'            => array(
 					'name'          => 'Notices',
 					'singular_name' => 'Notice',
 				),
-				'public'       => true,
-				'show_in_rest' => true,
-				'rest_base'    => 'notices',
-				'supports'     => array( 'title', 'editor', 'author', 'revisions' ),
-				'taxonomies'   => array( Audiences::TAXONOMY ),
+				'public'            => true,
+				'intrapress_module' => 'news',
+				'show_in_rest'      => true,
+				'rest_base'         => 'notices',
+				'supports'          => array( 'title', 'editor', 'author', 'revisions' ),
+				'taxonomies'        => array( Audiences::TAXONOMY ),
 			)
 		);
 	}

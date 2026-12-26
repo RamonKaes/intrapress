@@ -161,7 +161,7 @@ final class AuditLogScreenTest extends WP_UnitTestCase {
 			wp_set_current_user( self::factory()->user->create( array( 'role' => $role ) ) );
 			$this->assertEquals( 'administrator' === $role ? $settings : array(), $this->screens(), "Role of WordPress: $role" );
 		}
-		// The others work on single objects, or in a list that comes with step 11.
+		// The others work on single objects, or in a list that is not there yet.
 		$grants   = array_fill_keys( array( Grants_Screen::PAGE, Position_Roles_Screen::PAGE ), Capabilities::READ_SOME_GRANTS );
 		$assigns  = array( Assignments_Screen::PAGE => Capabilities::EDIT_SOME_ASSIGNMENTS );
 		$expected = array(
