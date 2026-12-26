@@ -31,7 +31,7 @@ enum Department_Field: string {
 	case Locations = 'locations';
 
 	/**
-	 * Whether rights and content of the department also hold for its sub-departments.
+	 * Whether the rights for the department also hold for its sub-departments. It has no effect on audiences, see docs/audiences.md.
 	 *
 	 * @since 0.1.0
 	 */
@@ -195,7 +195,7 @@ enum Department_Field: string {
 	private function description(): string {
 		return match ( $this ) {
 			self::Locations   => __( 'IDs of the locations the department exists at. Only 0 for all locations, also future ones; an empty list as long as it is not known.', 'intrapress' ),
-			self::Inheritance => __( 'Whether rights and content of the department also hold for its sub-departments. If not, those of the departments above it do not reach them either.', 'intrapress' ),
+			self::Inheritance => __( 'Whether the rights for the department also hold for its sub-departments. If not, those for the departments above it do not reach them either. Who gets a content does not depend on it.', 'intrapress' ),
 		};
 	}
 

@@ -308,7 +308,7 @@ final class LocationsScreenTest extends WP_UnitTestCase {
 		$this->assertSame( 'http://example.org/edit.php?deleted=1&intrapress_kept=1', $next );
 		$this->assertSame( array( true, false ), array( null !== get_post( $used ), null !== get_post( $unused ) ) );
 
-		$this->assertStringContainsString( '1 location was not deleted. A location cannot be deleted while people are or were assigned to it, somebody has or had a role for it, or a department exists there.', $this->show_list( array( 'intrapress_kept' => '1' ) ) );
+		$this->assertStringContainsString( '1 location was not deleted. A location cannot be deleted while people are or were assigned to it, somebody has or had a role for it, a department exists there, or a content is meant for it. It can stay in the Trash.', $this->show_list( array( 'intrapress_kept' => '1' ) ) );
 		$this->assertStringNotContainsString( 'not deleted', $this->show_list( array( 'intrapress_kept' => 'x' ) ) );
 		$this->assertContains( 'intrapress_kept', wp_removable_query_args() );
 	}
@@ -319,7 +319,7 @@ final class LocationsScreenTest extends WP_UnitTestCase {
 		Locations_Screen::explain_refusals();
 
 		$this->expectException( \WPDieException::class );
-		$this->expectExceptionMessage( 'Test Location: A location cannot be deleted while people are or were assigned to it, somebody has or had a role for it, or a department exists there.' );
+		$this->expectExceptionMessage( 'Test Location: A location cannot be deleted while people are or were assigned to it, somebody has or had a role for it, a department exists there, or a content is meant for it. It can stay in the Trash.' );
 		wp_delete_post( $post_id, true );
 	}
 

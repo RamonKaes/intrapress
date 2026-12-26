@@ -8,36 +8,93 @@
 
 namespace IntraPress\Assignments;
 
-use IntraPress\Database\DB;
-
 defined( 'ABSPATH' ) || exit;
 
 /**
- * A department, a location, or a department at a location, which is a local team.
+ * A part of the organization: a department, a location, a department at a location, which is a local team, or everybody.
  *
- * It is what a role or a content will be meant for. Whether somebody belongs to it is said here once, in PHP for one
- * person and in SQL for all, and a test holds that both say the same:
+ * It is what a content is meant for. Whether an assignment belongs to it is said here once, in PHP for one person and in SQL for all, and a
+ * test holds that both say the same:
  *
- * - Department and location have to stand in the same assignment.
+ * - Department, location and position have to stand in the same assignment.
  * - An assignment for all locations belongs to the department at each location.
  * - It does not belong to a location as such: news for Hamburg reach those who have their main location or a task there.
+ *
+ * What is left open does not matter. If everything is open, nobody belongs to it: everybody is a choice of its own.
  *
  * @since 0.1.0
  */
 final class Unit {
 
 	/**
+	 * IDs of the departments, or null if it does not matter.
+	 *
+	 * @since 0.1.0
+	 *
+	 * @var list<int>|null
+	 */
+	public readonly ?array $department_ids;
+
+	/**
+	 * IDs of the locations, or null if it does not matter.
+	 *
+	 * @since 0.1.0
+	 *
+	 * @var list<int>|null
+	 */
+	public readonly ?array $location_ids;
+
+	/**
+	 * Whether everybody with an assignment belongs to it.
+	 *
+	 * @since 0.1.0
+	 *
+	 * @var bool
+	 */
+	private bool $is_everybody = false;
+
+	/**
 	 * Sets up a unit.
 	 *
 	 * @since 0.1.0
 	 *
-	 * @param int[] $department_ids IDs of the departments, of which one is enough: a department with its sub-departments.
-	 *                                  Empty for a location as such.
-	 * @param int   $location_id    ID of the location, or 0 for all.
-	 *
-	 * @phpstan-param list<int> $department_ids
+	 * @param int[]|null $department_ids IDs of the departments, of which one is enough: a department with its sub-departments. Null if it does not
+	 *                                   matter. An empty list is no department, so nobody belongs to it.
+	 * @param int[]|null $location_ids   IDs of the locations, in the same way: those of a region.
+	 * @param int        $position_id    ID of the position, or 0 if it does not matter.
 	 */
-	public function __construct( public readonly array $department_ids, public readonly int $location_id = 0 ) {}
+	public function __construct( ?array $department_ids, ?array $location_ids = null, public readonly int $position_id = 0 ) {
+		// The table has a 0 for a main location and for all locations. Neither is something to choose.
+		$this->department_ids = null === $department_ids ? null : array_values( array_filter( $department_ids ) );
+		$this->location_ids   = null === $location_ids ? null : array_values( array_filter( $location_ids ) );
+	}
+
+	/**
+	 * Returns the unit of everybody who has an assignment.
+	 *
+	 * @since 0.1.0
+	 *
+	 * @return self
+	 */
+	public static function everybody(): self {
+		$unit = new self( null );
+
+		$unit->is_everybody = true;
+
+		return $unit;
+	}
+
+	/**
+	 * Tells whether nobody can belong to it: nothing is said about who does, or a list to choose from is empty.
+	 *
+	 * @since 0.1.0
+	 *
+	 * @return bool
+	 */
+	private function is_nobody(): bool {
+		return array() === $this->department_ids || array() === $this->location_ids
+			|| ( ! $this->is_everybody && null === $this->department_ids && null === $this->location_ids && 0 === $this->position_id );
+	}
 
 	/**
 	 * Tells whether an assignment belongs to the unit, whenever it holds.
@@ -48,13 +105,13 @@ final class Unit {
 	 * @return bool
 	 */
 	public function has( Assignment $assignment ): bool {
-		if ( array() === $this->department_ids ) {
-			return 0 !== $this->location_id && $assignment->location_id === $this->location_id;
+		if ( $this->is_nobody() ) {
+			return false;
 		}
 
-		return ! $assignment->is_main_location()
-			&& in_array( $assignment->department_id, $this->department_ids, true )
-			&& ( 0 === $this->location_id || in_array( $assignment->location_id, array( 0, $this->location_id ), true ) );
+		return ( null === $this->department_ids || in_array( $assignment->department_id, $this->department_ids, true ) )
+			&& ( null === $this->location_ids || in_array( $assignment->location_id, $this->places( $this->location_ids ), true ) )
+			&& ( 0 === $this->position_id || $assignment->position_id === $this->position_id );
 	}
 
 	/**
@@ -62,16 +119,36 @@ final class Unit {
 	 *
 	 * @since 0.1.0
 	 *
-	 * @return string Prepared SQL.
+	 * @return string SQL, made of numbers only.
 	 */
 	public function condition(): string {
-		$wpdb = DB::wpdb();
-		if ( array() === $this->department_ids ) {
-			// The 0 stands for all locations, and that is no place where somebody could be met.
-			return 0 === $this->location_id ? '1 = 0' : (string) $wpdb->prepare( 'location_id = %d', $this->location_id );
+		if ( $this->is_nobody() ) {
+			return '1 = 0';
 		}
-		$ids = implode( ',', array_map( 'intval', $this->department_ids ) );
+		$parts = array( '1 = 1' );
+		if ( null !== $this->department_ids ) {
+			$parts[] = 'department_id IN ( ' . implode( ', ', array_map( 'intval', $this->department_ids ) ) . ' )';
+		}
+		if ( null !== $this->location_ids ) {
+			$parts[] = 'location_id IN ( ' . implode( ', ', array_map( 'intval', $this->places( $this->location_ids ) ) ) . ' )';
+		}
+		if ( 0 !== $this->position_id ) {
+			$parts[] = "position_id = $this->position_id";
+		}
 
-		return "department_id IN ( $ids ) AND department_id <> 0" . ( 0 === $this->location_id ? '' : (string) $wpdb->prepare( ' AND location_id IN ( 0, %d )', $this->location_id ) );
+		return implode( ' AND ', $parts );
+	}
+
+	/**
+	 * Returns what an assignment can have as its location. The 0 stands for all locations: a department is at each of them, but it is no
+	 * place where somebody could be met.
+	 *
+	 * @since 0.1.0
+	 *
+	 * @param int[] $location_ids IDs of the locations.
+	 * @return int[]
+	 */
+	private function places( array $location_ids ): array {
+		return null === $this->department_ids ? $location_ids : array( 0, ...$location_ids );
 	}
 }

@@ -106,7 +106,8 @@ updates. It is held while
 - an assignment is added, changed or deleted, or the role that comes with it is confirmed, declined or withdrawn,
 - a role is granted, changed or withdrawn, or the last intranet administrator could go,
 - a department gets a parent,
-- a department, position or location is deleted for good.
+- a content gets another audience,
+- a department, position, region or location is deleted for good.
 
 A change takes a few milliseconds. Others wait for up to five seconds and are then refused with 503, and nothing is changed. The lock of a
 request that died passes on after a minute. Reading never waits.

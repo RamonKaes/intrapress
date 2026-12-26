@@ -231,6 +231,48 @@ enum Action: string {
 	case Position_Role_Withdrawn = 'position_role_withdrawn';
 
 	/**
+	 * A location came into a region. Its region decides who sees a content that is meant for it.
+	 *
+	 * @since 0.1.0
+	 */
+	case Location_Region_Added = 'location_region_added';
+
+	/**
+	 * A location left a region.
+	 *
+	 * @since 0.1.0
+	 */
+	case Location_Region_Removed = 'location_region_removed';
+
+	/**
+	 * A region was added.
+	 *
+	 * @since 0.1.0
+	 */
+	case Region_Added = 'region_added';
+
+	/**
+	 * A region got another parent.
+	 *
+	 * @since 0.1.0
+	 */
+	case Region_Moved = 'region_moved';
+
+	/**
+	 * A region was deleted. Those below it moved up to its parent.
+	 *
+	 * @since 0.1.0
+	 */
+	case Region_Deleted = 'region_deleted';
+
+	/**
+	 * A content is meant for other people.
+	 *
+	 * @since 0.1.0
+	 */
+	case Audience_Changed = 'audience_changed';
+
+	/**
 	 * Returns what the change is about.
 	 *
 	 * @since 0.1.0
@@ -242,7 +284,9 @@ enum Action: string {
 			self::User_Role_Added, self::User_Role_Removed, self::User_Capabilities_Added, self::User_Capabilities_Removed, self::Super_Admin_Granted, self::Super_Admin_Revoked => Object_Type::User,
 			self::Role_Capabilities_Added, self::Role_Capabilities_Removed => Object_Type::Role,
 			self::Setting_Changed => Object_Type::Setting,
-			self::Location_Added, self::Location_Status_Changed, self::Location_Headquarters_Changed, self::Location_Time_Zone_Changed, self::Location_Deleted => Object_Type::Location,
+			self::Location_Added, self::Location_Status_Changed, self::Location_Headquarters_Changed, self::Location_Time_Zone_Changed, self::Location_Deleted, self::Location_Region_Added, self::Location_Region_Removed => Object_Type::Location,
+			self::Region_Added, self::Region_Moved, self::Region_Deleted => Object_Type::Region,
+			self::Audience_Changed => Object_Type::Content,
 			self::Department_Added, self::Department_Changed, self::Department_Deleted => Object_Type::Department,
 			self::Position_Added, self::Position_Changed, self::Position_Deleted => Object_Type::Position,
 			self::Assignment_Added, self::Assignment_Changed, self::Assignment_Deleted, self::Position_Role_Confirmed, self::Position_Role_Declined, self::Position_Role_Withdrawn => Object_Type::Assignment,
@@ -263,10 +307,13 @@ enum Action: string {
 			self::User_Capabilities_Added, self::User_Capabilities_Removed => array( Field::Capabilities, Field::Denied_Capabilities ),
 			self::Role_Capabilities_Added, self::Role_Capabilities_Removed => array( Field::Role, Field::Capabilities, Field::Denied_Capabilities ),
 			self::Super_Admin_Granted, self::Super_Admin_Revoked => array( Field::Super_Admin ),
-			self::Setting_Changed                                => array( Field::Retention_Days, Field::Delete_Data, Field::Time_Zone ),
+			self::Setting_Changed                                => array( Field::Retention_Days, Field::Delete_Data, Field::Time_Zone, Field::Audience_Regions ),
 			self::Location_Added, self::Location_Status_Changed, self::Location_Deleted => array( Field::Status ),
 			self::Location_Headquarters_Changed                  => array( Field::Headquarters ),
 			self::Location_Time_Zone_Changed                     => array( Field::Time_Zone ),
+			self::Location_Region_Added, self::Location_Region_Removed => array( Field::Region ),
+			self::Region_Added, self::Region_Moved, self::Region_Deleted => array( Field::Parent_Region ),
+			self::Audience_Changed                               => array( Field::Audience ),
 			self::Department_Added, self::Department_Changed, self::Department_Deleted => array( Field::Parent_Department, Field::Inheritance ),
 			// Its name is free text. It gets its role after it was added, which is a change.
 			self::Position_Added => array(),
@@ -315,6 +362,12 @@ enum Action: string {
 			self::Position_Role_Confirmed => __( 'Role by position confirmed', 'intrapress' ),
 			self::Position_Role_Declined => __( 'Role by position declined', 'intrapress' ),
 			self::Position_Role_Withdrawn => __( 'Role by position withdrawn', 'intrapress' ),
+			self::Location_Region_Added => __( 'Location added to a region', 'intrapress' ),
+			self::Location_Region_Removed => __( 'Location removed from a region', 'intrapress' ),
+			self::Region_Added => __( 'Region added', 'intrapress' ),
+			self::Region_Moved => __( 'Region moved', 'intrapress' ),
+			self::Region_Deleted => __( 'Region deleted', 'intrapress' ),
+			self::Audience_Changed => __( 'Audience changed', 'intrapress' ),
 		};
 	}
 }

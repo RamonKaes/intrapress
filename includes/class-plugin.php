@@ -33,6 +33,7 @@ final class Plugin {
 		Audit\Retention::register();
 		Audit\Privacy::register();
 		Audit\Location_Changes::register();
+		Audit\Region_Changes::register();
 		Audit\Organization_Changes::register();
 		Audit\Time_Zone_Changes::register();
 		Locations\Post_Type::register();
@@ -43,6 +44,8 @@ final class Plugin {
 		Organization\Positions::register();
 		Organization\Term_Deletion::register();
 		Organization\Hidden_Terms::register();
+		Audience\Audiences::register();
+		Audience\Field::register();
 		Assignments\Upkeep::register();
 		Assignments\Privacy::register();
 		REST\Null_Parameters::register();
@@ -51,6 +54,7 @@ final class Plugin {
 		REST\Assignments_Controller::register();
 		REST\Grants_Controller::register();
 		REST\Confirmations_Controller::register();
+		REST\Audience_Reach_Controller::register();
 		Admin\Settings_Screen::register();
 		Admin\Administrator_Offer::register();
 		Admin\Audit_Log_Screen::register();
@@ -60,6 +64,8 @@ final class Plugin {
 		Admin\Positions_Screen::register();
 		Admin\Archive_Box::register();
 		Admin\Position_Role_Field::register();
+		Admin\Audience_Panel::register();
+		Admin\Audience_Box::register();
 		Admin\People_Page::register();
 		Admin\Assignments_Screen::register();
 		Admin\Grants_Screen::register();

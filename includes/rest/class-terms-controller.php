@@ -105,7 +105,7 @@ class Terms_Controller extends WP_REST_Terms_Controller {
 	 */
 	public function get_items( $request ) {
 		if ( ! Term_Deletion::prime( $this->taxonomy ) ) {
-			return new WP_Error( 'intrapress_assignments_unreadable', __( 'The assignments or roles could not be read.', 'intrapress' ), array( 'status' => 500 ) );
+			return new WP_Error( 'intrapress_assignments_unreadable', __( 'The assignments, roles or audiences could not be read.', 'intrapress' ), array( 'status' => 500 ) );
 		}
 		$response = parent::get_items( $request );
 		Term_Deletion::forget();

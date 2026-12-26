@@ -64,6 +64,7 @@ was red without a reason in the code. To repeat an order, take the seed from its
 | Post types and taxonomies | partly | ✓ | ✓ | partly | partly | ✓ | partly | partly | partly | ✓ |
 | Assignments | partly | ✓ | partly | partly | partly | partly | partly | partly | partly | ✓ |
 | Permissions | partly | ✓ | partly | partly | partly | partly | partly | – | ✓ | ✓ |
+| Audiences | partly | partly | partly | partly | partly | partly | partly | partly | partly | ✓ |
 | Admin screens | partly | ✓ | partly | partly | partly | partly | partly | partly | partly | ✓ |
 | Actions of `admin-post.php` | – | ✓ | – | partly | – | ✓ | ✓ | – | ✓ | ✓ |
 | Search, feeds, sitemaps | *step 11* | *step 11* | *step 11* | *step 11* | *step 11* | *step 11* | *step 11* | *step 11* | *step 11* | *step 11* |
@@ -86,6 +87,7 @@ An entry that fits no row is a new row.
     placeholders and all plural forms, and that none is left over. `TranslationsTest` has the language in the profile of
     the user, the forms of German, and languages without a translation. Missing: whether a translation is right and
     fits into its place, and a language from right to left.
+    The texts of a script are in a file of their own for each language: the same guard holds that each script has one, with all its texts.
   - Core: WordPress loads the files just in time by `Domain Path`, and through the filter `lang_dir_for_domain` before
     version 6.8. Language packs of translate.wordpress.org come first.
 - **Tables, install, upgrade, uninstall:** What is stored where, and the counterpart in WordPress
@@ -237,7 +239,7 @@ An entry that fits no row is a new row.
   menu.
   - Audience: `AssignmentsControllerTest` and `AssignmentsScreenTest` hold that everybody reads their own, and learns nothing of those
     of others, not even whether one exists. `People` and `Query` ask for no rights; who calls them has to. Missing: a guard that finds a
-    caller that does not. The number of people that a rule reaches can tell something as well; step 10 has to look at it.
+    caller that does not. What the number of people behind an audience tells stands in the row of the audiences.
   - Rights: `RestGuardTest` asks each route for each role, and `AssignmentsScreenTest` each form, without the right and without the nonce, and what a
     Team Lead gets to see who assigns in their team only.
     `AssignmentsControllerTest` has every way out of an area and into it, with the right for one side and for both, and an assignment that
@@ -304,6 +306,33 @@ An entry that fits no row is a new row.
     who is the last one of any site. A site can be deleted all the same: that it could not was a finding of the cross-check. The tests
     had deleted sites without an administrator only.
   - Core: the counterparts stand in the document. The names of roles, rights, modules and areas in it are held by `PermissionsTest`.
+- **Audiences:** the rules of a content, who belongs to them, the condition for queries, the number of people, the field in both editors; what they do stands in
+  [audiences.md](audiences.md). The route for the number is held by the guard of the REST API as well. As long as there is no content type, the tests connect one of their own,
+  `tests/support/class-notices.php`.
+  - Audience: `AudienceFieldTest` holds that readers of a content do not learn who else gets it, and `AudienceMembershipTest` who learns how many people there are: the
+    exact number only for those who may see the assignments, tens for authors, nothing for others. `ContentTypeGuardTest` looks for the rules everywhere it looks for other terms.
+    Nothing is filtered yet: that a content does not reach others in a list, a search or a feed comes with step 11. Missing: whoever may write to an area can ask for many combinations and conclude something from
+    where the rounded number jumps.
+  - Rights: `AudienceRulesTest` has each kind of rule for each role that may write, in the own area and in another one, sub-departments behind a switched off inheritance included, and that
+    neither `tax_input`, XML-RPC, bulk edit nor the form of the classic editor writes an audience, and that the Trash and a restored revision keep it. WordPress gives nobody a right for the taxonomy. `AudienceStructureTest` holds who may change a region that contents use. `SourceGuardTest` finds a caller of the
+    editor that does not hand over the question. How the sender counts is an open decision, so `partly`.
+  - Input: `AudienceFieldTest` has wrong types, unknown kinds, parts that do not belong to the kind, and negative and huge numbers, `AudienceRulesTest` keys that are nearly right. Examples, therefore
+    `partly`.
+  - At once: `ParallelTest` starts processes: a department, position, location or region that is deleted in the moment in which a content gets it as audience, and six audiences that are
+    chosen for one content at the same moment. Without the lock both went wrong. In the box of the classic editor a rule that somebody else has added in the meantime
+    stays. Missing: in the block editor the later of two changes wins, as for the categories; WordPress warns that somebody else has the content open.
+  - Volume: measured with 50,000 contents and 80,000 rules, see [data-model.md](data-model.md#audiences). `AudienceMembershipTest` holds that the number of queries stays the same with more rules and contents,
+    `AuditLogScreenTest` the same for entries with audiences. Missing: MySQL, and a list for many people at once, such as for notifications.
+  - State: `AudienceMembershipTest` has assignments that begin and end, by the time zone of the location, moved departments, a region that gets and loses locations, and the option switched off;
+    `AudienceStructureTest` that nothing a content is meant for can be deleted, contents in the Trash included, and WordPress merging terms. `AudienceRulesTest` has rules of a later version and an import from another
+    site.
+  - Failure: if the database does not answer, nobody belongs to an audience, no content is found, nothing is deleted and the field shows no empty audience. What is not known is an error and never a refusal or an empty
+    list, and it is not kept for the next request. A refused rule keeps the REST API from saving the content at all. Missing: the box of the classic editor saves the content all the same, since WordPress knows no refusal there; the old audience stays, and the page says so.
+  - Display: tried by hand on 2026-12-26 in Chromium, in English and German, with 1,280 and 320 pixels: the panel, the box and the settings with WordPress 7.2 and 6.7. With 7.2 also the
+    panel with the keyboard, and as a head of a department and of a location. Names with `&` come from the REST API as WordPress stores them, and the panel decodes them, which no
+    test holds. The plugin has no styles of its own for them. Missing: a test in a browser, and a screen reader.
+  - Multisite: the suite runs on a network. Each site has its own rules. Missing: a guard that asks the classes on two sites.
+  - Core: the counterparts stand in the document. `DataModelGuardTest` and `ContentTypeGuardTest` hold that the taxonomy and the option are documented and go with the uninstall.
 - **Actions of `admin-post.php`:** two: a WordPress administrator takes the role of the intranet administrator, and ends the reminder of it.
   `AdministratorOfferTest` takes them from WordPress, so that a third one is red.
   - Audience, Display: they show nothing and lead to a screen.
@@ -351,7 +380,7 @@ An entry that fits no row is a new row.
     Missing: a test in a browser, a screen reader, the other screens with WordPress 6.7.
   - Multisite: the suite runs on a network as well. On 2026-12-26 the settings, the departments and the roles by position were seen as a super admin who is
     not a member of the site, and the role of the administrator was taken there with the keyboard. Missing: the other screens as such a super admin.
-  - Core: `WP_List_Table`, the Settings API, screen options and help tabs. There is no script of our own, and
+  - Core: `WP_List_Table`, the Settings API, screen options and help tabs. The only script of our own is the panel of the audience in the block editor, and there is
     one rule of style: since WordPress 7.2 an opened row on a narrow screen expects a column of boxes, which our lists do not have.
 - **Version numbers:** `PluginTest` compares the header, the constant, `readme.txt` and
   `package.json`.

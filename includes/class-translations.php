@@ -38,6 +38,7 @@ final class Translations {
 	public static function register(): void {
 		add_filter( 'lang_dir_for_domain', array( self::class, 'add_folder' ), 10, 3 );
 		add_filter( 'load_textdomain_mofile', array( self::class, 'choose_german' ), 10, 2 );
+		add_filter( 'load_script_translation_file', array( self::class, 'choose_german_script' ), 10, 3 );
 	}
 
 	/**
@@ -75,5 +76,24 @@ final class Translations {
 		}
 
 		return PLUGIN_DIR . '/languages/' . self::DOMAIN . '-de_DE.mo';
+	}
+
+	/**
+	 * Does the same for the texts of a script, which stand in a file for each script.
+	 *
+	 * @since 0.1.0
+	 *
+	 * @param string|false $file   Path of the JSON file.
+	 * @param string       $handle Handle of the script.
+	 * @param string       $domain Text domain.
+	 * @return string|false
+	 */
+	public static function choose_german_script( $file, string $handle, string $domain ): string|false {
+		$name = is_string( $file ) ? basename( $file ) : '';
+		if ( self::DOMAIN !== $domain || ! str_starts_with( $name, self::DOMAIN . '-de_' ) || is_readable( (string) $file ) || is_readable( WP_LANG_DIR . "/plugins/$name" ) ) {
+			return $file;
+		}
+
+		return PLUGIN_DIR . '/languages/' . preg_replace( '/^' . self::DOMAIN . '-de_[A-Z]+(_[a-z]+)?-/', self::DOMAIN . '-de_DE-', $name );
 	}
 }
