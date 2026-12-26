@@ -180,7 +180,7 @@ final class AudienceFieldTest extends WP_UnitTestCase {
 		wp_cache_flush();
 		$this->assertSame( $before, (int) wp_count_posts( Notices::TYPE )->publish );
 
-		$id = Notices::add( array( "departments-$sales" ), array( 'post_title' => 'Old' ) );
+		$id      = Notices::add( array( "departments-$sales" ), array( 'post_title' => 'Old' ) );
 		$refused = $this->send(
 			'POST',
 			"/wp/v2/notices/$id",
