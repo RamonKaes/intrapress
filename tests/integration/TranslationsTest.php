@@ -131,4 +131,29 @@ final class TranslationsTest extends WP_UnitTestCase {
 		$this->assertSame( '/other-de_AT.mo', apply_filters( 'load_textdomain_mofile', '/other-de_AT.mo', 'other' ) ); // phpcs:ignore WordPress.NamingConventions.PrefixAllGlobals.NonPrefixedHooknameFound -- Hook of WordPress.
 		$this->assertSame( '/other-de_AT-1.json', apply_filters( 'load_script_translation_file', '/other-de_AT-1.json', 'script', 'other' ) ); // phpcs:ignore WordPress.NamingConventions.PrefixAllGlobals.NonPrefixedHooknameFound -- Hook of WordPress.
 	}
+
+	/**
+	 * A translation for Austria is better than ours, whether it lies beside the script or came as a language pack.
+	 */
+	public function test_a_script_keeps_a_translation_of_its_own(): void {
+		$name = 'intrapress-de_AT-0123456789abcdef.json';
+		$ask  = static fn ( string $file, string $domain = 'intrapress' ): mixed => apply_filters( 'load_script_translation_file', $file, 'script', $domain ); // phpcs:ignore WordPress.NamingConventions.PrefixAllGlobals.NonPrefixedHooknameFound -- Hook of WordPress.
+		$ours = \IntraPress\PLUGIN_DIR . '/languages/intrapress-de_DE-0123456789abcdef.json';
+		$this->assertSame( $ours, $ask( "/nowhere/$name" ) );
+		$this->assertSame( "/nowhere/$name", $ask( "/nowhere/$name", 'other' ) );
+
+		$beside = get_temp_dir() . $name;
+		$pack   = WP_LANG_DIR . "/plugins/$name";
+		wp_mkdir_p( dirname( $pack ) );
+		foreach ( array(
+			$beside => $beside,
+			$pack   => "/nowhere/$name",
+		) as $file => $path ) {
+			$this->assertNotFalse( file_put_contents( $file, '{}' ) ); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_file_put_contents -- A file of the test.
+			$found = $ask( $path );
+			wp_delete_file( $file );
+			$this->assertSame( $path, $found, 'WordPress goes on to the language pack by itself.' );
+		}
+		$this->assertSame( $ours, $ask( "/nowhere/$name" ) );
+	}
 }
