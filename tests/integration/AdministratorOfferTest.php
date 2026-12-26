@@ -257,6 +257,20 @@ final class AdministratorOfferTest extends WP_UnitTestCase {
 		$this->assertStringContainsString( 'Become Intranet Administrator', self::settings() );
 	}
 
+	/**
+	 * Only a network has people who are no members of a site.
+	 *
+	 * @group ms-required
+	 */
+	public function test_nothing_is_offered_to_a_super_admin_who_is_no_member(): void {
+		$user_id = self::factory()->user->create();
+		grant_super_admin( $user_id );
+		remove_user_from_blog( $user_id, get_current_blog_id() );
+		wp_set_current_user( $user_id );
+		$this->assertStringContainsString( 'refused: There is no such person on this site.', $this->send( Administrator_Offer::TAKE ) );
+		$this->assertStringNotContainsString( 'Become Intranet Administrator', self::settings(), 'It would always fail.' );
+	}
+
 	public function test_a_network_can_ask_for_another_right(): void {
 		add_filter( 'map_meta_cap', static fn ( array $caps, string $cap ): array => Capabilities::BECOME_ADMINISTRATOR === $cap ? array( 'do_not_allow' ) : $caps, 20, 2 );
 		$this->assertStringStartsWith( 'refused: ', $this->send( Administrator_Offer::TAKE ) );

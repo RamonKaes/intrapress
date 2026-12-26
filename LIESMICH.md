@@ -66,7 +66,7 @@ Wenn du das Plugin aktivierst oder von einer Version ohne Rollen aktualisierst, 
 
 ## Änderungsprotokoll
 
-Unter **Werkzeuge > Änderungsprotokoll** sehen Intranet-Administratoren und die Revision, wer wann welche Rolle oder Berechtigung vergeben oder entzogen, einen Standort, eine Abteilung oder eine Position angelegt oder gelöscht, eine Abteilung verschoben, eine Zuordnung oder eine Einstellung geändert, eine Positionsrolle bestätigt oder die Rolle des Intranet-Administrators übernommen hat. Lesen wird nie protokolliert, IP-Adressen und Browser auch nicht. Einträge werden nach einem Jahr gelöscht; einen anderen Zeitraum wählst du unter **Einstellungen > IntraPress**. Mehr dazu in [docs/audit-log.md](docs/audit-log.md) (auf Englisch).
+Unter **Werkzeuge > Änderungsprotokoll** sehen Intranet-Administratoren und die Revision, wer wann welche Rolle oder Berechtigung vergeben oder entzogen, einen Standort, eine Abteilung oder eine Position angelegt oder gelöscht, eine Abteilung verschoben, eine Zuordnung, eine Zeitzone oder eine Einstellung geändert, eine Positionsrolle bestätigt oder die Rolle des Intranet-Administrators übernommen hat. Lesen wird nie protokolliert, IP-Adressen und Browser auch nicht. Einträge werden nach einem Jahr gelöscht; einen anderen Zeitraum wählst du unter **Einstellungen > IntraPress**. Mehr dazu in [docs/audit-log.md](docs/audit-log.md) (auf Englisch).
 
 ## Sprachen
 

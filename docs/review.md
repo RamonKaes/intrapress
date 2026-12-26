@@ -140,6 +140,8 @@ An entry that fits no row is a new row.
     `RolesByPositionTest` those of each decision about a role by position, `AdministratorOfferTest` that of somebody who takes the role of the
     administrator.
     That fifty capabilities with long names in another script did not fit into the column, so that the entry was lost, was a finding of step 8.
+    `TimeZoneLogTest` has each change of the time zone of a location and of the site, by which roles begin and end; that it had no entry was
+    one of the cross-check of step 9.
     Missing: a guard that finds a change of rights without an entry. The only two ways to change them are the editors of the
     assignments and of the granted roles; that nothing else writes into these tables is held by reading the code only.
   - Failure: `AuditLogTest` holds that the change stays and that the loss is noted, also while the
@@ -269,7 +271,8 @@ An entry that fits no row is a new row.
   - Audience: the core tells who has which rights to whoever asks for it in PHP; no answer of it reaches a visitor. `RoleQueriesTest` compares the
     lists with the core, for each role and each area: nobody finds or counts a role the core would not let them read. `RolesScreenTest` and
     `RolesControllerTest` hold that a role in a committee is shown to the person alone, and that a number in the address
-    gives no name. That the capability for all roles was enough to read one in a committee was found while step 9 was built.
+    gives no name. The cross-check found that it did above the two lists of roles: the test had asked the form only.
+    That the capability for all roles was enough to read one in a committee was found while step 9 was built.
     Missing: **Tools > Export** and the search of the menus show locations, departments and positions to an administrator of WordPress without a role in the
     intranet; step 11 has to decide about it. XML-RPC and the other lists of `admin-ajax.php` were tried by hand on 2026-12-25 and told nothing. `GrantsTest` holds that the log and
     the privacy tools tell nothing about a role in a committee and name no other people. The list of users says who is the last administrator, to those
@@ -309,7 +312,8 @@ An entry that fits no row is a new row.
   - At once: whoever has the role already is refused, and it is granted under the same lock as every role. Missing: two processes.
   - State: somebody who has the role for a time or from later on, and somebody who has it.
   - Failure: if the database does not answer, nothing is offered and nothing given. The reason is shown on the settings.
-  - Multisite: a super admin is not reminded on each of their sites, and takes the role for one site.
+  - Multisite: a super admin is not reminded on each of their sites, and takes the role for one site. Who is no member of it is offered
+    nothing: the button was there and always failed, a finding of the cross-check.
   - Core: `admin-post.php`, `check_admin_referer()`, `wp_admin_notice()`, and a button that sends a form, not a link.
 - **Admin screens:** the audit log under Tools and the settings in `AuditLogScreenTest`; the choice to delete the data in
   `SettingsScreenTest`; locations and regions in `LocationsScreenTest`, departments and positions in `DepartmentsScreenTest`,
@@ -342,9 +346,11 @@ An entry that fits no row is a new row.
     departments, positions, assignments, the profile and the settings were tried in the same way. On narrow screens a row does not say why a
     department cannot be deleted; its form does. On 2026-12-26 the granted roles, the roles by position, the role of a position, the reminder and
     the button for administrators of WordPress, the time zone as text and the assignments without the list followed, each as the people who get to see
-    it, in English and German. Missing: a test in a browser, a screen reader, WordPress 6.7.
-  - Multisite: the suite runs on a network as well. Missing: the screens as a super admin who is not
-    a member of the site.
+    it, in English and German. The two lists of roles and the form to grant one were also seen with WordPress 6.7, at 320 pixels as well.
+    Since then the list of roles by position says why somebody cannot confirm one.
+    Missing: a test in a browser, a screen reader, the other screens with WordPress 6.7.
+  - Multisite: the suite runs on a network as well. On 2026-12-26 the settings, the departments and the roles by position were seen as a super admin who is
+    not a member of the site, and the role of the administrator was taken there with the keyboard. Missing: the other screens as such a super admin.
   - Core: `WP_List_Table`, the Settings API, screen options and help tabs. There is no script of our own, and
     one rule of style: since WordPress 7.2 an opened row on a narrow screen expects a column of boxes, which our lists do not have.
 - **Version numbers:** `PluginTest` compares the header, the constant, `readme.txt` and

@@ -282,7 +282,7 @@ final class Grant_Form {
 	private function texts(): array {
 		return match ( true ) {
 			'edit' === $this->does => array( __( 'Change Days of a Role', 'intrapress' ), __( 'Save Days', 'intrapress' ), __( 'For another role or another area, withdraw this one and grant the other.', 'intrapress' ) ),
-			'add' === $this->does  => array( __( 'Grant Role', 'intrapress' ), __( 'Grant Role', 'intrapress' ), __( 'The role holds in the area you choose, with its sub-departments and local teams.', 'intrapress' ) ),
+			'add' === $this->does  => array( __( 'Grant Role', 'intrapress' ), __( 'Grant Role', 'intrapress' ), __( 'The role holds in the area you choose, with its local teams and its sub-departments. It does not reach below a department whose inheritance is switched off.', 'intrapress' ) ),
 			$this->is_over()       => array( __( 'Delete Role', 'intrapress' ), __( 'Delete Permanently', 'intrapress' ), __( 'This role is over already. Deleting it takes it out of the list. The audit log still says that the person had it.', 'intrapress' ) ),
 			default                => array( __( 'Withdraw Role', 'intrapress' ), __( 'Withdraw Role', 'intrapress' ), __( 'The person loses the rights of this role at once. If they should have it for some more days, change the last day instead.', 'intrapress' ) ),
 		};

@@ -34,6 +34,7 @@ final class Plugin {
 		Audit\Privacy::register();
 		Audit\Location_Changes::register();
 		Audit\Organization_Changes::register();
+		Audit\Time_Zone_Changes::register();
 		Locations\Post_Type::register();
 		Locations\Headquarters::register();
 		Locations\Deletion::register();

@@ -190,7 +190,7 @@ final class Departments_Screen {
 			esc_attr( self::FORM ),
 			checked( $is_on, true, false ),
 			esc_html__( 'Rights and content also hold for sub-departments', 'intrapress' ),
-			esc_html__( 'Whoever leads the department then leads its sub-departments as well, and what is meant for it reaches them too.', 'intrapress' ),
+			esc_html__( 'Whoever leads the department then leads its sub-departments as well, and what is meant for it reaches them too. If you switch it off, nothing reaches them from here, also not from the departments above this one. This department itself still gets what comes from above.', 'intrapress' ),
 			disabled( current_user_can( Capabilities::MANAGE_DEPARTMENTS ), false, false )
 		);
 	}
@@ -547,6 +547,7 @@ final class Departments_Screen {
 				'id'      => 'inheritance',
 				'title'   => __( 'Inheritance', 'intrapress' ),
 				'content' => '<p>' . esc_html__( 'With inheritance, rights and content of a department also hold for its sub-departments. Switch it off for a department whose sub-departments work on their own.', 'intrapress' ) . '</p>'
+					. '<p>' . esc_html__( 'Then nothing reaches the sub-departments from there, also not what comes from the departments above. The department itself still gets that, and so do its local teams.', 'intrapress' ) . '</p>'
 					. '<p>' . esc_html__( 'So moving a department can change who may do what in it. The audit log records moves and switched inheritance.', 'intrapress' ) . '</p>',
 			)
 		);

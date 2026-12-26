@@ -151,6 +151,26 @@ final class Position_Roles_List_Table extends Roles_List_Table {
 	}
 
 	/**
+	 * Says why the user cannot confirm a role that is not confirmed.
+	 *
+	 * @since 0.1.0
+	 *
+	 * @param Role_By_Position $item Role.
+	 * @return string Empty if they can, or if there is nothing to confirm.
+	 */
+	private function reason( Role_By_Position $item ): string {
+		if ( Role_Status::Confirmed === $item->status() || in_array( 'confirm', $this->decisions[ $item->assignment->id ] ?? array(), true ) ) {
+			return '';
+		}
+		if ( get_current_user_id() === $item->assignment->user_id ) {
+			return __( 'Somebody else has to confirm your own role.', 'intrapress' );
+		}
+
+		// Withdrawing asks for the same role and area, but not for the days.
+		return current_user_can( Capabilities::DELETE_GRANTS, $item->wanted() ) ? __( 'It lasts longer than your own role, so you cannot confirm it.', 'intrapress' ) : __( 'You may not grant this role.', 'intrapress' );
+	}
+
+	/**
 	 * Returns the columns.
 	 *
 	 * @since 0.1.0
@@ -307,7 +327,7 @@ final class Position_Roles_List_Table extends Roles_List_Table {
 	}
 
 	/**
-	 * Returns the column with the status.
+	 * Returns the column with the status, and why the user cannot confirm the role.
 	 *
 	 * @since 0.1.0
 	 *
@@ -315,7 +335,9 @@ final class Position_Roles_List_Table extends Roles_List_Table {
 	 * @return string
 	 */
 	protected function column_status( Role_By_Position $item ): string {
-		return self::status( $item );
+		$reason = $this->reason( $item );
+
+		return self::status( $item ) . ( '' === $reason ? '' : '<br /><span class="description">' . esc_html( $reason ) . '</span>' );
 	}
 
 	/**

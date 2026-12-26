@@ -66,7 +66,7 @@ When you activate the plugin or update from a version without roles, everybody w
 
 ## Audit log
 
-Under **Tools > Audit Log**, intranet administrators and auditors see who gave or took which role or capability, added or deleted a location, department or position, moved a department, changed an assignment or a setting, confirmed a role by position or took the role of the intranet administrator, and when. Reading is never recorded, nor are IP addresses or browsers. Entries are deleted after a year; you can choose another period under **Settings > IntraPress**. More in [docs/audit-log.md](docs/audit-log.md).
+Under **Tools > Audit Log**, intranet administrators and auditors see who gave or took which role or capability, added or deleted a location, department or position, moved a department, changed an assignment, a time zone or a setting, confirmed a role by position or took the role of the intranet administrator, and when. Reading is never recorded, nor are IP addresses or browsers. Entries are deleted after a year; you can choose another period under **Settings > IntraPress**. More in [docs/audit-log.md](docs/audit-log.md).
 
 ## Languages
 

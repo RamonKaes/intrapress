@@ -260,7 +260,7 @@ site anyway, and each leaves its entries in the audit log.
 | Somebody can sign in who manages the site | They take the role, see [above](#taking-the-role-of-the-administrator). |
 | Nobody can sign in who manages the site | WordPress itself is locked. Make an administrator of WordPress with WP-CLI or in the database; they take the role then. |
 | With access to the server | Grant the role with WP-CLI, see below. |
-| On a network | A super admin has all rights on each site and can grant the role to somebody. |
+| On a network | A super admin has all rights on each site and can grant the role to somebody. Taking it themselves is only offered on sites of which they are a member. |
 
 ```bash
 wp eval '
@@ -394,7 +394,7 @@ person in it.
 | Screen | Shows |
 | --- | --- |
 | **Organization > Granted Roles** | Who was given which role, with **Grant Role**, **Change Days** and **Withdraw** |
-| **Organization > Roles by Position** | The roles that come with an assignment. The number in the menu is that of the roles the person can decide about. **Confirm**, **Decline** and **Withdraw** are in the row, the first two also for several at once. |
+| **Organization > Roles by Position** | The roles that come with an assignment. The number in the menu is that of the roles the person can decide about. **Confirm**, **Decline** and **Withdraw** are in the row, the first two also for several at once. Whoever cannot confirm a role reads why: it is their own, it lasts longer than their own role, or they may not grant it. |
 | **Organization > Positions** | The role that comes with a position |
 | **Users > Profile** | The own roles, granted and by position. In the profile of somebody else only for those who may read all roles, and without those in committees. |
 | **Users > All Users** | A link to the roles of a person, for the same people |
@@ -412,7 +412,7 @@ areas from `Access::areas()` and show each of them completely, so they hide noth
 core are the same for every kind of area. Numbers above the list count only what is in it. The page of the assignments has no list for a Team Lead, see [assignments.md](assignments.md#screens).
 
 **What a form tells.** Who may grant or assign in an area gets the names they need to choose from: the departments they reach, the locations at which these exist, and all positions. They can also find out whether a username or email address exists, since
-the person is entered that way; the name behind a number in the address is not told. Nobody else learns any of it.
+the person is entered that way; the name behind a number in the address is not told, neither in the form nor above a list that has no role of that person. Nobody else learns any of it.
 
 | Route | Methods |
 | --- | --- |
@@ -458,7 +458,7 @@ something at which time, and that is a way to watch people. See [audit-log.md](a
 - **Numbers that are taken.** `/wp/v2/comments?post=<id>` answers 401 for a location and 200 for an ID that does not exist, as it does for every private
   post. Whoever asks learns that something has this ID, but not what.
 - **The time zone of the site,** which an administrator of WordPress chooses, moves the first and last moment of every role for an area without a location by up to 26 hours. The time zone of
-  a location does the same for that location and needs a right for the whole organization. The audit log has no entry for either; the revisions of the location say who it was.
+  a location does the same for that location and needs a right for the whole organization. The audit log has an entry for either.
 - **Own roles.** Copying and changing roles is not there yet. A role is an object with its rights and the roles it may grant, so it could come from the database as well.
 - **A deletion that takes more than a minute** outlives the [lock](assignments.md#one-change-at-a-time). If the other of two last administrators
   is deleted in that time, both can go.

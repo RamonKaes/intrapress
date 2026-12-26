@@ -340,7 +340,7 @@ final class Position_Roles_Screen {
 			array(
 				'id'      => 'again',
 				'title'   => __( 'When a Role Waits Again', 'intrapress' ),
-				'content' => '<p>' . esc_html__( 'A confirmation is for this person, this place and this position. After a transfer the role waits again, and also if the position gets another role.', 'intrapress' ) . '</p>'
+				'content' => '<p>' . esc_html__( 'A confirmation is for this person, this place and this position. After a transfer the role waits again, and also if the position gets another role. If the position gets the old role back, what was confirmed for it counts again.', 'intrapress' ) . '</p>'
 					. '<p>' . esc_html__( 'If an assignment is extended, the days that were confirmed stay confirmed, and the new ones wait.', 'intrapress' ) . '</p>',
 			)
 		);

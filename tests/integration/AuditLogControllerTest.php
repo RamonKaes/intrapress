@@ -185,6 +185,7 @@ final class AuditLogControllerTest extends WP_UnitTestCase {
 
 	public function test_dates_leave_out_the_moment_itself_and_know_time_zones(): void {
 		update_option( 'timezone_string', 'Europe/Berlin' );
+		Log_Data::clear();
 		$year = gmdate( 'Y' );
 		$id   = Log_Data::add( array( 'created_at' => "$year-01-01 11:00:00" ) );
 
