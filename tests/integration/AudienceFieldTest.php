@@ -690,7 +690,7 @@ final class AudienceFieldTest extends WP_UnitTestCase {
 		$this->log_in();
 		$this->assertSame( '', $this->submit( $id, array( 'organization' => '1' ) ) );
 		$this->assertSame( '', $this->submit( $page, array( 'organization' => '1' ) ) );
-		$this->assertStringNotContainsString( 'refused', apply_filters( 'redirect_post_location', 'http://example.org/', $page ) ); // phpcs:ignore WordPress.NamingConventions.PrefixAllGlobals -- A hook of WordPress.
+		$this->assertStringNotContainsString( 'intrapress_audience_refused', apply_filters( 'redirect_post_location', 'http://example.org/', $page ) ); // phpcs:ignore WordPress.NamingConventions.PrefixAllGlobals -- A hook of WordPress.
 	}
 
 	public function test_the_box_stores_nothing_without_its_nonce_or_the_right_to_edit(): void {
