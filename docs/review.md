@@ -326,10 +326,11 @@ An entry that fits no row is a new row.
   - State: `AudienceMembershipTest` has assignments that begin and end, by the time zone of the location, moved departments, a region that gets and loses locations, and the option switched off;
     `AudienceStructureTest` that nothing a content is meant for can be deleted, contents in the Trash included, and WordPress merging terms. `AudienceRulesTest` has rules of a later version and an import from another
     site.
-  - Failure: if the database does not answer, nobody belongs to an audience, no content is found, nothing is deleted and the field shows no empty audience. A refused rule keeps the REST API from saving the content at
-    all. Missing: the box of the classic editor saves the content all the same, since WordPress knows no refusal there; the old audience stays, and the page says so.
+  - Failure: if the database does not answer, nobody belongs to an audience, no content is found, nothing is deleted and the field shows no empty audience. What is not known is an error and never a refusal or an empty
+    list, and it is not kept for the next request. A refused rule keeps the REST API from saving the content at all. Missing: the box of the classic editor saves the content all the same, since WordPress knows no refusal there; the old audience stays, and the page says so.
   - Display: tried by hand on 2026-12-26 with WordPress 7.2 in Chromium, in English and German: the panel, the box and the settings, with 1,280 and 320 pixels, the panel with
-    the keyboard, both as a head of a department and of a location. Missing: a test in a browser, a screen reader, and the panel with WordPress 6.7.
+    the keyboard, both as a head of a department and of a location. Names with `&` come from the REST API as WordPress stores them, and the panel decodes them, which no test
+    holds. Missing: a test in a browser, a screen reader, and the panel with WordPress 6.7.
   - Multisite: the suite runs on a network. Each site has its own rules. Missing: a guard that asks the classes on two sites.
   - Core: the counterparts stand in the document. `DataModelGuardTest` and `ContentTypeGuardTest` hold that the taxonomy and the option are documented and go with the uninstall.
 - **Actions of `admin-post.php`:** two: a WordPress administrator takes the role of the intranet administrator, and ends the reminder of it.

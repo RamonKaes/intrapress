@@ -23,6 +23,7 @@ use IntraPress\Tests\Support\Grants;
 use IntraPress\Tests\Support\Locations;
 use IntraPress\Tests\Support\Log_Data;
 use IntraPress\Tests\Support\Notices;
+use IntraPress\Tests\Support\Query_Count;
 use WP_REST_Request;
 use WP_UnitTestCase;
 use WPDieException;
@@ -185,6 +186,25 @@ final class AudienceStructureTest extends WP_UnitTestCase {
 		$this->assertSame( '', $this->refusal( $region, Post_Type::REGION ) );
 	}
 
+	/**
+	 * The list of regions asks for each row whether it can be deleted.
+	 */
+	public function test_the_list_of_regions_asks_once_for_all_rows(): void {
+		$free = $this->region();
+		$used = $this->region( 'South' );
+		Notices::add( array( "region-$used" ) );
+		$found   = array();
+		$queries = Query_Count::of(
+			static function () use ( $free, $used, &$found ): void {
+				Term_Deletion::prime( Post_Type::REGION );
+				$found = array( Term_Deletion::obstacle( $free, Post_Type::REGION ), Term_Deletion::obstacle( $used, Post_Type::REGION ) );
+			}
+		);
+		Term_Deletion::forget();
+		$this->assertSame( array( null, Obstacle::Audiences ), $found );
+		$this->assertSame( 1, array_sum( $queries ), (string) wp_json_encode( $queries ) );
+	}
+
 	public function test_changes_of_regions_are_recorded(): void {
 		$location = Locations::add();
 		Log_Data::clear();
@@ -225,6 +245,7 @@ final class AudienceStructureTest extends WP_UnitTestCase {
 		};
 		$this->assertStringContainsString( "checked='checked'", $show() );
 		$this->assertStringNotContainsString( 'meant for a region', $show() );
+		$this->assertSame( array( '1', '0', '0' ), array_map( static fn ( mixed $value ): mixed => sanitize_option( Options::AUDIENCE_REGIONS, $value ), array( true, 'yes', null ) ) );
 		$region = $this->region();
 		$draft  = Notices::add( array( "region-$region", 'organization' ), array( 'post_status' => 'draft' ) );
 		$this->assertStringContainsString( '1 content is meant for a region. Without this choice, its rule for the region reaches nobody until you make the choice again.', $show() );

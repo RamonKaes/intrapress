@@ -101,7 +101,9 @@ final class TranslationsTest extends WP_UnitTestCase {
 		Notices::register();
 		Audience_Panel::enqueue();
 
-		$json = load_script_textdomain( Audience_Panel::SCRIPT, 'intrapress', \IntraPress\PLUGIN_DIR . '/languages' );
+		// As WordPress asks when it prints the script.
+		$script = wp_scripts()->registered[ Audience_Panel::SCRIPT ];
+		$json   = load_script_textdomain( $script->handle, (string) $script->textdomain, (string) $script->translations_path );
 		if ( 'Abteilungen' === $text ) {
 			$this->assertSame( array( 'Zielgruppe' ), json_decode( (string) $json, true )['locale_data']['messages']['Audience'] ?? null );
 		} else {

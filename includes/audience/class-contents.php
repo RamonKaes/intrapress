@@ -72,7 +72,7 @@ final class Contents {
 	 * @return list<int>|WP_Error IDs of the terms in their taxonomy.
 	 */
 	public static function terms( int $user_id, ?int $time = null ): array|WP_Error {
-		if ( $user_id < 1 || ! Access::is_active( $user_id ) ) {
+		if ( ! Access::is_active( $user_id ) ) {
 			return array();
 		}
 		$moment = gmdate( 'Y-m-d H:i:s', $time ?? time() );

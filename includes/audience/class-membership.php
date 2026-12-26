@@ -42,7 +42,7 @@ final class Membership {
 	 * @phpstan-param list<Rule> $rules
 	 */
 	public static function reasons( int $user_id, array $rules, ?int $time = null ): array|WP_Error {
-		if ( array() === $rules || $user_id < 1 || ! Access::is_active( $user_id ) ) {
+		if ( array() === $rules || ! Access::is_active( $user_id ) ) {
 			return array();
 		}
 		$assignments = Assignments::current( $user_id, $time );

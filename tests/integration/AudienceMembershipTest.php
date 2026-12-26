@@ -21,6 +21,7 @@ use IntraPress\Locations\Post_Type;
 use IntraPress\Options;
 use IntraPress\Organization\Department_Field;
 use IntraPress\Organization\Departments as Type;
+use IntraPress\Permissions\Access;
 use IntraPress\Permissions\Scope;
 use IntraPress\Tests\Support\Assignments;
 use IntraPress\Tests\Support\Departments;
@@ -116,6 +117,72 @@ final class AudienceMembershipTest extends WP_UnitTestCase {
 	}
 
 	/**
+	 * Without its locations a region has nobody, but that is not known here and must not be kept.
+	 */
+	public function test_a_region_that_cannot_be_read_is_an_error_and_not_empty(): void {
+		global $wpdb;
+		update_option( Options::AUDIENCE_REGIONS, '1' );
+		$hamburg = Locations::add();
+		$rules   = array( Rule::place( 0, 0, $this->region( array( $hamburg ) ) ) );
+		$person  = $this->person( array( 'location' => $hamburg ) );
+		$id      = Notices::add( $rules );
+		Term_Map::forget();
+		$suppress = $wpdb->suppress_errors();
+		$break    = static fn ( string $query ): string => str_contains( $query, 'object_id AS value' ) ? 'SELECT NOTHING FROM' : $query;
+		add_filter( 'query', $break );
+		$this->assertInstanceOf( WP_Error::class, Membership::reasons( $person, $rules ) );
+		$this->assertInstanceOf( WP_Error::class, Reach::count( $rules ) );
+		$this->assertInstanceOf( WP_Error::class, Contents::terms( $person ) );
+		$this->assertSame( array(), $this->found( $person ) );
+		remove_filter( 'query', $break );
+		$wpdb->suppress_errors( $suppress );
+		$this->assertSame( array( $id ), $this->found( $person ) );
+	}
+
+	/**
+	 * What is kept for a person has to notice everything it depends on by itself, without a new rule that drops it anyway.
+	 */
+	public function test_what_is_kept_ends_with_the_option_and_at_another_time(): void {
+		$hamburg = Locations::add();
+		$person  = $this->person( array( 'location' => $hamburg ) );
+		update_option( Options::AUDIENCE_REGIONS, '1' );
+		$id = Notices::add( array( Rule::place( 0, 0, $this->region( array( $hamburg ) ) ) ) );
+		$this->assertSame( array( $id ), $this->found( $person ) );
+		$this->assertSame( array(), $this->found( $person, (int) strtotime( '2019-12-01' ) ), 'Before the first day.' );
+		$this->assertSame( array( $id ), $this->found( $person ) );
+		update_option( Options::AUDIENCE_REGIONS, '0' );
+		$this->assertSame( array(), $this->found( $person ) );
+		update_option( Options::AUDIENCE_REGIONS, '1' );
+		$this->assertSame( array( $id ), $this->found( $person ) );
+	}
+
+	/**
+	 * Another request can ask while an assignment is being written.
+	 */
+	public function test_an_answer_from_the_middle_of_a_change_is_not_kept(): void {
+		$hamburg = Locations::add();
+		$id      = Notices::add( array( Rule::place( 0, $hamburg ) ) );
+		$person  = $this->person();
+		$between = null;
+		$ask     = static function ( string $query ) use ( &$between, $person ): string {
+			if ( null === $between && 1 === preg_match( '/^\s*(INSERT INTO|UPDATE)\b.*intrapress_assignments\b/s', $query ) ) {
+				$between = array();
+				$between = Contents::terms( $person );
+			}
+			return $query;
+		};
+		add_filter( 'query', $ask );
+		$assignment = Assignments::add( $person, array( 'location' => $hamburg ) );
+		$this->assertSame( array(), $between );
+		$this->assertSame( array( $id ), $this->found( $person ) );
+		$between = null;
+		Assignments_Editor::change( $assignment->id, array( 'last_day' => Assignments::day( -1 ) ) );
+		$this->assertCount( 1, $between );
+		$this->assertSame( array(), $this->found( $person ) );
+		remove_filter( 'query', $ask );
+	}
+
+	/**
 	 * Tells whether somebody belongs to one rule, and checks that the condition says the same.
 	 *
 	 * @param int    $user_id ID of the person.
@@ -145,6 +212,11 @@ final class AudienceMembershipTest extends WP_UnitTestCase {
 		Editor::set( $id, array( Rule::organization() ) );
 		$this->assertTrue( Membership::has( $user_id, Audiences::of( $id ) ) );
 		$this->assertSame( array( $id ), $this->found( $user_id ), 'WordPress does not answer with the result from before.' );
+		$other = Notices::add();
+		$this->assertSame( array( $id ), $this->found( $user_id ) );
+		Editor::set( $other, array( Rule::organization() ) );
+		$this->assertSame( array( $id, $other ), $this->found( $user_id ), 'Nor for the same query with one more content.' );
+		wp_delete_post( $other, true );
 		Editor::set( $id, array() );
 		$this->assertSame( array(), $this->found( $user_id ) );
 	}
@@ -507,5 +579,21 @@ final class AudienceMembershipTest extends WP_UnitTestCase {
 		$this->assertSame( '403', $ask( Grants::person( 'auditor' ), Rule::organization() ) );
 		$this->assertSame( '403', $ask( Grants::person(), Rule::place( $sales ) ) );
 		$this->assertSame( '401', $ask( 0, Rule::place( $sales ) ) );
+
+		// Seeing the people of one area is not seeing those of the other, whichever comes last.
+		Grants::add( $head, 'editor', Scope::department( $it ) );
+		$this->assertSame( 'Reaches at least 20 people now.', $ask( $head, Rule::place( $it ), Rule::place( $sales ) ) );
+		$this->assertSame( 'Reaches at least 20 people now.', $ask( $head, Rule::place( $sales ), Rule::place( $it ) ) );
+
+		global $wpdb;
+		$suppress = $wpdb->suppress_errors();
+		foreach ( array( 'intrapress_grants', 'field.meta_value AS value' ) as $part ) {
+			$break = static fn ( string $query ): string => str_contains( $query, $part ) ? 'SELECT NOTHING FROM' : $query;
+			Access::forget();
+			add_filter( 'query', $break );
+			$this->assertSame( '500', $ask( $head, Rule::place( $sales ) ), 'Not knowing is something else than refusing, and no number either.' );
+			remove_filter( 'query', $break );
+		}
+		$wpdb->suppress_errors( $suppress );
 	}
 }

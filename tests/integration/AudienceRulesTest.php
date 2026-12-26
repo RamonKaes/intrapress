@@ -16,12 +16,14 @@ use IntraPress\Locations\Post_Type;
 use IntraPress\Options;
 use IntraPress\Organization\Archive;
 use IntraPress\Organization\Department_Field;
+use IntraPress\Permissions\Access;
 use IntraPress\Permissions\Scope;
 use IntraPress\Tests\Support\Departments;
 use IntraPress\Tests\Support\Grants;
 use IntraPress\Tests\Support\Locations;
 use IntraPress\Tests\Support\Log_Data;
 use IntraPress\Tests\Support\Notices;
+use IntraPress\Tests\Support\Query_Count;
 use WP_Error;
 use WP_UnitTestCase;
 
@@ -252,6 +254,101 @@ final class AudienceRulesTest extends WP_UnitTestCase {
 
 		$this->assertSame( 'intrapress_audience_unwritten', $error->get_error_code() );
 		$this->assertSame( array(), Notices::keys( $id ), 'Rather nobody than somebody else.' );
+	}
+
+	/**
+	 * Between two steps of a change the content has too small an audience, never too large a one, and what comes out is what the log says.
+	 */
+	public function test_a_change_first_takes_away_and_the_log_says_what_is_true(): void {
+		$old     = Rule::place( Departments::add( 'Sales' ) );
+		$new     = Rule::place( Departments::add( 'IT' ) );
+		$id      = Notices::add( array( $old ) );
+		$between = null;
+		$look    = static function ( int $post_id ) use ( &$between ): void {
+			$between = Notices::keys( $post_id );
+		};
+		add_action( 'add_term_relationship', $look );
+		$this->assertCount( 1, Editor::set( $id, array( $new ) ) );
+		remove_action( 'add_term_relationship', $look );
+		$this->assertSame( array(), $between );
+
+		// Another plugin brings back what was taken away.
+		$back = static function ( int $post_id ) use ( $new, &$back ): void {
+			remove_action( 'deleted_term_relationships', $back );
+			Notices::force( $post_id, $new->key() );
+		};
+		Log_Data::clear();
+		add_action( 'deleted_term_relationships', $back );
+		$this->assertSame( 'intrapress_audience_unwritten', Editor::set( $id, array( $old ) )->get_error_code() );
+		$keys = Notices::keys( $id );
+		$this->assertCount( 2, $keys );
+		$this->assertSame( implode( ', ', $keys ), json_decode( (string) Log_Data::rows()[0]['new_values'], true )['audience'] );
+	}
+
+	/**
+	 * What is not known is no reason to allow something, nor to say that it does not exist.
+	 */
+	public function test_nothing_is_stored_while_the_database_does_not_answer(): void {
+		global $wpdb;
+		$sales   = Departments::add( 'Sales' );
+		$hamburg = Locations::add();
+		$id      = Notices::add( array( Rule::place( $sales ) ) );
+		wp_set_current_user( Grants::person( 'editor' ) );
+		$may      = Capabilities::may_address();
+		$suppress = $wpdb->suppress_errors();
+		$answer   = static function ( string $part, callable $ask, int $times = 0 ): string {
+			$seen  = 0;
+			$break = static function ( string $query ) use ( $part, $times, &$seen ): string {
+				return str_contains( $query, $part ) && ( 0 === $times || ++$seen === $times ) ? 'SELECT NOTHING FROM' : $query;
+			};
+			Access::forget();
+			add_filter( 'query', $break );
+			$result = $ask();
+			remove_filter( 'query', $break );
+
+			return $result instanceof WP_Error ? $result->get_error_data()['status'] . ' ' . $result->get_error_code() : 'no error';
+		};
+		$both     = array( Rule::place( $sales ), Rule::place( 0, $hamburg ) );
+		$whole    = array( Rule::place( $sales, 0, 0, 0, false ) );
+		$inside   = array( Rule::place( Departments::add( 'IT' ) ) );
+		$audience = '500 intrapress_audience_unreadable';
+		$tree     = '500 intrapress_departments_unreadable';
+		Log_Data::clear();
+		$this->assertSame( $audience, $answer( 'SELECT term.slug FROM', static fn (): array|WP_Error => Editor::set( $id, $both, $may ), 1 ), 'What the content has.' );
+		$this->assertSame( $audience, $answer( 'SELECT post_status FROM', static fn (): array|WP_Error => Editor::set( $id, $both, $may ) ), 'The location.' );
+		$this->assertSame( $audience, $answer( 'SELECT COUNT(*) FROM', static fn (): array|WP_Error => Editor::set( $id, $whole, $may ) ), 'The department.' );
+		$this->assertSame( $tree, $answer( 'field.meta_value AS value', static fn (): array|WP_Error => Editor::set( $id, $inside, $may ) ), 'What is inherited.' );
+		$this->assertSame( $tree, $answer( 'parent AS value', static fn (): array|WP_Error => Editor::set( $id, $inside, $may ) ), 'What is below it.' );
+		$this->assertSame( $tree, $answer( 'field.meta_value AS value', static fn (): array|WP_Error => Areas::of( $inside ) ) );
+		$this->assertSame( $tree, $answer( 'parent AS value', static fn (): array|WP_Error => Areas::of( $inside ) ) );
+		$this->assertSame( array( "departments-$sales" ), Notices::keys( $id ) );
+		$this->assertSame( array(), Log_Data::lines() );
+		$this->assertSame( $audience, $answer( 'SELECT term.slug FROM', static fn (): array|WP_Error => Editor::set( $id, $both, $may ), 2 ), 'What it has afterwards.' );
+		$wpdb->suppress_errors( $suppress );
+	}
+
+	/**
+	 * With the usual way of WordPress to count, each change would look at every content for the whole organization, see docs/data-model.md.
+	 */
+	public function test_a_change_does_not_look_at_the_other_contents(): void {
+		$one     = Rule::place( Departments::add( 'Sales' ) );
+		$two     = Rule::place( Departments::add( 'IT' ) );
+		$id      = Notices::add( array( $two ) );
+		$queries = array_keys( Query_Count::of( static fn (): array|WP_Error => Editor::set( $id, array( Rule::organization(), $one ) ) ) );
+		$this->assertSame( array(), array_values( preg_grep( '/COUNT\(\*\).*' . $GLOBALS['wpdb']->posts . '/', $queries ) ) );
+
+		// The order is that of the numbers and not of the database, so that the same audience always reads the same.
+		Log_Data::clear();
+		Editor::set( $id, array( $two, $one ) );
+		$this->assertStringEndsWith( ">{\"audience\":\"{$one->key()}, {$two->key()}\"}", Log_Data::lines()[0] );
+		Editor::set( $id, array( $two ) );
+		Editor::set( $id, array( $two, $one ) );
+		$this->assertStringEndsWith( ">{\"audience\":\"{$one->key()}, {$two->key()}\"}", Log_Data::lines()[2] );
+	}
+
+	public function test_nobody_may_write_to_no_area(): void {
+		wp_set_current_user( Grants::administrator() );
+		$this->assertFalse( Capabilities::may_address()( array() ) );
 	}
 
 	public function test_a_content_for_a_committee_is_recorded_without_saying_what(): void {

@@ -16,11 +16,13 @@ use IntraPress\Locations\Post_Type;
 use IntraPress\Options;
 use IntraPress\Organization\Archive;
 use IntraPress\Permissions\Scope;
+use IntraPress\REST\Audience_Reach_Controller;
 use IntraPress\Tests\Support\Assignments;
 use IntraPress\Tests\Support\Departments;
 use IntraPress\Tests\Support\Grants;
 use IntraPress\Tests\Support\Locations;
 use IntraPress\Tests\Support\Notices;
+use WP_Error;
 use WP_REST_Request;
 use WP_REST_Response;
 use WP_UnitTestCase;
@@ -304,6 +306,82 @@ final class AudienceFieldTest extends WP_UnitTestCase {
 		$this->assertCount( 1, Field::get( array( 'id' => $id ) ) );
 	}
 
+	/**
+	 * The REST API refuses most of it by the schema, but others may call this as well.
+	 */
+	public function test_a_rule_with_a_wrong_part_is_none_without_the_schema_too(): void {
+		foreach ( array( '1.5', 'x', -1, array( 1 ) ) as $value ) {
+			$this->assertInstanceOf(
+				WP_Error::class,
+				Field::parse(
+					array(
+						array(
+							'type'       => 'place',
+							'department' => 1,
+							'location'   => $value,
+						),
+					)
+				),
+				(string) wp_json_encode( $value )
+			);
+		}
+		$this->assertInstanceOf(
+			WP_Error::class,
+			Field::parse(
+				array(
+					array(
+						'type'      => 'committee',
+						'committee' => 1,
+						'location'  => 1,
+					),
+				)
+			)
+		);
+	}
+
+	/**
+	 * Something can change between the check of a request and the moment at which the rules are stored.
+	 */
+	public function test_what_goes_wrong_while_storing_is_an_error_of_the_request(): void {
+		global $wpdb;
+		$this->log_in();
+		$id       = Notices::add( array(), array( 'post_title' => 'Before' ) );
+		$rules    = array( array( 'type' => 'organization' ) );
+		$break    = static function ( int $time ): callable {
+			$seen = 0;
+			return static function ( string $query ) use ( $time, &$seen ): string {
+				return str_contains( $query, 'SELECT term.slug FROM' ) && ++$seen === $time ? 'SELECT NOTHING FROM' : $query;
+			};
+		};
+		$suppress = $wpdb->suppress_errors();
+		foreach ( array(
+			1 => 'Before',
+			2 => 'After',
+		) as $time => $title ) {
+			$filter = $break( $time );
+			add_filter( 'query', $filter );
+			$response = $this->send(
+				'POST',
+				"/wp/v2/notices/$id",
+				array(
+					'title'    => 'After',
+					'audience' => $rules,
+				)
+			);
+			remove_filter( 'query', $filter );
+			$this->assertSame( 'intrapress_audience_unreadable', $response->get_data()['code'] ?? '' );
+			$this->assertSame( $title, get_post( $id )->post_title );
+			$this->assertSame( array(), Notices::keys( $id ) );
+		}
+		$wpdb->suppress_errors( $suppress );
+
+		wp_set_current_user( Grants::person( 'head_of_department', Scope::department( Departments::add( 'Sales' ) ), array( 'role' => 'editor' ) ) );
+		$this->assertSame( 403, Field::update( $rules, get_post( $id ) )->get_error_data()['status'], 'The right is asked again under the lock.' );
+		$request = new WP_REST_Request( 'POST', '/intrapress/v1/audience-reach' );
+		$request->set_param( 'audience', $rules );
+		$this->assertSame( 403, ( new Audience_Reach_Controller() )->create_item_permissions_check( $request )->get_error_data()['status'] );
+	}
+
 	public function test_the_reach_is_told_before_the_content_is_saved(): void {
 		$sales = Departments::add( 'Sales' );
 		for ( $count = 0; $count < 12; $count++ ) {
@@ -387,6 +465,19 @@ final class AudienceFieldTest extends WP_UnitTestCase {
 		update_option( Options::AUDIENCE_REGIONS, '1' );
 		$this->assertSame( 'North', $this->offered( Grants::person( 'head_of_department', Scope::department( $it ) ) )[2], 'A department in a region.' );
 		$this->assertSame( '', $this->offered( Grants::person( 'head_of_location', Scope::location( $munich ) ) )[2] );
+
+		global $wpdb;
+		$suppress = $wpdb->suppress_errors();
+		$break    = static fn ( string $query ): string => str_contains( $query, 'intrapress_grants' ) ? 'SELECT NOTHING FROM' : $query;
+		$editor   = Grants::person( 'editor' );
+		add_filter( 'query', $break );
+		$this->assertInstanceOf( WP_Error::class, Audience_Choices::of( $editor ), 'Not known is not nothing.' );
+		remove_filter( 'query', $break );
+		$wpdb->suppress_errors( $suppress );
+
+		// A department at all locations is not all departments.
+		$legal = Departments::add( 'Legal' );
+		$this->assertSame( array( 'Legal', 'Hamburg, Munich', 'North', 'Team Lead', false, true, false ), $this->offered( Grants::person( 'head_of_department', Scope::department( $legal ) ) ) );
 	}
 
 	public function test_the_block_editor_gets_the_panel_only_for_contents_with_an_audience(): void {
@@ -400,11 +491,13 @@ final class AudienceFieldTest extends WP_UnitTestCase {
 		$this->assertFalse( $load( 'post' ) );
 		$this->assertFalse( $load( 'edit-' . Notices::TYPE ) );
 		$name = Departments::add( '</script><b>Sales & more</b>' );
+		Locations::add( array(), array( 'post_title' => '</script><i>Hamburg</i>' ) );
 		$this->assertTrue( $load( Notices::TYPE ) );
 		$script   = wp_scripts()->registered[ Audience_Panel::SCRIPT ];
 		$settings = implode( '', array_filter( (array) $script->extra['before'] ) );
 		$this->assertFileExists( str_replace( plugins_url( '', \IntraPress\PLUGIN_FILE ), \IntraPress\PLUGIN_DIR, $script->src ) );
-		$this->assertStringNotContainsString( '</script', $settings );
+		$this->assertStringContainsString( 'Hamburg', $settings );
+		$this->assertStringNotContainsString( '<', $settings );
 		$this->assertStringContainsString( '"value":' . $name, $settings );
 		foreach ( $script->deps as $handle ) {
 			$this->assertTrue( wp_script_is( $handle, 'registered' ), $handle );
@@ -534,6 +627,70 @@ final class AudienceFieldTest extends WP_UnitTestCase {
 				return $this->submit( $id, array( 'department' => '999999' ) );
 			} )()
 		);
+	}
+
+	/**
+	 * Saving the title is no change of the audience, and neither is an answer the database did not give.
+	 */
+	public function test_the_box_leaves_alone_what_it_does_not_know(): void {
+		global $wpdb;
+		$this->log_in();
+		$id = Notices::add();
+		Notices::force( $id, 'project-group-4' );
+		$this->assertSame( '', $this->submit( $id, array( 'sub_departments' => '1' ) ) );
+		$this->assertSame( array( 'project-group-4' ), Notices::keys( $id ) );
+
+		$rule     = 'location-' . Locations::add();
+		$id       = Notices::add( array( $rule ) );
+		$suppress = $wpdb->suppress_errors();
+		$seen     = 0;
+		$break    = static function ( string $query ) use ( &$seen ): string {
+			return str_contains( $query, 'SELECT term.slug FROM' ) && 1 === ++$seen ? 'SELECT NOTHING FROM' : $query;
+		};
+		add_filter( 'query', $break );
+		$this->assertSame( 'The audience was not changed. Please try again.', $this->submit( $id, array( 'organization' => '1' ) ) );
+		remove_filter( 'query', $break );
+		$this->assertSame( array( $rule ), Notices::keys( $id ) );
+
+		wp_cache_flush();
+		$break = static fn ( string $query ): string => str_contains( $query, 'intrapress_audience' ) ? 'SELECT NOTHING FROM' : $query;
+		add_filter( 'query', $break );
+		$html  = $this->box( $id );
+		remove_filter( 'query', $break );
+		$wpdb->suppress_errors( $suppress );
+		$this->assertStringContainsString( 'The audience could not be read.', $html );
+		$this->assertStringNotContainsString( '<input', $html );
+		$this->assertStringNotContainsString( 'Nobody yet.', $html );
+	}
+
+	public function test_a_refusal_is_told_once_and_only_where_it_belongs(): void {
+		$this->log_in( 'head_of_department', Scope::department( Departments::add( 'Sales' ) ) );
+		$id     = Notices::add();
+		$notice = static function (): string {
+			ob_start();
+			Audience_Box::show_refused();
+			return (string) ob_get_clean();
+		};
+		$this->assertNotSame( '', $this->submit( $id, array( 'organization' => '1' ) ) );
+		$this->assertNotSame( '', $notice() );
+		$_GET['intrapress_audience_refused'] = '0,organization';
+		set_current_screen( 'edit-' . Notices::TYPE );
+		$this->assertSame( '', $notice(), 'Not above the list.' );
+		$page            = self::factory()->post->create();
+		$GLOBALS['post'] = get_post( $page ); // phpcs:ignore WordPress.WP.GlobalVariablesOverride.Prohibited -- As in the editor.
+		set_current_screen( 'post' );
+		$this->assertSame( '', $notice(), 'Not at a content without an audience.' );
+		$GLOBALS['post'] = get_post( $id ); // phpcs:ignore WordPress.WP.GlobalVariablesOverride.Prohibited -- As in the editor.
+		set_current_screen( Notices::TYPE );
+		$this->assertNotSame( '', $notice() );
+		wp_set_current_user( Grants::person( 'editor' ) );
+		$this->assertSame( '', $notice(), 'Not to somebody who may not edit it.' );
+
+		// The next save in the same request is fine, and other contents have nothing to do with it.
+		$this->log_in();
+		$this->assertSame( '', $this->submit( $id, array( 'organization' => '1' ) ) );
+		$this->assertSame( '', $this->submit( $page, array( 'organization' => '1' ) ) );
+		$this->assertStringNotContainsString( 'refused', apply_filters( 'redirect_post_location', 'http://example.org/', $page ) ); // phpcs:ignore WordPress.NamingConventions.PrefixAllGlobals -- A hook of WordPress.
 	}
 
 	public function test_the_box_stores_nothing_without_its_nonce_or_the_right_to_edit(): void {

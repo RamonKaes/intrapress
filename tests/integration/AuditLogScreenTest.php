@@ -459,6 +459,16 @@ final class AuditLogScreenTest extends WP_UnitTestCase {
 
 		remove_filter( 'map_meta_cap', $hide, 20 );
 		$this->assertSame( 'Content: Closing of the plant', $this->cells( $this->show(), 'about' )[0] );
+
+		// The names of regions need a right of their own, and a content whose type is gone has only its number.
+		$deny = static fn ( array $caps, string $cap ): array => Capabilities::READ_LOCATIONS === $cap ? array( 'do_not_allow' ) : $caps;
+		add_filter( 'map_meta_cap', $deny, 20, 2 );
+		$this->assertSame( "Region (ID $north)", $this->cells( $this->show( array( 'order' => 'asc' ) ), 'about' )[2] );
+		remove_filter( 'map_meta_cap', $deny, 20 );
+		Notices::unregister();
+		$this->assertSame( "Content (ID $notice)", $this->cells( $this->show(), 'about' )[0] );
+		Notices::register();
+
 		$deny = static fn ( array $caps, string $cap ): array => Capabilities::READ_POSITIONS === $cap ? array( 'do_not_allow' ) : $caps;
 		add_filter( 'map_meta_cap', $deny, 20, 2 );
 		$this->assertStringContainsString( "Audience: department-$sales-region-$north, departments-$sales-location-$hamburg (before: Nobody)", $this->cells( $this->show(), 'change' )[1] );
