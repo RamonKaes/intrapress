@@ -77,6 +77,20 @@ enum Object_Type: string {
 	case Grant = 'grant';
 
 	/**
+	 * A region. Its ID is that of the term.
+	 *
+	 * @since 0.1.0
+	 */
+	case Region = 'region';
+
+	/**
+	 * A content, such as news. Its ID is that of the post. One for a committee says so by itself, see `Audience_Changes`.
+	 *
+	 * @since 0.1.0
+	 */
+	case Content = 'content';
+
+	/**
 	 * Tells whether an object is in a protected area, such as that of a committee. The log then says
 	 * that something changed, but not what.
 	 *
@@ -86,7 +100,7 @@ enum Object_Type: string {
 	 */
 	public function is_protected(): bool {
 		return match ( $this ) {
-			self::User, self::Setting, self::Location, self::Department, self::Position, self::Assignment, self::Role, self::Grant => false,
+			self::User, self::Setting, self::Location, self::Department, self::Position, self::Assignment, self::Role, self::Grant, self::Region, self::Content => false,
 		};
 	}
 
@@ -107,6 +121,8 @@ enum Object_Type: string {
 			self::Assignment => __( 'Assignment', 'intrapress' ),
 			self::Role => __( 'Role of WordPress', 'intrapress' ),
 			self::Grant => __( 'Intranet role', 'intrapress' ),
+			self::Region => __( 'Region', 'intrapress' ),
+			self::Content => __( 'Content', 'intrapress' ),
 		};
 	}
 }

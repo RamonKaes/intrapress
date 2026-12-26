@@ -9,6 +9,7 @@
 namespace IntraPress;
 
 use IntraPress\Assignments\Upkeep;
+use IntraPress\Audience\Audiences;
 use IntraPress\Audit\Retention;
 use IntraPress\Database\DB;
 use IntraPress\Database\Network;
@@ -64,20 +65,7 @@ final class Uninstaller {
 	}
 
 	/**
-	 * Tells whether a stored value is the choice to delete the data. It is compared strictly: nothing
-	 * that is stored by mistake may delete an intranet.
-	 *
-	 * @since 0.1.0
-	 *
-	 * @param mixed $value Stored value.
-	 * @return bool
-	 */
-	public static function is_chosen( mixed $value ): bool {
-		return in_array( $value, array( '1', 1, true ), true );
-	}
-
-	/**
-	 * Removes all locations, regions, departments and positions of the current site, with fields and revisions.
+	 * Removes all locations, regions, departments, positions and rules of audiences of the current site, with fields and revisions.
 	 *
 	 * @since 0.1.0
 	 */
@@ -87,6 +75,7 @@ final class Uninstaller {
 		Post_Type::register_types();
 		Departments::register_type();
 		Positions::register_type();
+		Audiences::register_type();
 		remove_filter( 'pre_delete_post', array( Deletion::class, 'refuse' ) );
 		remove_action( 'pre_delete_term', array( Term_Deletion::class, 'stop' ) );
 
@@ -95,7 +84,7 @@ final class Uninstaller {
 		foreach ( $wpdb->get_col( (string) $wpdb->prepare( 'SELECT ID FROM %i WHERE post_type = %s', $wpdb->posts, Post_Type::NAME ) ) as $id ) {
 			wp_delete_post( (int) $id, true );
 		}
-		foreach ( array( Post_Type::REGION, Departments::NAME, Positions::NAME ) as $taxonomy ) {
+		foreach ( array( Audiences::TAXONOMY, Post_Type::REGION, Departments::NAME, Positions::NAME ) as $taxonomy ) {
 			$terms = get_terms(
 				array(
 					'taxonomy'   => $taxonomy,
@@ -131,7 +120,7 @@ final class Uninstaller {
 	private static function remove_data_if_chosen(): bool {
 		Retention::unschedule();
 		Upkeep::unschedule();
-		if ( ! self::is_chosen( get_option( Options::DELETE_DATA ) ) ) {
+		if ( ! Options::is_chosen( get_option( Options::DELETE_DATA ) ) ) {
 			return false;
 		}
 

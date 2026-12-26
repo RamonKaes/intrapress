@@ -11,7 +11,6 @@ namespace IntraPress\Audit;
 use IntraPress\Database\DB;
 use IntraPress\Database\Network;
 use IntraPress\Options;
-use IntraPress\Uninstaller;
 
 defined( 'ABSPATH' ) || exit;
 
@@ -87,6 +86,7 @@ final class WordPress_Changes {
 		return array(
 			Options::AUDIT_LOG_RETENTION_DAYS => Field::Retention_Days,
 			Options::DELETE_DATA              => Field::Delete_Data,
+			Options::AUDIENCE_REGIONS         => Field::Audience_Regions,
 		);
 	}
 
@@ -405,7 +405,11 @@ final class WordPress_Changes {
 	 * @return mixed
 	 */
 	private static function stored( string $option ): mixed {
-		return Options::DELETE_DATA === $option ? get_option( Options::DELETE_DATA ) : get_option( Options::AUDIT_LOG_RETENTION_DAYS );
+		return match ( $option ) {
+			Options::DELETE_DATA      => get_option( Options::DELETE_DATA ),
+			Options::AUDIENCE_REGIONS => get_option( Options::AUDIENCE_REGIONS ),
+			default                   => get_option( Options::AUDIT_LOG_RETENTION_DAYS ),
+		};
 	}
 
 	/**
@@ -418,6 +422,6 @@ final class WordPress_Changes {
 	 * @return int|bool
 	 */
 	private static function effect( Field $field, mixed $value ): int|bool {
-		return Field::Delete_Data === $field ? Uninstaller::is_chosen( $value ) : Retention::to_days( $value );
+		return Field::Retention_Days === $field ? Retention::to_days( $value ) : Options::is_chosen( $value );
 	}
 }

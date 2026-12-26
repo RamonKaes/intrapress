@@ -52,18 +52,8 @@ final class Inheritance {
 	 */
 	public static function above( int $department_id ): ?array {
 		$sources = self::sources();
-		if ( null === $sources ) {
-			return null;
-		}
-		$above = array();
-		$id    = (int) ( $sources[ $department_id ] ?? 0 );
-		// WordPress prevents circles, but somebody could make one in the database.
-		while ( 0 !== $id && $id !== $department_id && ! in_array( $id, $above, true ) ) {
-			$above[] = $id;
-			$id      = (int) ( $sources[ $id ] ?? 0 );
-		}
 
-		return $above;
+		return null === $sources ? null : Term_Map::above( $sources, $department_id );
 	}
 
 	/**
@@ -76,26 +66,8 @@ final class Inheritance {
 	 */
 	public static function below( int $department_id ): ?array {
 		$sources = self::sources();
-		if ( null === $sources ) {
-			return null;
-		}
-		$children = array();
-		foreach ( $sources as $id => $source ) {
-			$children[ $source ][] = $id;
-		}
-		$below = array();
-		$next  = array( $department_id );
-		while ( array() !== $next ) {
-			$id = array_shift( $next );
-			foreach ( $children[ $id ] ?? array() as $child ) {
-				if ( $child !== $department_id && ! in_array( $child, $below, true ) ) {
-					$below[] = $child;
-					$next[]  = $child;
-				}
-			}
-		}
 
-		return $below;
+		return null === $sources ? null : Term_Map::below( $sources, $department_id );
 	}
 
 	/**
