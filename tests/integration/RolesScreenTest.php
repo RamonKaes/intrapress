@@ -473,6 +473,21 @@ final class RolesScreenTest extends WP_UnitTestCase {
 	}
 
 	/**
+	 * Only a network has people who are no members of a site.
+	 *
+	 * @group ms-required
+	 */
+	public function test_the_name_of_somebody_from_another_site_is_told_to_nobody(): void {
+		$stranger = Grants::person( '', null, array( 'display_name' => 'Sten Stranger' ) );
+		remove_user_from_blog( $stranger, get_current_blog_id() );
+		foreach ( array( 'grants', 'position-roles' ) as $page ) {
+			$html = $this->open( $page, array( 'user' => (string) $stranger ) );
+			$this->assertStringContainsString( "Roles of: Unknown person (ID $stranger)", $html );
+			$this->assertStringNotContainsString( 'Sten', $html );
+		}
+	}
+
+	/**
 	 * Returns the people in the rows of a list.
 	 *
 	 * @param string $html HTML.

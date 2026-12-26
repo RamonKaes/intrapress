@@ -269,6 +269,20 @@ final class RolesByPositionTest extends WP_UnitTestCase {
 		$this->assertSame( $expected, $found );
 	}
 
+	public function test_a_role_stays_if_another_assignment_becomes_the_main_task(): void {
+		$it   = $this->assign( 'admin', array( 'main_task' => true ) );
+		$next = $this->assign(
+			'hr',
+			array(
+				'department' => Departments::add( 'IT' ),
+				'position'   => 0,
+				'main_task'  => true,
+			)
+		);
+		$this->assertSame( array( false, true ), array( Reader::get( $it->id )->is_primary, Reader::get( $next->id )->is_primary ), 'The mark moves.' );
+		$this->assertSame( array( 'confirmed 2020-01-01-', true ), array( $this->status( $it ), $this->leads() ) );
+	}
+
 	public function test_role_and_rights_follow_the_days_of_the_assignment(): void {
 		$it   = $this->assign(
 			'head',
