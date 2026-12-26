@@ -91,6 +91,17 @@ abstract class Roles_List_Table extends People_List_Table {
 	}
 
 	/**
+	 * Tells whether the list has everybody.
+	 *
+	 * @since 0.1.0
+	 *
+	 * @return bool
+	 */
+	protected function has_everybody(): bool {
+		return ! $this->areas instanceof WP_Error && array() === $this->limited_to();
+	}
+
+	/**
 	 * Says which areas the list has if it does not have everything.
 	 *
 	 * @since 0.1.0
