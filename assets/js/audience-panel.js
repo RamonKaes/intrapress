@@ -14,6 +14,7 @@
 	const { createElement: el, useEffect, useRef, useState } = wp.element;
 	const { useDispatch, useSelect } = wp.data;
 	const { speak } = wp.a11y;
+	const { decodeEntities } = wp.htmlEntities;
 	const { BaseControl, Button, CheckboxControl, Flex, FlexBlock, FlexItem, Notice, SelectControl } = wp.components;
 	const { PluginDocumentSettingPanel } = wp.editor;
 
@@ -29,6 +30,16 @@
 		return [ rule.type, rule.department, rule.department && rule.sub_departments ? 1 : 0, rule.location, rule.region, rule.position, rule.committee ]
 			.map( ( value ) => String( value || 0 ) )
 			.join( ' ' );
+	}
+
+	/**
+	 * Returns the text of a rule. WordPress stores the names of terms with `&amp;`, and the REST API gives them as they are stored.
+	 *
+	 * @param {Object} rule Rule in the form of the REST API.
+	 * @return {string} Text to show.
+	 */
+	function textOf( rule ) {
+		return decodeEntities( rule.label );
 	}
 
 	/**
@@ -90,7 +101,7 @@
 	 * @return {Array} Elements.
 	 */
 	function options( choices, prefix = '' ) {
-		return choices.map( ( choice ) => el( 'option', { key: choice.value, value: prefix + choice.value, disabled: choice.disabled }, choice.label ) );
+		return choices.map( ( choice ) => el( 'option', { key: choice.value, value: prefix + choice.value, disabled: choice.disabled }, decodeEntities( choice.label ) ) );
 	}
 
 	/**
@@ -147,7 +158,7 @@
 					el(
 						Flex,
 						{ align: 'flex-start' },
-						el( FlexBlock, null, rule.label ),
+						el( FlexBlock, null, textOf( rule ) ),
 						el(
 							FlexItem,
 							null,
@@ -158,7 +169,7 @@
 									isDestructive: true,
 									onClick: () => remove( rule ),
 									/* translators: %s: rule of an audience, such as "Sales, Hamburg". */
-									'aria-label': sprintf( __( 'Remove: %s', 'intrapress' ), rule.label ),
+									'aria-label': sprintf( __( 'Remove: %s', 'intrapress' ), textOf( rule ) ),
 								},
 								__( 'Remove', 'intrapress' )
 							)
@@ -288,12 +299,12 @@
 		function add( rule ) {
 			if ( has( rule ) ) {
 				/* translators: %s: rule of an audience, such as "Sales, Hamburg". */
-				speak( sprintf( __( 'Already chosen: %s', 'intrapress' ), rule.label ) );
+				speak( sprintf( __( 'Already chosen: %s', 'intrapress' ), textOf( rule ) ) );
 				return false;
 			}
 			editPost( { audience: [ ...rules, rule ] } );
 			/* translators: %s: rule of an audience, such as "Sales, Hamburg". */
-			speak( sprintf( __( 'Added: %s', 'intrapress' ), rule.label ) );
+			speak( sprintf( __( 'Added: %s', 'intrapress' ), textOf( rule ) ) );
 			// The button for the whole organization is gone then.
 			if ( 'organization' === rule.type ) {
 				list.current.focus();
@@ -304,7 +315,7 @@
 		function remove( rule ) {
 			editPost( { audience: rules.filter( ( other ) => key( other ) !== key( rule ) ) } );
 			/* translators: %s: rule of an audience, such as "Sales, Hamburg". */
-			speak( sprintf( __( 'Removed: %s', 'intrapress' ), rule.label ) );
+			speak( sprintf( __( 'Removed: %s', 'intrapress' ), textOf( rule ) ) );
 			// The button that had the focus is gone.
 			list.current.focus();
 		}

@@ -52,7 +52,7 @@ final class Audience_Panel {
 		wp_enqueue_script(
 			self::SCRIPT,
 			plugins_url( 'assets/js/audience-panel.js', \IntraPress\PLUGIN_FILE ),
-			array( 'wp-a11y', 'wp-api-fetch', 'wp-components', 'wp-data', 'wp-editor', 'wp-element', 'wp-i18n', 'wp-plugins' ),
+			array( 'wp-a11y', 'wp-api-fetch', 'wp-components', 'wp-data', 'wp-editor', 'wp-element', 'wp-html-entities', 'wp-i18n', 'wp-plugins' ),
 			\IntraPress\VERSION,
 			array( 'in_footer' => true )
 		);
