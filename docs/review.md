@@ -314,7 +314,7 @@ An entry that fits no row is a new row.
     Nothing is filtered yet: that a content does not reach others in a list, a search or a feed comes with step 11. Missing: whoever may write to an area can ask for many combinations and conclude something from
     where the rounded number jumps.
   - Rights: `AudienceRulesTest` has each kind of rule for each role that may write, in the own area and in another one, sub-departments behind a switched off inheritance included, and that
-    `tax_input` writes no audience and WordPress gives nobody a right for the taxonomy, which XML-RPC and the REST API ask for. `AudienceStructureTest` holds who may change a region that contents use. `SourceGuardTest` finds a caller of the
+    neither `tax_input`, XML-RPC, bulk edit nor the form of the classic editor writes an audience, and that the Trash and a restored revision keep it. WordPress gives nobody a right for the taxonomy. `AudienceStructureTest` holds who may change a region that contents use. `SourceGuardTest` finds a caller of the
     editor that does not hand over the question. How the sender counts is an open decision, so `partly`.
   - Input: `AudienceFieldTest` has wrong types, unknown kinds, parts that do not belong to the kind, and negative and huge numbers, `AudienceRulesTest` keys that are nearly right. Examples, therefore
     `partly`.

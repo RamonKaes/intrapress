@@ -24,7 +24,9 @@ use IntraPress\Tests\Support\Locations;
 use IntraPress\Tests\Support\Log_Data;
 use IntraPress\Tests\Support\Notices;
 use IntraPress\Tests\Support\Query_Count;
+use IXR_Error;
 use WP_Error;
+use wp_xmlrpc_server;
 use WP_UnitTestCase;
 
 /**
@@ -231,6 +233,67 @@ final class AudienceRulesTest extends WP_UnitTestCase {
 		);
 		$this->assertSame( array(), Notices::keys( $id ) );
 		$this->assertFalse( $taxonomy->show_in_rest || $taxonomy->publicly_queryable || $taxonomy->show_ui );
+	}
+
+	/**
+	 * XML-RPC, bulk edit and the form of the classic editor write terms as well. The Trash and the revisions of WordPress change nothing.
+	 */
+	public function test_no_other_way_of_wordpress_changes_an_audience(): void {
+		require_once ABSPATH . 'wp-admin/includes/admin.php';
+		require_once ABSPATH . WPINC . '/class-IXR.php';
+		require_once ABSPATH . WPINC . '/class-wp-xmlrpc-server.php';
+		$login   = array( 'role' => 'administrator' );
+		$user_id = Grants::administrator( $login );
+		if ( is_multisite() ) {
+			grant_super_admin( $user_id );
+		}
+		wp_set_password( 'test only', $user_id );
+		wp_set_current_user( $user_id );
+		$id    = Notices::add( array( Rule::place( Departments::add( 'Sales' ) ) ) );
+		$keys  = Notices::keys( $id );
+		$whole = get_term_by( 'slug', 'organization', Audiences::TAXONOMY );
+		$whole = false === $whole ? wp_insert_term( 'organization', Audiences::TAXONOMY )['term_id'] : $whole->term_id;
+
+		add_filter( 'xmlrpc_enabled', '__return_true' );
+		$server = new wp_xmlrpc_server();
+		$name   = get_userdata( $user_id )->user_login;
+		foreach ( array(
+			array( 'terms' => array( Audiences::TAXONOMY => array( $whole ) ) ),
+			array( 'terms_names' => array( Audiences::TAXONOMY => array( 'organization' ) ) ),
+		) as $sent ) {
+			$this->assertInstanceOf( IXR_Error::class, $server->wp_editPost( array( 1, $name, 'test only', $id, $sent ) ) );
+			$this->assertInstanceOf( IXR_Error::class, $server->wp_newPost( array( 1, $name, 'test only', $sent + array( 'post_type' => Notices::TYPE ) ) ) );
+		}
+		$this->assertTrue( $server->wp_editPost( array( 1, $name, 'test only', $id, array( 'post_title' => 'By XML-RPC' ) ) ) );
+		$this->assertSame( $keys, Notices::keys( $id ) );
+
+		$sent = array(
+			'post_type' => Notices::TYPE,
+			'tax_input' => array( Audiences::TAXONOMY => 'organization' ),
+		);
+		$done = bulk_edit_posts(
+			$sent + array(
+				'post'    => array( $id ),
+				'_status' => -1,
+			)
+		);
+		$this->assertSame( array( $id ), $done['updated'] );
+		$this->assertSame( $keys, Notices::keys( $id ) );
+		edit_post( $sent + array( 'post_ID' => $id ) );
+		$this->assertSame( $keys, Notices::keys( $id ) );
+
+		wp_update_post(
+			array(
+				'ID'           => $id,
+				'post_content' => 'Changed',
+			)
+		);
+		$revisions = wp_get_post_revisions( $id );
+		$this->assertNotSame( array(), $revisions );
+		$this->assertSame( $id, wp_restore_post_revision( end( $revisions ) ) );
+		wp_trash_post( $id );
+		wp_untrash_post( $id );
+		$this->assertSame( $keys, Notices::keys( $id ) );
 	}
 
 	public function test_an_unknown_rule_stays_until_somebody_saves_another_audience(): void {
