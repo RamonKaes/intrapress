@@ -8,9 +8,10 @@
 
 namespace IntraPress\Admin;
 
+use IntraPress\Audience\Audiences;
+use IntraPress\Audience\Regions;
 use IntraPress\Audit\Retention;
 use IntraPress\Options;
-use IntraPress\Uninstaller;
 
 defined( 'ABSPATH' ) || exit;
 
@@ -63,6 +64,18 @@ final class Settings_Screen {
 	public static function register_settings(): void {
 		register_setting(
 			self::PAGE,
+			Options::AUDIENCE_REGIONS,
+			array(
+				'type'              => 'boolean',
+				'label'             => __( 'Regions as audience', 'intrapress' ),
+				'description'       => __( 'Whether a content can be meant for a region.', 'intrapress' ),
+				'sanitize_callback' => array( self::class, 'sanitize_choice' ),
+				'default'           => false,
+				'show_in_rest'      => true,
+			)
+		);
+		register_setting(
+			self::PAGE,
 			Options::AUDIT_LOG_RETENTION_DAYS,
 			array(
 				'type'              => 'integer',
@@ -97,6 +110,8 @@ final class Settings_Screen {
 	 * @since 0.1.0
 	 */
 	public static function add_fields(): void {
+		add_settings_section( 'audiences', __( 'Audiences', 'intrapress' ), '__return_null', self::PAGE );
+		add_settings_field( Options::AUDIENCE_REGIONS, __( 'Regions', 'intrapress' ), array( self::class, 'render_regions' ), self::PAGE, 'audiences' );
 		add_settings_section( 'audit-log', __( 'Audit log', 'intrapress' ), '__return_null', self::PAGE );
 		add_settings_field(
 			Options::AUDIT_LOG_RETENTION_DAYS,
@@ -148,7 +163,36 @@ final class Settings_Screen {
 	 * @return string
 	 */
 	public static function sanitize_choice( mixed $value ): string {
-		return Uninstaller::is_chosen( $value ) ? '1' : '0';
+		return Options::is_chosen( $value ) ? '1' : '0';
+	}
+
+	/**
+	 * Shows the choice to use regions as audience, with what happens to the contents that do.
+	 *
+	 * @since 0.1.0
+	 */
+	public static function render_regions(): void {
+		$count = Audiences::count_contents( 'region' );
+		$texts = array( __( 'An author can then choose a region, or a department in a region. A location that you put into the region later belongs to it at once.', 'intrapress' ) );
+		if ( null === $count ) {
+			$texts[] = Audiences::unreadable()->get_error_message();
+		} elseif ( $count > 0 && Regions::is_on() ) {
+			/* translators: %s: number of contents. */
+			$texts[] = sprintf( _n( '%s content is meant for a region. Without this choice, its rule for the region reaches nobody until you make the choice again.', '%s contents are meant for regions. Without this choice, their rules for regions reach nobody until you make the choice again.', $count, 'intrapress' ), number_format_i18n( $count ) );
+		} elseif ( $count > 0 ) {
+			/* translators: %s: number of contents. */
+			$texts[] = sprintf( _n( '%s content is meant for a region. Its rule for the region reaches nobody now, and the people of the region again with this choice.', '%s contents are meant for regions. Their rules for regions reach nobody now, and the people of the regions again with this choice.', $count, 'intrapress' ), number_format_i18n( $count ) );
+		}
+		printf(
+			'<label for="%1$s"><input type="checkbox" id="%1$s" name="%1$s" value="1" aria-describedby="%1$s-description"%2$s /> %3$s</label><div id="%1$s-description">',
+			esc_attr( Options::AUDIENCE_REGIONS ),
+			checked( Regions::is_on(), true, false ),
+			esc_html__( 'Let authors write to regions', 'intrapress' )
+		);
+		foreach ( $texts as $text ) {
+			echo '<p class="description">' . esc_html( $text ) . '</p>';
+		}
+		echo '</div>';
 	}
 
 	/**
@@ -161,12 +205,12 @@ final class Settings_Screen {
 		printf(
 			'<label for="%1$s"><input type="checkbox" id="%1$s" name="%1$s" value="1" aria-describedby="%1$s-description"%2$s%3$s /> %4$s</label><div id="%1$s-description">',
 			esc_attr( Options::DELETE_DATA ),
-			checked( Uninstaller::is_chosen( get_option( Options::DELETE_DATA ) ), true, false ),
+			checked( Options::is_chosen( get_option( Options::DELETE_DATA ) ), true, false ),
 			disabled( $can_choose, false, false ),
 			esc_html__( 'Delete all data when the plugin is deleted', 'intrapress' )
 		);
 		$texts = array(
-			__( 'This deletes all locations, regions, departments, positions, assignments and granted roles, the audit log and these settings. It cannot be undone.', 'intrapress' ),
+			__( 'This deletes all locations, regions, departments, positions, assignments, granted roles and audiences, the audit log and these settings. It cannot be undone.', 'intrapress' ),
 			__( 'Without it everything stays in the database, and installing the plugin again brings it back. Deactivating the plugin never deletes anything.', 'intrapress' ),
 		);
 		if ( is_multisite() ) {

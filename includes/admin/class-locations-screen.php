@@ -16,6 +16,7 @@ use IntraPress\Locations\Headquarters;
 use IntraPress\Locations\Names;
 use IntraPress\Locations\Post_Type;
 use IntraPress\Locations\Time_Zones;
+use IntraPress\Organization\Term_Deletion;
 use WP_Post;
 use WP_Query;
 use WP_Screen;
@@ -96,6 +97,11 @@ final class Locations_Screen {
 		add_action( 'load-post.php', array( self::class, 'explain_refusals' ) );
 		add_action( 'load-edit-tags.php', array( self::class, 'load' ) );
 		add_filter( 'removable_query_args', array( self::class, 'add_removable_parameter' ) );
+
+		$region = Post_Type::REGION;
+		add_action( "{$region}_edit_form", array( Departments_Screen::class, 'explain_obstacle' ) );
+		add_filter( "{$region}_row_actions", array( Departments_Screen::class, 'row_actions' ), 10, 2 );
+		add_action( "after-{$region}-table", array( Term_Deletion::class, 'forget' ) );
 	}
 
 	/**
@@ -540,12 +546,14 @@ final class Locations_Screen {
 		}
 
 		if ( 'edit-tags' === $screen->base ) {
+			Term_Deletion::prime( Post_Type::REGION );
 			$screen->add_help_tab(
 				array(
 					'id'      => 'overview',
 					'title'   => __( 'Overview', 'intrapress' ),
 					'content' => '<p>' . esc_html__( 'Regions group locations, for example by country or sales area, and can contain other regions. A location can be in several of them.', 'intrapress' ) . '</p>'
-						. '<p>' . esc_html__( 'A region gives nobody rights. Deleting it keeps its locations.', 'intrapress' ) . '</p>',
+						. '<p>' . esc_html__( 'A region gives nobody rights. But if the settings of IntraPress allow it, a content can be meant for a region, and then its locations decide who sees the content.', 'intrapress' ) . '</p>'
+						. '<p>' . esc_html__( 'Deleting a region keeps its locations. It cannot be deleted while a content is meant for it.', 'intrapress' ) . '</p>',
 				)
 			);
 		} else {
@@ -569,7 +577,7 @@ final class Locations_Screen {
 					'id'      => 'deletion',
 					'title'   => __( 'Deletion', 'intrapress' ),
 					'content' => '<p>' . esc_html__( 'Moving a location to the Trash changes nothing for the people who are assigned to it. You can restore it with the status it had.', 'intrapress' ) . '</p>'
-						. '<p>' . esc_html__( 'A location to which people are or were assigned cannot be deleted permanently, so that it can still be said later who worked where. The same holds as long as a department exists there.', 'intrapress' ) . '</p>',
+						. '<p>' . esc_html__( 'A location to which people are or were assigned cannot be deleted permanently, so that it can still be said later who worked where. The same holds as long as a department exists there or a content is meant for it.', 'intrapress' ) . '</p>',
 				)
 			);
 		}

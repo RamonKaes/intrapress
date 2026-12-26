@@ -189,8 +189,8 @@ final class Departments_Screen {
 			'<label for="%1$s-inheritance"><input type="checkbox" name="%1$s[inheritance]" id="%1$s-inheritance" value="1" aria-describedby="%1$s-inheritance-description"%2$s%5$s /> %3$s</label><p class="description" id="%1$s-inheritance-description">%4$s</p>',
 			esc_attr( self::FORM ),
 			checked( $is_on, true, false ),
-			esc_html__( 'Rights and content also hold for sub-departments', 'intrapress' ),
-			esc_html__( 'Whoever leads the department then leads its sub-departments as well, and what is meant for it reaches them too. If you switch it off, nothing reaches them from here, also not from the departments above this one. This department itself still gets what comes from above.', 'intrapress' ),
+			esc_html__( 'Rights also hold for sub-departments', 'intrapress' ),
+			esc_html__( 'Whoever leads the department then leads its sub-departments as well. If you switch it off, no right reaches them from here, also not from the departments above this one. This department itself still gets what comes from above. Who gets a content does not depend on it: that is chosen for each content.', 'intrapress' ),
 			disabled( current_user_can( Capabilities::MANAGE_DEPARTMENTS ), false, false )
 		);
 	}
@@ -546,17 +546,18 @@ final class Departments_Screen {
 			array(
 				'id'      => 'inheritance',
 				'title'   => __( 'Inheritance', 'intrapress' ),
-				'content' => '<p>' . esc_html__( 'With inheritance, rights and content of a department also hold for its sub-departments. Switch it off for a department whose sub-departments work on their own.', 'intrapress' ) . '</p>'
-					. '<p>' . esc_html__( 'Then nothing reaches the sub-departments from there, also not what comes from the departments above. The department itself still gets that, and so do its local teams.', 'intrapress' ) . '</p>'
-					. '<p>' . esc_html__( 'So moving a department can change who may do what in it. The audit log records moves and switched inheritance.', 'intrapress' ) . '</p>',
+				'content' => '<p>' . esc_html__( 'With inheritance, the rights for a department also hold for its sub-departments. Switch it off for a department whose sub-departments work on their own.', 'intrapress' ) . '</p>'
+					. '<p>' . esc_html__( 'Then no right reaches the sub-departments from there, also none that comes from the departments above. The department itself still gets those, and so do its local teams.', 'intrapress' ) . '</p>'
+					. '<p>' . esc_html__( 'Who gets a content does not depend on the inheritance. Its author chooses for each department whether the sub-departments belong to the audience, also those that are added later.', 'intrapress' ) . '</p>'
+					. '<p>' . esc_html__( 'So moving a department can change who may do what in it, and which contents its people get. The audit log records moves and switched inheritance.', 'intrapress' ) . '</p>',
 			)
 		);
 		$screen->add_help_tab(
 			array(
 				'id'      => 'deletion',
 				'title'   => __( 'Deletion', 'intrapress' ),
-				'content' => '<p>' . esc_html__( 'Departments have no Trash. One with sub-departments cannot be deleted: move or delete them first. One to which people are or were assigned, or for which somebody has or had a role, cannot be deleted either, so that it can still be said later who worked where and who was allowed to do what.', 'intrapress' ) . '</p>'
-					. '<p>' . esc_html__( 'Such a department has no link to delete it and no box to select it. If it no longer exists, archive it in its form: then it is not offered for new assignments, and the history stays.', 'intrapress' ) . '</p>',
+				'content' => '<p>' . esc_html__( 'Departments have no Trash. One with sub-departments cannot be deleted: move or delete them first. One to which people are or were assigned, or for which somebody has or had a role, cannot be deleted either, so that it can still be said later who worked where and who was allowed to do what. The same holds as long as a content is meant for it.', 'intrapress' ) . '</p>'
+					. '<p>' . esc_html__( 'Such a department has no link to delete it and no box to select it. If it no longer exists, archive it in its form: then it is not offered for new assignments and contents, and the history stays.', 'intrapress' ) . '</p>',
 			)
 		);
 		self::add_help_sidebar( $screen );
