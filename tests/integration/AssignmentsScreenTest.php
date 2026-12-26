@@ -32,7 +32,7 @@ use WPDieException;
  * @covers \IntraPress\Admin\Assignments_Screen
  * @covers \IntraPress\Admin\Assignments_List_Table
  * @covers \IntraPress\Admin\Assignment_Form
- * @covers \IntraPress\Admin\Assignment_Choices
+ * @covers \IntraPress\Admin\Choices
  * @covers \IntraPress\Admin\User_Assignments
  */
 final class AssignmentsScreenTest extends WP_UnitTestCase {

@@ -11,6 +11,8 @@ namespace IntraPress\Assignments;
 use IntraPress\Locations\Post_Type;
 use IntraPress\Organization\Departments;
 use IntraPress\Organization\Positions;
+use IntraPress\Permissions\Scope;
+use IntraPress\Permissions\Scope_Type;
 use WP_Post;
 use WP_Term;
 
@@ -35,17 +37,30 @@ final class Labels {
 	 * @phpstan-param list<Assignment> $assignments
 	 */
 	public static function prime( array $assignments ): void {
-		$locations = array_values( array_unique( array_filter( array_column( $assignments, 'location_id' ) ) ) );
+		self::load( array_column( $assignments, 'department_id' ), array_column( $assignments, 'location_id' ), array_column( $assignments, 'position_id' ) );
+	}
+
+	/**
+	 * Loads departments, locations and positions.
+	 *
+	 * @since 0.1.0
+	 *
+	 * @param int[] $departments IDs of departments, 0 for none.
+	 * @param int[] $locations   IDs of locations, 0 for none.
+	 * @param int[] $positions   IDs of positions, 0 for none.
+	 */
+	public static function load( array $departments, array $locations, array $positions = array() ): void {
+		$locations = array_values( array_unique( array_filter( $locations ) ) );
 		if ( array() !== $locations ) {
 			_prime_post_caches( $locations, false, false );
 		}
-		$terms = array_values( array_unique( array_filter( array( ...array_column( $assignments, 'department_id' ), ...array_column( $assignments, 'position_id' ) ) ) ) );
+		$terms = array_values( array_unique( array_filter( array( ...array_values( $departments ), ...array_values( $positions ) ) ) ) );
 		if ( array() === $terms ) {
 			return;
 		}
 		_prime_term_caches( $terms, false );
 		$parents = array();
-		foreach ( array_filter( array_column( $assignments, 'department_id' ) ) as $id ) {
+		foreach ( array_filter( $departments ) as $id ) {
 			$term = get_term( $id, Departments::NAME );
 			if ( $term instanceof WP_Term && $term->parent > 0 ) {
 				$parents[] = $term->parent;
@@ -126,5 +141,26 @@ final class Labels {
 	 */
 	public static function text( Assignment $assignment ): string {
 		return implode( wp_get_list_item_separator(), array_filter( array( self::position( $assignment->position_id ), self::department( $assignment->department_id ), self::location( $assignment->location_id ) ) ) );
+	}
+
+	/**
+	 * Returns an area as text, such as "Sales, Hamburg". What it covers is said as well, since a location alone could be taken for one department there.
+	 *
+	 * @since 0.1.0
+	 *
+	 * @param Scope|null $scope Area, or null for one this version does not know.
+	 * @return string
+	 */
+	public static function area( ?Scope $scope ): string {
+		return match ( $scope?->type ) {
+			null                    => __( 'Unknown area', 'intrapress' ),
+			Scope_Type::Location    => __( 'All departments', 'intrapress' ) . wp_get_list_item_separator() . self::location( $scope->location_id ),
+			Scope_Type::Department,
+			Scope_Type::Team        => self::department( $scope->id ) . wp_get_list_item_separator() . self::location( $scope->location_id ),
+			/* translators: %d: ID of a committee. */
+			Scope_Type::Committee   => sprintf( __( 'Committee (ID %d)', 'intrapress' ), $scope->id ),
+			Scope_Type::Organization,
+			Scope_Type::Person      => $scope->type->label(),
+		};
 	}
 }

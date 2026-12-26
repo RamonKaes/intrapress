@@ -52,4 +52,15 @@ enum Role_Status: string {
 			self::Declined  => _x( 'Declined', 'role by position', 'intrapress' ),
 		};
 	}
+
+	/**
+	 * Returns all names.
+	 *
+	 * @since 0.1.0
+	 *
+	 * @return array<string, string> Key to name.
+	 */
+	public static function labels(): array {
+		return array_combine( array_column( self::cases(), 'value' ), array_map( static fn ( self $status ): string => $status->label(), self::cases() ) );
+	}
 }

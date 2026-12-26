@@ -58,24 +58,7 @@ final class Assignments_Screen {
 	 */
 	public static function register(): void {
 		add_action( 'admin_menu', array( self::class, 'add_page' ) );
-		add_action( 'admin_enqueue_scripts', array( self::class, 'add_style' ) );
 		add_filter( 'set_screen_option_' . User_Options::ASSIGNMENTS_PER_PAGE, array( Audit_Log_Screen::class, 'check_per_page' ), 10, 3 );
-	}
-
-	/**
-	 * Gives the second column of our lists a line of its own if a row is opened on a narrow screen.
-	 *
-	 * Since WordPress 7.2 the first two cells of a row share a line there, because in its own lists they are a box and the
-	 * name. Our lists of assignments and of the audit log have no boxes.
-	 *
-	 * @since 0.1.0
-	 *
-	 * @param string $page Page.
-	 */
-	public static function add_style( string $page ): void {
-		if ( in_array( $page, array( 'profile.php', 'user-edit.php', 'tools_page_' . Audit_Log_Screen::PAGE, Post_Type::NAME . '_page_' . self::PAGE ), true ) ) {
-			wp_add_inline_style( 'list-tables', '@media screen and (max-width: 782px) { .intrapress-assignments tr td:nth-child(2), .intrapress-audit-log-entries tr td:nth-child(2) { flex: 0 1 100%; } }' );
-		}
 	}
 
 	/**
@@ -87,13 +70,7 @@ final class Assignments_Screen {
 	 * @return string
 	 */
 	public static function url( array $parameters = array() ): string {
-		return add_query_arg(
-			array(
-				'post_type' => Post_Type::NAME,
-				'page'      => self::PAGE,
-			) + $parameters,
-			admin_url( 'edit.php' )
-		);
+		return People_Page::url( self::PAGE, $parameters );
 	}
 
 	/**
@@ -132,19 +109,7 @@ final class Assignments_Screen {
 			return;
 		}
 
-		// The form of a list sends these along; without them the address can be shared and bookmarked.
-		// phpcs:ignore WordPress.Security.NonceVerification.Recommended -- Nothing is changed.
-		if ( isset( $_GET['_wp_http_referer'] ) ) {
-			wp_safe_redirect( remove_query_arg( array( '_wp_http_referer', '_wpnonce' ) ) );
-			exit;
-		}
-		add_screen_option(
-			'per_page',
-			array(
-				'default' => 20,
-				'option'  => User_Options::ASSIGNMENTS_PER_PAGE,
-			)
-		);
+		People_Page::prepare( User_Options::ASSIGNMENTS_PER_PAGE );
 		self::$table = new Assignments_List_Table();
 		self::$table->prepare_items();
 	}
@@ -183,45 +148,17 @@ final class Assignments_Screen {
 			return;
 		}
 
-		echo '<div class="wrap"><h1 class="wp-heading-inline">' . esc_html( get_admin_page_title() ) . '</h1>';
+		$buttons = array();
 		$user_id = self::$table->user_id();
 		if ( current_user_can( Capabilities::EDIT_ASSIGNMENTS, $user_id ) ) {
-			$person = array( 'do' => 'add' ) + ( 0 === $user_id ? array() : array( 'user' => $user_id ) );
-			printf(
-				' <a href="%1$s" class="page-title-action">%2$s</a> <a href="%3$s" class="page-title-action">%4$s</a>',
-				esc_url( self::url( $person ) ),
-				esc_html__( 'Add Assignment', 'intrapress' ),
-				esc_url( self::url( $person + array( 'kind' => 'main_location' ) ) ),
-				esc_html__( 'Add Main Location', 'intrapress' )
+			$person  = array( 'do' => 'add' ) + ( 0 === $user_id ? array() : array( 'user' => $user_id ) );
+			$buttons = array(
+				__( 'Add Assignment', 'intrapress' )    => self::url( $person ),
+				__( 'Add Main Location', 'intrapress' ) => self::url( $person + array( 'kind' => 'main_location' ) ),
 			);
 		}
-		$subtitle = self::$table->subtitle();
-		if ( '' !== $subtitle ) {
-			echo '<span class="subtitle">' . esc_html( $subtitle ) . '</span>';
-		}
-		echo '<hr class="wp-header-end" />';
-
-		$message = self::message();
-		if ( '' !== $message ) {
-			wp_admin_notice(
-				esc_html( $message ),
-				array(
-					'type'        => 'success',
-					'dismissible' => true,
-				)
-			);
-		}
-		$error = self::$table->error();
-		if ( '' !== $error ) {
-			wp_admin_notice( esc_html( $error ), array( 'type' => 'error' ) );
-		}
-
-		self::$table->views();
-		// Who may see no other entry of the menu gets here through `admin.php?page=`, which WordPress does not know together with a post type.
-		echo '<form method="get" action="' . esc_url( admin_url( 'edit.php' ) ) . '"><input type="hidden" name="post_type" value="' . esc_attr( Post_Type::NAME ) . '" /><input type="hidden" name="page" value="' . esc_attr( self::PAGE ) . '" />';
-		self::$table->search_box( __( 'Search People', 'intrapress' ), 'intrapress-assignments' );
-		self::$table->display();
-		echo '</form></div>';
+		People_Page::begin( self::$table, $buttons, self::message() );
+		People_Page::show( self::$table, self::PAGE );
 	}
 
 	/**
@@ -266,11 +203,10 @@ final class Assignments_Screen {
 				'content' => '<p>' . esc_html__( 'Whoever has a task has exactly one main task. If none is marked, it is the one that began first. If you mark another one, the mark moves.', 'intrapress' ) . '</p>',
 			)
 		);
-		$screen->set_help_sidebar(
-			'<p><strong>' . esc_html__( 'For more information:', 'intrapress' ) . '</strong></p>'
-			. '<p><a href="https://github.com/RamonKaes/intrapress/blob/main/docs/assignments.md">' . esc_html__( 'Documentation on assignments', 'intrapress' ) . '</a></p>'
-		);
-		$screen->set_screen_reader_content(
+		People_Page::add_help(
+			$screen,
+			'assignments.md',
+			__( 'Documentation on assignments', 'intrapress' ),
 			array(
 				'heading_views'      => __( 'Filter assignments by status', 'intrapress' ),
 				'heading_pagination' => __( 'Assignments list navigation', 'intrapress' ),

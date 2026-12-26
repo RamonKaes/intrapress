@@ -57,8 +57,13 @@ final class Plugin {
 		Admin\Departments_Screen::register();
 		Admin\Positions_Screen::register();
 		Admin\Archive_Box::register();
+		Admin\Position_Role_Field::register();
+		Admin\People_Page::register();
 		Admin\Assignments_Screen::register();
+		Admin\Grants_Screen::register();
+		Admin\Position_Roles_Screen::register();
 		Admin\User_Assignments::register();
+		Admin\User_Roles::register();
 		Admin\Site_Health::register();
 
 		/**
