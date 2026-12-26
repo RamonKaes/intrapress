@@ -48,6 +48,8 @@ final class Plugin {
 		REST\Unreadable_Rights::register();
 		REST\Audit_Log_Controller::register();
 		REST\Assignments_Controller::register();
+		REST\Grants_Controller::register();
+		REST\Confirmations_Controller::register();
 		Admin\Settings_Screen::register();
 		Admin\Audit_Log_Screen::register();
 		Admin\Locations_Screen::register();

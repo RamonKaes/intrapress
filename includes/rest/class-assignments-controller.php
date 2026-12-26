@@ -14,6 +14,8 @@ use IntraPress\Assignments\Editor;
 use IntraPress\Assignments\Query;
 use IntraPress\Assignments\Status;
 use IntraPress\Capabilities;
+use IntraPress\Permissions\Role_By_Position;
+use IntraPress\Permissions\Role_Status;
 use IntraPress\Permissions\Scope;
 use WP_Error;
 use WP_REST_Controller;
@@ -32,6 +34,8 @@ defined( 'ABSPATH' ) || exit;
  * @since 0.1.0
  */
 final class Assignments_Controller extends WP_REST_Controller {
+
+	use List_Routes;
 
 	/**
 	 * Namespace of the routes.
@@ -149,29 +153,6 @@ final class Assignments_Controller extends WP_REST_Controller {
 				'schema' => array( $this, 'get_public_item_schema' ),
 			)
 		);
-	}
-
-	/**
-	 * Reads a number that WordPress has checked, or 0 for none.
-	 *
-	 * @since 0.1.0
-	 *
-	 * @param mixed $value Value.
-	 * @return int
-	 */
-	private static function int( mixed $value ): int {
-		return is_numeric( $value ) ? (int) $value : 0;
-	}
-
-	/**
-	 * Refuses a request. The answer is the same whether an assignment exists or not.
-	 *
-	 * @since 0.1.0
-	 *
-	 * @return WP_Error
-	 */
-	private static function forbidden(): WP_Error {
-		return new WP_Error( 'rest_forbidden', __( 'Sorry, you are not allowed to do that.', 'intrapress' ), array( 'status' => rest_authorization_required_code() ) );
 	}
 
 	/**
@@ -305,42 +286,16 @@ final class Assignments_Controller extends WP_REST_Controller {
 		if ( isset( $request['department'] ) ) {
 			$filters['departments'] = array( self::int( $request['department'] ) );
 		}
-		$status = Status::tryFrom( is_string( $request['status'] ) ? $request['status'] : '' );
+		$status = Status::tryFrom( self::text( $request['status'] ) );
 		if ( null !== $status ) {
 			$filters['status'] = $status;
 		}
-		$filters['search'] = is_string( $request['search'] ) ? trim( $request['search'] ) : '';
+		$filters['search'] = trim( self::text( $request['search'] ) );
 
-		// WordPress checks no parameter that is null, as JSON can have it.
-		$page     = max( 1, self::int( $request['page'] ) );
-		$per_page = max( 1, self::int( $request['per_page'] ) );
-		$found    = Query::find( $filters, $page, $per_page, 'first_day' === $request['orderby'] ? 'first_day' : 'person', 'desc' !== $request['order'] );
-		if ( $found instanceof WP_Error ) {
-			return $found;
-		}
-		$pages = (int) ceil( $found['total'] / $per_page );
-		if ( $page > $pages && $found['total'] > 0 ) {
-			return new WP_Error( 'rest_assignment_invalid_page_number', __( 'The page number requested is larger than the number of pages available.', 'intrapress' ), array( 'status' => 400 ) );
-		}
+		list( $page, $per_page ) = self::page( $request );
+		$found                   = Query::find( $filters, $page, $per_page, 'first_day' === $request['orderby'] ? 'first_day' : 'person', 'desc' !== $request['order'] );
 
-		$items = array();
-		if ( 'HEAD' !== $request->get_method() ) {
-			foreach ( $found['items'] as $assignment ) {
-				$items[] = $this->prepare_response_for_collection( $this->prepare_item_for_response( $assignment, $request ) );
-			}
-		}
-		$response = new WP_REST_Response( $items );
-		$response->header( 'X-WP-Total', (string) $found['total'] );
-		$response->header( 'X-WP-TotalPages', (string) $pages );
-		$base = add_query_arg( urlencode_deep( $request->get_query_params() ), rest_url( self::ROUTES . '/' . self::BASE ) );
-		if ( $page > 1 ) {
-			$response->link_header( 'prev', add_query_arg( 'page', max( 1, min( $page - 1, $pages ) ), $base ) );
-		}
-		if ( $pages > $page ) {
-			$response->link_header( 'next', add_query_arg( 'page', $page + 1, $base ) );
-		}
-
-		return $response;
+		return $found instanceof WP_Error ? $found : $this->answer_with_list( $request, $found['items'], $found['total'], fn ( Assignment $item ): WP_REST_Response|WP_Error => $this->prepare_item_for_response( $item, $request ) );
 	}
 
 	/**
@@ -408,8 +363,10 @@ final class Assignments_Controller extends WP_REST_Controller {
 		}
 		$request->set_param( 'context', 'edit' );
 		$response = $this->prepare_item_for_response( $new, $request );
-		$response->set_status( 201 );
-		$response->header( 'Location', rest_url( self::ROUTES . '/' . self::BASE . '/' . $new->id ) );
+		if ( $response instanceof WP_REST_Response ) {
+			$response->set_status( 201 );
+			$response->header( 'Location', rest_url( self::ROUTES . '/' . self::BASE . '/' . $new->id ) );
+		}
 
 		return $response;
 	}
@@ -462,11 +419,12 @@ final class Assignments_Controller extends WP_REST_Controller {
 			return $deleted;
 		}
 		$request->set_param( 'context', 'edit' );
+		$previous = $this->prepare_item_for_response( $deleted, $request );
 
-		return new WP_REST_Response(
+		return $previous instanceof WP_Error ? $previous : new WP_REST_Response(
 			array(
 				'deleted'  => true,
-				'previous' => $this->prepare_item_for_response( $deleted, $request )->get_data(),
+				'previous' => $previous->get_data(),
 			)
 		);
 	}
@@ -478,58 +436,34 @@ final class Assignments_Controller extends WP_REST_Controller {
 	 *
 	 * @param Assignment      $item    Assignment.
 	 * @param WP_REST_Request $request Request.
-	 * @return WP_REST_Response
+	 * @return WP_REST_Response|WP_Error An error if nobody knows which role comes with it.
 	 *
 	 * @phpstan-param WP_REST_Request<array<string, mixed>> $request
 	 */
 	public function prepare_item_for_response( $item, $request ) {
-		$fields = $this->get_fields_for_response( $request );
-		$values = array( 'id' => $item->id ) + $item->values() + array(
-			'starts_at_gmt' => mysql_to_rfc3339( $item->starts_at ),
-			'ends_at_gmt'   => null === $item->ends_at ? null : mysql_to_rfc3339( $item->ends_at ),
-			'status'        => $item->status( time() )->value,
-		);
-		$data   = array_filter( $values, static fn ( string $name ): bool => rest_is_field_included( $name, $fields ), ARRAY_FILTER_USE_KEY );
-
-		$context  = is_string( $request['context'] ) && '' !== $request['context'] ? $request['context'] : 'view';
-		$data     = $this->add_additional_fields_to_object( $data, $request );
-		$response = new WP_REST_Response( $this->filter_response_by_context( $data, $context ) );
-		if ( rest_is_field_included( '_links', $fields ) || rest_is_field_included( '_embedded', $fields ) ) {
-			$response->add_links( self::links( $item ) );
+		$role = Role_By_Position::of( $item );
+		if ( $role instanceof WP_Error ) {
+			return $role;
 		}
-
-		return $response;
-	}
-
-	/**
-	 * Returns the links of an assignment.
-	 *
-	 * @since 0.1.0
-	 *
-	 * @param Assignment $assignment Assignment.
-	 * @return array<non-falsy-string, array<string, mixed>>
-	 */
-	private static function links( Assignment $assignment ): array {
-		$base  = self::ROUTES . '/' . self::BASE;
-		$links = array(
-			'self'       => array( 'href' => rest_url( $base . '/' . $assignment->id ) ),
-			'collection' => array( 'href' => rest_url( $base ) ),
+		$values  = $item->values();
+		$objects = array(
+			'user'       => $item->user_id,
+			'department' => $item->department_id,
+			'location'   => $item->location_id,
+			'position'   => $item->position_id,
 		);
-		foreach ( array(
-			'user'       => array( 'wp/v2/users/', $assignment->user_id ),
-			'department' => array( self::ROUTES . '/departments/', $assignment->department_id ),
-			'location'   => array( self::ROUTES . '/locations/', $assignment->location_id ),
-			'position'   => array( self::ROUTES . '/positions/', $assignment->position_id ),
-		) as $name => list( $path, $id ) ) {
-			if ( 0 !== $id ) {
-				$links[ "https://api.w.org/$name" ] = array(
-					'href'       => rest_url( $path . $id ),
-					'embeddable' => true,
-				);
-			}
-		}
 
-		return $links;
+		return $this->answer_with_item(
+			$request,
+			array( 'id' => $item->id ) + $values + array(
+				'starts_at_gmt' => mysql_to_rfc3339( $item->starts_at ),
+				'ends_at_gmt'   => null === $item->ends_at ? null : mysql_to_rfc3339( $item->ends_at ),
+				'status'        => $item->status( time() )->value,
+				'role'          => $role->role->key ?? '',
+				'role_status'   => $role?->status()->value ?? '',
+			),
+			$objects
+		);
 	}
 
 	/**
@@ -587,13 +521,19 @@ final class Assignments_Controller extends WP_REST_Controller {
 					'enum'        => array_column( Status::cases(), 'value' ),
 					'readonly'    => true,
 				),
+				'role'          => array(
+					'description' => __( 'The role that comes with the position, or an empty text if there is none.', 'intrapress' ),
+					'type'        => 'string',
+					'readonly'    => true,
+				),
+				'role_status'   => array(
+					'description' => __( 'What became of that role. Only days somebody has confirmed count. An empty text if there is none.', 'intrapress' ),
+					'type'        => 'string',
+					'enum'        => array( '', ...array_column( Role_Status::cases(), 'value' ) ),
+					'readonly'    => true,
+				),
 			);
-			$this->schema = array(
-				'$schema'    => 'http://json-schema.org/draft-04/schema#',
-				'title'      => 'intrapress-assignment',
-				'type'       => 'object',
-				'properties' => array_map( static fn ( array $property ): array => $property + array( 'context' => array( 'view', 'edit', 'embed' ) ), $properties ),
-			);
+			$this->schema = self::schema_of( 'intrapress-assignment', $properties );
 		}
 
 		return $this->add_additional_fields_schema( $this->schema );
@@ -625,19 +565,7 @@ final class Assignments_Controller extends WP_REST_Controller {
 			'type'        => 'string',
 			'enum'        => array_column( Status::cases(), 'value' ),
 		);
-		$params['orderby']    = array(
-			'description' => __( 'Sort by the name of the person or by the first day.', 'intrapress' ),
-			'type'        => 'string',
-			'default'     => 'person',
-			'enum'        => array( 'person', 'first_day' ),
-		);
-		$params['order']      = array(
-			'description' => __( 'Order sort attribute ascending or descending.', 'intrapress' ),
-			'type'        => 'string',
-			'default'     => 'asc',
-			'enum'        => array( 'asc', 'desc' ),
-		);
 
-		return $params;
+		return $params + self::order_params();
 	}
 }
