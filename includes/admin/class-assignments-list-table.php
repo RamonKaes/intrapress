@@ -324,19 +324,14 @@ final class Assignments_List_Table extends People_List_Table {
 	}
 
 	/**
-	 * Returns the links of a row: those that make sense for its status, and that the user may use.
+	 * Returns the links to change an assignment, as far as the user may use them and they make sense now.
 	 *
 	 * @since 0.1.0
 	 *
-	 * @param Assignment $item        Assignment.
-	 * @param string     $column_name Name of the column.
-	 * @param string     $primary     Name of the column that has the links.
-	 * @return string
+	 * @param Assignment $item Assignment.
+	 * @return array<string, string> HTML.
 	 */
-	protected function handle_row_actions( $item, $column_name, $primary ): string {
-		if ( $primary !== $column_name ) {
-			return '';
-		}
+	public static function links( Assignment $item ): array {
 		$labels = array();
 		if ( current_user_can( Capabilities::EDIT_ASSIGNMENTS, $item ) ) {
 			if ( $item->holds_at( time() ) ) {
@@ -358,6 +353,25 @@ final class Assignments_List_Table extends People_List_Table {
 			);
 			$links[ $do ] = self::row_link( $address, $label, self::name( $item->user_id ), Labels::text( $item ) );
 		}
+
+		return $links;
+	}
+
+	/**
+	 * Returns the links of a row: those that make sense for its status, and that the user may use.
+	 *
+	 * @since 0.1.0
+	 *
+	 * @param Assignment $item        Assignment.
+	 * @param string     $column_name Name of the column.
+	 * @param string     $primary     Name of the column that has the links.
+	 * @return string
+	 */
+	protected function handle_row_actions( $item, $column_name, $primary ): string {
+		if ( $primary !== $column_name ) {
+			return '';
+		}
+		$links = self::links( $item );
 
 		// Without links the button that opens the row on narrow screens is still needed.
 		return array() === $links ? (string) parent::handle_row_actions( $item, $column_name, $primary ) : $this->row_actions( $links );

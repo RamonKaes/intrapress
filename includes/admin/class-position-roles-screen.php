@@ -305,7 +305,7 @@ final class Position_Roles_Screen {
 				)
 			);
 		}
-		People_Page::say_areas( self::$table->limited_to() );
+		self::$table->say_areas();
 		People_Page::show( self::$table, self::PAGE );
 	}
 

@@ -97,16 +97,16 @@ final class People_Page {
 	 *
 	 * @since 0.1.0
 	 *
-	 * @param People_List_Table     $table   List.
-	 * @param array<string, string> $buttons Text of each button to its address.
-	 * @param string                $message What was done, or an empty text.
+	 * @param People_List_Table|null $table   List, or null if the page has none.
+	 * @param array<string, string>  $buttons Text of each button to its address.
+	 * @param string                 $message What was done, or an empty text.
 	 */
-	public static function begin( People_List_Table $table, array $buttons, string $message ): void {
+	public static function begin( ?People_List_Table $table, array $buttons, string $message ): void {
 		echo '<div class="wrap"><h1 class="wp-heading-inline">' . esc_html( get_admin_page_title() ) . '</h1>';
 		foreach ( $buttons as $text => $address ) {
 			printf( ' <a href="%1$s" class="page-title-action">%2$s</a>', esc_url( $address ), esc_html( $text ) );
 		}
-		$subtitle = $table->subtitle();
+		$subtitle = (string) $table?->subtitle();
 		if ( '' !== $subtitle ) {
 			echo '<span class="subtitle">' . esc_html( $subtitle ) . '</span>';
 		}
@@ -120,34 +120,35 @@ final class People_Page {
 				)
 			);
 		}
-		if ( '' !== $table->error() ) {
+		if ( null !== $table && '' !== $table->error() ) {
 			wp_admin_notice( esc_html( $table->error() ), array( 'type' => 'error' ) );
 		}
 	}
 
 	/**
-	 * Says which areas a list has, so that nobody takes it for complete.
+	 * Says which areas a page is about, so that nobody takes what it shows for everything.
 	 *
 	 * @since 0.1.0
 	 *
-	 * @param Scope[] $areas Areas, or none if the list is not limited to any.
+	 * @param Scope[] $areas Areas, or none if nothing has to be said.
+	 * @param string  $one   Text for a single area, with `%s` for its name.
+	 * @param string  $many  Text for several ones, which follow as a list.
 	 *
 	 * @phpstan-param list<Scope> $areas
 	 */
-	public static function say_areas( array $areas ): void {
+	public static function say_areas( array $areas, string $one, string $many ): void {
 		if ( array() === $areas ) {
 			return;
 		}
 		Labels::load( array_column( $areas, 'id' ), array_column( $areas, 'location_id' ) );
 		$names = array_values( array_unique( array_map( array( Labels::class, 'area' ), $areas ) ) );
 		if ( 1 === count( $names ) ) {
-			/* translators: %s: area, such as "Sales, All locations". */
-			echo '<p>' . esc_html( sprintf( __( 'You see the roles in your area: %s. People can have other roles elsewhere.', 'intrapress' ), $names[0] ) ) . '</p>';
+			echo '<p>' . esc_html( sprintf( $one, $names[0] ) ) . '</p>';
 
 			return;
 		}
 		// Each has a comma of its own, so a sentence would not say where one ends.
-		echo '<p>' . esc_html__( 'You see the roles in your areas. People can have other roles elsewhere.', 'intrapress' ) . '</p><ul class="ul-disc">';
+		echo '<p>' . esc_html( $many ) . '</p><ul class="ul-disc">';
 		foreach ( $names as $name ) {
 			echo '<li>' . esc_html( $name ) . '</li>';
 		}

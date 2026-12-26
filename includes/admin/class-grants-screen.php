@@ -156,7 +156,7 @@ final class Grants_Screen {
 			$buttons[ __( 'Grant Role', 'intrapress' ) ] = self::url( array( 'do' => 'add' ) + ( 0 === $user_id ? array() : array( 'user' => $user_id ) ) );
 		}
 		People_Page::begin( self::$table, $buttons, self::message() );
-		People_Page::say_areas( self::$table->limited_to() );
+		self::$table->say_areas();
 		People_Page::show( self::$table, self::PAGE );
 	}
 

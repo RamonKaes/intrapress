@@ -15,6 +15,9 @@ use IntraPress\Assignments\Editor;
 use IntraPress\Assignments\Labels;
 use IntraPress\Assignments\Rules;
 use IntraPress\Capabilities;
+use IntraPress\Permissions\Access;
+use IntraPress\Permissions\Module;
+use IntraPress\Permissions\Right;
 use WP_Error;
 
 defined( 'ABSPATH' ) || exit;
@@ -102,12 +105,23 @@ final class Assignment_Form {
 		// phpcs:enable
 
 		if ( 'add' === $does ) {
-			self::require_right( Capabilities::EDIT_ASSIGNMENTS, (int) $user_id );
-			if ( false !== $user_id && ! is_user_member_of_blog( $user_id ) ) {
+			$user_id = (int) $user_id;
+			$areas   = Access::areas( get_current_user_id(), Module::Assignments, Right::Edit );
+			$own     = $areas instanceof WP_Error ? $areas : Own_Areas::of( $areas );
+			if ( $own instanceof WP_Error ) {
+				self::stop( $own->get_error_message(), 500 );
+			}
+			// A main location is for the whole location.
+			if ( array() === $areas || ( $is_main && ! $own->has_all_departments ) ) {
+				self::stop( self::refusal(), 403 );
+			}
+			// The name of a person is told only to those who may change all of their assignments. Others enter whom they know.
+			$user_id = current_user_can( Capabilities::EDIT_ASSIGNMENTS, $user_id ) ? $user_id : 0;
+			if ( 0 !== $user_id && ! is_user_member_of_blog( $user_id ) ) {
 				self::stop( __( 'There is no such person on this site.', 'intrapress' ), 404 );
 			}
 
-			return new self( $does, null, (int) $user_id, $is_main );
+			return new self( $does, null, $user_id, $is_main );
 		}
 
 		$right = 'delete' === $does ? Capabilities::DELETE_ASSIGNMENTS : Capabilities::EDIT_ASSIGNMENTS;
@@ -132,8 +146,19 @@ final class Assignment_Form {
 	 */
 	private static function require_right( string $right, Assignment|int $about ): void {
 		if ( ! current_user_can( $right, $about ) ) {
-			self::stop( __( 'Sorry, you are not allowed to do that.', 'intrapress' ), 403 );
+			self::stop( self::refusal(), 403 );
 		}
+	}
+
+	/**
+	 * Returns the reason for somebody without the right.
+	 *
+	 * @since 0.1.0
+	 *
+	 * @return string
+	 */
+	private static function refusal(): string {
+		return __( 'Sorry, you are not allowed to do that.', 'intrapress' );
 	}
 
 	/**
@@ -173,10 +198,12 @@ final class Assignment_Form {
 			return '';
 		}
 
+		$is_listed = current_user_can( Capabilities::READ_ASSIGNMENTS );
+
 		return Assignments_Screen::url(
-			array(
-				'user'    => $result->user_id,
+			( $is_listed ? array( 'user' => $result->user_id ) : array() ) + array(
 				'message' => $this->does,
+				'id'      => $result->id,
 			)
 		);
 	}
@@ -349,20 +376,26 @@ final class Assignment_Form {
 	 * @since 0.1.0
 	 */
 	private function show_place(): void {
-		$id     = fn ( string $name ): ?int => is_numeric( $this->values[ $name ] ) ? (int) $this->values[ $name ] : null;
+		$areas = Access::areas( get_current_user_id(), Module::Assignments, Right::Edit );
+		$own   = $areas instanceof WP_Error ? $areas : Own_Areas::of( $areas );
+		if ( $own instanceof WP_Error ) {
+			wp_admin_notice( esc_html( $own->get_error_message() ), array( 'type' => 'error' ) );
+
+			return;
+		}
 		$choose = Choices::option( '', __( '— Select —', 'intrapress' ), null );
 		if ( ! $this->is_main_location ) {
-			$this->show_field( 'department', __( 'Department', 'intrapress' ), '<select>' . $choose . Choices::departments( $id( 'department' ), false ) . '</select>', '', true );
+			$this->show_field( 'department', __( 'Department', 'intrapress' ), '<select>' . $choose . Choices::departments( $this->number( 'department' ), false, $own->departments ) . '</select>', '', true );
 		}
 		$this->show_field(
 			'location',
 			__( 'Location', 'intrapress' ),
-			'<select>' . $choose . ( $this->is_main_location ? '' : Choices::option( 0, __( 'All locations', 'intrapress' ), $id( 'location' ) ) ) . Choices::locations( $id( 'location' ), false ) . '</select>',
-			$this->is_main_location ? '' : __( 'All locations is for somebody who works for the department wherever it is.', 'intrapress' ),
+			'<select>' . $choose . ( $this->is_main_location || ! $own->has_all_locations ? '' : Choices::option( 0, __( 'All locations', 'intrapress' ), $this->number( 'location' ) ) ) . Choices::locations( $this->number( 'location' ), false, $own->locations ) . '</select>',
+			$this->is_main_location || ! $own->has_all_locations ? '' : __( 'All locations is for somebody who works for the department wherever it is.', 'intrapress' ),
 			true
 		);
 		if ( ! $this->is_main_location ) {
-			$this->show_field( 'position', __( 'Position', 'intrapress' ), '<select>' . Choices::option( 0, __( 'None', 'intrapress' ), $id( 'position' ) ?? 0 ) . Choices::positions( $id( 'position' ), false ) . '</select>' );
+			$this->show_field( 'position', __( 'Position', 'intrapress' ), '<select>' . Choices::option( 0, __( 'None', 'intrapress' ), $this->number( 'position' ) ?? 0 ) . Choices::positions( $this->number( 'position' ), false ) . '</select>', __( 'If a role comes with the position, it holds once somebody who may grant it has confirmed it. If you may do so yourself, it is confirmed when you save.', 'intrapress' ) );
 			$this->show_field( 'main_task', __( 'Main task', 'intrapress' ), sprintf( '<input type="checkbox" value="1"%s ', checked( $this->values['main_task'], '1', false ) ), __( 'If another one is marked at the same time, the mark moves here. If none is, the one that began first is the main task.', 'intrapress' ) );
 		}
 	}

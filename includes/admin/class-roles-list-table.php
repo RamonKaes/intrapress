@@ -86,8 +86,22 @@ abstract class Roles_List_Table extends People_List_Table {
 	 *
 	 * @return list<Scope>
 	 */
-	public function limited_to(): array {
+	private function limited_to(): array {
 		return $this->areas instanceof WP_Error || in_array( Scope::organization()->type, array_column( $this->areas, 'type' ), true ) ? array() : $this->areas;
+	}
+
+	/**
+	 * Says which areas the list has if it does not have everything.
+	 *
+	 * @since 0.1.0
+	 */
+	public function say_areas(): void {
+		People_Page::say_areas(
+			$this->limited_to(),
+			/* translators: %s: area, such as "Sales, All locations". */
+			__( 'You see the roles in your area: %s. People can have other roles elsewhere.', 'intrapress' ),
+			__( 'You see the roles in your areas. People can have other roles elsewhere.', 'intrapress' )
+		);
 	}
 
 	/**
