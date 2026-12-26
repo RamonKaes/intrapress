@@ -28,6 +28,15 @@ defined( 'ABSPATH' ) || exit;
 final class Rule {
 
 	/**
+	 * Keys of rules that are known and are not about a committee. It says so faster than `from_key()`, for thousands of them, and never of a key for which that says otherwise.
+	 *
+	 * @since 0.1.0
+	 *
+	 * @var string
+	 */
+	private const OPEN_KEYS = '/^(?:organization|(?:departments?-[1-9]\d{0,17}(?:-(?:location|region)-[1-9]\d{0,17})?|(?:location|region)-[1-9]\d{0,17})(?:-position-[1-9]\d{0,17})?|position-[1-9]\d{0,17})$/D';
+
+	/**
 	 * Sets up a rule.
 	 *
 	 * @since 0.1.0
@@ -113,6 +122,23 @@ final class Rule {
 
 		// A part that got lost would open the content to more people, so the rule has to say all of the key and nothing else.
 		return $rule?->key() === $key ? $rule : null;
+	}
+
+	/**
+	 * Tells whether the rule with a key is closed, also for whoever has a right for the whole organization: it is about a committee, or this version does not know it, since it could be about one.
+	 *
+	 * @since 0.1.0
+	 *
+	 * @param string $key Key.
+	 * @return bool
+	 */
+	public static function is_closed( string $key ): bool {
+		if ( 1 === preg_match( self::OPEN_KEYS, $key ) ) {
+			return false;
+		}
+		$rule = self::from_key( $key );
+
+		return null === $rule || Rule_Type::Committee === $rule->type;
 	}
 
 	/**

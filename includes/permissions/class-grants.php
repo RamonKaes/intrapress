@@ -176,6 +176,17 @@ final class Grants {
 	}
 
 	/**
+	 * Returns a text that is another one after every change of the table.
+	 *
+	 * @since 0.1.0
+	 *
+	 * @return string
+	 */
+	public static function stamp(): string {
+		return self::table()->stamp();
+	}
+
+	/**
 	 * Makes everybody read the table again. Has to follow every change of it.
 	 *
 	 * @since 0.1.0

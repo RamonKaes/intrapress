@@ -46,6 +46,17 @@ final class Plugin {
 		Organization\Hidden_Terms::register();
 		Audience\Audiences::register();
 		Audience\Field::register();
+		Visibility\Queries::register();
+		Visibility\Single::register();
+		Visibility\REST_Requests::register();
+		Visibility\Requests::register();
+		Visibility\XMLRPC_Requests::register();
+		Visibility\Addresses::register();
+		Visibility\Counts::register();
+		Visibility\Term_Counts::register();
+		Visibility\References::register();
+		Visibility\Comments::register();
+		Visibility\Export::register();
 		Assignments\Upkeep::register();
 		Assignments\Privacy::register();
 		REST\Null_Parameters::register();

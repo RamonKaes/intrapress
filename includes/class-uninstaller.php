@@ -78,6 +78,7 @@ final class Uninstaller {
 		Audiences::register_type();
 		remove_filter( 'pre_delete_post', array( Deletion::class, 'refuse' ) );
 		remove_action( 'pre_delete_term', array( Term_Deletion::class, 'stop' ) );
+		remove_filter( 'terms_clauses', array( Audiences::class, 'leave_out_of_lists' ), PHP_INT_MAX );
 
 		$wpdb = DB::wpdb();
 		// phpcs:ignore WordPress.DB.DirectDatabaseQuery -- WP_Query leaves out some statuses.
