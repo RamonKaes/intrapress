@@ -15,8 +15,9 @@ what, and why. The screen is under **Tools > Audit Log**.
 | An administrator of WordPress takes the role of the intranet administrator | One entry of its own, "Role of the intranet administrator taken", with the same values |
 | The role that comes with a position is confirmed, declined or withdrawn, also because the person gets another place or the assignment is deleted | One entry about the person, with role, area and days |
 | Super admin granted or revoked | One entry, in the log of the main site |
-| The period after which entries are deleted, and whether deleting the plugin deletes its data | One entry if the effect changes |
+| The period after which entries are deleted, whether deleting the plugin deletes its data, and the time zone of the site | One entry if the effect changes |
 | A location is added, becomes active or a draft, goes to the Trash or comes back, or is deleted | One entry with its status |
+| A location gets another time zone, or that of the site | One entry with both. The one about a deleted location does not name it. |
 | Another location becomes the headquarters, or none | One entry for each location that got or lost the mark |
 | A department is added, moved or deleted, or its inheritance is switched | One entry with its parent and its inheritance |
 | A position is added | One entry without values |
@@ -40,8 +41,8 @@ after.
   `Object_Type::is_protected()`, and `Log::record()` drops the values whatever it is given. Of the granted roles only those
   in a committee are protected, so whoever records one says so.
 - Name, address and the other fields of a location, and its regions. They change nobody's rights, and name and address are free
-  text. Who changed them is in the revisions of the location. The log shows its name of today. Only the time zone moves something, the moment at which
-  the days of roles and assignments begin and end there, and only intranet administrators can change it, see [permissions.md](permissions.md#what-is-open).
+  text. Who changed them is in the revisions of the location. The log shows its name of today. The time zone is recorded, because the days of
+  roles and assignments begin and end by it, and their own entries do not show that. It says nothing about each of the people there.
 - Names, descriptions and locations of departments, and the names of positions, for the same reason. Terms have
   no revisions.
 - What code gives somebody for a single request, with the filters `user_has_cap` or `map_meta_cap`. Nothing is stored then.
