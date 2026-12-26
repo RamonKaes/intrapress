@@ -1,7 +1,7 @@
 # Assignments
 
 Who works in which department, at which location and in which position, from when to when. Rights and audiences of later
-steps ask them who belongs where. The screen is under **Organization > Assignments**, and everybody sees their own in
+steps ask them who belongs where. The screen is under **Organization > Assignments**, see [below](#screens), and everybody sees their own in
 their profile.
 
 ## What an assignment has
@@ -24,6 +24,9 @@ There are two kinds, and none can become the other:
 
 Department and location belong together. Somebody in Sales in Hamburg and in IT in Munich is not in Sales in Munich.
 That is why they are one row and not two lists.
+
+A **role** can come with the position, such as Team Lead. The assignment holds at once, the role only after somebody who may grant it has confirmed it. The rules are
+in [permissions.md](permissions.md#roles-by-position).
 
 ### All locations
 
@@ -85,6 +88,9 @@ in which both hold. Then the new one is the main location.
 "Transfer" is one step, so nobody is without a department because the second half was forgotten. If the new assignment is refused,
 the old one stays as it is.
 
+A transfer begins without the confirmation of the role that came with the old position. What a correction does to it stands in
+[permissions.md](permissions.md#what-ends-a-confirmation).
+
 The entry says what somebody did, not what the date does: that an assignment begins or ends has no entry. The days are in
 the entry in which they were entered.
 
@@ -97,7 +103,8 @@ key does not help either: "no two on the same day" cannot be said in one.
 So one request at a time changes the organization. `Lock` is a row of the options, as WordPress makes it for its
 updates. It is held while
 
-- an assignment is added, changed or deleted,
+- an assignment is added, changed or deleted, or the role that comes with it is confirmed, declined or withdrawn,
+- a role is granted, changed or withdrawn, or the last intranet administrator could go,
 - a department gets a parent,
 - a department, position or location is deleted for good.
 
@@ -105,7 +112,7 @@ A change takes a few milliseconds. Others wait for up to five seconds and are th
 request that died passes on after a minute. Reading never waits.
 
 **A form that is out of date.** The form knows how the assignment was when it was opened. If somebody else has changed it since, nothing is
-written: the form says what it is now, keeps what was typed, and can be sent again. In the REST API the later change wins, as
+written: the form says what it is now, keeps what was typed, and can be sent again. If the person may not see the new place, it only says that it was changed. In the REST API the later change wins, as
 everywhere in WordPress.
 
 ## Who may do what
@@ -131,7 +138,19 @@ Head of Department in their area. Only the first two delete.
   assignment earlier, two can have the mark, and the later one counts.
 - A main location belongs to no department, so nobody but the first two sets it.
 - Who asks for an assignment without the right for it gets the same answer as for one that does not exist.
-- The list shows all or nothing. What belongs to an area comes with step 11; until then the REST API answers for a single one.
+- The list shows all or nothing, in the REST API as well. What belongs to an area comes with step 11.
+
+### Screens
+
+| Who | Has under **Organization > Assignments** |
+| --- | --- |
+| Human Resources, Intranet Administrator | The list of all, and every form |
+| Team Lead, Head of Department | The forms, without the list. The page says for which areas, and **Add Assignment** offers only what is in them: their department with those below it, at their location or at all of them. |
+
+After a change the page shows a Team Lead what they have just saved, with links to correct, transfer or end it. A list of their people comes with step 11. So nothing on the page tells
+of anybody else: neither a list that is empty nor a number nor the name behind an ID in the address. The person is entered by username or email address, so the form says whether an account exists.
+
+**Add Main Location** is only for those who may assign at a whole location, which no role but the first two can.
 
 ## How long they stay
 
@@ -149,7 +168,7 @@ erase personal data.
 
 | Tool of WordPress | What the plugin does |
 | --- | --- |
-| Export Personal Data | Adds all assignments |
+| Export Personal Data | Adds all assignments, with the role that comes with the position and whether it is confirmed |
 | Erase Personal Data | Deletes those that are over. Current and future ones stay, and it says why: they give access. |
 | Privacy policy guide | Suggests a text |
 
@@ -162,10 +181,12 @@ erase personal data.
 
 - `POST` with `replaces` and the ID of another assignment is a transfer. What is not given stays as it was.
 - `DELETE` needs `force`, or it answers 501: there is no Trash.
-- Besides its fields, an assignment has `status`: `current`, `upcoming` or `ended`.
+- Besides its fields, an assignment has `status`: `current`, `upcoming` or `ended`. `role` is the key of the role that comes with the position, or empty, and `role_status` is `waiting`, `confirmed` or
+  `declined`. Neither can be changed here; that is what [`/confirmations`](permissions.md#screens-and-rest-api-for-roles) is for.
 - The list takes `user`, `department`, `location`, `position`, `status`, `search`, `orderby` with `person` or `first_day`, and the parameters every list
   of WordPress has. 0 is a value: `department=0` finds the main locations. `department` does not include the sub-departments; the screen does.
 - `search` finds names. Usernames and email addresses count only for those who may list users.
+- A page behind the last one is refused with 400, as in a list of posts.
 - If the tables cannot be read, the answer is 500 and never an empty list.
 
 ## Why it is built this way
@@ -191,6 +212,7 @@ erase personal data.
 | How many people would that reach? | `People::count( $units )`; somebody who fits twice counts once |
 | Does this assignment belong there? | `( new Unit( $department_ids, $location_id ) )->has( $assignment )` |
 | Change something | `Editor::add()`, `change()`, `transfer()`, `delete()`, with `$may` for whoever is logged in |
+| Which role comes with it, and does it count? | `Role_By_Position::of( $assignment )`, then `status()` |
 
 - A `WP_Error` means that the database did not answer. **It is never "no assignments":** whoever decides about access has to refuse then.
 - `Unit` takes IDs as they are. Whether the sub-departments belong to it is decided by whoever builds it.

@@ -313,17 +313,13 @@ final class Grant_Form {
 		}
 		if ( 'withdraw' !== $this->does ) {
 			$limit = $this->last_possible_day();
+			$hint  = __( 'This day still counts. Leave it empty if the end is open.', 'intrapress' );
+			if ( '' !== $limit ) {
+				/* translators: %s: day. */
+				$hint = sprintf( __( 'This day still counts. It can be %s at the latest, since your own role ends then.', 'intrapress' ), Days::text( $limit ) );
+			}
 			$this->show_field( 'first_day', __( 'First day', 'intrapress' ), $this->day( 'first_day' ), '', true );
-			$this->show_field(
-				'last_day',
-				__( 'Last day', 'intrapress' ),
-				$this->day( 'last_day' ),
-				'' === $limit
-					? __( 'This day still counts. Leave it empty if the end is open.', 'intrapress' )
-					/* translators: %s: day. */
-					: sprintf( __( 'This day still counts. It can be %s at the latest, since your own role ends then.', 'intrapress' ), Days::text( $limit ) ),
-				'' !== $limit
-			);
+			$this->show_field( 'last_day', __( 'Last day', 'intrapress' ), $this->day( 'last_day' ), $hint, '' !== $limit );
 		}
 		self::close( $button, Grants_Screen::url( 0 === $this->user_id ? array() : array( 'user' => $this->user_id ) ) );
 		echo '</div>';

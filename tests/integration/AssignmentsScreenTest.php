@@ -549,7 +549,7 @@ final class AssignmentsScreenTest extends WP_UnitTestCase {
 		$this->assertSame( 'Add Assignment', $GLOBALS['title'], 'What the tab of the browser says.' );
 		$this->show();
 		$screen = get_current_screen();
-		$this->assertCount( 4, $screen->get_help_tabs() );
+		$this->assertCount( 5, $screen->get_help_tabs() );
 		$this->assertStringContainsString( 'assignments.md', $screen->get_help_sidebar() );
 		$this->assertSame( User_Options::ASSIGNMENTS_PER_PAGE, $screen->get_option( 'per_page', 'option' ) );
 		$this->assertContains( "manage{$screen->id}columnshidden", User_Options::names(), 'The name the uninstall removes.' );

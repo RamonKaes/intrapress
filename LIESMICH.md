@@ -11,7 +11,7 @@
 
 IntraPress macht aus WordPress ein Intranet, in dem alle genau die Inhalte ihrer Standorte, Abteilungen und Gremien sehen.
 
-> **Status:** frühe Entwicklung. Version 0.1.0 ist das Grundgerüst, mit Standorten, Regionen, Abteilungen, Positionen, Zuordnungen von Personen, Rollen mit Rechten in einem Bereich und einem Protokoll der Rechte. Eine Seite zum Vergeben der Rollen gibt es noch nicht. Inhalte für bestimmte Standorte gibt es noch nicht. IntraPress ist ein Arbeitstitel.
+> **Status:** frühe Entwicklung. Version 0.1.0 ist das Grundgerüst, mit Standorten, Regionen, Abteilungen, Positionen, Zuordnungen von Personen, Rollen mit Rechten in einem Bereich und einem Protokoll der Rechte. Inhalte für bestimmte Standorte gibt es noch nicht. IntraPress ist ein Arbeitstitel.
 
 ## Voraussetzungen
 
@@ -41,27 +41,32 @@ Was wo gespeichert ist, steht in [docs/data-model.md](docs/data-model.md) (auf E
 
 ## Standorte und Regionen
 
-Unter **Organisation > Standorte** erfassen Intranet-Administratoren die Orte, an denen gearbeitet wird, mit Adresse, Land, Zeitzone und Sprachen. Einer davon kann die Hauptstelle sein. **Regionen** fassen die Standorte zusammen, zum Beispiel nach Land oder Vertriebsgebiet. Ein Standort, dem jemals Personen zugeordnet waren, für den jemand eine Rolle hatte oder an dem es eine Abteilung gibt, kann in den Papierkorb, aber nicht endgültig gelöscht werden. So lässt sich auch später sagen, wer wo gearbeitet hat. Mehr dazu in [docs/locations.md](docs/locations.md) (auf Englisch).
+Unter **Organisation > Standorte** erfassen Intranet-Administratoren die Orte, an denen gearbeitet wird, mit Adresse, Land, Zeitzone und Sprachen. Einer davon kann die Hauptstelle sein. **Regionen** fassen die Standorte zusammen, zum Beispiel nach Land oder Vertriebsgebiet. Die Zeitzone ändern nur sie, denn sie bestimmt, wann Rollen und Zuordnungen am Standort beginnen und enden. Ein Standort, dem jemals Personen zugeordnet waren, für den jemand eine Rolle hatte oder an dem es eine Abteilung gibt, kann in den Papierkorb, aber nicht endgültig gelöscht werden. So lässt sich auch später sagen, wer wo gearbeitet hat. Mehr dazu in [docs/locations.md](docs/locations.md) (auf Englisch).
 
 Die Namen der Länder und Sprachen kommen aus der PHP-Erweiterung `intl`, die auch WordPress empfiehlt. Ohne sie siehst du Kürzel wie `DE`.
 
 ## Abteilungen und Positionen
 
-Unter **Organisation > Abteilungen** erfassen Intranet-Administratoren die Bereiche der Organisation mit ihren Unterabteilungen. Eine Abteilung gibt es an einem Standort, an mehreren oder an allen. Ein Team vor Ort, etwa der Vertrieb in Hamburg, ist keine eigene Abteilung, sondern die Abteilung Vertrieb zusammen mit dem Standort Hamburg. **Positions** sagen, was jemand in einer Abteilung ist, zum Beispiel Teamleitung. Waren jemals Personen zugeordnet, lassen sie sich nicht löschen, aber archivieren. Mehr dazu in [docs/departments.md](docs/departments.md) (auf Englisch).
+Unter **Organisation > Abteilungen** erfassen Intranet-Administratoren die Bereiche der Organisation mit ihren Unterabteilungen. Eine Abteilung gibt es an einem Standort, an mehreren oder an allen. Ein Team vor Ort, etwa der Vertrieb in Hamburg, ist keine eigene Abteilung, sondern die Abteilung Vertrieb zusammen mit dem Standort Hamburg. **Positionen** sagen, was jemand in einer Abteilung ist, zum Beispiel Teamleitung. Zu einer Position kann eine Rolle gehören. Waren jemals Personen zugeordnet, lassen sie sich nicht löschen, aber archivieren. Mehr dazu in [docs/departments.md](docs/departments.md) (auf Englisch).
 
 ## Zuordnungen
 
-Unter **Organisation > Zuordnungen** legen Intranet-Administratoren und die Personalabteilung fest, wer in welcher Abteilung, an welchem Standort und in welcher Position arbeitet, und von wann bis wann. Jemand kann mehrere Zuordnungen gleichzeitig haben, zum Beispiel Teamleitung im Vertrieb in Hamburg und Stellvertretung im Vertrieb in München; eine davon ist die Hauptaufgabe. Eine Versetzung kannst du im Voraus eintragen: Die alte Zuordnung endet am Tag vor dem Beginn der neuen und bleibt lesbar. Die Tage gelten nach der Zeitzone des Standorts. Alle sehen in ihrem Profil die eigenen Zuordnungen; für die der anderen braucht es eine Rolle. Gelöscht werden sie zusammen mit dem Benutzerkonto. Mehr dazu in [docs/assignments.md](docs/assignments.md) (auf Englisch).
+Unter **Organisation > Zuordnungen** legen Intranet-Administratoren und die Personalabteilung fest, wer in welcher Abteilung, an welchem Standort und in welcher Position arbeitet, und von wann bis wann. Jemand kann mehrere Zuordnungen gleichzeitig haben, zum Beispiel Teamleitung im Vertrieb in Hamburg und Stellvertretung im Vertrieb in München; eine davon ist die Hauptaufgabe. Eine Versetzung kannst du im Voraus eintragen: Die alte Zuordnung endet am Tag vor dem Beginn der neuen und bleibt lesbar. Die Tage gelten nach der Zeitzone des Standorts. Teamleitungen und Abteilungsleitungen ordnen Personen im eigenen Bereich zu. Alle sehen in ihrem Profil die eigenen Zuordnungen; für die der anderen braucht es eine Rolle. Gelöscht werden sie zusammen mit dem Benutzerkonto. Mehr dazu in [docs/assignments.md](docs/assignments.md) (auf Englisch).
 
 ## Rollen und Rechte
 
-Was jemand im Intranet darf, sagen Rollen wie Redaktion, Abteilungsleitung oder Revision. Eine Rolle gilt in einem Bereich, von einem ersten bis zu einem letzten Tag oder mit offenem Ende: Anna kann bis Jahresende Teamleitung im Vertrieb in Hamburg sein und in München keine Rechte haben. Rollen ergänzen sich, und ohne Rolle ist nichts erlaubt. Mit den Rollen von WordPress haben sie nichts zu tun, denn die kennen weder Bereiche noch Tage.
+Was jemand im Intranet darf, sagen Rollen wie Redaktion, Abteilungsleitung oder Revision. Eine Rolle gilt in einem Bereich, von einem ersten bis zu einem letzten Tag oder mit offenem Ende: Anna kann bis Jahresende Teamleitung im Vertrieb in Hamburg sein und in München keine Rechte haben. Rollen ergänzen sich, und ohne Rolle ist nichts erlaubt. Mit den Rollen von WordPress haben sie nichts zu tun, denn die kennen weder Bereiche noch Tage. Eine Rolle für eine Abteilung gilt auch für deren Unterabteilungen, wenn du das für die Abteilung nicht ausschaltest.
 
-Wenn du das Plugin aktivierst oder von einer Version ohne Rollen aktualisierst, werden alle Intranet-Administratoren, die die Website verwalten. Der letzte lässt sich nicht löschen. Die Seiten zum Vergeben der Rollen gibt es noch nicht. Kann sich niemand mehr als Intranet-Administrator anmelden, [findest du hier den Weg zurück](docs/permissions.md#locked-out) (auf Englisch). Mehr dazu in [docs/permissions.md](docs/permissions.md) (auf Englisch).
+Eine Rolle bekommt man auf zwei Wegen:
+
+- **Jemand vergibt sie.** Unter **Organisation > Vergebene Rollen** vergeben Intranet-Administratoren jede Rolle. Die Leitung einer Abteilung vergibt dort Redaktion und Teamleitung, die Leitung eines Standorts dort Redaktion. Niemand kann mehr geben, als sie oder er vergeben darf, nichts für länger, als die eigene Rolle gilt, und nichts sich selbst.
+- **Sie gehört zu einer Position.** Unter **Organisation > Positionen** wählst du, welche Rolle zu einer Position gehört. Wer darin zugeordnet ist, bekommt die Rolle, sobald sie unter **Organisation > Rollen durch Position** jemand bestätigt hat, der sie vergeben darf. So kann die Personalabteilung Personen zuordnen, ohne Rechte zu verteilen. Die Rolle endet mit der Zuordnung.
+
+Wenn du das Plugin aktivierst oder von einer Version ohne Rollen aktualisierst, werden alle Intranet-Administratoren, die die Website verwalten. Der letzte lässt sich nicht löschen. Wer erst später Administrator von WordPress wird, ist damit noch kein Intranet-Administrator, kann die Rolle aber unter **Einstellungen > IntraPress** übernehmen; das steht dann im Änderungsprotokoll. Kann sich niemand mehr als Intranet-Administrator anmelden, [findest du hier den Weg zurück](docs/permissions.md#locked-out) (auf Englisch). Mehr dazu in [docs/permissions.md](docs/permissions.md) (auf Englisch).
 
 ## Änderungsprotokoll
 
-Unter **Werkzeuge > Änderungsprotokoll** sehen Intranet-Administratoren und die Revision, wer wann welche Rolle oder Berechtigung vergeben oder entzogen, einen Standort, eine Abteilung oder eine Position angelegt oder gelöscht, eine Abteilung verschoben, eine Zuordnung oder eine Einstellung geändert hat. Lesen wird nie protokolliert, IP-Adressen und Browser auch nicht. Einträge werden nach einem Jahr gelöscht; einen anderen Zeitraum wählst du unter **Einstellungen > IntraPress**. Mehr dazu in [docs/audit-log.md](docs/audit-log.md) (auf Englisch).
+Unter **Werkzeuge > Änderungsprotokoll** sehen Intranet-Administratoren und die Revision, wer wann welche Rolle oder Berechtigung vergeben oder entzogen, einen Standort, eine Abteilung oder eine Position angelegt oder gelöscht, eine Abteilung verschoben, eine Zuordnung oder eine Einstellung geändert, eine Rolle durch Position bestätigt oder die Rolle des Intranet-Administrators übernommen hat. Lesen wird nie protokolliert, IP-Adressen und Browser auch nicht. Einträge werden nach einem Jahr gelöscht; einen anderen Zeitraum wählst du unter **Einstellungen > IntraPress**. Mehr dazu in [docs/audit-log.md](docs/audit-log.md) (auf Englisch).
 
 ## Sprachen
 

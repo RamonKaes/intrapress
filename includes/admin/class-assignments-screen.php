@@ -155,14 +155,14 @@ final class Assignments_Screen {
 		}
 
 		// Whoever assigns has to know that the work with the role is not done, or that it is.
-		return $done . ' ' . sprintf(
-			Role_Status::Confirmed === $role->status()
-				/* translators: %s: name of a role. */
-				? __( 'The role %s that comes with the position is confirmed.', 'intrapress' )
-				/* translators: %s: name of a role. */
-				: __( 'The role %s that comes with the position holds once somebody who may grant it has confirmed it.', 'intrapress' ),
-			$role->role->label()
-		);
+		/* translators: %s: name of a role. */
+		$text = __( 'The role %s that comes with the position holds once somebody who may grant it has confirmed it.', 'intrapress' );
+		if ( Role_Status::Confirmed === $role->status() ) {
+			/* translators: %s: name of a role. */
+			$text = __( 'The role %s that comes with the position is confirmed.', 'intrapress' );
+		}
+
+		return $done . ' ' . sprintf( $text, $role->role->label() );
 	}
 
 	/**
@@ -290,6 +290,14 @@ final class Assignments_Screen {
 				'id'      => 'main-task',
 				'title'   => __( 'Main Task', 'intrapress' ),
 				'content' => '<p>' . esc_html__( 'Whoever has a task has exactly one main task. If none is marked, it is the one that began first. If you mark another one, the mark moves.', 'intrapress' ) . '</p>',
+			)
+		);
+		$screen->add_help_tab(
+			array(
+				'id'      => 'roles',
+				'title'   => __( 'Roles', 'intrapress' ),
+				'content' => '<p>' . esc_html__( 'A role can come with a position. The assignment holds at once, the role as soon as somebody who may grant it has confirmed it. If you may do so yourself, saving the form confirms it.', 'intrapress' ) . '</p>'
+					. '<p>' . esc_html__( 'After a transfer the role waits again. If the assignment ends, the role ends as well.', 'intrapress' ) . '</p>',
 			)
 		);
 		People_Page::add_help(

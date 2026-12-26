@@ -181,7 +181,7 @@ final class Grants_Screen {
 			array(
 				'id'      => 'areas',
 				'title'   => __( 'Areas', 'intrapress' ),
-				'content' => '<p>' . esc_html__( 'A role for a department also holds for its teams at all locations and for its sub-departments, unless the inheritance of a department is switched off. A role for all departments of a location holds for everybody who works there.', 'intrapress' ) . '</p>',
+				'content' => '<p>' . esc_html__( 'A role for a department also holds for its teams at all locations and for its sub-departments, unless the inheritance of a department is switched off. A role for a location holds for all departments there.', 'intrapress' ) . '</p>',
 			)
 		);
 		$screen->add_help_tab(

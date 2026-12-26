@@ -181,8 +181,12 @@ final class User_Roles_List_Table extends WP_List_Table {
 	 * @return string
 	 */
 	protected function column_origin( Grant|Role_By_Position $item ): string {
+		if ( $item instanceof Grant ) {
+			return esc_html__( 'Granted', 'intrapress' );
+		}
+
 		/* translators: %s: name of a position. */
-		return esc_html( $item instanceof Grant ? __( 'Granted', 'intrapress' ) : sprintf( __( 'Position: %s', 'intrapress' ), Labels::position( $item->assignment->position_id ) ) );
+		return esc_html( sprintf( __( 'Position: %s', 'intrapress' ), Labels::position( $item->assignment->position_id ) ) );
 	}
 
 	/**

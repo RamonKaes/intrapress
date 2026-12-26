@@ -137,6 +137,8 @@ soon, and one in a hundred works at all locations.
 | First 20 people by name, with the total: the six together | 11.7 / 12.8 ms | 20,485 |
 | The list of assignments: a page of all by name | 19.9 / 21.3 ms | 48,843 |
 | The list of assignments: a division | 3.9 / 4.8 ms | 4,021 |
+| How many roles by position wait: an intranet administrator | 9.0 / 9.4 ms | 14,078 |
+| How many roles by position wait: the head of a division | 4.5 / 5.0 ms | 1,886 |
 
 | Work | Median / 95 % |
 | --- | --- |
@@ -144,7 +146,10 @@ soon, and one in a hundred works at all locations.
 | Check the moments of all assignments, once a day | 140 / 186 ms |
 | Work out all moments again after the site got another time zone, measured twice | 341 and 1,132 ms |
 
-The units of a question are asked one by one and joined with `UNION`, so each uses its own key. For the last row, days that
+The last two questions are the number in the menu, so they are asked with every page of the admin for those who may grant. A role waits for one assignment in twenty. A key on `position_id` was measured as well and
+made no difference, so there is none.
+
+The units of a question are asked one by one and joined with `UNION`, so each uses its own key. For the last row of the work, days that
 follow each other and are wrong in the same way are changed with one statement. One statement per day took 12 seconds.
 
 ### Granted roles
@@ -348,12 +353,12 @@ Fields of a department are term meta. The rules are in [departments.md](departme
 | `intrapress_headquarters` | ID of the location that is the headquarters | Yes |
 | `intrapress_region_children` | Regions with the regions in them, which WordPress keeps for every hierarchical taxonomy | Yes |
 | `intrapress_department_children` | The same for the departments | Yes |
-| `intrapress_organization.lock` | Lock of the request that changes assignments or granted roles, moves departments, or deletes a location, department, position or intranet administrator; `0` while nobody does | No |
+| `intrapress_organization.lock` | Lock of the request that changes assignments, granted roles or roles by position, moves departments, or deletes a location, department, position or intranet administrator; `0` while nobody does | No |
 | `intrapress_site_` | On a network, with the site ID behind it: network option of the main network that notes a site with tables | No |
 
 ## User meta
 
-What users choose for a screen. It holds on all sites of a network, as WordPress stores it.
+What users choose for a screen or a notice. It holds on all sites of a network, as WordPress stores it.
 
 | Key | Content |
 | --- | --- |
@@ -361,6 +366,11 @@ What users choose for a screen. It holds on all sites of a network, as WordPress
 | `managetools_page_intrapress-audit-logcolumnshidden` | Columns of the audit log that are hidden; WordPress makes the name from the ID of the screen |
 | `intrapress_assignments_per_page` | Assignments per page |
 | `manageintrapress_location_page_intrapress-assignmentscolumnshidden` | Columns of the list of assignments that are hidden |
+| `intrapress_grants_per_page` | Granted roles per page |
+| `manageintrapress_location_page_intrapress-grantscolumnshidden` | Columns of the list of granted roles that are hidden |
+| `intrapress_position_roles_per_page` | Roles by position per page |
+| `manageintrapress_location_page_intrapress-position-rolescolumnshidden` | Columns of the list of roles by position that are hidden |
+| `intrapress_no_administrator_reminder` | `1` if somebody does not want to be reminded that they are not intranet administrator |
 | `edit_intrapress_location_per_page` | Locations per page |
 | `manageedit-intrapress_locationcolumnshidden` | Columns of the list of locations that are hidden |
 | `closedpostboxes_intrapress_location` | Boxes of the form that are closed |

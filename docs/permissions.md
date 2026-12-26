@@ -390,8 +390,15 @@ person in it.
 
 ## Screens and REST API for roles
 
-**Organization > Roles** has two lists: the granted roles, and those by position with a number in the menu for what waits. It is open to everybody who may read roles in at least one area, also to somebody
-who is only a subscriber in WordPress.
+| Screen | Shows |
+| --- | --- |
+| **Organization > Granted Roles** | Who was given which role, with **Grant Role**, **Change Days** and **Withdraw** |
+| **Organization > Roles by Position** | The roles that come with an assignment. The number in the menu is that of the roles the person can decide about. **Confirm**, **Decline** and **Withdraw** are in the row, the first two also for several at once. |
+| **Organization > Positions** | The role that comes with a position |
+| **Users > Profile** | The own roles, granted and by position. In the profile of somebody else only for those who may read all roles, and without those in committees. |
+| **Users > All Users** | A link to the roles of a person, for the same people |
+
+The first two are open to everybody who may read roles in at least one area, also to somebody who is only a subscriber in WordPress.
 
 | Who | Sees |
 | --- | --- |
@@ -399,12 +406,12 @@ who is only a subscriber in WordPress.
 | Head of Department, Head of Location | All roles in their areas, as far as they reach |
 | Everybody else | No screen. Their own roles are in their profile. |
 
-**A part of a list before step 11.** Lists of contents that show a part come with step 11. A head cannot do anything with their right without seeing what there is, so this one list shows a part now. It takes the
-areas from `Access::areas()` and shows each of them completely, so it hides nothing inside an area and shows nothing outside. A test holds that the condition for the database and the answer of the
-core are the same for every kind of area. Numbers above the list count only what is in it.
+**A part of a list before step 11.** Lists of contents that show a part come with step 11. A head cannot do anything with their right without seeing what there is, so these two lists show a part now. They take the
+areas from `Access::areas()` and show each of them completely, so they hide nothing inside an area and show nothing outside, and they say which areas they have. A test holds that the condition for the database and the answer of the
+core are the same for every kind of area. Numbers above the list count only what is in it. The page of the assignments has no list for a Team Lead, see [assignments.md](assignments.md#screens).
 
 **What a form tells.** Who may grant or assign in an area gets the names they need to choose from: the departments they reach, the locations at which these exist, and all positions. They can also find out whether a username or email address exists, since
-the person is entered that way. Nobody else learns any of it.
+the person is entered that way; the name behind a number in the address is not told. Nobody else learns any of it.
 
 | Route | Methods |
 | --- | --- |
@@ -414,12 +421,14 @@ the person is entered that way. Nobody else learns any of it.
 | `/intrapress/v1/confirmations/<id>` | `GET`, `POST`, `PUT`, `PATCH`, `DELETE` |
 
 - **A list is about one area or all of them.** `department` and `location`, or both for a team, name the area, and the right to read is asked for it. Without them it is asked for the whole organization, and
-  with `user` for that person. So there is an answer or a refusal, and never a list that is silently shorter.
+  with `user` for that person. So there is an answer or a refusal, and never a list that is silently shorter. One thing is left out for everybody: roles in committees and those this version does not know. They
+  are only in the list of whoever has them, with their own ID as `user`.
 - `department` does not include sub-departments, as for the assignments; the screen does.
-- An area is given by `department` and `location` when a role is granted, too. Neither of them stands for the whole organization.
+- **To grant a role, name the area twice:** `scope` with its kind, and `department` and `location` that fit it. A `location` that was forgotten would otherwise turn a team into a whole department.
 - Of a grant only `first_day` and `last_day` can be changed. `DELETE` needs `force`, or it answers 501: there is no Trash.
-- The `id` of a confirmation is that of the assignment. `status` can be set to `confirmed` or `declined`; `DELETE` withdraws the role.
+- The `id` of a confirmation is that of the assignment. `status` can be set to `confirmed` or `declined`; `DELETE` withdraws the role. `first_day` and `last_day` are those on which it holds.
 - An assignment has `role` and `role_status`, for whoever may read it.
+- Whoever may not read a role gets the same answer as for one that does not exist: 403, or 401 for a visitor. Whoever may read all gets 404 for one in a committee.
 
 ## Who may read the audit log
 
