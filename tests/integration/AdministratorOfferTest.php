@@ -204,6 +204,16 @@ final class AdministratorOfferTest extends WP_UnitTestCase {
 		$this->assertNotContains( $people[0], Administrators::ids() );
 	}
 
+	/**
+	 * What is new here answers requests without a screen, and needs the same questions as these two. WordPress adds `wp_ajax_add-` for each
+	 * taxonomy by itself, and asks there for the right to edit its terms.
+	 */
+	public function test_there_are_no_other_actions(): void {
+		$actions = preg_grep( '/^(admin_post|wp_ajax|admin_action|post_action)_(nopriv_)?intrapress/', array_keys( $GLOBALS['wp_filter'] ) );
+		sort( $actions );
+		$this->assertSame( array( 'admin_post_' . Administrator_Offer::DISMISS, 'admin_post_' . Administrator_Offer::TAKE ), $actions, 'None is for visitors, who would come by "nopriv".' );
+	}
+
 	public function test_the_nonce_is_asked_for(): void {
 		$this->assertStringContainsString( 'expired', $this->send( Administrator_Offer::TAKE, 'x' ) );
 		$this->assertStringContainsString( 'expired', $this->send( Administrator_Offer::DISMISS, 'x' ) );

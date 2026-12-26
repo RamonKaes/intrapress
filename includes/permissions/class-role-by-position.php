@@ -111,6 +111,18 @@ final class Role_By_Position {
 	}
 
 	/**
+	 * Returns the role with its status, such as "Team Lead: Waiting".
+	 *
+	 * @since 0.1.0
+	 *
+	 * @return string
+	 */
+	public function text(): string {
+		/* translators: 1: name of a role, 2: what became of it, such as "Waiting". */
+		return sprintf( __( '%1$s: %2$s', 'intrapress' ), $this->role->label(), $this->status()->label() );
+	}
+
+	/**
 	 * Returns a text that is another one as soon as something changes, see `Grant::state()`. The role belongs to it, because the position can get
 	 * another one while a form is open.
 	 *
