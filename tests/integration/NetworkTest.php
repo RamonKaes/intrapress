@@ -7,10 +7,17 @@
 
 namespace IntraPress\Tests\Integration;
 
+use IntraPress\Audience\Membership;
+use IntraPress\Audience\Reach;
+use IntraPress\Audience\Rule;
 use IntraPress\Database\Installer;
 use IntraPress\Database\Network;
 use IntraPress\Database\Schema;
+use IntraPress\Locations\Post_Type;
 use IntraPress\Options;
+use IntraPress\Tests\Support\Assignments;
+use IntraPress\Tests\Support\Departments;
+use IntraPress\Tests\Support\Locations;
 use IntraPress\Tests\Support\Table_Audit;
 use IntraPress\Uninstaller;
 use IntraPress\User_Options;
@@ -18,10 +25,11 @@ use WP_UnitTestCase;
 use const IntraPress\PLUGIN_FILE;
 
 /**
- * Covers new and deleted sites, activation for a network and the uninstall of one.
+ * Covers new and deleted sites, activation for a network, audiences on two sites and the uninstall of one.
  *
  * @group ms-required
  * @covers \IntraPress\Database\Network
+ * @covers \IntraPress\Audience\Membership
  * @covers \IntraPress\Uninstaller
  */
 final class NetworkTest extends WP_UnitTestCase {
@@ -80,6 +88,39 @@ final class NetworkTest extends WP_UnitTestCase {
 		$this->assertEquals( Schema::VERSION, get_blog_option( $site_id, Options::DB_VERSION ) );
 		$this->assertContains( $site_id, Network::sites() );
 		$this->assertTrue( is_main_site(), 'Back on the site of the request.' );
+	}
+
+	/**
+	 * The IDs in a rule are those of its site, and the same ones stand for something else on another one.
+	 */
+	public function test_an_audience_is_for_people_of_its_own_site(): void {
+		update_option( Options::AUDIENCE_REGIONS, '1' );
+		$department = Departments::add();
+		$location   = Locations::add();
+		$region     = self::factory()->term->create( array( 'taxonomy' => Post_Type::REGION ) );
+		wp_set_object_terms( $location, $region, Post_Type::REGION );
+		$person = self::factory()->user->create( array( 'role' => 'subscriber' ) );
+		Assignments::add(
+			$person,
+			array(
+				'department' => $department,
+				'location'   => $location,
+			)
+		);
+		$rules = array( Rule::organization(), Rule::place( $department ), Rule::place( 0, $location ), Rule::place( $department, 0, $region ) );
+		$ask   = static fn (): array => array_map( static fn ( Rule $rule ): array => array( Membership::has( $person, array( $rule ) ), Reach::count( array( $rule ) ) ), $rules );
+		$this->assertSame( array_fill( 0, 4, array( true, 1 ) ), $ask() );
+
+		$other = $this->site_with_tables();
+		switch_to_blog( $other );
+		update_option( Options::AUDIENCE_REGIONS, '1' );
+		$this->assertSame( array_fill( 0, 4, array( false, 0 ) ), $ask(), 'Whoever is not on the site.' );
+		add_user_to_blog( $other, $person, 'subscriber' );
+		$this->assertSame( array_fill( 0, 4, array( false, 0 ) ), $ask(), 'Whoever is there, but has no assignment.' );
+		restore_current_blog();
+		$this->assertSame( array_fill( 0, 4, array( true, 1 ) ), $ask() );
+		remove_user_from_blog( $person, get_current_blog_id() );
+		$this->assertSame( array_fill( 0, 4, array( false, 0 ) ), $ask(), 'Whoever has left the site.' );
 	}
 
 	public function test_a_new_site_gets_no_tables_otherwise(): void {
