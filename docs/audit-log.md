@@ -15,16 +15,24 @@ what, and why. The screen is under **Tools > Audit Log**.
 | An administrator of WordPress takes the role of the intranet administrator | One entry of its own, "Role of the intranet administrator taken", with the same values |
 | The role that comes with a position is confirmed, declined or withdrawn, also because the person gets another place or the assignment is deleted | One entry about the person, with role, area and days |
 | Super admin granted or revoked | One entry, in the log of the main site |
-| The period after which entries are deleted, whether deleting the plugin deletes its data, and the time zone of the site | One entry if the effect changes |
+| The period after which entries are deleted, whether deleting the plugin deletes its data, whether regions are used as audience, and the time zone of the site | One entry if the effect changes |
 | A location is added, becomes active or a draft, goes to the Trash or comes back, or is deleted | One entry with its status |
 | A location gets another time zone, or that of the site | One entry with both. The one about a deleted location does not name it. |
 | Another location becomes the headquarters, or none | One entry for each location that got or lost the mark |
+| A location is put into a region or taken out of one | One entry for each region, with the location as object |
+| A region is added, moved or deleted | One entry with the region it belongs to. The regions below a deleted one move up to that, without an entry of their own. |
 | A department is added, moved or deleted, or its inheritance is switched | One entry with its parent and its inheritance |
 | A position is added | One entry without values |
 | A position gets another role, or none, or is deleted | One entry with the role. None for each person in it, whose role ends or waits by that. |
 | An assignment is added, changed or deleted | One entry about the person, with department, location, position, main task and days. A transfer has two. |
+| Another audience is chosen for a content | One entry with the ID of the content and all rules before and after |
 
-Later steps add their own changes, such as audiences.
+Later steps add their own changes.
+
+**Why audiences are recorded.** Who may see what is the question the log answers, and an audience decides that as much as a right does. Nothing else keeps it: a
+content has no revisions of its rules. An entry has the ID of the content and the IDs in the rules, never the title or the text. The screen shows the title only to
+those who may edit the content, and what the rules name only to those who may see departments, positions and locations: being Auditor makes nobody the audience. Regions are
+recorded for the same reason, also while the site does not use them as audience, so that it can be said later who belonged to one.
 
 An entry has at most 25 capabilities, so that it fits into its column whatever their names are. More of them are several entries.
 
@@ -39,8 +47,8 @@ after.
 - **What happens in protected areas,** such as those of committees. The log says that something
   changed, for whom and who did it, but not what. This is decided once for each kind of object, in
   `Object_Type::is_protected()`, and `Log::record()` drops the values whatever it is given. Of the granted roles only those
-  in a committee are protected, so whoever records one says so.
-- Name, address and the other fields of a location, and its regions. They change nobody's rights, and name and address are free
+  in a committee are protected, so whoever records one says so. The same holds for a content that is meant for a committee.
+- Name, address and the other fields of a location, and the names of regions. They change nobody's rights, and name and address are free
   text. Who changed them is in the revisions of the location. The log shows its name of today. The time zone is recorded, because the days of
   roles and assignments begin and end by it, and their own entries do not show that. It says nothing about each of the people there.
 - Names, descriptions and locations of departments, and the names of positions, for the same reason. Terms have
@@ -49,6 +57,7 @@ after.
 - Roles that another plugin adds in memory only, without storing them.
 - That an assignment or a granted role begins or ends by its date: nobody does anything then. The entry has the days that were entered.
 - That a department or position is archived. It changes nobody's rights.
+- That a content is deleted, and with it its audience: nobody can see it any more. The entries before that stay.
 - Changes before the plugin had its table: the first administrator of a new site is not in its log.
 
 ## Who may read it

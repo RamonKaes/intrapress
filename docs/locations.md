@@ -50,6 +50,9 @@ front page. So there are never two, and a location that gets the mark takes it f
 Regions group locations, for example by country or sales area, and can contain other regions. A location can
 be in several. A region gives nobody rights, and deleting one keeps its locations.
 
+A content can be meant for a region if the site allows it, see [audiences.md](audiences.md#regions). Then it matters which locations a region has, so the audit log records it, and a region
+for which a content is meant cannot be deleted.
+
 ## What happens to a location
 
 | Event | Effect | Counterpart in WordPress |
@@ -58,7 +61,7 @@ be in several. A region gives nobody rights, and deleting one keeps its location
 | Trash | Not for the headquarters. It is no longer offered where a location is chosen. Assignments stay as they are. | Posts |
 | Another time zone | The first and the last days of its assignments and roles stay, and hold by the new time zone, see [assignments.md](assignments.md#days-and-time-zones). The audit log says who changed it. | – |
 | Restored | It has the status it had before. | `wp_untrash_post_set_previous_status()`, as for attachments |
-| Deleted for good | Not for the headquarters, and only if nobody is or was assigned to it or has or had a role for it, and no department exists there. Otherwise nobody could say any more who worked where, and who was allowed to do what. A department can be taken off the location first. | – |
+| Deleted for good | Not for the headquarters, and only if nobody is or was assigned to it or has or had a role for it, no department exists there, and no content is meant for it. Otherwise nobody could say any more who worked where, who was allowed to do what, and who a content was for. A department can be taken off the location first, and a content can get another audience. | – |
 | The account of whoever added it is deleted | None: a location has no author. On a network WordPress would delete it together with the account otherwise. The audit log knows who added it. | `delete_with_user` |
 
 The refusal holds for the screens, the REST API, WP-CLI and the daily `wp_scheduled_delete`, since it is in
@@ -119,6 +122,7 @@ They work as `/wp/v2/posts` and `/wp/v2/categories`, with these differences:
 
 - `DELETE` answers 409 for the headquarters.
 - `DELETE` with `force` answers 409 for a location that is in use, and 500 if that cannot be found out.
+- `DELETE` answers 403 for a region for which a content is meant, and nobody has the right to delete it then, as for the default category.
 - A location has neither `password` nor `template`.
 - A parameter that is `null` counts as not given. WordPress leaves it unchecked and can fail over it.
   Within `meta`, `null` deletes the value, as everywhere in WordPress.
@@ -142,7 +146,7 @@ They work as `/wp/v2/posts` and `/wp/v2/categories`, with these differences:
 - `Field::Country->of( $post_id )` returns the value, `->text( $post_id )` the text for people.
 - `Headquarters::id()` returns the headquarters or 0, `Headquarters::first( $locations )` puts it at the start of a list.
 - Offer only active locations for a new choice, but show the name of a chosen one in any status.
-- `Deletion::is_used()` looks into `intrapress_assignments`, `intrapress_grants` and the locations of departments. A step that refers to locations from another place
+- `Deletion::is_used()` looks into `intrapress_assignments`, `intrapress_grants`, the locations of departments and the audiences of contents. A step that refers to locations from another place
   has to add it there.
 - `REST\Posts_Controller`, `REST\Revisions_Controller` and `REST\Terms_Controller` are for every post type and
   taxonomy of the plugin, not only for these.

@@ -11,7 +11,7 @@ also has to be measurably faster, otherwise there is none.
 | --- | --- | --- |
 | Who works where (assignments) | Table `intrapress_assignments` | Measured: four to ten times faster than the best form in WordPress structures, see below. Each assignment has a start and an end, which a term relationship cannot hold, so WordPress structures would keep every assignment four times: as user meta with the dates, and as three terms to search by. A unique key that rules out doubles is not possible there. |
 | Members of committees | Table, with step 13 | The same kind of data as assignments, with the same questions. |
-| Audience rules of a content | **No table.** Hidden taxonomy, with step 10 | Measured: a taxonomy is as fast as a table if it is asked the same way. A term stands for a whole rule, such as "department 12 at location 3". |
+| Audience rules of a content | **No table.** Hidden taxonomy `intrapress_audience` | Measured: a taxonomy is as fast as a table if it is asked the same way. A term stands for a whole rule, such as "department 12 at location 3". Measured again with the code of the plugin, see [below](#audiences). |
 | Granted roles | Table `intrapress_grants` | Like an assignment, a grant has a person, an area, a start and an end. What WordPress asks in each request, the rights of one person, is as fast in user meta. The questions about many people are not: measured with 20,000 grants, the list takes 107 to 135 ms instead of 41, and no form of user meta is good at all of them, see [below](#granted-roles). |
 | Audit log | Table `intrapress_audit_log` | It is no content and no property of one: entries are only added, never edited, have no page and no revisions, are searched by time, person and object, and are deleted by age. Measured: a question about a person or an object is 200 to 300 times faster than with posts and post metas, writing an entry 19 times, see [below](#the-audit-log). |
 | Locations and regions | Post type `intrapress_location`, taxonomy `intrapress_region` | WordPress has a structure for them, and there are few: an organization of 5,000 people has about 50. See [locations.md](locations.md). |
@@ -181,7 +181,34 @@ an organization of that size should have; 20,000 are ten times that. Six in ten 
   that says whether a department may be deleted.
 - User meta is loaded with every person of a list. The table is read only for those whose rights are asked for.
 
-### What step 10 and 11 have to keep
+### Audiences
+
+`npm run measure:audiences -- 50000` asks the questions of [audiences.md](audiences.md) with the classes of the plugin. Method and environment are the same as above, on 2026-12-26. All
+answers are compared with a reference in plain PHP that knows nothing of the taxonomy.
+
+**Data:** the people, departments and assignments of the first measurement, five regions with ten locations each; 50,000 contents with 79,656 rules, of which 11,386 are different, then
+100,000 with 159,765 and 15,314. The rules name departments with and without what is below them, locations, regions, positions and what can be combined of these.
+
+The target is 50 ms for 95 % of the queries with 50,000 contents.
+
+| Question | 50,000: median / 95 % | Rows (95 %) | 100,000: median / 95 % |
+| --- | --- | --- | --- |
+| Newest 10 news | 9.0 / 14.9 ms | 7,674 | 14.4 / 31.5 ms |
+| Page 1 of the news, with the total | 29.6 / 32.5 ms | 77,629 | 57.7 / 68.0 ms |
+| Documents, with the total | 14.9 / 19.5 ms | 27,629 | 27.8 / 32.2 ms |
+| One content | 6.7 / 9.7 ms | 831 | 8.9 / 12.4 ms |
+| The condition alone, which is part of the four above | 6.5 / 9.2 ms | 825 | 8.7 / 12.3 ms |
+| Whether somebody belongs to a content, and why | 1.1 / 1.6 ms | 404 | 1.1 / 1.7 ms |
+| How many people a content reaches | 1.3 / 6.9 ms | 20,983 | 1.2 / 5.6 ms |
+| Change the audience of a content, with lock and log | 14.0 / 34.3 ms | – | 20.5 / 28.0 ms |
+
+- **The condition is worked out once for each person** and kept until something it depends on changes, so it does not take these 6 ms in every request if the site has a persistent object cache.
+- **Only rules that could fit are read.** The keys of the rules begin with what a person has, so the database finds them by the index of the slugs. Reading every rule instead gave the
+  same answers and took 307 ms for the newest ten.
+- **WordPress counts the contents of a term whenever it gets or loses one.** For the whole organization that meant reading every content, 313 to 338 ms for each change. Nobody
+  sees that number, so the taxonomy counts the relations only, with a function of WordPress.
+
+### What step 11 has to keep
 
 - **The form of the query decides, not the place.** The condition is
   `ID IN ( SELECT object_id FROM wp_term_relationships WHERE term_taxonomy_id IN (…) )`, added in
@@ -193,6 +220,7 @@ an organization of that size should have; 20,000 are ten times that. Six in ten 
 - **`tax_query` alone would be a leak.** `WP_Query` leaves it out when it asks for a single post
   (`p`, `name`). A condition in `posts_where` holds there as well.
 - A list with a total grows with the number of contents: at 100,000 it is over the target.
+- `Audience\Contents::where()` returns this condition. `suppress_filters`, which `get_posts()` sets, leaves `posts_where` out.
 
 Not measured: MySQL, and databases older than MariaDB 10.11. MySQL before 5.6 runs such a condition
 once per row. The integration tests do run on MySQL 8.4 and on MariaDB 5.5, see
@@ -321,6 +349,7 @@ would have made an entry two statements, of which the second can fail.
 | `intrapress_region` | Taxonomy for the regions, hierarchical |
 | `intrapress_department` | Taxonomy for the departments, hierarchical, without a post type |
 | `intrapress_position` | Taxonomy for the positions, without a post type |
+| `intrapress_audience` | Taxonomy for the audiences of contents, without any screen. A term is a rule, and its slug says which, see [audiences.md](audiences.md#rules). A term that no content has any more stays and does no harm. |
 
 Fields of a location are post meta. The rules are in [locations.md](locations.md#what-a-location-has).
 
@@ -351,9 +380,10 @@ Fields of a department are term meta. The rules are in [departments.md](departme
 | `intrapress_audit_log_retention_days` | Days after which entries of the audit log are deleted, 30 to 3,650; 365 if there is none | Yes |
 | `intrapress_audit_log_failed` | Time at which an entry of the audit log could last not be written | No |
 | `intrapress_headquarters` | ID of the location that is the headquarters | Yes |
+| `intrapress_audience_regions` | `1` if a content can be meant for a region; under Settings > IntraPress | Yes |
 | `intrapress_region_children` | Regions with the regions in them, which WordPress keeps for every hierarchical taxonomy | Yes |
 | `intrapress_department_children` | The same for the departments | Yes |
-| `intrapress_organization.lock` | Lock of the request that changes assignments, granted roles or roles by position, moves departments, or deletes a location, department, position or intranet administrator; `0` while nobody does | No |
+| `intrapress_organization.lock` | Lock of the request that changes assignments, granted roles, roles by position or audiences, moves departments, or deletes a location, region, department, position or intranet administrator; `0` while nobody does | No |
 | `intrapress_site_` | On a network, with the site ID behind it: network option of the main network that notes a site with tables | No |
 
 ## User meta
@@ -397,10 +427,12 @@ What users choose for a screen or a notice. It holds on all sites of a network, 
 | New site | It gets its tables at once if the plugin is active for the network. | `wp_initialize_site` |
 | Deleted site | WordPress removes all members, the last intranet administrator included, and drops our tables together with its own. If the plugin was not loaded, because it is active on other sites only, the daily cleaning of any site with the plugin does it, once the database confirms that the site is gone. | `wpmu_drop_tables`, `wp_scheduled_delete` |
 | Every day | Entries of the audit log whose time is over are deleted, 1,000 per statement. If 20 seconds are not enough, the next run comes a minute later. | `wp_scheduled_delete` |
-| A location is deleted | Refused while an assignment or a granted role refers to it, also one that is over, or a department exists there. Otherwise WordPress deletes fields and revisions with it. | `pre_delete_post` |
+| A location is deleted | Refused while an assignment or a granted role refers to it, also one that is over, a department exists there, or a content is meant for it. Otherwise WordPress deletes fields and revisions with it. | `pre_delete_post` |
 | An account is deleted, or on a network leaves the site | Refused for the last intranet administrator. Otherwise its assignments and granted roles are deleted with it, whoever inherits the contents. What was missed, for example while the plugin was off, is made up for once a day. | `wp_delete_user()` deletes the user meta |
 | A location or the site gets another time zone | The days of the assignments and granted roles stay, and their moments are worked out again; once a day as well, in case a country changes its clocks. | – |
-| A department or position is deleted | Refused while an assignment or a granted role refers to it or a department is below it. Otherwise WordPress deletes the fields with it. | `map_meta_cap`, `pre_delete_term` |
+| A department or position is deleted | Refused while an assignment or a granted role refers to it, a department is below it, or a content is meant for it. Otherwise WordPress deletes the fields with it. | `map_meta_cap`, `pre_delete_term` |
+| A region is deleted | Refused while a content is meant for it. Otherwise the regions below it move up. | `pre_delete_term`, `wp_delete_term()` |
+| A content is deleted | WordPress deletes its rules with it. | `wp_delete_object_term_relationships()` |
 | Every day | Locations that are in the Trash for 30 days and in use stay there; WordPress deletes the others. | `wp_scheduled_delete` |
 | Deactivation | Nothing is deleted. The daily events of the site end; on a network that is the main site, and on the others they do nothing. | `wp_clear_scheduled_hook()` |
 | Deleting the plugin | Everything but the daily events stays, unless the site chose otherwise with `intrapress_delete_data_on_uninstall`. On a network each site decides for itself, and the user meta goes once no site keeps its data. | `uninstall.php` |

@@ -142,7 +142,7 @@ The second value says what it is about:
 Every right of the plugin is a meta capability in `Capabilities`. Nobody has it stored. `map_meta_cap` turns it into `exist`, which
 everybody has, or into `do_not_allow`.
 
-**A right somewhere.** `Capabilities::READ_SOME_GRANTS` and `Capabilities::EDIT_SOME_ASSIGNMENTS` ask whether somebody has the right in at least one
+**A right somewhere.** `Capabilities::READ_SOME_GRANTS`, `Capabilities::EDIT_SOME_ASSIGNMENTS` and `Capabilities::PUBLISH_SOME_NEWS` ask whether somebody has the right in at least one
 area. They open a screen and say nothing about any object on it. What belongs to the person themselves does not count.
 
 These questions are always about the whole organization, also for somebody who may edit the object:
@@ -183,6 +183,9 @@ current_user_can( Capabilities::PUBLISH_NEWS, $sender, $audiences );
 everybody in their own name. Until then the strict answer holds: whoever publishes or approves needs the right in the area of the sender **and** in
 every audience, and there is no exception for anybody. A news item without an audience cannot be published. The rule stands in
 `Publishing::parts()` only, so the decision changes one place.
+
+While an audience is chosen there may be no sender yet. `Capabilities::may_address()` asks `Publishing` for each area with that area itself as sender, so it says whether somebody may write there at
+all. Which areas a rule needs stands in [audiences.md](audiences.md#who-may-choose-an-audience). Being the audience of a content is no right, and no role makes anybody the audience.
 
 ## Assignments
 

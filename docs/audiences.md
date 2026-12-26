@@ -1,0 +1,181 @@
+# Audiences
+
+For whom a content is meant. One place answers that for every module: news, info pages, documents, events and emergencies. None of
+them decides on its own.
+
+**Being the audience of a content is not a right.** Who may read, edit or publish a content because of a role is said by
+[permissions.md](permissions.md). Whether a content is meant for somebody is said here, and only by where they work.
+
+There is no content type yet; the first one comes with step 12. How one is connected stands [below](#connecting-a-content-type).
+
+## Rules
+
+A content has rules. Somebody belongs to its audience if **one** of them fits.
+
+| Rule | Who it reaches | Stored as |
+| --- | --- | --- |
+| The whole organization | Everybody who has an assignment now | `organization` |
+| A department | Who is assigned to it, or to a department below it | `departments-12` |
+| A department without its sub-departments | Who is assigned to it | `department-12` |
+| A location | Who has their main location or a task there | `location-3` |
+| A region | Who has their main location or a task at one of its locations | `region-5` |
+| A position | Who has it in a task | `position-7` |
+| Several of these | Who has all of them **in the same assignment** | `departments-12-location-3-position-7` |
+| A committee | Nobody before step 13, and it cannot be chosen until then | `committee-9` |
+
+- **No rule means nobody.** The whole organization is a rule of its own, which somebody chooses on purpose. A rule for a place that names no
+  place is refused, and it is never read as "everybody".
+- **Several rules are alternatives.** Sales or Hamburg are two rules, Sales in Hamburg is one. There is no "everybody except".
+- **The same assignment.** Whoever works for Sales in Munich and for IT in Hamburg is not in Sales in Hamburg.
+- **An assignment for all locations** counts for a rule with a department at every location, and so in every region that has one. It does not count for a rule without a
+  department: it is no place where somebody could be met.
+- **Days count.** An assignment that is over or has not begun reaches nobody. It begins and ends by the time zone of its location, see
+  [assignments.md](assignments.md#days-and-time-zones).
+- **Who cannot log in belongs to nothing:** visitors, and accounts without a role in WordPress on this site.
+- **Sub-departments** are a choice of each rule, on by default. It holds for those that are added later as well. The switch **Inheritance** of a department is about rights
+  only and changes no audience.
+- **If the database does not answer, the answer is no.**
+
+`Assignments\Unit` says which assignments fit, in PHP for one person and in SQL for many. Membership, the condition for queries and the reach all come from
+there, and tests hold that the three say the same.
+
+### Regions
+
+Regions as audience are an option of the site, under **Settings > IntraPress**, and off by default.
+
+- A rule keeps the region, not its locations. A location that joins the region later counts at once, and one that leaves it no longer.
+- Regions below a region belong to it. The status of a location does not matter: one in the Trash keeps its people.
+- **Switched off, a rule with a region reaches nobody.** It stays stored, so that the same people see the content again after the option is
+  switched on. A content is never open to more people because of the switch: the rest of such a rule, such as its department, does not count by itself. The
+  settings say how many contents are concerned.
+- Whoever chooses a region needs the right for all locations, see [below](#who-may-choose-an-audience).
+- Only whoever may edit locations in the whole organization puts one into a region. That was so before, and now it decides who sees a content.
+
+### What happens when the organization changes
+
+A content never reaches more people because something is gone.
+
+| Event | Effect on the contents |
+| --- | --- |
+| A department, position, location or region is renamed | None: a rule has the ID. |
+| A department or region is moved | It stays the audience, with what is below it. Rules for what is above it reach it at its new place and no longer at the old one, because that is what they say. It needs a right for the whole organization and is in the audit log. |
+| A location is a draft or in the Trash, a department or position is archived | None for contents that have it. It is not offered for new rules. |
+| One of them is deleted | Refused while a rule of any content names it, contents in the Trash included. WordPress merges terms by deleting one of them, so that is refused as well. |
+| A region is deleted that no rule names | The regions below it move up, as in WordPress. Its own locations leave the regions above it with that, so these reach fewer people. |
+| The option for regions is switched off | See above. |
+| The database is changed by hand, and a rule names something that is gone | It reaches nobody, or whoever is still assigned to what is gone. |
+| A rule comes from a later version, such as one for a project group | It reaches nobody. It stays stored until somebody saves another audience for the content. |
+| A content is imported from another site | It has no audience: the IDs in the rules are those of the other site. |
+
+## Storage
+
+The hidden taxonomy `intrapress_audience`. A term is a whole rule, and its slug is the text in the table above, which never changes its form. That is what was measured, see
+[data-model.md](data-model.md#decision). Project groups need no change of what is stored: they are one more kind of key.
+
+- Nothing in WordPress may assign its terms: every capability of the taxonomy is `do_not_allow`. So neither `tax_input`, nor XML-RPC, nor the REST API of
+  WordPress gets past the check of the rights.
+- `Audience\Editor::set()` writes, and nothing else does. `SourceGuardTest` holds that whoever calls it hands over the question for the right. It checks, holds the
+  [lock](assignments.md#one-change-at-a-time) of the organization meanwhile, and records the change.
+- A content has 50 rules at most.
+- The rules have no revisions, as the categories of a post have none. The audit log has their history.
+
+## Counterparts in WordPress
+
+| Here | In WordPress | Difference |
+| --- | --- | --- |
+| Rules of a content | Terms of a post, `wp_set_object_terms()` | Checked by the plugin, since the right depends on the term |
+| Field in the block editor | Panel of a taxonomy, saved with the post by the REST API | `PluginDocumentSettingPanel`, since that panel can only choose existing terms |
+| Box in the classic editor | Box of the categories | With `__back_compat_meta_box`, so that the block editor does not show both |
+| Refusal of a rule | `rest_pre_insert_{$post_type}`, before anything is saved | – |
+| Cache | `last_changed` of the terms | A second stamp for the assignments, and the moment until which the answer holds |
+| Condition for a query | `posts_where` | `tax_query` would be a leak, see [data-model.md](data-model.md#what-step-11-has-to-keep) |
+| Deletion refused | The default category | – |
+
+## Who may choose an audience
+
+Whoever may publish there: `Publishing` is asked for every area a rule reaches, in the name of that area. **How the sender counts is not decided yet**, see
+[permissions.md](permissions.md); this is only about the audience.
+
+| Rule | Right needed for |
+| --- | --- |
+| The whole organization, or a position alone | The whole organization |
+| A department, also with a position | The department, and each sub-department the rule reaches but the right does not, because the inheritance is switched off in between |
+| A department at a location | The team there, and the same for its sub-departments |
+| A location | The location |
+| A region | The whole organization, since any location can join it later |
+| A department in a region | The department at all locations, for the same reason |
+
+- **Only new rules are checked.** Whoever edits a content may keep a rule somebody else has chosen, and may remove it, but cannot add it back.
+- What is refused says which rule and why. Whether something exists is told only to those who have the right for it.
+- A content type that publishes has to ask for **all** rules at that moment, see [below](#connecting-a-content-type).
+
+## How many people a content reaches
+
+`Reach` counts the people for whom at least one rule fits now, each of them once. Accounts without a role in WordPress count as well: they have an assignment and are
+reached as soon as they can log in.
+
+A number tells something about people: who asks for "Sales in Hamburg in the position Works Council" learns whether there is one, and two numbers tell their difference. So:
+
+| Who | What they learn |
+| --- | --- |
+| May see the assignments in every area of the rules | The exact number |
+| May write to all of them, but not see the assignments | The number rounded down to tens, or "fewer than 10", which can be nobody |
+| Everybody else | Nothing (403) |
+
+Whoever may see the assignments could count them. For an author the order of magnitude is what matters before publishing.
+
+**What this does not prevent.** Whoever asks for many combinations can still conclude something from where the rounded number jumps. And the exact number for a team counts those who
+are assigned to its department for all locations, whose assignments a Team Lead does not see one by one. Only people who may write to these areas can ask at all.
+
+## REST API
+
+A connected content type has the field `audience`, in the context `edit` only: who else gets a content is no business of its readers.
+
+```json
+"audience": [
+	{ "type": "organization" },
+	{ "type": "place", "department": 12, "sub_departments": true, "location": 3, "region": 0, "position": 0 }
+]
+```
+
+- What is missing counts as 0, and `sub_departments` as `true`. `label` is the rule as text and is not read back.
+- A rule that is refused answers with 400, or with 403 without the right, and names the parameter. The content is not saved then.
+- 503 if somebody else is changing the organization for too long, 500 if the database does not answer.
+
+`POST /intrapress/v1/audience-reach` with `audience` in the same form returns how many people it reaches:
+
+| Property | Content |
+| --- | --- |
+| `people` | Number, exact or rounded down to tens |
+| `is_exact` | Whether it is exact |
+| `text` | The same as a sentence |
+
+It changes nothing. It is `POST` because 50 rules are too long for an address, as for the block renderer of WordPress.
+
+## Audit log
+
+Every change of an audience is recorded, with the rules before and after, see [audit-log.md](audit-log.md). Who could see what, and since when, is what the log is
+for, and neither the content nor its revisions say it. The entry has the ID of the content and never its title: whoever reads the log does not
+belong to the audience by that.
+
+Regions are recorded for the same reason: when a location gets or loses one, and when a region is added, moved or deleted.
+
+## For the code of later steps
+
+### Connecting a content type
+
+1. Name the taxonomy when the type is registered: `'taxonomies' => array( Audiences::TAXONOMY )`. It is there from priority 5 of `init` on.
+2. The field of the REST API, the panel of the block editor and the box of the classic one come by themselves. The type needs `show_in_rest` and, for the panel, `editor`.
+3. Ask for the right to publish with all rules: `Areas::of( $rules )` returns the areas for `Capabilities::PUBLISH_NEWS`.
+4. Do not send anything on `publish_{$type}` or `transition_post_status`: the REST API of WordPress stores the audience after them. `wp_after_insert_post` is late enough.
+5. A content that is published and gets its audience later reaches nobody until then. Whether it may be published without one is a question for the type.
+
+`tests/support/class-notices.php` connects a type that exists in tests only.
+
+### Questions
+
+- `Audiences::of( $post_id )` returns the rules of a content.
+- `Membership::has( $user_id, $rules )` tells whether somebody belongs to them, `Membership::reasons()` through which rule and which assignment (step 16).
+- `Contents::where( $user_id )` returns the condition for `WP_Query` (step 11), see the class for how to use it.
+- `Reach::count( $rules )` returns the number and asks for no right, `Reach::for_user()` does.
+- An error is a `WP_Error`. Whoever gets one has to refuse. `Membership::has()` and `Contents::where()` do that themselves.
