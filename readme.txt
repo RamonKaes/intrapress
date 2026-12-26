@@ -33,5 +33,6 @@ No. Everything stays, so that you can install IntraPress again, unless you choos
 * Assignments of people.
 * Roles with rights in an area, granted by hand or by position.
 * Rules for the audience of contents, and a field to choose it.
+* Contents exist only for their audience, their author and those with a right for them, on every way WordPress has.
 * Audit log of roles, audiences and settings.
 * German translation.

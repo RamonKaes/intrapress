@@ -27,8 +27,10 @@ final class Notices {
 
 	/**
 	 * Registers the type.
+	 *
+	 * @param bool $is_hierarchical Whether one can stand below another one, as pages do.
 	 */
-	public static function register(): void {
+	public static function register( bool $is_hierarchical = false ): void {
 		register_post_type(
 			self::TYPE,
 			array(
@@ -37,10 +39,11 @@ final class Notices {
 					'singular_name' => 'Notice',
 				),
 				'public'            => true,
+				'hierarchical'      => $is_hierarchical,
 				'intrapress_module' => 'news',
 				'show_in_rest'      => true,
 				'rest_base'         => 'notices',
-				'supports'          => array( 'title', 'editor', 'author', 'revisions' ),
+				'supports'          => array( 'title', 'editor', 'author', 'revisions', 'thumbnail', 'page-attributes' ),
 				'taxonomies'        => array( Audiences::TAXONOMY ),
 			)
 		);

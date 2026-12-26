@@ -56,6 +56,7 @@ final class Single {
 		add_filter( 'post_link', array( self::class, 'hide_address' ), PHP_INT_MAX, 2 );
 		add_filter( 'page_link', array( self::class, 'hide_address' ), PHP_INT_MAX, 2 );
 		add_filter( 'attachment_link', array( self::class, 'hide_address' ), PHP_INT_MAX, 2 );
+		add_filter( 'get_page_uri', array( self::class, 'hide_path' ), PHP_INT_MAX, 2 );
 		add_filter( 'wp_get_attachment_url', array( self::class, 'hide_text' ), PHP_INT_MAX, 2 );
 		add_filter( 'rest_route_for_post', array( self::class, 'hide_text' ), PHP_INT_MAX, 2 );
 		add_filter( 'wp_get_attachment_image_src', array( self::class, 'close' ), PHP_INT_MAX, 2 );
@@ -138,6 +139,8 @@ final class Single {
 	/**
 	 * Gives the address with the ID, which whoever asks has already, instead of that with the title in it.
 	 *
+	 * A content below a hidden one gets it as well, since the usual address would name both. WordPress does the same with drafts.
+	 *
 	 * @since 0.1.0
 	 *
 	 * @param mixed $address Address.
@@ -145,7 +148,44 @@ final class Single {
 	 * @return mixed
 	 */
 	public static function hide_address( mixed $address, mixed $post = null ): mixed {
-		return self::is_hidden( $post ) ? home_url( '/?p=' . ( $post instanceof WP_Post ? $post->ID : ( is_numeric( $post ) ? (int) $post : 0 ) ) ) : $address;
+		if ( self::is_hidden( $post ) ) {
+			return home_url( '/?p=' . ( $post instanceof WP_Post ? $post->ID : ( is_numeric( $post ) ? (int) $post : 0 ) ) );
+		}
+
+		return $post instanceof WP_Post && self::is_below_hidden( $post ) ? home_url( "/?post_type=$post->post_type&p=$post->ID" ) : $address;
+	}
+
+	/**
+	 * Leaves the names of hidden contents out of the path of a page.
+	 *
+	 * @since 0.1.0
+	 *
+	 * @param mixed $path Path.
+	 * @param mixed $post Post.
+	 * @return mixed
+	 */
+	public static function hide_path( mixed $path, mixed $post = null ): mixed {
+		if ( self::is_hidden( $post ) ) {
+			return '';
+		}
+
+		return $post instanceof WP_Post && self::is_below_hidden( $post ) ? $post->post_name : $path;
+	}
+
+	/**
+	 * Tells whether a content stands below one that is hidden or no longer there.
+	 *
+	 * @since 0.1.0
+	 *
+	 * @param WP_Post $post Post.
+	 * @return bool
+	 */
+	private static function is_below_hidden( WP_Post $post ): bool {
+		if ( $post->post_parent < 1 || ! in_array( $post->post_type, Audiences::types(), true ) ) {
+			return false;
+		}
+
+		return in_array( Known_Ids::NONE, array_map( static fn ( int $id ): int => Known_Ids::post( $id ), get_post_ancestors( $post ) ), true );
 	}
 
 	/**

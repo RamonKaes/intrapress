@@ -145,10 +145,11 @@ final class Secret {
 			);
 		}
 		// Whatever is added from now on gets a number that stands nowhere else in an answer. Posts and comments do so already.
-		$wpdb->insert( $wpdb->terms, array( 'term_id' => self::CONTENT ) );
-		$wpdb->delete( $wpdb->terms, array( 'term_id' => self::CONTENT ) );
-		$wpdb->insert( $wpdb->term_taxonomy, array( 'term_taxonomy_id' => self::CONTENT, 'taxonomy' => 'none' ) ); // phpcs:ignore WordPress.Arrays.ArrayDeclarationSpacing -- A pair.
-		$wpdb->delete( $wpdb->term_taxonomy, array( 'term_taxonomy_id' => self::CONTENT ) );
+		$last = max( self::posts() );
+		$wpdb->insert( $wpdb->terms, array( 'term_id' => $last ) );
+		$wpdb->delete( $wpdb->terms, array( 'term_id' => $last ) );
+		$wpdb->insert( $wpdb->term_taxonomy, array( 'term_taxonomy_id' => $last, 'taxonomy' => 'none' ) ); // phpcs:ignore WordPress.Arrays.ArrayDeclarationSpacing -- A pair.
+		$wpdb->delete( $wpdb->term_taxonomy, array( 'term_taxonomy_id' => $last ) );
 		wp_update_comment_count_now( self::CONTENT );
 		foreach ( array( self::CONTENT, self::DRAFT ) as $id ) {
 			Notices::force( $id, $rule );

@@ -304,6 +304,7 @@ final class VisibilityTest extends WP_UnitTestCase {
 			'Sales, in a rule of a later version'   => array( array( "departments-$sales-future-7" ), 'publish', array() ),
 			'Sales or a committee, published'       => array( array( "departments-$sales", 'committee-4' ), 'publish', array( 'member' ) ),
 			'Sales or a rule of a later version'    => array( array( "departments-$sales", 'future-7' ), 'publish', array( 'member' ) ),
+			'a department that is gone'             => array( array( 'departments-987654321' ), 'publish', array( 'author', ...$everyone ) ),
 			'the whole organization, by its member' => array( array( 'organization' ), 'publish', array( 'member', 'author', ...$everyone ) ),
 		);
 		foreach ( $cases as $name => list( $keys, $status, $expected ) ) {
@@ -638,10 +639,12 @@ final class VisibilityTest extends WP_UnitTestCase {
 		$printed = get_echo( 'the_taxonomies' ) . implode( ' ', get_the_taxonomies( $id ) ) . implode( ' ', get_post_class( '', $id ) ) . get_echo( 'wp_list_categories', array( array( 'taxonomy' => Audiences::TAXONOMY ) ) ) . wp_json_encode( array( get_terms(), get_terms( array( 'taxonomy' => array( 'category', Audiences::TAXONOMY ) ) ) ) ) . wp_json_encode( rest_do_request( "/wp/v2/notices/$id" )->get_data() );
 		$this->assertStringNotContainsString( "departments-$sales", $printed );
 		$this->assertStringContainsString( 'Notice', $printed );
+		$this->assertSame( '', trim( implode( '', get_the_taxonomies( $id ) ) ), 'Not even that there is an audience.' );
 		// A block can name terms by their ID.
 		$rule = get_the_terms( $id, Audiences::TAXONOMY )[0];
 		$this->assertSame( array(), get_terms( array( 'include' => $rule->term_id, 'hide_empty' => false ) ) ); // phpcs:ignore WordPress.Arrays.ArrayDeclarationSpacing -- A pair.
 		$this->assertSame( array(), get_terms( array( 'name' => $rule->name, 'hide_empty' => false ) ) ); // phpcs:ignore WordPress.Arrays.ArrayDeclarationSpacing -- A pair.
+		$this->assertNotContains( Audiences::TAXONOMY, array_column( get_terms( array( 'get' => 'all' ) ), 'taxonomy' ) );
 		$this->assertNotNull( term_exists( $rule->term_id, Audiences::TAXONOMY ), 'WordPress asks so before it sets one.' );
 		foreach ( array( '/wp/v2/taxonomies/' . Audiences::TAXONOMY, '/wp/v2/' . Audiences::TAXONOMY ) as $route ) {
 			$this->assertContains( rest_do_request( $route )->get_status(), array( 403, 404 ) );

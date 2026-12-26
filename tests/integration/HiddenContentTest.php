@@ -539,6 +539,100 @@ final class HiddenContentTest extends WP_UnitTestCase {
 		Notices::register();
 	}
 
+	/**
+	 * The address of a page has those of all above it in it. The audience of a content does not come from the one above it, so a visible one can stand below a hidden one.
+	 */
+	public function test_a_content_below_a_hidden_one_does_not_name_it(): void {
+		Notices::register( true );
+		$this->set_permalink_structure( '/%postname%/' );
+		create_initial_taxonomies();
+		Notices::register( true );
+		flush_rewrite_rules();
+		$GLOBALS['wp_rest_server'] = null; // phpcs:ignore WordPress.WP.GlobalVariablesOverride.Prohibited -- One of another test does not know the parent.
+		wp_set_current_user( $this->member );
+		$above  = $this->notice( array( 'post_name' => 'layoffs', 'post_title' => 'Layoffs' ) ); // phpcs:ignore WordPress.Arrays.ArrayDeclarationSpacing -- A pair.
+		$below  = Notices::add( array( 'organization' ), array( 'post_name' => 'canteen', 'post_parent' => $above, 'post_author' => $this->author ) ); // phpcs:ignore WordPress.Arrays.ArrayDeclarationSpacing -- One line.
+		$last   = Notices::add( array( 'organization' ), array( 'post_name' => 'menu', 'post_parent' => $below, 'post_author' => $this->author ) ); // phpcs:ignore WordPress.Arrays.ArrayDeclarationSpacing -- One line.
+		$reader = self::factory()->user->create( array( 'role' => 'administrator' ) );
+		Assignments::add( $reader, array( 'department' => Departments::add( 'IT' ) ) );
+		$usual  = array( $below => 'layoffs/canteen', $last => 'layoffs/canteen/menu' ); // phpcs:ignore WordPress.Arrays.ArrayDeclarationSpacing -- A pair.
+		$crumbs = static fn (): array => array_column( apply_filters( 'block_core_breadcrumbs_items', array( array( 'label' => 'Layoffs', 'url' => get_permalink( $above ) ), array( 'label' => '(no title)', 'url' => get_permalink( self::MISSING ) ), array( 'label' => 'Canteen', 'url' => get_permalink( $below ) ), array( 'label' => 'Menu' ) ) ), 'label' ); // phpcs:ignore WordPress.Arrays.ArrayDeclarationSpacing -- One line.
+
+		wp_set_current_user( $reader );
+		$this->assertSame( '', get_page_uri( $above ) );
+		foreach ( $usual as $id => $path ) {
+			$this->assertSame( home_url( '/?post_type=' . Notices::TYPE . "&p=$id" ), get_permalink( $id ) );
+			$this->assertSame( basename( $path ), get_page_uri( $id ) );
+			$answer = rest_do_request( "/wp/v2/notices/$id" );
+			$this->assertSame( $id === $below ? 0 : $below, $answer->get_data()['parent'] );
+			$this->assertSame( $id === $last, isset( $answer->get_links()['up'] ) );
+			// The other address leads there as well, such as in a mail of somebody who sees both.
+			foreach ( array( get_permalink( $id ), home_url( "/test_notice/$path/" ) ) as $address ) {
+				$this->go_to( $address );
+				$this->assertTrue( is_singular( Notices::TYPE ) && get_queried_object_id() === $id, $address );
+				$this->assertNull( redirect_canonical( $address, false ), 'WordPress sends nobody on.' );
+			}
+		}
+		$this->assertSame( array( 'Canteen', 'Menu' ), $crumbs() );
+
+		wp_set_current_user( $this->member );
+		foreach ( $usual as $id => $path ) {
+			$this->assertSame( home_url( "/test_notice/$path/" ), get_permalink( $id ) );
+			$this->assertSame( $path, get_page_uri( $id ) );
+			$answer = rest_do_request( "/wp/v2/notices/$id" );
+			$this->assertSame( get_post( $id )->post_parent, $answer->get_data()['parent'] );
+			$this->assertTrue( isset( $answer->get_links()['up'] ) );
+		}
+		$this->assertSame( array( 'Layoffs', 'Canteen', 'Menu' ), $crumbs() );
+	}
+
+	/**
+	 * A form shows whoever does not see the content above that there is none, and sends that back.
+	 */
+	public function test_saving_leaves_a_content_below_a_hidden_one(): void {
+		Notices::register( true );
+		wp_set_current_user( $this->member );
+		$below = Notices::add( array( 'organization' ), array( 'post_parent' => $this->content ) );
+		$free  = Notices::add( array( 'organization' ) );
+		$save  = static function ( int $post_parent ) use ( $below ): int {
+			wp_update_post( array( 'ID' => $below, 'post_parent' => $post_parent ) ); // phpcs:ignore WordPress.Arrays.ArrayDeclarationSpacing -- A pair.
+			return get_post( $below )->post_parent;
+		};
+		Assignments::add( $this->other, array( 'department' => Departments::add( 'IT' ) ) );
+		wp_set_current_user( $this->other );
+		$this->assertSame( $this->content, $save( 0 ) );
+		$this->assertSame( $free, $save( $free ), 'Another place that they see.' );
+		$this->assertSame( 0, $save( 0 ) );
+		wp_set_current_user( $this->member );
+		$this->assertSame( $this->content, $save( $this->content ) );
+		$this->assertSame( 0, $save( 0 ) );
+	}
+
+	public function test_a_picture_of_a_hidden_content_stands_above_no_other_one(): void {
+		wp_set_current_user( $this->member );
+		$post    = self::factory()->post->create();
+		$picture = self::factory()->attachment->create( array( 'post_parent' => $this->content, 'post_title' => 'Layoffs' ) ); // phpcs:ignore WordPress.Arrays.ArrayDeclarationSpacing -- A pair.
+		update_post_meta( $post, '_thumbnail_id', $picture );
+		$this->assertSame( $picture, get_post_thumbnail_id( $post ) );
+		$this->assertTrue( has_post_thumbnail( $post ) );
+		wp_set_current_user( $this->other );
+		$this->assertSame( 0, get_post_thumbnail_id( $post ) );
+		$this->assertFalse( has_post_thumbnail( $post ) );
+	}
+
+	/**
+	 * WordPress works out the address of a new content before it says that there is another one.
+	 */
+	public function test_the_first_content_of_somebody_is_theirs_at_once(): void {
+		$first = self::factory()->user->create( array( 'role' => 'editor' ) );
+		wp_set_current_user( $first );
+		$this->assertFalse( current_user_can( 'read_post', $this->content ) );
+		foreach ( array( 'one', 'two' ) as $name ) {
+			$id = wp_insert_post( array( 'post_type' => Notices::TYPE, 'post_status' => 'publish', 'post_title' => $name ) ); // phpcs:ignore WordPress.Arrays.ArrayDeclarationSpacing -- One line.
+			$this->assertSame( home_url( "/?test_notice=$name" ), get_post( $id )->guid );
+		}
+	}
+
 	public function test_the_export_leaves_out_what_somebody_may_not_read(): void {
 		$location = Locations::add( array(), array( 'post_title' => 'Hamburg' ) );
 		$terms    = array( get_term( Departments::add( 'IT' ) ), get_terms( array( 'taxonomy' => Audiences::TAXONOMY, 'slug' => $this->rule, 'hide_empty' => false ) )[0] ); // phpcs:ignore WordPress.Arrays.ArrayDeclarationSpacing -- One line.

@@ -76,7 +76,6 @@ final class Audiences {
 				'show_in_rest'          => false,
 				// `the_taxonomies()` writes down the terms of every taxonomy a post has, and these are the keys of the rules.
 				'template'              => ' ',
-				'term_template'         => ' ',
 				'rewrite'               => false,
 				'query_var'             => false,
 				// Nobody sees the number. The usual way would look at every content for the whole organization with each change, see docs/data-model.md.

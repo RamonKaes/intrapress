@@ -66,7 +66,8 @@ REST API, `admin-ajax.php`, the screens and XML-RPC. It gives no right and chang
 | Number of posts of a term | One stored number for everybody | Contents are not counted in it, in every taxonomy they have, as `_update_post_term_count()` counts otherwise |
 | Rules of the audience | The hidden taxonomy | In no list of terms, not in `the_taxonomies()`, in the REST API only for whoever edits the content |
 | Menus and blocks that keep an ID | `get_post()` | The item is invalid, the block shows what it shows for a post that was deleted. Labels somebody wrote themselves stay for those who edit the menu |
-| Parent of a post | `wp_insert_post()` | Nobody puts a post below a content they do not see: its address would have that of the content in it |
+| A content above another one | Its slug in the address, its ID in the REST API and XML-RPC, its title in the breadcrumbs | The address is the plain one with the ID, as WordPress has it for drafts, and the content seems to stand below none. Nobody puts a post below a content they do not see, and saving does not take one away from there |
+| A picture above a post | `get_post_thumbnail_id()` | None if the picture belongs to a hidden content. XML-RPC would send its title and its text along |
 | Tools > Export | Statements of its own, without a hook but `query` | The condition is put into them while the export runs. If a hidden content comes along all the same, the export stops before a word of it is written. Rules of an audience are never in the file |
 | Export and erasure of personal data | Comments of a person | All of them, also those on contents whoever runs the tool does not see, but without the title of these |
 | Pages in caches | – | `DONOTCACHEPAGE` after a login, next to the headers of WordPress against shared caching |
@@ -91,6 +92,8 @@ The type names the taxonomy, see [audiences.md](audiences.md#connecting-a-conten
 - `has_archive`, `exclude_from_search` and the rest are free. `publicly_queryable` with `false` is no protection and not needed for one.
 - A statement of your own needs the condition: `Reader::of( get_current_user_id() )->where( $wpdb->posts )`. If it finds nothing but contents, name their types as the second argument: the condition is
   shorter then, and the database can stay in its index. It lets through nothing else in that case, so name only what the statement asks for.
+- `'hierarchical' => true` is possible. **A content below another one has an audience of its own:** it is not hidden because the one above it is. WordPress leaves out a page in its lists of pages if the one
+  above is not among them, as it does with drafts. A type in which both belong together has to look at that when somebody saves.
 - The number of a term must not be shown for contents, and `hide_empty` leaves out terms that have only contents: they count 0.
 - `LeakTest` asks for the type by itself as soon as it is registered, and is red as long as it does not know a route of the REST API.
 
@@ -113,6 +116,8 @@ A plugin cannot prevent the following. It is written down so that nobody relies 
 - **Numbers that are missing.** IDs are given in order. Whoever may write something learns from the next number how much was written since, but not what or by whom; so it is with drafts and revisions.
 - **An address that is taken.** Whoever writes a content with the address `/layoffs` gets `/layoffs-2` if there is one. WordPress asks the database for that without a hook that would help. The type decides what
   its addresses look like.
+- **A content below a hidden one.** In the admin list a dash stands before its title, the hidden data for **Quick Edit** and an export have the ID of the one above, and its address is a plain one. So whoever may edit it can tell that
+  something stands above it, but not what. Whoever knows the usual address of the lower one gets there with it, and so could try names for the upper one.
 - **A guessed title.** Whoever saves a menu item for a hidden content with a label of its own that is exactly the title loses the label, as WordPress does for each item.
 - **Before somebody is deleted** WordPress asks what to do with their contents, whatever kind they are. It says that there are some, without a number or a title.
 - **`get_lastcommentmodified()`** counts comments on contents if a theme calls it by itself.
@@ -130,6 +135,7 @@ answers have to be the same.** So it finds not only words of the content but als
 - It asks as people who must not see it, from a visitor to an administrator of WordPress, the Intranet Administrator and a super admin for a content of a committee.
 - The counter-test asks as those who see it and finds the title and the text, so that a way that no longer answers is noticed.
 - Routes and content types are taken from WordPress. One that is new and that the test does not know turns it red.
+- Others name the content as well: a menu, a page with its address, sticky posts, a picture above a post that everybody sees, and in one round a content that everybody sees stands below it. Where the ID stands in an answer although nobody asked for it, that is red too.
 
 It takes some minutes. `INTRAPRESS_LEAK_TEST=all` has everybody ask on every way, `--exclude-group leak` leaves it out while working.
 

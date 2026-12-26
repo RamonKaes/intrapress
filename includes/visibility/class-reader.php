@@ -69,15 +69,17 @@ final class Reader {
 	 *
 	 * @since 0.1.0
 	 *
-	 * @param int     $user_id ID of the person, 0 for nobody.
-	 * @param int[]   $member  Rules they belong to.
-	 * @param array[] $groups  For the content types of each module the rules their own contents may have, null if they have none, and the sets of rules within the areas of each right.
+	 * @param int      $user_id ID of the person, 0 for nobody.
+	 * @param int|null $time    Time for the audience, null for now.
+	 * @param int[]    $member  Rules they belong to.
+	 * @param array[]  $groups  For the content types of each module the rules their own contents may have, null if they have none, and the sets of rules within the areas of each right.
 	 *
 	 * @phpstan-param list<int>                                                                   $member
 	 * @phpstan-param list<array{types: list<string>, own: Rule_Set|null, sets: list<Rule_Set>}> $groups
 	 */
 	private function __construct(
 		private readonly int $user_id,
+		private readonly ?int $time,
 		private readonly array $member,
 		private readonly array $groups,
 	) {}
@@ -129,13 +131,14 @@ final class Reader {
 	 *
 	 * @since 0.1.0
 	 *
-	 * @param int      $user_id ID of a person with an account that is in use.
-	 * @param int|null $time    Time for the audience.
+	 * @param int      $user_id     ID of a person with an account that is in use.
+	 * @param int|null $time        Time for the audience.
+	 * @param bool     $has_written Whether it is known that they have written something.
 	 * @return self
 	 */
-	private static function make( int $user_id, ?int $time ): self {
+	private static function make( int $user_id, ?int $time, bool $has_written = false ): self {
 		$member  = Contents::terms( $user_id, $time );
-		$has_own = Contents::has_written( $user_id );
+		$has_own = $has_written ? true : Contents::has_written( $user_id );
 		if ( $member instanceof WP_Error || null === $has_own ) {
 			return self::nobody();
 		}
@@ -179,7 +182,7 @@ final class Reader {
 			);
 		}
 
-		return new self( $user_id, $member, $groups );
+		return new self( $user_id, $time, $member, $groups );
 	}
 
 	/**
@@ -225,7 +228,7 @@ final class Reader {
 	 * @return self
 	 */
 	public static function nobody(): self {
-		return new self( 0, array(), array() );
+		return new self( 0, null, array(), array() );
 	}
 
 	/**
@@ -274,8 +277,13 @@ final class Reader {
 			return false;
 		}
 
-		return ( in_array( $content->post_status, self::public_statuses(), true ) && array() !== array_intersect( $rules, $this->member ) )
-			|| $this->may_open( $content->post_type, $rules, $this->user_id === (int) $content->post_author );
+		$is_own = $this->user_id === (int) $content->post_author;
+		if ( $is_own && array() === array_filter( array_column( $this->groups, 'own' ) ) ) {
+			// Their first one. WordPress works out its address before it says that there is another post.
+			return self::make( $this->user_id, $this->time, true )->may_read( $post );
+		}
+
+		return ( in_array( $content->post_status, self::public_statuses(), true ) && array() !== array_intersect( $rules, $this->member ) ) || $this->may_open( $content->post_type, $rules, $is_own );
 	}
 
 	/**

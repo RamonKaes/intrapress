@@ -118,7 +118,7 @@ npm install
 | `composer analyse` | PHPStan auf der strengsten Stufe |
 | `composer test:unit` | Unit-Tests |
 | `npm run env:start` | Startet die Entwicklungssite (http://localhost:8890) und die Testsite (http://localhost:8891) |
-| `npm run test:php` | Integrationstests; sie setzen die Datenbank der Testsite zurück. Der Leck-Test braucht davon einige Minuten, mit `-- --exclude-group leak` lässt du ihn beim Arbeiten weg |
+| `npm run test:php` | Integrationstests; sie setzen die Datenbank der Testsite zurück. Der Leck-Test braucht davon einige Minuten, mit `-- --exclude-group leak` lässt du ihn beim Arbeiten weg. Mit `INTRAPRESS_LEAK_TEST=all` in der Umgebung von PHPUnit fragen alle auf jedem Weg, das dauert etwa eineinhalbmal so lange |
 | `npm run test:php:multisite` | Integrationstests auf einer Multisite |
 | `npm run plugin-check` | Plugin Check auf dem Release-Archiv des letzten Commits |
 | `npm run i18n` | Aktualisiert die Übersetzungsdateien in `languages`, wenn sich Texte geändert haben. Danach übersetzt du das Neue in der PO-Datei und startest den Befehl noch einmal. |
@@ -126,7 +126,7 @@ npm install
 | `npm run measure:audit-log` | Dasselbe für das Protokoll, mit `-- 100000 1000000` etwa drei Minuten |
 | `npm run measure:assignments` | Fragt mit 5.000 Personen ab, wer wo arbeitet, weniger als eine Minute |
 | `npm run measure:grants` | Vergleicht Wege, die vergebenen Rollen zu speichern, mit `-- 2000 20000` etwa zwei Minuten |
-| `npm run measure:audiences` | Fragt mit 50.000 Inhalten ab, wer was sieht, etwa zwei Minuten |
+| `npm run measure:audiences` | Fragt mit 50.000 Inhalten ab, wer was sieht, etwa vier Minuten |
 | `npm run env:stop` | Stoppt beide Sites |
 
 ## Hilfe und Mitarbeit

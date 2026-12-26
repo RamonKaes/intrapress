@@ -14,6 +14,7 @@ use IntraPress\Organization\Departments;
 use IntraPress\Organization\Positions;
 use stdClass;
 use WP_Post;
+use WP_REST_Response;
 use WP_Term;
 
 defined( 'ABSPATH' ) || exit;
@@ -48,9 +49,13 @@ final class References {
 		add_filter( 'wp_setup_nav_menu_item', array( self::class, 'limit_menu_item' ), PHP_INT_MAX );
 		add_filter( 'wp_insert_post_data', array( self::class, 'forget_placeholder' ), PHP_INT_MAX, 2 );
 		add_filter( 'wp_insert_post_parent', array( self::class, 'limit_parent' ), PHP_INT_MAX, 2 );
+		add_action( 'rest_api_init', array( self::class, 'watch_answers' ) );
+		add_filter( 'xmlrpc_prepare_post', array( self::class, 'limit_xmlrpc' ), PHP_INT_MAX, 2 );
+		add_filter( 'post_thumbnail_id', array( self::class, 'limit_picture' ), PHP_INT_MAX );
 		add_filter( 'render_block_data', array( self::class, 'limit_block' ), PHP_INT_MAX );
 		add_filter( 'render_block_core/navigation-link', array( self::class, 'limit_link' ), PHP_INT_MAX, 2 );
 		add_filter( 'render_block_core/navigation-submenu', array( self::class, 'limit_link' ), PHP_INT_MAX, 2 );
+		add_filter( 'block_core_breadcrumbs_items', array( self::class, 'limit_breadcrumbs' ), PHP_INT_MAX );
 	}
 
 	/**
@@ -136,7 +141,7 @@ final class References {
 	}
 
 	/**
-	 * Lets nobody put a post below a content they do not see. The address of a page has that of its parent in it.
+	 * Lets nobody put a post below a content they do not see, and leaves it below one. A form shows them that it stands below none and sends that back.
 	 *
 	 * @since 0.1.0
 	 *
@@ -148,8 +153,85 @@ final class References {
 		$given = is_numeric( $parent_id ) ? (int) $parent_id : 0;
 		$post  = is_numeric( $post_id ) && (int) $post_id > 0 ? get_post( (int) $post_id ) : null;
 		$known = $post instanceof WP_Post ? $post->post_parent : 0;
+		if ( $given === $known || ! is_user_logged_in() ) {
+			return $parent_id;
+		}
 
-		return $given > 0 && $given !== $known && is_user_logged_in() && Known_Ids::NONE === Known_Ids::post( $given ) ? $known : $parent_id;
+		return $given > 0 ? ( 0 === self::seen( $given ) ? $known : $parent_id ) : ( Single::is_hidden( $known ) ? $known : $parent_id );
+	}
+
+	/**
+	 * Returns an ID, or 0 if the post is hidden or does not exist.
+	 *
+	 * @since 0.1.0
+	 *
+	 * @param mixed $id ID.
+	 * @return int
+	 */
+	private static function seen( mixed $id ): int {
+		$known = Known_Ids::post( is_numeric( $id ) ? (int) $id : 0 );
+
+		return Known_Ids::NONE === $known ? 0 : $known;
+	}
+
+	/**
+	 * Watches what the REST API says about contents.
+	 *
+	 * @since 0.1.0
+	 */
+	public static function watch_answers(): void {
+		foreach ( Audiences::types() as $type ) {
+			add_filter( "rest_prepare_$type", array( self::class, 'limit_rest' ), PHP_INT_MAX, 2 );
+		}
+	}
+
+	/**
+	 * Leaves out in the REST API that a content stands below a hidden one.
+	 *
+	 * @since 0.1.0
+	 *
+	 * @param mixed $response Answer.
+	 * @param mixed $post     Post.
+	 * @return mixed
+	 */
+	public static function limit_rest( mixed $response, mixed $post = null ): mixed {
+		if ( ! $response instanceof WP_REST_Response || ! $post instanceof WP_Post || $post->post_parent < 1 || self::seen( $post->post_parent ) > 0 ) {
+			return $response;
+		}
+		$data = $response->get_data();
+		if ( is_array( $data ) && isset( $data['parent'] ) ) {
+			$response->set_data( array_merge( $data, array( 'parent' => 0 ) ) );
+		}
+		$response->remove_link( 'up' );
+
+		return $response;
+	}
+
+	/**
+	 * Leaves out in XML-RPC that a content stands below a hidden one.
+	 *
+	 * @since 0.1.0
+	 *
+	 * @param mixed $answer What WordPress says about the post.
+	 * @param mixed $post   Data of the post.
+	 * @return mixed
+	 */
+	public static function limit_xmlrpc( mixed $answer, mixed $post = array() ): mixed {
+		$type = is_array( $post ) ? ( $post['post_type'] ?? '' ) : '';
+
+		return is_array( $answer ) && isset( $answer['post_parent'] ) && in_array( $type, Audiences::types(), true ) ? array_merge( $answer, array( 'post_parent' => (string) self::seen( $answer['post_parent'] ) ) ) : $answer;
+	}
+
+	/**
+	 * Leaves out a picture above a post that belongs to a hidden content. XML-RPC would send its title and its text along.
+	 *
+	 * @since 0.1.0
+	 *
+	 * @param mixed $id ID of the picture.
+	 * @return mixed
+	 */
+	public static function limit_picture( mixed $id ): mixed {
+		return array() === Audiences::types() ? $id : self::seen( $id );
 	}
 
 	/**
@@ -187,5 +269,39 @@ final class References {
 		$is_post    = 'taxonomy' !== ( $attributes['kind'] ?? '' ) && is_numeric( $attributes['id'] ?? null );
 
 		return $is_post && Single::is_hidden( (int) $attributes['id'] ) ? '' : $html;
+	}
+
+	/**
+	 * Leaves out of the breadcrumbs what stands above a content and is hidden or no longer there. WordPress would show "(no title)".
+	 *
+	 * @since 0.1.0
+	 *
+	 * @param mixed $items Items, each with a label and an address. The last one has no address.
+	 * @return mixed
+	 */
+	public static function limit_breadcrumbs( mixed $items ): mixed {
+		if ( ! is_array( $items ) || array() === Audiences::types() ) {
+			return $items;
+		}
+
+		return array_values( array_filter( $items, array( self::class, 'leads_somewhere' ) ) );
+	}
+
+	/**
+	 * Tells whether an item of the breadcrumbs does not lead to a hidden content or to nothing.
+	 *
+	 * @since 0.1.0
+	 *
+	 * @param mixed $item Item.
+	 * @return bool
+	 */
+	private static function leads_somewhere( mixed $item ): bool {
+		if ( ! is_array( $item ) || ! array_key_exists( 'url', $item ) ) {
+			return true;
+		}
+		// The address of a hidden content, see `Single::hide_address()`.
+		$start = home_url( '/?p=' );
+
+		return is_string( $item['url'] ) && ( ! str_starts_with( $item['url'], $start ) || ! Single::is_hidden( substr( $item['url'], strlen( $start ) ) ) );
 	}
 }

@@ -118,7 +118,7 @@ npm install
 | `composer analyse` | PHPStan at the strictest level |
 | `composer test:unit` | Unit tests |
 | `npm run env:start` | Start the development site (http://localhost:8890) and the test site (http://localhost:8891) |
-| `npm run test:php` | Integration tests; they reset the database of the test site. The leak test takes some minutes of it, `-- --exclude-group leak` leaves it out while you work |
+| `npm run test:php` | Integration tests; they reset the database of the test site. The leak test takes some minutes of it, `-- --exclude-group leak` leaves it out while you work. With `INTRAPRESS_LEAK_TEST=all` in the environment of PHPUnit everybody asks on every way, which takes about half as long again |
 | `npm run test:php:multisite` | Integration tests on a multisite |
 | `npm run plugin-check` | Plugin Check on the release archive of the last commit |
 | `npm run i18n` | Update the translation files in `languages` after texts have changed. Then translate what is new in the PO file and run it again. |
@@ -126,7 +126,7 @@ npm install
 | `npm run measure:audit-log` | The same for the audit log, about three minutes with `-- 100000 1000000` |
 | `npm run measure:assignments` | Ask who works where with 5,000 people, less than a minute |
 | `npm run measure:grants` | Compare ways to store the granted roles, about two minutes with `-- 2000 20000` |
-| `npm run measure:audiences` | Ask who sees what with 50,000 contents, about two minutes |
+| `npm run measure:audiences` | Ask who sees what with 50,000 contents, about four minutes |
 | `npm run env:stop` | Stop both sites |
 
 ## Help and contributing

@@ -39,6 +39,11 @@ final class LeakTest extends WP_UnitTestCase {
 	private const TOPIC = 'test_topic';
 
 	/**
+	 * Finds an ID of what is hidden, with some words around it.
+	 */
+	private const IDS = '/.{0,90}91827300[1-4].{0,60}/s';
+
+	/**
 	 * IDs of people by the name of their role in the test.
 	 *
 	 * @var array<string, int>
@@ -51,6 +56,13 @@ final class LeakTest extends WP_UnitTestCase {
 	 * @var int
 	 */
 	private int $sales = 0;
+
+	/**
+	 * Whether one content can stand below another one.
+	 *
+	 * @var bool
+	 */
+	private bool $is_tree = false;
 
 	public function set_up(): void {
 		parent::set_up();
@@ -182,6 +194,12 @@ final class LeakTest extends WP_UnitTestCase {
 		// Otherwise the first request for it adds one.
 		\WP_Theme_JSON_Resolver::get_user_global_styles_post_id();
 		$secret = new Secret( $type, '' === $rule ? "departments-$this->sales" : $rule, $this->people['author'] );
+		// Others name it as well: a picture of the hidden content stands above one that everybody sees, and that one can stand below it.
+		update_post_meta( $visible[1], '_thumbnail_id', Secret::ATTACHMENT );
+		if ( $this->is_tree ) {
+			$GLOBALS['wpdb']->update( $GLOBALS['wpdb']->posts, array( 'post_parent' => Secret::CONTENT ), array( 'ID' => $visible[1] ) );
+			clean_post_cache( $visible[1] );
+		}
 
 		return array( $secret, new Ways( $secret, $visible[1], $page ) );
 	}
@@ -194,7 +212,7 @@ final class LeakTest extends WP_UnitTestCase {
 	private function prepare( string $group ): void {
 		$this->set_permalink_structure( 'pretty_pages' === $group ? '/%year%/%monthnum%/%day%/%postname%/' : '' );
 		create_initial_taxonomies();
-		Notices::register();
+		Notices::register( $this->is_tree );
 		flush_rewrite_rules();
 	}
 
@@ -216,9 +234,9 @@ final class LeakTest extends WP_UnitTestCase {
 	}
 
 	/**
-	 * Returns who must not see the content, with the rule it has, for each group of ways.
+	 * Returns who must not see the content, with the rule it has, for each group of ways, and whether contents stand below others.
 	 *
-	 * @return array<string, array{string, string, string}>
+	 * @return array<string, array{string, string, string, bool}>
 	 */
 	public function outsiders(): array {
 		// Whoever may do the most in WordPress and in the intranet, and whoever may do the least, ask on every way.
@@ -235,15 +253,19 @@ final class LeakTest extends WP_UnitTestCase {
 		if ( is_multisite() ) {
 			$people[] = array( 'super admin', 'committee-4', false );
 		}
-		$all = array();
+		$all    = array();
+		$groups = array( 'pages', 'pretty_pages', 'parts', 'admin', 'ajax', 'rest', 'rest_changes', 'xmlrpc' );
+		foreach ( $groups as $group ) {
+			$all[ "$group: administrator of WordPress, one below another" ] = array( 'administrator of WordPress', '', $group, true );
+		}
 		foreach ( $people as list( $name, $rule, $asks_everywhere ) ) {
-			foreach ( array( 'pages', 'pretty_pages', 'parts', 'admin', 'ajax', 'rest', 'rest_changes', 'xmlrpc' ) as $group ) {
+			foreach ( $groups as $group ) {
 				// Those in between take many minutes and are asked if somebody wants it, see README.md.
 				if ( ! $asks_everywhere && in_array( $group, array( 'ajax', 'rest', 'rest_changes', 'xmlrpc' ), true ) && 'all' !== getenv( 'INTRAPRESS_LEAK_TEST' ) ) {
 					continue;
 				}
 				if ( 'visitor' !== $name || ! in_array( $group, array( 'ajax', 'admin' ), true ) ) {
-					$all[ "$group: $name" . ( str_starts_with( $rule, 'committee' ) ? ', committee' : '' ) ] = array( $name, $rule, $group );
+					$all[ "$group: $name" . ( str_starts_with( $rule, 'committee' ) ? ', committee' : '' ) ] = array( $name, $rule, $group, false );
 				}
 			}
 		}
@@ -256,11 +278,13 @@ final class LeakTest extends WP_UnitTestCase {
 	 *
 	 * @dataProvider outsiders
 	 *
-	 * @param string $name  Name of the person.
-	 * @param string $rule  Rule of the content, or empty for that of a department.
-	 * @param string $group Group of ways.
+	 * @param string $name    Name of the person.
+	 * @param string $rule    Rule of the content, or empty for that of a department.
+	 * @param string $group   Group of ways.
+	 * @param bool   $is_tree Whether a content that everybody sees stands below it.
 	 */
-	public function test_an_outsider_gets_the_same_answers_as_without_the_content( string $name, string $rule, string $group ): void {
+	public function test_an_outsider_gets_the_same_answers_as_without_the_content( string $name, string $rule, string $group, bool $is_tree ): void {
+		$this->is_tree = $is_tree;
 		$this->prepare( $group );
 		foreach ( Audiences::types() as $type ) {
 			list( $secret, $ways ) = $this->site( $type, $rule );
@@ -269,13 +293,16 @@ final class LeakTest extends WP_UnitTestCase {
 				// The lists do some things only once in a request.
 				$this->ask( $ways, $name, $group );
 			}
-			$with = $this->ask( $ways, $name, $group );
+			$with = array_map( array( self::class, 'without_level' ), $this->ask( $ways, $name, $group ) );
 			$secret->remove();
-			$without = $this->ask( $ways, $name, $group );
+			$without = array_map( array( self::class, 'without_level' ), $this->ask( $ways, $name, $group ) );
 			$told    = array();
 			foreach ( $with as $way => $answer ) {
 				if ( ( $without[ $way ] ?? '' ) !== $answer ) {
 					$told[ $way ] = self::difference( $answer, $without[ $way ] ?? '' );
+				} elseif ( ! in_array( $group, array( 'parts', 'admin' ), true ) && ! str_contains( $way, 'menu-items' ) && 1 !== preg_match( self::IDS, $way ) && 1 === preg_match( self::IDS, self::without_known_ids( $answer ), $found ) ) {
+					// WordPress takes the ID out of others when it deletes a content, so it would tell that there still is one.
+					$told[ $way ] = $found[0];
 				}
 			}
 			$this->assertGreaterThan( 5, count( $with ) );
@@ -463,6 +490,26 @@ final class LeakTest extends WP_UnitTestCase {
 		Notices::unregister();
 
 		$this->assertSame( array(), Audiences::types(), 'Add the new type to the site of this test, and its own ways to `Ways`.' );
+	}
+
+	/**
+	 * Takes out of an admin list that a content stands below another one: WordPress counts the levels without asking anybody, see docs/visibility.md.
+	 *
+	 * @param string $answer Answer.
+	 * @return string
+	 */
+	private static function without_level( string $answer ): string {
+		return (string) preg_replace( array( '~<span aria-hidden="true">(?:&#8212; ?)+</span> |&#8212; (?=<)~', '~ aria-describedby="post-hierarchy-\d+"~', '~<span id="post-hierarchy-\d+".*?</span>~', '~ \| [^<|]+: </strong>~' ), array( '', '', '', '</strong>' ), $answer );
+	}
+
+	/**
+	 * Takes out of an answer where the ID stands because somebody has written it down there: in a text and in the label of a menu item.
+	 *
+	 * @param string $answer Answer.
+	 * @return string
+	 */
+	private static function without_known_ids( string $answer ): string {
+		return (string) preg_replace( '~/\?p=\d+(?=\\\\n|<|")|gallery id=\\\\"\d+|#\d+ \(no title\)~', '', $answer );
 	}
 
 	/**

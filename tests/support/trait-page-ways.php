@@ -112,7 +112,7 @@ trait Page_Ways {
 				comments_number();
 				if ( is_singular() ) {
 					// phpcs:ignore WordPress.Security.EscapeOutput -- Read by the test.
-					echo get_the_post_navigation(), get_previous_post_link(), get_next_post_link(), (string) get_post_parent()?->post_title;
+					echo get_the_post_navigation(), get_previous_post_link(), get_next_post_link(), null === get_post_parent() ? '' : get_the_title( get_post_parent() );
 					previous_image_link();
 					next_image_link();
 				}
