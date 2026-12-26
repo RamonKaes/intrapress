@@ -131,7 +131,6 @@ final class RolesScreenTest extends WP_UnitTestCase {
 		$_REQUEST               = array();
 		$GLOBALS['hook_suffix'] = null; // phpcs:ignore WordPress.WP.GlobalVariablesOverride.Prohibited -- As before the test.
 		$GLOBALS['title']       = null; // phpcs:ignore WordPress.WP.GlobalVariablesOverride.Prohibited -- As before the test.
-		unset( $_SERVER['HTTP_REFERER'] );
 		set_current_screen( 'front' );
 		parent::tear_down();
 	}

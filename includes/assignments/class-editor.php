@@ -411,7 +411,7 @@ final class Editor {
 	 */
 	private static function decide( Assignment $assignment, ?Assignment $before, ?callable $may ): Assignment {
 		$is_new = null === $before || ! $assignment->is_same_work( $before );
-		if ( null !== $before && ! $is_new ) {
+		if ( null !== $before ) {
 			$assignment = $assignment->with_decision( Decision::after( $before, $assignment ) );
 		}
 		$role = Role_By_Position::of( $assignment );
