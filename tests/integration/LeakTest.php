@@ -344,6 +344,7 @@ final class LeakTest extends WP_UnitTestCase {
 			'title and link'       => array( 'title', 'excerpt', 'slug', 'file_name' ),
 		);
 		$drafts  = array( 'queries' => array( 'draft_title', 'draft_text' ) );
+		$ability = is_wp_version_compatible( '7.2' ) ? array( 'ability: the newest' => array( 'title', 'text', 'slug' ) ) : array();
 
 		return array(
 			'pages: member'                        => array( 'member', 'pages', $pages ),
@@ -369,7 +370,7 @@ final class LeakTest extends WP_UnitTestCase {
 			'rest: author'                         => array(
 				'author',
 				'rest',
-				array(
+				$ability + array(
 					'GET /wp/v2/notices '            => array( 'title', 'text' ),
 					'GET /wp/v2/notices with search' => array( 'title', 'text' ),
 					"GET /wp/v2/notices/$content "   => array( 'title', 'text' ),

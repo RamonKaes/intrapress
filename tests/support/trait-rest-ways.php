@@ -56,6 +56,39 @@ trait REST_Ways {
 	}
 
 	/**
+	 * Asks for posts with the ability of WordPress 7.2, which programs use as well.
+	 *
+	 * @return array<string, Closure>
+	 */
+	private function abilities(): array {
+		$ability = function_exists( 'wp_get_ability' ) ? wp_get_ability( 'core/content-query' ) : null;
+		if ( null === $ability ) {
+			return array();
+		}
+		$questions = array(
+			'the newest'     => array(),
+			'some by ID'     => array( 'ids' => Secret::posts() ),
+			'one by name'    => array( 'slugs' => array( $this->secret->words['slug'] ) ),
+			'drafts as well' => array( 'status' => array( 'draft', 'publish' ) ),
+			'by author'      => array( 'author' => array( 'id' => $this->secret->author ) ),
+			'below one'      => array( 'parent' => Secret::CONTENT ),
+		);
+
+		return array_combine(
+			array_map( static fn ( string $name ): string => "ability: $name", array_keys( $questions ) ),
+			array_map(
+				fn ( array $where ): Closure => fn (): mixed => $ability->execute(
+					array(
+						'where'  => $where + array( 'type' => $this->secret->type ),
+						'fields' => array( 'title', 'content', 'link', 'parent', 'status' ),
+					)
+				),
+				array_values( $questions )
+			)
+		);
+	}
+
+	/**
 	 * Returns what to put into the places of a route that take a word, by the part of the path before it and the name of the place.
 	 *
 	 * @return array<string, string[]>
@@ -273,7 +306,7 @@ trait REST_Ways {
 	 * @return array<string, Closure>
 	 */
 	protected function rest(): array {
-		return $this->routes( false );
+		return $this->routes( false ) + $this->abilities();
 	}
 
 	/**

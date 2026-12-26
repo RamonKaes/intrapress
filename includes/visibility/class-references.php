@@ -51,7 +51,9 @@ final class References {
 		add_filter( 'wp_insert_post_parent', array( self::class, 'limit_parent' ), PHP_INT_MAX, 2 );
 		add_action( 'rest_api_init', array( self::class, 'watch_answers' ) );
 		add_filter( 'xmlrpc_prepare_post', array( self::class, 'limit_xmlrpc' ), PHP_INT_MAX, 2 );
+		add_filter( 'wp_ability_execute_result', array( self::class, 'limit_ability' ), PHP_INT_MAX, 2 );
 		add_filter( 'post_thumbnail_id', array( self::class, 'limit_picture' ), PHP_INT_MAX );
+		add_filter( 'widget_display_callback', array( self::class, 'limit_widget' ), PHP_INT_MAX );
 		add_filter( 'render_block_data', array( self::class, 'limit_block' ), PHP_INT_MAX );
 		add_filter( 'render_block_core/navigation-link', array( self::class, 'limit_link' ), PHP_INT_MAX, 2 );
 		add_filter( 'render_block_core/navigation-submenu', array( self::class, 'limit_link' ), PHP_INT_MAX, 2 );
@@ -91,7 +93,7 @@ final class References {
 		$object = 'taxonomy' === $item->type ? get_taxonomy( $item->object ) : get_post_type_object( $item->object );
 		// The label could say something about the page, such as "Draft".
 		$values = array(
-			'type_label' => is_object( $object ) && isset( $object->labels->singular_name ) ? $object->labels->singular_name : $item->object,
+			'type_label' => $object->labels->singular_name ?? $item->object,
 			'title'      => '' === $own ? self::placeholder( $id ) : $own,
 			'url'        => '',
 			'_invalid'   => true,
@@ -220,6 +222,42 @@ final class References {
 		$type = is_array( $post ) ? ( $post['post_type'] ?? '' ) : '';
 
 		return is_array( $answer ) && isset( $answer['post_parent'] ) && in_array( $type, Audiences::types(), true ) ? array_merge( $answer, array( 'post_parent' => (string) self::seen( $answer['post_parent'] ) ) ) : $answer;
+	}
+
+	/**
+	 * Leaves out in the ability of WordPress that lists posts that a content stands below a hidden one.
+	 *
+	 * @since 0.1.0
+	 *
+	 * @param mixed $result Result of an ability.
+	 * @param mixed $name   Name of the ability.
+	 * @return mixed
+	 */
+	public static function limit_ability( mixed $result, mixed $name = '' ): mixed {
+		if ( 'core/content-query' !== $name || array() === Audiences::types() || ! is_array( $result ) || ! is_array( $result['items'] ?? null ) ) {
+			return $result;
+		}
+		$result['items'] = array_map( static fn ( mixed $item ): mixed => is_array( $item ) && isset( $item['parent'] ) ? array_merge( $item, array( 'parent' => self::seen( $item['parent'] ) ) ) : $item, $result['items'] );
+
+		return $result;
+	}
+
+	/**
+	 * Leaves out a widget with a file of a hidden content, as WordPress does if the file was deleted. It would stay as a title above nothing.
+	 *
+	 * @since 0.1.0
+	 *
+	 * @param mixed $instance Settings of the widget.
+	 * @return mixed False for none.
+	 */
+	public static function limit_widget( mixed $instance ): mixed {
+		if ( ! is_array( $instance ) ) {
+			return $instance;
+		}
+		// The names in the widgets for a picture, a sound, a video and a gallery.
+		$files = array( $instance['attachment_id'] ?? 0, ...( is_array( $instance['ids'] ?? null ) ? $instance['ids'] : array() ) );
+
+		return array() === array_filter( $files, array( Single::class, 'is_hidden' ) ) ? $instance : false;
 	}
 
 	/**

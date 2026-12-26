@@ -76,7 +76,10 @@ final class Single {
 		if ( array() === Audiences::types() ) {
 			return false;
 		}
-		$post = is_numeric( $post ) ? get_post( (int) $post ) : $post;
+		if ( is_numeric( $post ) ) {
+			// WordPress takes 0 for the post of the loop.
+			$post = (int) $post > 0 ? get_post( (int) $post ) : null;
+		}
 
 		return $post instanceof WP_Post && ! Reader::of( get_current_user_id() )->may_read( $post );
 	}

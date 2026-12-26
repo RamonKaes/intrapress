@@ -44,7 +44,7 @@ final class Comments {
 	 */
 	public static function limit_recipients( mixed $addresses, mixed $comment_id = 0 ): mixed {
 		$comment = is_numeric( $comment_id ) ? get_comment( (int) $comment_id ) : null;
-		$post    = $comment instanceof WP_Comment ? get_post( (int) $comment->comment_post_ID ) : null;
+		$post    = $comment instanceof WP_Comment && (int) $comment->comment_post_ID > 0 ? get_post( (int) $comment->comment_post_ID ) : null;
 		if ( ! $post instanceof WP_Post || null === Reader::content_of( $post ) ) {
 			return $addresses;
 		}

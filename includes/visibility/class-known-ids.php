@@ -65,7 +65,8 @@ final class Known_Ids {
 			return $id;
 		}
 		$comment = get_comment( $id );
-		$post    = $comment instanceof WP_Comment ? get_post( (int) $comment->comment_post_ID ) : null;
+		// WordPress takes 0 for the post of the loop.
+		$post = $comment instanceof WP_Comment && (int) $comment->comment_post_ID > 0 ? get_post( (int) $comment->comment_post_ID ) : null;
 
 		return $comment instanceof WP_Comment && ( null === $post || ( $reader ?? Reader::of( get_current_user_id() ) )->may_read( $post ) ) ? $id : self::NONE;
 	}

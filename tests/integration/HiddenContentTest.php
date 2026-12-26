@@ -176,6 +176,9 @@ final class HiddenContentTest extends WP_UnitTestCase {
 			$this->assertSame( Known_Ids::NONE, Known_Ids::in( "$hidden", Id_Kind::Comment ) );
 		}
 		$this->assertSame( $comment, Known_Ids::in( $comment, Id_Kind::Comment ) );
+		$GLOBALS['post'] = get_post( $id ); // phpcs:ignore WordPress.WP.GlobalVariablesOverride.Prohibited -- WordPress takes it for the ID 0.
+		$nowhere         = self::factory()->comment->create( array( 'comment_post_ID' => 0 ) );
+		$this->assertSame( $nowhere, Known_Ids::in( $nowhere, Id_Kind::Comment ) );
 		foreach ( array( 0, '0', '', 'word', null, false, "$free", "{$free}x" ) as $value ) {
 			$this->assertSame( $value, Known_Ids::in( $value, Id_Kind::Post ), 'What is no hidden ID stays as it is.' );
 		}
@@ -460,6 +463,36 @@ final class HiddenContentTest extends WP_UnitTestCase {
 	/**
 	 * The address of a page below another one has the slug of that in it.
 	 */
+	/**
+	 * An item can be there from a time when somebody saw the content, or because a program added it.
+	 */
+	public function test_an_item_of_a_menu_does_not_say_where_it_leads(): void {
+		global $wpdb;
+		$menu       = wp_create_nav_menu( 'Main' );
+		$item       = static function ( string $type, string $name, int $id ) use ( $menu ): object {
+			$item = wp_update_nav_menu_item( $menu, 0, array( 'menu-item-type' => $type, 'menu-item-object' => $name, 'menu-item-object-id' => $id, 'menu-item-status' => 'publish' ) ); // phpcs:ignore WordPress.Arrays.ArrayDeclarationSpacing -- One line.
+			return wp_setup_nav_menu_item( get_post( $item ) );
+		};
+		$location   = Locations::add( array(), array( 'post_title' => 'Hamburg' ) );
+		$department = Departments::add( 'Research' );
+		wp_update_post( array( 'ID' => $this->content, 'post_title' => 'Layoffs' ) ); // phpcs:ignore WordPress.Arrays.ArrayDeclarationSpacing -- A pair.
+		foreach ( array(
+			array( 'post_type', Notices::TYPE, $this->content, 'Notice' ),
+			array( 'post_type', Post_Type::NAME, $location, 'Location' ),
+			array( 'taxonomy', Department_Terms::NAME, $department, 'Department' ),
+		) as list( $type, $name, $id, $label ) ) {
+			$found = $item( $type, $name, $id );
+			$this->assertSame( array( "#$id (no title)", '', true, $label ), array( $found->title, $found->url, $found->_invalid, $found->type_label ) );
+		}
+		$found = wp_setup_nav_menu_item( get_post( $this->content ) );
+		$this->assertSame( array( "#$this->content (no title)", '' ), array( $found->title, $found->url ), 'A content that could become an item.' );
+
+		// Another kind of thing with the same ID.
+		$wpdb->insert( $wpdb->terms, array( 'term_id' => $this->content, 'name' => 'News', 'slug' => 'news' ) ); // phpcs:ignore WordPress.Arrays.ArrayDeclarationSpacing -- One line.
+		$wpdb->insert( $wpdb->term_taxonomy, array( 'term_id' => $this->content, 'taxonomy' => 'category', 'description' => '' ) ); // phpcs:ignore WordPress.Arrays.ArrayDeclarationSpacing -- One line.
+		$this->assertSame( 'News', $item( 'taxonomy', 'category', $this->content )->title );
+	}
+
 	public function test_nobody_puts_a_post_below_a_hidden_content(): void {
 		$page  = self::factory()->post->create( array( 'post_type' => 'page' ) );
 		$put   = static fn ( int $above ): int => get_post( wp_update_post( array( 'ID' => $page, 'post_parent' => $above ) ) )->post_parent; // phpcs:ignore WordPress.Arrays.ArrayDeclarationSpacing -- A pair.
@@ -618,6 +651,23 @@ final class HiddenContentTest extends WP_UnitTestCase {
 		wp_set_current_user( $this->other );
 		$this->assertSame( 0, get_post_thumbnail_id( $post ) );
 		$this->assertFalse( has_post_thumbnail( $post ) );
+	}
+
+	/**
+	 * WordPress shows neither the widget nor its title if the file was deleted.
+	 */
+	public function test_a_widget_with_a_file_of_a_hidden_content_is_left_out(): void {
+		wp_set_current_user( $this->member );
+		$picture = self::factory()->attachment->create_upload_object( DIR_TESTDATA . '/images/canola.jpg', $this->content );
+		$show    = static fn (): string => implode( '', array_map( static fn ( string $name, array $instance ): string => get_echo( 'the_widget', array( "WP_Widget_$name", $instance + array( 'title' => "A $name" ) ) ), array( 'Media_Image', 'Media_Gallery', 'Text' ), array( array( 'attachment_id' => $picture ), array( 'ids' => array( $picture ) ), array( 'text' => 'Hello' ) ) ) ); // phpcs:ignore WordPress.Arrays.ArrayDeclarationSpacing -- One line.
+		foreach ( array( 'A Media_Image', 'A Media_Gallery', 'A Text' ) as $title ) {
+			$this->assertStringContainsString( $title, $show() );
+		}
+		wp_set_current_user( $this->other );
+		$GLOBALS['post'] = get_post( $this->content ); // phpcs:ignore WordPress.WP.GlobalVariablesOverride.Prohibited -- WordPress takes it for the ID 0.
+		$this->assertStringNotContainsString( 'A Media', $show() );
+		$this->assertStringContainsString( 'A Text', $show(), 'A widget without a file has nothing to do with it.' );
+		$this->assertSame( 'Hello', apply_filters( 'the_title', 'Hello', 0 ) );
 	}
 
 	/**

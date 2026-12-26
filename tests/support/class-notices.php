@@ -42,6 +42,7 @@ final class Notices {
 				'hierarchical'      => $is_hierarchical,
 				'intrapress_module' => 'news',
 				'show_in_rest'      => true,
+				'show_in_abilities' => true,
 				'rest_base'         => 'notices',
 				'supports'          => array( 'title', 'editor', 'author', 'revisions', 'thumbnail', 'page-attributes' ),
 				'taxonomies'        => array( Audiences::TAXONOMY ),
