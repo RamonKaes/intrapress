@@ -8,6 +8,7 @@
 
 namespace IntraPress\Permissions;
 
+use IntraPress\Assignments\Days;
 use IntraPress\Audit\Grant_Changes;
 use IntraPress\Database\DB;
 use IntraPress\Database\Lock;
@@ -58,17 +59,101 @@ final class Editor {
 				if ( null !== $error ) {
 					return $error;
 				}
-				$wpdb = DB::wpdb();
-				// phpcs:ignore WordPress.DB.DirectDatabaseQuery -- A table of the plugin.
-				if ( 1 !== $wpdb->insert( Schema::table( 'grants' ), $grant->to_row() ) ) {
-					return self::not_written();
-				}
-				$grant = $grant->with_id( $wpdb->insert_id );
-				Grant_Changes::added( $grant );
 
-				return $grant;
+				return self::insert( $grant, false );
 			}
 		);
+	}
+
+	/**
+	 * Writes a new grant and records it.
+	 *
+	 * @since 0.1.0
+	 *
+	 * @param Grant $grant    Grant.
+	 * @param bool  $is_taken Whether somebody took the role of the administrator, instead of getting a role.
+	 * @return Grant|WP_Error
+	 */
+	private static function insert( Grant $grant, bool $is_taken ): Grant|WP_Error {
+		$wpdb = DB::wpdb();
+		// phpcs:ignore WordPress.DB.DirectDatabaseQuery -- A table of the plugin.
+		if ( 1 !== $wpdb->insert( Schema::table( 'grants' ), $grant->to_row() ) ) {
+			return self::not_written();
+		}
+		$grant = $grant->with_id( $wpdb->insert_id );
+		if ( $is_taken ) {
+			Grant_Changes::taken( $grant );
+		} else {
+			Grant_Changes::added( $grant );
+		}
+
+		return $grant;
+	}
+
+	/**
+	 * Makes somebody administrator of the intranet without a last day, by the system.
+	 *
+	 * @since 0.1.0
+	 *
+	 * @param int    $user_id   ID of the person.
+	 * @param string $first_day First day.
+	 * @return Grant|WP_Error
+	 */
+	public static function appoint( int $user_id, string $first_day ): Grant|WP_Error {
+		return self::locked( static fn (): Grant|WP_Error => self::make_administrator( $user_id, $first_day, false ) );
+	}
+
+	/**
+	 * Lets whoever is logged in take the role of the administrator of the intranet, from today and without a last day.
+	 *
+	 * This is no grant: nobody may give themselves a role. It asks for a right in WordPress instead, see `Capabilities::BECOME_ADMINISTRATOR`, and
+	 * the audit log has an action of its own for it.
+	 *
+	 * @since 0.1.0
+	 *
+	 * @param callable(): bool $may Whether they have that right.
+	 * @return Grant|WP_Error
+	 */
+	public static function take( callable $may ): Grant|WP_Error {
+		return self::locked(
+			static fn (): Grant|WP_Error => $may()
+				? self::make_administrator( get_current_user_id(), Days::today( Days::zone( 0 ) ), true )
+				: new WP_Error( 'intrapress_grant_forbidden', __( 'Sorry, only somebody who manages this site in WordPress can take the role of the intranet administrator.', 'intrapress' ), array( 'status' => rest_authorization_required_code() ) )
+		);
+	}
+
+	/**
+	 * Gives the role of the administrator. If somebody has it for a time only, that goes, since nobody has the same role twice on one day.
+	 *
+	 * @since 0.1.0
+	 *
+	 * @param int    $user_id   ID of the person.
+	 * @param string $first_day First day.
+	 * @param bool   $is_taken  Whether they took it themselves.
+	 * @return Grant|WP_Error
+	 */
+	private static function make_administrator( int $user_id, string $first_day, bool $is_taken ): Grant|WP_Error {
+		$grants = Grants::read( $user_id );
+		if ( $grants instanceof WP_Error ) {
+			return $grants;
+		}
+		$limited = array();
+		foreach ( $grants as $grant ) {
+			if ( $grant->is_lasting_administrator() ) {
+				return new WP_Error( 'intrapress_is_administrator', __( 'You are intranet administrator already.', 'intrapress' ), array( 'status' => 409 ) );
+			}
+			if ( Roles::ADMINISTRATOR === $grant->role && ( null === $grant->ends_at || $grant->ends_at > gmdate( 'Y-m-d H:i:s' ) ) ) {
+				$limited[] = $grant->id;
+			}
+		}
+		$new   = Grant::make( $user_id, Roles::ADMINISTRATOR, Scope::organization(), $first_day, '', get_current_user_id() );
+		$error = Rules::check( $new );
+		foreach ( null === $error ? $limited : array() as $id ) {
+			$deleted = self::delete( $id );
+			$error   = $deleted instanceof WP_Error ? $deleted : $error;
+		}
+
+		return $error ?? self::insert( $new, $is_taken );
 	}
 
 	/**

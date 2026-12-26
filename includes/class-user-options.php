@@ -16,7 +16,7 @@ defined( 'ABSPATH' ) || exit;
 
 /**
  * Names everything the plugin, or WordPress for a screen of the plugin, stores about the way a user
- * wants to see a screen, so that the uninstall removes it.
+ * wants to see the admin, so that the uninstall removes it.
  *
  * WordPress stores these as user meta without the prefix of a site: on a network they hold on all sites.
  *
@@ -97,6 +97,15 @@ final class User_Options {
 	public const POSITION_ROLES_COLUMNS = 'manageintrapress_location_page_intrapress-position-rolescolumnshidden';
 
 	/**
+	 * Whether somebody does not want to be reminded that they are not administrator of the intranet, see `Administrator_Offer`.
+	 *
+	 * @since 0.1.0
+	 *
+	 * @var string
+	 */
+	public const NO_ADMINISTRATOR_REMINDER = 'intrapress_no_administrator_reminder';
+
+	/**
 	 * Returns all names.
 	 *
 	 * @since 0.1.0
@@ -104,7 +113,7 @@ final class User_Options {
 	 * @return string[]
 	 */
 	public static function names(): array {
-		return array( self::AUDIT_LOG_PER_PAGE, self::AUDIT_LOG_COLUMNS, self::ASSIGNMENTS_PER_PAGE, self::ASSIGNMENTS_COLUMNS, self::GRANTS_PER_PAGE, self::GRANTS_COLUMNS, self::POSITION_ROLES_PER_PAGE, self::POSITION_ROLES_COLUMNS, ...self::of_post_type( Post_Type::NAME ), ...self::of_list( Post_Type::REGION ), ...self::of_list( Departments::NAME ), ...self::of_list( Positions::NAME ) );
+		return array( self::AUDIT_LOG_PER_PAGE, self::AUDIT_LOG_COLUMNS, self::ASSIGNMENTS_PER_PAGE, self::ASSIGNMENTS_COLUMNS, self::GRANTS_PER_PAGE, self::GRANTS_COLUMNS, self::POSITION_ROLES_PER_PAGE, self::POSITION_ROLES_COLUMNS, self::NO_ADMINISTRATOR_REMINDER, ...self::of_post_type( Post_Type::NAME ), ...self::of_list( Post_Type::REGION ), ...self::of_list( Departments::NAME ), ...self::of_list( Positions::NAME ) );
 	}
 
 	/**

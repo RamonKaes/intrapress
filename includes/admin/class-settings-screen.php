@@ -45,6 +45,17 @@ final class Settings_Screen {
 	}
 
 	/**
+	 * Returns the address of the screen.
+	 *
+	 * @since 0.1.0
+	 *
+	 * @return string
+	 */
+	public static function url(): string {
+		return add_query_arg( 'page', self::PAGE, admin_url( 'options-general.php' ) );
+	}
+
+	/**
 	 * Registers the settings.
 	 *
 	 * @since 0.1.0
@@ -240,6 +251,8 @@ final class Settings_Screen {
 		settings_fields( self::PAGE );
 		do_settings_sections( self::PAGE );
 		submit_button();
-		echo '</form></div>';
+		echo '</form>';
+		Administrator_Offer::show();
+		echo '</div>';
 	}
 }

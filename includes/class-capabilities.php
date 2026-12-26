@@ -415,6 +415,17 @@ final class Capabilities {
 	}
 
 	/**
+	 * Returns the question whether whoever is logged in may take the role of the administrator of the intranet.
+	 *
+	 * @since 0.1.0
+	 *
+	 * @return Closure(): bool
+	 */
+	public static function may_take(): Closure {
+		return static fn (): bool => current_user_can( self::BECOME_ADMINISTRATOR );
+	}
+
+	/**
 	 * Returns what a question is about. Whatever is not known is about the whole organization, so that nobody has too many rights.
 	 *
 	 * An ID alone does not say of what it is: WordPress asks `assign_term` for a region with the right to edit locations, and there can be

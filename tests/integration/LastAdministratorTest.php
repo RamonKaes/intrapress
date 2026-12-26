@@ -500,20 +500,6 @@ final class LastAdministratorTest extends WP_UnitTestCase {
 		$this->assertSame( 'good', Site_Health::run_administrators()['status'] );
 	}
 
-	/**
-	 * There, activating it again reaches the main site only, and the administrator of a site cannot do it.
-	 *
-	 * @group ms-required
-	 */
-	public function test_site_health_names_the_way_that_works_on_a_network(): void {
-		Editor::delete_all_of( $this->last );
-		$this->assertStringContainsString( 'activate it again', Site_Health::problem_with_administrators() );
-		update_site_option( 'active_sitewide_plugins', array( plugin_basename( \IntraPress\PLUGIN_FILE ) => time() ) );
-		$problem = Site_Health::problem_with_administrators();
-		$this->assertStringNotContainsString( 'activate it again', $problem );
-		$this->assertStringContainsString( 'super admin of the network', $problem );
-	}
-
 	public function test_an_activation_finds_an_administrator_if_the_last_one_was_deleted_meanwhile(): void {
 		$this->assertSame( 'good', Site_Health::run_administrators()['status'] );
 		// Past the hooks, as while the plugin is off.

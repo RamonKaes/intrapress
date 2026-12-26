@@ -51,6 +51,7 @@ final class Plugin {
 		REST\Grants_Controller::register();
 		REST\Confirmations_Controller::register();
 		Admin\Settings_Screen::register();
+		Admin\Administrator_Offer::register();
 		Admin\Audit_Log_Screen::register();
 		Admin\Locations_Screen::register();
 		Admin\Location_Form::register();
