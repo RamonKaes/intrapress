@@ -191,44 +191,69 @@ answers are compared with a reference in plain PHP that knows nothing of the tax
 
 The target is 50 ms for 95 % of the queries with 50,000 contents.
 
-| Question | 50,000: median / 95 % | Rows (95 %) | 100,000: median / 95 % |
-| --- | --- | --- | --- |
-| Newest 10 news | 9.0 / 14.9 ms | 7,674 | 14.4 / 31.5 ms |
-| Page 1 of the news, with the total | 29.6 / 32.5 ms | 77,629 | 57.7 / 68.0 ms |
-| Documents, with the total | 14.9 / 19.5 ms | 27,629 | 27.8 / 32.2 ms |
-| One content | 6.7 / 9.7 ms | 831 | 8.9 / 12.4 ms |
-| The condition alone, which is part of the four above | 6.5 / 9.2 ms | 825 | 8.7 / 12.3 ms |
-| Whether somebody belongs to a content, and why | 1.1 / 1.6 ms | 404 | 1.1 / 1.7 ms |
-| How many people a content reaches | 1.3 / 6.9 ms | 20,983 | 1.2 / 5.6 ms |
-| Change the audience of a content, with lock and log | 14.0 / 34.3 ms | – | 20.5 / 28.0 ms |
+| Question | 50,000: median / 95 % | Rows (95 %) |
+| --- | --- | --- |
+| Whether somebody belongs to a content, and why | 1.0 / 1.7 ms | 404 |
+| How many people a content reaches | 1.3 / 6.7 ms | 20,983 |
+| Change the audience of a content, with lock and log | 16.7 / 37.7 ms | – |
 
-- **The condition is worked out once for each person** and kept until something it depends on changes, so it does not take these 6 ms in every request if the site has a persistent object cache.
+With 100,000 contents these took about as long: 1.1 / 1.7 ms, 1.2 / 5.6 ms and 20.5 / 28.0 ms. What somebody gets to see is the next section.
+
+- **The condition is worked out once for each person** and kept until something it depends on changes, so it does not take its 8 ms in every request if the site has a persistent object cache.
 - **Only rules that could fit are read.** The keys of the rules begin with what a person has, so the database finds them by the index of the slugs. Reading every rule instead gave the
   same answers and took 307 ms for the newest ten.
 - **WordPress counts the contents of a term whenever it gets or loses one.** For the whole organization that meant reading every content, 313 to 338 ms for each change. Nobody
   sees that number, so the taxonomy counts the relations only, with a function of WordPress.
 
-### What step 11 has to keep
+### Who sees what
 
-- **The form of the query decides, not the place.** The condition is
-  `ID IN ( SELECT object_id FROM wp_term_relationships WHERE term_taxonomy_id IN (…) )`, added in
-  `posts_where`, with `STRAIGHT_JOIN` from `posts_distinct`. The database then walks along the
-  index of type, status and date and never touches the long rows of `wp_posts`. Without the fixed
-  order MariaDB 12.3 chose the other way around and needed 700 ms for the same rows, because the
-  contents do not fit into the memory of a default installation; MariaDB 10.11 chose well by
-  itself. With a buffer pool of 1 GB that way took 10 ms.
-- **`tax_query` alone would be a leak.** `WP_Query` leaves it out when it asks for a single post
-  (`p`, `name`). A condition in `posts_where` holds there as well.
-- **A list with a total grows with the number of contents, and WordPress has no way around it.** At 100,000 contents the news with their total are over the target of 50 ms, which is for
-  50,000. The time is not in the condition but in the total: every content that fits has to be found for it, 154,462 rows, and WordPress asks for that with
-  `SQL_CALC_FOUND_ROWS`. A page and a separate `COUNT(*)` gave the same answers and were only 5 to 13 % faster, and `WP_Query` has no setting for it: its statement would have to
-  be rewritten. So that is not done. What helps is what WordPress offers: `no_found_rows` wherever nobody needs the number of pages, as for the newest ten, and a persistent object cache, which
-  keeps the result of a query until a content or an audience changes.
-- `Audience\Contents::where()` returns this condition. `suppress_filters`, which `get_posts()` sets, leaves `posts_where` out.
+The same command asks real queries of WordPress as people who see contents for different reasons, see [visibility.md](visibility.md), with 5,000 comments in addition. Before each question
+everything is forgotten, as in a request on a site without a persistent object cache, so the time to find out what somebody may see is part of every line. On 2026-12-26, on a computer that did nothing else.
 
-Not measured: MySQL, and databases older than MariaDB 10.11. MySQL before 5.6 runs such a condition
-once per row. The integration tests do run on MySQL 8.4 and on MariaDB 5.5, see
-[review.md](review.md).
+| Question | Median / 95 % | Rows (95 %) | WordPress without an audience |
+| --- | --- | --- | --- |
+| Newest 10 news, an employee | 11.2 / 18.0 ms | 8,407 | 0.9 / 1.1 ms |
+| … somebody who wrote every tenth content | 32.7 / 33.8 ms | 39,016 | |
+| … the head of the largest division | 44.9 / 46.4 ms | 43,794 | |
+| … an intranet administrator | 36.1 / 37.8 ms | 34,576 | |
+| Page 1 of the news with the total, an employee | 41.8 / 46.8 ms | 78,498 | 16.8 / 17.7 ms |
+| … somebody who wrote every tenth content | 66.9 / 69.2 ms | 140,493 | |
+| … the head of the largest division | 78.7 / 81.9 ms | 144,274 | |
+| … an intranet administrator | 71.1 / 73.4 ms | 135,264 | |
+| Admin list with drafts and the total, the head | 77.9 / 80.5 ms | 154,294 | |
+| … an intranet administrator | 71.3 / 74.4 ms | 145,284 | |
+| Newest 10 news together with posts, an employee | 38.3 / 44.6 ms | 78,509 | |
+| Documents with the total, an employee | 20.7 / 26.1 ms | 28,498 | |
+| One content, an employee | 8.8 / 14.1 ms | 1,036 | |
+| `current_user_can( 'read_post', … )` | 15.3 / 20.8 ms | 1,333 | |
+| Numbers by status, an employee | 50.5 / 56.7 ms | 123,497 | 13.3 / 13.9 ms |
+| Number of 5,000 comments, an employee | 61.5 / 68.0 ms | 113,918 | 2.7 / 2.9 ms |
+| Newest 5 comments, an employee | 54.4 / 60.4 ms | 103,629 | 0.5 / 0.6 ms |
+| The next content, an employee | 309 / 611 ms | 71,728 | 248 / 631 ms |
+| Search in titles and texts, an employee | 1,771 / 1,792 ms | 58,145 | 1,783 / 1,806 ms |
+| What somebody may see, which is part of all of these | 7.6 / 12.2 ms | 1,029 | |
+
+The target of 50 ms is met by what employees open all day. It is missed by lists **with a total** for people with rights and for authors, and by numbers: every content that fits has to be found for them, and
+WordPress asks for the total with `SQL_CALC_FOUND_ROWS`. What helps is what WordPress offers: `no_found_rows` where nobody needs the number of pages, and a persistent object cache, which keeps a
+result until a content or an audience changes.
+
+**Search and the next content are slow in WordPress itself.** The search reads every text, and the way to the next content reads the rows of the later ones. Neither is slower with an audience. A search across all modules needs an
+index of its own.
+
+**The form of the condition decides, not its place.** `wp_posts` has long rows that do not fit into the memory of a default installation, so what matters is that the database answers from the index of type, status and date:
+
+- A condition with the audience alone made MariaDB 12.3 begin with the audience and read each content from the table: 630 ms instead of 20. So there are always two parts joined by OR, the second one empty for
+  whoever wrote nothing. `STRAIGHT_JOIN` had the same effect in step 10, but WordPress has no hook for it in every statement.
+- The author is asked for in a query of its own, `ID IN ( SELECT ID … WHERE post_author = … )`. As a column in the condition it would read every row as well.
+- Whoever asks for contents and posts together does not ask for files. With files in the condition ten posts took 1,700 to 3,000 ms, since the parent of a file is in no index together with the type.
+- To count comments the database looked at the post of each: 880 ms for 5,000 comments, and WordPress does so on every screen of those who may write. Now it makes a list of the hidden contents once. The `LIMIT` with
+  the highest number there is keeps it from taking the list apart again. For the comments of a single content it still looks at the one post.
+- A shorter form for comments on files, with the parent as a value, gave wrong answers in MariaDB 12.3 for 46 of 98,000 comments. So nothing is asked in that way, and the random test compares comments as well.
+
+**What stays slow:** a media library with 10,000 files attached to contents takes 260 to 440 ms, since the content of each file has to be found; 100,000 comments, of which one in twenty is on a file, 500 to 770 ms
+to count. Without comments on files it is 90 to 110 ms.
+
+Not measured: MySQL, and databases older than MariaDB 12.3 with these queries. The integration tests do run on MySQL 8.4 and on MariaDB 5.5, see [review.md](review.md).
 
 ## Tables
 

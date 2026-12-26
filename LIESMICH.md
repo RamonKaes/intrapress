@@ -68,7 +68,11 @@ Wenn du das Plugin aktivierst oder von einer Version ohne Rollen aktualisierst, 
 
 Eine Zielgruppe sagt, für wen ein Inhalt bestimmt ist: für die ganze Organisation, eine Abteilung mit oder ohne ihre Unterabteilungen, einen Standort, eine Position oder mehreres davon zusammen, zum Beispiel den Vertrieb in Hamburg. Ein Inhalt kann mehrere solche Regeln haben, und eine davon genügt. Ohne Regel ist er für niemanden. Wer Abteilung oder Standort wechselt, bekommt ab diesem Tag die Inhalte des neuen Orts und die des alten nicht mehr. Wer schreibt, wählt aus den Bereichen, an die sie oder er schreiben darf, und sieht, wie viele Personen das erreicht.
 
-Auch Regionen können Zielgruppe sein. Das schaltest du unter **Einstellungen > IntraPress** ein. Die ersten Inhalte mit einer Zielgruppe, die News, kommen mit einer späteren Version; die Regeln und das Auswahlfeld dafür sind vorbereitet. Mehr dazu in [docs/audiences.md](docs/audiences.md) (auf Englisch).
+Auch Regionen können Zielgruppe sein. Das schaltest du unter **Einstellungen > IntraPress** ein. Mehr dazu in [docs/audiences.md](docs/audiences.md) (auf Englisch).
+
+Einen Inhalt sieht seine Zielgruppe, wer ihn geschrieben hat, und wer ein Recht für alle Bereiche hat, die er nennt, zum Beispiel die Leitung der Abteilung. Für alle anderen gibt es ihn nicht: Er steht in keiner Liste, Suche, Zahl, keinem Feed, Menü und keiner Antwort der REST-API, und unter seiner Adresse steht „nicht gefunden“. Das gilt auch für die Administration von WordPress, und was für ein Gremium bestimmt ist, bleibt auch der Intranet-Administration verschlossen. Ein Test fragt auf jedem Weg, den WordPress hat, einmal mit und einmal ohne den Inhalt, und erwartet dieselbe Antwort. Was ein Plugin nicht verhindern kann und was ein Theme beachten muss, steht in [docs/visibility.md](docs/visibility.md) (auf Englisch).
+
+Die ersten Inhalte mit einer Zielgruppe, die News, kommen mit einer späteren Version; all das ist dafür vorbereitet.
 
 ## Änderungsprotokoll
 
@@ -87,7 +91,7 @@ Die Texte im Code sind englisch, eine deutsche Übersetzung mit „du“ liegt d
 | `includes/` | Klassen im Namensraum `IntraPress` |
 | `assets/` | Skripte für den Browser, ohne Build-Schritt |
 | `languages/` | Übersetzungen, geschrieben von `npm run i18n` |
-| `docs/` | [Datenmodell](docs/data-model.md), [Standorte](docs/locations.md), [Abteilungen](docs/departments.md), [Zuordnungen](docs/assignments.md), [Rechte](docs/permissions.md), [Zielgruppen](docs/audiences.md), [Protokoll](docs/audit-log.md), [Hooks](docs/hooks.md) und die [Prüfmatrix](docs/review.md), alle auf Englisch |
+| `docs/` | [Datenmodell](docs/data-model.md), [Standorte](docs/locations.md), [Abteilungen](docs/departments.md), [Zuordnungen](docs/assignments.md), [Rechte](docs/permissions.md), [Zielgruppen](docs/audiences.md), [Wer einen Inhalt sieht](docs/visibility.md), [Protokoll](docs/audit-log.md), [Hooks](docs/hooks.md) und die [Prüfmatrix](docs/review.md), alle auf Englisch |
 | `tests/support/` | Gemeinsamer Code der Wachen |
 | `tests/unit/` | Tests ohne WordPress |
 | `tests/integration/` | Tests mit der WordPress-Testsuite |
@@ -114,7 +118,7 @@ npm install
 | `composer analyse` | PHPStan auf der strengsten Stufe |
 | `composer test:unit` | Unit-Tests |
 | `npm run env:start` | Startet die Entwicklungssite (http://localhost:8890) und die Testsite (http://localhost:8891) |
-| `npm run test:php` | Integrationstests; sie setzen die Datenbank der Testsite zurück |
+| `npm run test:php` | Integrationstests; sie setzen die Datenbank der Testsite zurück. Der Leck-Test braucht davon einige Minuten, mit `-- --exclude-group leak` lässt du ihn beim Arbeiten weg |
 | `npm run test:php:multisite` | Integrationstests auf einer Multisite |
 | `npm run plugin-check` | Plugin Check auf dem Release-Archiv des letzten Commits |
 | `npm run i18n` | Aktualisiert die Übersetzungsdateien in `languages`, wenn sich Texte geändert haben. Danach übersetzt du das Neue in der PO-Datei und startest den Befehl noch einmal. |
@@ -122,7 +126,7 @@ npm install
 | `npm run measure:audit-log` | Dasselbe für das Protokoll, mit `-- 100000 1000000` etwa drei Minuten |
 | `npm run measure:assignments` | Fragt mit 5.000 Personen ab, wer wo arbeitet, weniger als eine Minute |
 | `npm run measure:grants` | Vergleicht Wege, die vergebenen Rollen zu speichern, mit `-- 2000 20000` etwa zwei Minuten |
-| `npm run measure:audiences` | Fragt mit 50.000 Inhalten ab, wer was bekommt, weniger als eine Minute |
+| `npm run measure:audiences` | Fragt mit 50.000 Inhalten ab, wer was sieht, etwa zwei Minuten |
 | `npm run env:stop` | Stoppt beide Sites |
 
 ## Hilfe und Mitarbeit

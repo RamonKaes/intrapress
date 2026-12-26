@@ -139,7 +139,7 @@ Head of Department in their area. Only the first two delete.
   assignment earlier, two can have the mark, and the later one counts. The form has the field only for those with that right.
 - A main location belongs to no department, so nobody but the first two sets it.
 - Who asks for an assignment without the right for it gets the same answer as for one that does not exist.
-- The list shows all or nothing, in the REST API as well. What belongs to an area comes with step 11.
+- The list shows all or nothing, in the REST API as well. A list of what belongs to an area is not there yet.
 
 ### Screens
 
@@ -148,7 +148,7 @@ Head of Department in their area. Only the first two delete.
 | Human Resources, Intranet Administrator | The list of all, and every form |
 | Team Lead, Head of Department | The forms, without the list. The page says for which areas, and **Add Assignment** offers only what is in them: their department with those below it, at their location or at all of them. |
 
-After a change the page shows a Team Lead what they have just saved, with links to correct, transfer or end it. A list of their people comes with step 11. So nothing on the page tells
+After a change the page shows a Team Lead what they have just saved, with links to correct, transfer or end it. A list of their people is not there yet. So nothing on the page tells
 of anybody else: neither a list that is empty nor a number nor the name behind an ID in the address. The person is entered by username or email address, so the form says whether an account exists.
 
 **Add Main Location** is only for those who may assign at a whole location, which no role but the first two can.

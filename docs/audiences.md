@@ -172,8 +172,9 @@ Regions are recorded for the same reason: when a location gets or loses one, and
 1. Name the taxonomy when the type is registered: `'taxonomies' => array( Audiences::TAXONOMY )`. It is there from priority 5 of `init` on.
 2. The field of the REST API, the panel of the block editor and the box of the classic one come by themselves. The type needs `show_in_rest` and, for the panel, `editor`.
 3. Ask for the right to publish with all rules: `Areas::of( $rules )` returns the areas for `Capabilities::PUBLISH_NEWS`.
-4. Do not send anything on `publish_{$type}` or `transition_post_status`: the REST API of WordPress stores the audience after them. `wp_after_insert_post` is late enough.
-5. A content that is published and gets its audience later reaches nobody until then. Whether it may be published without one is a question for the type.
+4. Name the module whose rights open the contents, see [visibility.md](visibility.md#connecting-a-content-type).
+5. Do not send anything on `publish_{$type}` or `transition_post_status`: the REST API of WordPress stores the audience after them. `wp_after_insert_post` is late enough.
+6. A content that is published and gets its audience later reaches nobody until then. Whether it may be published without one is a question for the type.
 
 `tests/support/class-notices.php` connects a type that exists in tests only.
 
@@ -181,6 +182,6 @@ Regions are recorded for the same reason: when a location gets or loses one, and
 
 - `Audiences::of( $post_id )` returns the rules of a content.
 - `Membership::has( $user_id, $rules )` tells whether somebody belongs to them, `Membership::reasons()` through which rule and which assignment (step 16).
-- `Contents::where( $user_id )` returns the condition for `WP_Query` (step 11), see the class for how to use it.
+- `Visibility\Reader::of( $user_id )` says who sees which contents and returns the condition for a query, see [visibility.md](visibility.md). `Contents::terms( $user_id )` returns the rules somebody belongs to.
 - `Reach::count( $rules )` returns the number and asks for no right, `Reach::for_user()` does.
-- An error is a `WP_Error`. Whoever gets one has to refuse. `Membership::has()` and `Contents::where()` do that themselves.
+- An error is a `WP_Error`. Whoever gets one has to refuse. `Membership::has()` and the `Reader` do that themselves.

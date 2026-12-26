@@ -6,7 +6,7 @@ msgstr ""
 "Language-Team: German\n"
 "Last-Translator: Ramon Kaes\n"
 "MIME-Version: 1.0\n"
-"PO-Revision-Date: 2026-12-26T15:59:21+00:00\n"
+"PO-Revision-Date: 2026-12-26T20:31:46+00:00\n"
 "POT-Creation-Date: 2026-12-22T18:59:36+00:00\n"
 "Plural-Forms: nplurals=2; plural=(n != 1);\n"
 "Project-Id-Version: IntraPress 0.1.0\n"
@@ -2681,6 +2681,9 @@ msgstr "Der Text ist länger als %s Zeichen."
 
 msgid "Sort by the name of the person or by the first day."
 msgstr "Nach dem Namen der Person oder nach dem ersten Tag sortieren."
+
+msgid "The export stopped, because it would have contained something you may not see."
+msgstr "Der Export wurde angehalten, weil er etwas enthalten hätte, das du nicht sehen darfst."
 
 #. translators: %s: rule of an audience, such as "Sales, Hamburg".
 #, js-format

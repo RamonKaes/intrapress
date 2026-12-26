@@ -410,7 +410,7 @@ The first two are open to everybody who may read roles in at least one area, als
 | Head of Department, Head of Location | All roles in their areas, as far as they reach |
 | Everybody else | No screen. Their own roles are in their profile. |
 
-**A part of a list before step 11.** Lists of contents that show a part come with step 11. A head cannot do anything with their right without seeing what there is, so these two lists show a part now. They take the
+**A part of a list.** A head cannot do anything with their right without seeing what there is, so these two lists show a part. They take the
 areas from `Access::areas()` and show each of them completely, so they hide nothing inside an area and show nothing outside, and they say which areas they have. A test holds that the condition for the database and the answer of the
 core are the same for every kind of area. Numbers above the list count only what is in it. The page of the assignments has no list for a Team Lead, see [assignments.md](assignments.md#screens).
 
@@ -439,13 +439,18 @@ the person is entered that way; the name behind a number in the address is not t
 The Auditor and the Intranet Administrator. Other roles do not, also not for their own area: an entry says who did
 something at which time, and that is a way to watch people. See [audit-log.md](audit-log.md#who-may-read-it).
 
+## Export and menus
+
+WordPress asks for `export` alone at **Tools > Export**, and for `edit_theme_options` alone in the search of the menus. An administrator of WordPress would read the names of locations, regions, departments and
+positions there without a role in the intranet. So the export has only what whoever exports may read, and the search of the menus finds none of them for anybody: they have no page a menu could lead to.
+
 ## Why it is built this way
 
 - **A table for the grants.** See [data-model.md](data-model.md#granted-roles) for the measurement.
 - **`exist` and `do_not_allow`,** not a capability that is stored with a role. The answer depends on the object and the day, and a stored one would be out of
   date the day after.
 - **No list for a scoped person yet,** except that of the roles. A Head of Location can open and change their location by its address or with the REST API, but does not see the
-  list of all locations. Lists that show a part come with step 11, together with the filter for every query.
+  list of all locations. Such a list is not there yet. Contents have one: there everybody gets what they see, see [visibility.md](visibility.md).
 - **The confirmation is a part of the assignment,** not a grant that is made from it. A copy would have to be changed with every change of the assignment and of the position, and one that was forgotten would
   leave somebody a right. Here the assignment is asked itself, and place and confirmation are written in one statement.
 - **An assignment is refused to nobody because of the role.** Human Resources could not do their work if each Team Lead needed an administrator first.
@@ -455,9 +460,6 @@ something at which time, and that is a way to watch people. See [audit-log.md](a
 
 ## What is open
 
-- **Export and menus.** Who has `export` gets the locations and regions with **Tools > Export**, and with all contents the departments and positions as
-  well; who has `edit_theme_options` finds their names in the search of the menus. WordPress asks for no other right there, so an administrator of WordPress reads
-  them without a role in the intranet. Step 11, which looks at every query, has to decide about it.
 - **Numbers that are taken.** `/wp/v2/comments?post=<id>` answers 401 for a location and 200 for an ID that does not exist, as it does for every private
   post. Whoever asks learns that something has this ID, but not what.
 - **The time zone of the site,** which an administrator of WordPress chooses, moves the first and last moment of every role for an area without a location by up to 26 hours. The time zone of
