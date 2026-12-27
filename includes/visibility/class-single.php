@@ -76,12 +76,26 @@ final class Single {
 		if ( array() === Audiences::types() ) {
 			return false;
 		}
+		$post = self::post( $post );
+
+		return null !== $post && ! Reader::of( get_current_user_id() )->may_read( $post );
+	}
+
+	/**
+	 * Returns a post that was given as such or with its ID.
+	 *
+	 * @since 0.1.0
+	 *
+	 * @param mixed $post Post or its ID.
+	 * @return WP_Post|null
+	 */
+	private static function post( mixed $post ): ?WP_Post {
 		if ( is_numeric( $post ) ) {
 			// WordPress takes 0 for the post of the loop.
 			$post = (int) $post > 0 ? get_post( (int) $post ) : null;
 		}
 
-		return $post instanceof WP_Post && ! Reader::of( get_current_user_id() )->may_read( $post );
+		return $post instanceof WP_Post ? $post : null;
 	}
 
 	/**
@@ -142,7 +156,7 @@ final class Single {
 	/**
 	 * Gives the address with the ID, which whoever asks has already, instead of that with the title in it.
 	 *
-	 * A content below a hidden one gets it as well, since the usual address would name both. WordPress does the same with drafts.
+	 * What stands below a hidden content gets it as well, since the usual address would name both. WordPress does the same with drafts.
 	 *
 	 * @since 0.1.0
 	 *
@@ -151,11 +165,15 @@ final class Single {
 	 * @return mixed
 	 */
 	public static function hide_address( mixed $address, mixed $post = null ): mixed {
+		$post = self::post( $post );
+		if ( null === $post ) {
+			return $address;
+		}
 		if ( self::is_hidden( $post ) ) {
-			return home_url( '/?p=' . ( $post instanceof WP_Post ? $post->ID : ( is_numeric( $post ) ? (int) $post : 0 ) ) );
+			return home_url( "/?p=$post->ID" );
 		}
 
-		return $post instanceof WP_Post && self::is_below_hidden( $post ) ? home_url( "/?post_type=$post->post_type&p=$post->ID" ) : $address;
+		return self::is_below_hidden( $post ) ? home_url( 'page' === $post->post_type ? "/?page_id=$post->ID" : "/?post_type=$post->post_type&p=$post->ID" ) : $address;
 	}
 
 	/**
@@ -176,7 +194,9 @@ final class Single {
 	}
 
 	/**
-	 * Tells whether a content stands below one that is hidden or no longer there.
+	 * Tells whether something stands below a content that is hidden.
+	 *
+	 * Below a content, one that is no longer there counts as well, as both have to look the same. A page whose parent was deleted keeps its address.
 	 *
 	 * @since 0.1.0
 	 *
@@ -184,11 +204,12 @@ final class Single {
 	 * @return bool
 	 */
 	private static function is_below_hidden( WP_Post $post ): bool {
-		if ( $post->post_parent < 1 || ! in_array( $post->post_type, Audiences::types(), true ) ) {
+		if ( $post->post_parent < 1 || ! is_post_type_hierarchical( $post->post_type ) ) {
 			return false;
 		}
+		$above = get_post_ancestors( $post );
 
-		return in_array( Known_Ids::NONE, array_map( static fn ( int $id ): int => Known_Ids::post( $id ), get_post_ancestors( $post ) ), true );
+		return in_array( $post->post_type, Audiences::types(), true ) ? in_array( Known_Ids::NONE, array_map( static fn ( int $id ): int => Known_Ids::post( $id ), $above ), true ) : array() !== array_filter( $above, array( self::class, 'is_hidden' ) );
 	}
 
 	/**

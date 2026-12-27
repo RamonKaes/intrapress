@@ -17,9 +17,11 @@ use IntraPress\Tests\Support\Departments;
 use IntraPress\Tests\Support\Grants;
 use IntraPress\Tests\Support\Locations;
 use IntraPress\Tests\Support\Notices;
+use IntraPress\Visibility\Addresses;
 use IntraPress\Visibility\Export;
 use IntraPress\Visibility\Id_Kind;
 use IntraPress\Visibility\Known_Ids;
+use IntraPress\Visibility\Single;
 use IntraPress\Visibility\Requests;
 use WP_Query;
 use WP_UnitTestCase;
@@ -310,7 +312,37 @@ final class HiddenContentTest extends WP_UnitTestCase {
 			$this->assertSame( array( "/wp-trackback.php/$known", (string) $known ), array( $_SERVER['REQUEST_URI'], (string) $_GET['tb_id'] ) ); // phpcs:ignore WordPress.Security -- Read by the test.
 			unset( $_GET['tb_id'] );
 		}
+		$address = "/wp-trackback.php/$this->content";
+		do_action( 'wp', $GLOBALS['wp'] );
+		$this->assertArrayNotHasKey( 'tb_id', $_GET ); // phpcs:ignore WordPress.Security -- Read by the test.
+		$GLOBALS['wp_query']->is_trackback = false;
+		$_SERVER['REQUEST_URI']            = $address;
+		do_action( 'wp', $GLOBALS['wp'] );
+		$this->assertSame( $address, $_SERVER['REQUEST_URI'], 'Any other request keeps its address.' ); // phpcs:ignore WordPress.Security -- Read by the test.
 		$_SERVER['REQUEST_URI'] = '';
+	}
+
+	/**
+	 * Somebody who opens `?author=1` learns that the author exists and has published something.
+	 */
+	public function test_the_page_of_an_author_is_offered_only_if_there_is_something_to_see(): void {
+		global $wpdb;
+		$login = get_userdata( $this->author )->user_nicename;
+		$ask   = function ( string $asked ): mixed {
+			$this->go_to( "/?$asked" );
+			parse_str( $asked, $_GET ); // phpcs:ignore WordPress.Security -- As a browser asks.
+			return apply_filters( 'redirect_canonical', 'https://example.org/there/', "https://example.org/?$asked" );
+		};
+		$this->assertFalse( $ask( "author=$this->author" ) );
+		$this->assertSame( 'https://example.org/there/', $ask( "author_name=$login" ), 'Whoever asks knows the name.' );
+		$this->assertSame( 'https://example.org/there/', $ask( 'p=1' ), 'Every other address goes on.' );
+		wp_set_current_user( $this->member );
+		$this->assertSame( 'https://example.org/there/', $ask( "author=$this->author" ) );
+		$break = static fn ( string $query ): string => str_contains( $query, 'post_author = ' ) && str_contains( $query, 'LIMIT 1' ) ? 'SELECT NOTHING FROM' : $query;
+		add_filter( 'query', $break );
+		$wpdb->suppress_errors( true );
+		$this->assertFalse( $ask( "author=$this->author" ), 'The database failed.' );
+		$wpdb->suppress_errors( false );
 	}
 
 	/**
@@ -324,6 +356,8 @@ final class HiddenContentTest extends WP_UnitTestCase {
 			$this->assertSame( 404, $this->embed( $this->content )->get_status() );
 		}
 		$this->assertSame( 200, $this->embed( $free )->get_status() );
+		$GLOBALS['post'] = get_post( $this->content ); // phpcs:ignore WordPress.WP.GlobalVariablesOverride.Prohibited -- WordPress takes it for the ID 0.
+		$this->assertSame( Known_Ids::NONE, apply_filters( 'oembed_request_post_id', 0, '' ) );
 		wp_set_current_user( $this->member );
 		$this->go_to( "/?p=$this->content&post_type=" . Notices::TYPE );
 		$this->assertTrue( is_single() );
@@ -461,9 +495,6 @@ final class HiddenContentTest extends WP_UnitTestCase {
 	}
 
 	/**
-	 * The address of a page below another one has the slug of that in it.
-	 */
-	/**
 	 * An item can be there from a time when somebody saw the content, or because a program added it.
 	 */
 	public function test_an_item_of_a_menu_does_not_say_where_it_leads(): void {
@@ -486,13 +517,22 @@ final class HiddenContentTest extends WP_UnitTestCase {
 		}
 		$found = wp_setup_nav_menu_item( get_post( $this->content ) );
 		$this->assertSame( array( "#$this->content (no title)", '' ), array( $found->title, $found->url ), 'A content that could become an item.' );
+		require_once ABSPATH . 'wp-admin/includes/template.php';
+		$draft = $this->notice( array( 'post_status' => 'draft' ) );
+		$this->assertSame( 'Notice', $item( 'post_type', Notices::TYPE, $draft )->type_label, 'WordPress says "Draft" there.' );
 
-		// Another kind of thing with the same ID.
-		$wpdb->insert( $wpdb->terms, array( 'term_id' => $this->content, 'name' => 'News', 'slug' => 'news' ) ); // phpcs:ignore WordPress.Arrays.ArrayDeclarationSpacing -- One line.
-		$wpdb->insert( $wpdb->term_taxonomy, array( 'term_id' => $this->content, 'taxonomy' => 'category', 'description' => '' ) ); // phpcs:ignore WordPress.Arrays.ArrayDeclarationSpacing -- One line.
-		$this->assertSame( 'News', $item( 'taxonomy', 'category', $this->content )->title );
+		// Another kind of thing with the same ID, one that neither a post nor a term has yet.
+		$id = 1 + max( (int) $wpdb->get_var( "SELECT MAX( ID ) FROM $wpdb->posts" ), (int) $wpdb->get_var( "SELECT MAX( term_id ) FROM $wpdb->terms" ) );
+		$this->assertSame( $id, $this->notice( array( 'import_id' => $id ) ) );
+		$this->assertTrue( Single::is_hidden( $id ) );
+		$wpdb->insert( $wpdb->terms, array( 'term_id' => $id, 'name' => 'News', 'slug' => 'news' ) ); // phpcs:ignore WordPress.Arrays.ArrayDeclarationSpacing -- One line.
+		$wpdb->insert( $wpdb->term_taxonomy, array( 'term_id' => $id, 'taxonomy' => 'category', 'description' => '' ) ); // phpcs:ignore WordPress.Arrays.ArrayDeclarationSpacing -- One line.
+		$this->assertSame( 'News', $item( 'taxonomy', 'category', $id )->title );
 	}
 
+	/**
+	 * The address of a page below another one has the slug of that in it.
+	 */
 	public function test_nobody_puts_a_post_below_a_hidden_content(): void {
 		$page  = self::factory()->post->create( array( 'post_type' => 'page' ) );
 		$put   = static fn ( int $above ): int => get_post( wp_update_post( array( 'ID' => $page, 'post_parent' => $above ) ) )->post_parent; // phpcs:ignore WordPress.Arrays.ArrayDeclarationSpacing -- A pair.
@@ -588,8 +628,9 @@ final class HiddenContentTest extends WP_UnitTestCase {
 		$last   = Notices::add( array( 'organization' ), array( 'post_name' => 'menu', 'post_parent' => $below, 'post_author' => $this->author ) ); // phpcs:ignore WordPress.Arrays.ArrayDeclarationSpacing -- One line.
 		$reader = self::factory()->user->create( array( 'role' => 'administrator' ) );
 		Assignments::add( $reader, array( 'department' => Departments::add( 'IT' ) ) );
+		$post   = self::factory()->post->create();
 		$usual  = array( $below => 'layoffs/canteen', $last => 'layoffs/canteen/menu' ); // phpcs:ignore WordPress.Arrays.ArrayDeclarationSpacing -- A pair.
-		$crumbs = static fn (): array => array_column( apply_filters( 'block_core_breadcrumbs_items', array( array( 'label' => 'Layoffs', 'url' => get_permalink( $above ) ), array( 'label' => '(no title)', 'url' => get_permalink( self::MISSING ) ), array( 'label' => 'Canteen', 'url' => get_permalink( $below ) ), array( 'label' => 'Menu' ) ) ), 'label' ); // phpcs:ignore WordPress.Arrays.ArrayDeclarationSpacing -- One line.
+		$crumbs = static fn (): array => array_column( apply_filters( 'block_core_breadcrumbs_items', array( array( 'label' => 'Layoffs', 'url' => get_permalink( $above ) ), array( 'label' => '(no title)', 'url' => get_permalink( self::MISSING ) ), array( 'label' => 'Canteen', 'url' => get_permalink( $below ) ), array( 'label' => 'Post', 'url' => home_url( "/?p=$post" ) ), array( 'label' => 'Other', 'url' => home_url( "/abc$above" ) ), array( 'label' => 'Menu' ) ) ), 'label' ); // phpcs:ignore WordPress.Arrays.ArrayDeclarationSpacing -- One line.
 
 		wp_set_current_user( $reader );
 		$this->assertSame( '', get_page_uri( $above ) );
@@ -606,7 +647,13 @@ final class HiddenContentTest extends WP_UnitTestCase {
 				$this->assertNull( redirect_canonical( $address, false ), 'WordPress sends nobody on.' );
 			}
 		}
-		$this->assertSame( array( 'Canteen', 'Menu' ), $crumbs() );
+		$this->assertSame( array( 'Canteen', 'Post', 'Other', 'Menu' ), $crumbs() );
+		$this->assertSame( array( '0', (string) $below ), array_map( static fn ( int $id ): string => apply_filters( 'xmlrpc_prepare_post', array( 'post_parent' => (string) get_post( $id )->post_parent ) )['post_parent'], array( $below, $last ) ) );
+		$list = array( 'items' => array( array( 'parent' => $above ), array( 'parent' => $below ), array( 'id' => $last ) ) ); // phpcs:ignore WordPress.Arrays.ArrayDeclarationSpacing -- One line.
+		$this->assertSame( array( 'items' => array( array( 'parent' => 0 ), array( 'parent' => $below ), array( 'id' => $last ) ) ), apply_filters( 'wp_ability_execute_result', $list, 'core/content-query', null, null ) ); // phpcs:ignore WordPress.Arrays.ArrayDeclarationSpacing -- One line.
+		$this->assertSame( array( 'wp_page_parent_id' => 0 ), apply_filters( 'xmlrpc_prepare_page', array( 'wp_page_parent_id' => $above ) ) );
+		$this->assertSame( array( 'title' => 'Mine' ), apply_filters( 'xmlrpc_prepare_post', array( 'title' => 'Mine' ) ), 'Somebody asked for some fields.' );
+		$this->assertSame( $list, apply_filters( 'wp_ability_execute_result', $list, 'other/ability', null, null ), 'A parent can be something else there.' );
 
 		wp_set_current_user( $this->member );
 		foreach ( $usual as $id => $path ) {
@@ -616,7 +663,43 @@ final class HiddenContentTest extends WP_UnitTestCase {
 			$this->assertSame( get_post( $id )->post_parent, $answer->get_data()['parent'] );
 			$this->assertTrue( isset( $answer->get_links()['up'] ) );
 		}
-		$this->assertSame( array( 'Layoffs', 'Canteen', 'Menu' ), $crumbs() );
+		$this->assertSame( array( 'Layoffs', 'Canteen', 'Post', 'Other', 'Menu' ), $crumbs() );
+	}
+
+	/**
+	 * No screen of WordPress offers a page a content to stand below, but the REST API takes any ID.
+	 */
+	public function test_a_page_below_a_hidden_content_does_not_name_it(): void {
+		$this->set_permalink_structure( '/%postname%/' );
+		create_initial_taxonomies();
+		Notices::register( true );
+		flush_rewrite_rules();
+		$GLOBALS['wp_rest_server'] = null; // phpcs:ignore WordPress.WP.GlobalVariablesOverride.Prohibited -- One of another test does not know the type.
+		wp_update_post( array( 'ID' => $this->content, 'post_name' => 'layoffs' ) ); // phpcs:ignore WordPress.Arrays.ArrayDeclarationSpacing -- A pair.
+		wp_set_current_user( $this->member );
+		$page    = static fn ( string $name, int $post_parent ): int => self::factory()->post->create( array( 'post_type' => 'page', 'post_name' => $name, 'post_parent' => $post_parent ) ); // phpcs:ignore WordPress.Arrays.ArrayDeclarationSpacing -- One line.
+		$below   = $page( 'canteen', $this->content );
+		$last    = $page( 'menu', $below );
+		$orphan  = $page( 'orphan', self::MISSING );
+		$answers = static function ( int $id ): array {
+			$answer = rest_do_request( "/wp/v2/pages/$id" );
+			return array( get_permalink( $id ), get_page_uri( $id ), $answer->get_data()['link'], $answer->get_data()['parent'], isset( $answer->get_links()['up'] ) );
+		};
+		$usual   = home_url( '/layoffs/canteen/' );
+		$this->assertSame( array( $usual, 'layoffs/canteen', $usual, $this->content, true ), $answers( $below ) );
+		$this->assertSame( array( "{$usual}menu/", 'layoffs/canteen/menu', "{$usual}menu/", $below, true ), $answers( $last ) );
+
+		wp_set_current_user( $this->other );
+		$plain = home_url( "/?page_id=$below" );
+		$this->assertSame( array( $plain, 'canteen', $plain, 0, false ), $answers( $below ) );
+		$plain = home_url( "/?page_id=$last" );
+		$this->assertSame( array( $plain, 'menu', $plain, $below, true ), $answers( $last ) );
+		foreach ( array( $below, $last ) as $id ) {
+			$this->go_to( get_permalink( $id ) );
+			$this->assertTrue( is_page( $id ) );
+			$this->assertNull( redirect_canonical( get_permalink( $id ), false ), 'WordPress sends nobody on.' );
+		}
+		$this->assertSame( home_url( '/orphan/' ), get_permalink( $orphan ), 'Without a content nothing changes for a page.' );
 	}
 
 	/**
@@ -638,6 +721,10 @@ final class HiddenContentTest extends WP_UnitTestCase {
 		$this->assertSame( 0, $save( 0 ) );
 		wp_set_current_user( $this->member );
 		$this->assertSame( $this->content, $save( $this->content ) );
+		$GLOBALS['post'] = get_post( $below ); // phpcs:ignore WordPress.WP.GlobalVariablesOverride.Prohibited -- WordPress takes it for the ID 0.
+		wp_set_current_user( $this->other );
+		$this->assertSame( 0, get_post( Notices::add( array( 'organization' ) ) )->post_parent, 'A new one stands where it was put.' );
+		wp_set_current_user( $this->member );
 		$this->assertSame( 0, $save( 0 ) );
 	}
 
@@ -706,19 +793,30 @@ final class HiddenContentTest extends WP_UnitTestCase {
 	 * A page that a proxy or a plugin keeps would be shown to the next one.
 	 */
 	public function test_pages_after_a_login_are_not_for_caches(): void {
-		$this->assertSame( PHP_INT_MIN, has_action( 'template_redirect', array( \IntraPress\Visibility\Addresses::class, 'keep_out_of_page_caches' ) ) );
-		\IntraPress\Visibility\Addresses::keep_out_of_page_caches();
+		$this->assertSame( PHP_INT_MIN, has_action( 'template_redirect', array( Addresses::class, 'keep_out_of_page_caches' ) ) );
+		// The second time it is there already.
+		Addresses::keep_out_of_page_caches();
+		Addresses::keep_out_of_page_caches();
 		$this->assertTrue( DONOTCACHEPAGE );
+		$this->assertTrue( Addresses::is_for_one_person() );
 		$headers = wp_get_nocache_headers();
 		$this->assertStringContainsString( 'private', $headers['Cache-Control'] );
+		wp_set_current_user( 0 );
+		$this->assertFalse( Addresses::is_for_one_person(), 'A visitor sees what every other one does.' );
+		wp_set_current_user( $this->member );
+		Notices::unregister();
+		$this->assertFalse( Addresses::is_for_one_person(), 'Without contents the plugin has no say in it.' );
 	}
 
 	/**
 	 * WordPress takes the first post with an old address, whoever may see it.
 	 */
 	public function test_an_old_address_leads_to_the_content_somebody_sees(): void {
-		$own = Notices::add( array(), array( 'post_author' => $this->other ) );
-		foreach ( array( $this->content, $own ) as $id ) {
+		$first = Notices::add( array(), array( 'post_author' => $this->other ) );
+		$own   = Notices::add( array(), array( 'post_author' => $this->other, 'post_date' => '2024-01-01 12:00:00' ) ); // phpcs:ignore WordPress.Arrays.ArrayDeclarationSpacing -- A pair.
+		$later = Notices::add( array(), array( 'post_author' => $this->other ) );
+		add_post_meta( $first, 'other_field', 'before' );
+		foreach ( array( $this->content, $own, $later ) as $id ) {
 			add_post_meta( $id, '_wp_old_slug', 'before' );
 		}
 		$ask = function (): mixed {
@@ -726,10 +824,60 @@ final class HiddenContentTest extends WP_UnitTestCase {
 			return apply_filters( 'old_slug_redirect_post_id', _find_post_by_old_slug( Notices::TYPE ) );
 		};
 		$this->assertSame( $own, $ask() );
+		$this->go_to( '/?name=another&post_type=' . Notices::TYPE );
+		$this->assertSame( $own, apply_filters( 'old_slug_redirect_post_id', $own ), 'WordPress can have found it by an old date.' );
 		wp_set_current_user( $this->member );
 		$this->assertSame( $this->content, $ask() );
 		wp_set_current_user( self::factory()->user->create() );
 		$this->assertSame( 0, $ask() );
+	}
+
+	/**
+	 * WordPress takes the first post whose slug begins like the address somebody asked for.
+	 */
+	public function test_an_address_is_guessed_among_what_somebody_sees(): void {
+		wp_update_post( array( 'ID' => $this->content, 'post_name' => 'canteen-closes' ) ); // phpcs:ignore WordPress.Arrays.ArrayDeclarationSpacing -- A pair.
+		$post = self::factory()->post->create( array( 'post_name' => 'canteen-opens', 'post_date' => '2024-03-15 12:00:00' ) ); // phpcs:ignore WordPress.Arrays.ArrayDeclarationSpacing -- A pair.
+		$ask  = function ( string $asked ) use ( $post ): mixed {
+			$this->go_to( "/?$asked" );
+			$GLOBALS['post'] = get_post( $post ); // phpcs:ignore WordPress.WP.GlobalVariablesOverride.Prohibited -- WordPress takes it for the ID 0.
+			return redirect_guess_404_permalink();
+		};
+		$this->assertSame( get_permalink( $post ), $ask( 'name=canteen' ) );
+		$this->assertSame( get_permalink( $post ), $ask( 'name=canteen&page=1' ) );
+		$this->assertSame( get_permalink( $post ) . user_trailingslashit( '/2', 'single_paged' ), $ask( 'name=canteen&page=2' ) );
+		$this->assertSame( get_post_comments_feed_link( $post, 'atom' ), $ask( 'name=canteen&feed=atom' ) );
+		$this->assertFalse( $ask( 'name=canteen-closes' ) );
+		$this->assertSame( get_permalink( $post ), $ask( 'name=canteen&year=2024&monthnum=3&day=15' ) );
+		foreach ( array( 'year=2023', 'monthnum=4', 'day=14' ) as $date ) {
+			$this->assertFalse( $ask( "name=canteen&$date" ), $date );
+		}
+		foreach ( array( 'name=', 'name=canteen&post_type=nothing' ) as $asked ) {
+			$this->go_to( "/?$asked" );
+			$this->assertNull( apply_filters( 'pre_redirect_guess_404_permalink', null ), $asked );
+			$this->assertSame( '', $GLOBALS['wpdb']->last_error, $asked );
+		}
+		$own = static fn (): string => 'https://example.org/elsewhere';
+		add_filter( 'pre_redirect_guess_404_permalink', $own, 1 );
+		$this->assertSame( $own(), $ask( 'name=canteen' ), 'Another plugin was asked first.' );
+		remove_filter( 'pre_redirect_guess_404_permalink', $own, 1 );
+		wp_set_current_user( $this->member );
+		$this->assertSame( get_permalink( $this->content ), $ask( 'name=canteen' ) );
+	}
+
+	/**
+	 * The label and the address of a link stand in the block itself.
+	 */
+	public function test_a_link_in_the_navigation_to_a_hidden_content_is_left_out(): void {
+		$show = static fn ( array $attributes ): bool => str_contains( do_blocks( '<!-- wp:navigation -->' . get_comment_delimited_block_content( 'core/navigation-link', $attributes + array( 'label' => 'Shown', 'url' => 'https://example.org/' ), '' ) . '<!-- /wp:navigation -->' ), 'Shown' ); // phpcs:ignore WordPress.Arrays.ArrayDeclarationSpacing -- One line.
+		$link = array( 'id' => $this->content, 'kind' => 'post-type', 'type' => Notices::TYPE ); // phpcs:ignore WordPress.Arrays.ArrayDeclarationSpacing -- One line.
+		$this->assertFalse( $show( $link ) );
+		$this->assertFalse( $show( array( 'kind' => '' ) + $link ) );
+		$this->assertTrue( $show( array( 'kind' => 'taxonomy', 'type' => 'category' ) + $link ), 'A category with the same ID.' ); // phpcs:ignore WordPress.Arrays.ArrayDeclarationSpacing -- A pair.
+		$this->assertTrue( $show( array( 'id' => $this->content, 'type' => 'tag' ) ), 'Older blocks have only the type.' ); // phpcs:ignore WordPress.Arrays.ArrayDeclarationSpacing -- A pair.
+		$this->assertTrue( $show( array( 'kind' => 'custom' ) ), 'An address of its own.' );
+		wp_set_current_user( $this->member );
+		$this->assertTrue( $show( $link ) );
 	}
 
 	public function test_numbers_of_authors_count_what_somebody_sees(): void {

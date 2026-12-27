@@ -288,13 +288,10 @@ final class Counts {
 			return $months;
 		}
 		$wpdb = DB::wpdb();
-		// phpcs:ignore WordPress.Security -- As WordPress asks, and only one of the known statuses gets into the statement.
-		$asked  = is_string( $_GET['post_status'] ?? null ) ? sanitize_key( $_GET['post_status'] ) : '';
-		$status = 'trash' === $asked ? '' : " AND post_status != 'trash'";
-		// WordPress takes any other status for that of the list.
-		$status .= '' === $asked || 'all' === $asked || null === get_post_status_object( $asked ) ? '' : $wpdb->prepare( ' AND post_status = %s', $asked );
+		// phpcs:ignore WordPress.Security -- As WordPress asks. Only the Trash has months of its own.
+		$status = 'trash' === ( $_GET['post_status'] ?? '' ) ? "= 'trash'" : "NOT IN ( 'auto-draft', 'trash' )";
 
-		return self::months_of( $wpdb->prepare( "post_type = %s AND post_status != 'auto-draft'", $type ) . ( 'attachment' === $type ? '' : $status ), $type );
+		return self::months_of( $wpdb->prepare( 'post_type = %s', $type ) . " AND post_status $status", $type );
 	}
 
 	/**

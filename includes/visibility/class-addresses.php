@@ -105,8 +105,8 @@ final class Addresses {
 	 */
 	public static function guess( mixed $address ): mixed {
 		$types = array_values( array_filter( get_post_types( array( 'exclude_from_search' => false ) ), 'is_post_type_viewable' ) );
-		$asked = array_filter( (array) get_query_var( 'post_type' ), 'is_string' );
-		$types = array( '' ) === $asked || array() === $asked ? $types : array_values( array_intersect( $types, $asked ) );
+		$asked = array_filter( (array) get_query_var( 'post_type' ), static fn ( mixed $type ): bool => is_string( $type ) && '' !== $type );
+		$types = array() === $asked ? $types : array_values( array_intersect( $types, $asked ) );
 		$name  = get_query_var( 'name' );
 		if ( null !== $address || ! is_string( $name ) || '' === $name || ! Reader::concerns( $types ) || array() === $types ) {
 			return $address;
@@ -168,7 +168,7 @@ final class Addresses {
 	 * @return mixed
 	 */
 	public static function refuse_embed( mixed $post_id ): mixed {
-		$post = is_numeric( $post_id ) && (int) $post_id > 0 ? get_post( (int) $post_id ) : null;
+		$post = is_numeric( $post_id ) ? get_post( (int) $post_id ) : null;
 
 		return $post instanceof WP_Post && null !== Reader::content_of( $post ) ? Known_Ids::NONE : $post_id;
 	}
@@ -205,10 +205,9 @@ final class Addresses {
 			$_GET['tb_id'] = Known_Ids::in( $_GET['tb_id'], Id_Kind::Post, Reader::nobody() );
 		}
 		$address = $_SERVER['REQUEST_URI'] ?? '';
-		$last    = is_string( $address ) ? strrchr( $address, '/' ) : false;
-		$id      = false === $last ? 0 : (int) substr( $last, 1 );
-		if ( $id > 0 && Known_Ids::NONE === Known_Ids::post( $id, Reader::nobody() ) ) {
-			$_SERVER['REQUEST_URI'] = substr( $address, 0, - strlen( (string) $last ) ) . '/' . Known_Ids::NONE;
+		$parts   = explode( '/', is_string( $address ) ? $address : '' );
+		if ( Known_Ids::NONE === Known_Ids::post( (int) array_pop( $parts ), Reader::nobody() ) ) {
+			$_SERVER['REQUEST_URI'] = implode( '/', $parts ) . '/' . Known_Ids::NONE;
 		}
 		// phpcs:enable
 	}
@@ -219,8 +218,19 @@ final class Addresses {
 	 * @since 0.1.0
 	 */
 	public static function keep_out_of_page_caches(): void {
-		if ( is_user_logged_in() && array() !== Audiences::types() && ! defined( 'DONOTCACHEPAGE' ) ) {
+		if ( self::is_for_one_person() && ! defined( 'DONOTCACHEPAGE' ) ) {
 			define( 'DONOTCACHEPAGE', true ); // phpcs:ignore WordPress.NamingConventions.PrefixAllGlobals -- The name the caching plugins agreed on.
 		}
+	}
+
+	/**
+	 * Tells whether a page can say something that only whoever asked for it may read.
+	 *
+	 * @since 0.1.0
+	 *
+	 * @return bool
+	 */
+	public static function is_for_one_person(): bool {
+		return is_user_logged_in() && array() !== Audiences::types();
 	}
 }

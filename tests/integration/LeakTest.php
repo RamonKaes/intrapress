@@ -39,6 +39,24 @@ final class LeakTest extends WP_UnitTestCase {
 	private const TOPIC = 'test_topic';
 
 	/**
+	 * Groups of ways, each a method of `Ways`.
+	 */
+	private const GROUPS = array( 'pages', 'pretty_pages', 'parts', 'admin', 'ajax', 'rest', 'rest_changes', 'xmlrpc' );
+
+	/**
+	 * Ways on which even somebody who sees everything does not get what WordPress alone would say, see docs/visibility.md.
+	 */
+	private const OTHER_ON_PURPOSE = array(
+		'/feed/'                                  => 'A feed has no login, so no content is in it.',
+		'/^(sitemaps|last changes)$/'             => 'They are made for everybody at once.',
+		'/^calendar of the type$/'                => 'WordPress keeps one for everybody.',
+		'/oembed|parse-embed/'                    => 'WordPress keeps an embed for everybody.',
+		'/getTrackbackPings/'                     => 'It asks without a login.',
+		'/^export of /'                           => 'The rules belong to this site and are left out.',
+		'/dim-comment|comments\/\d+ with parent/' => 'The number of a post, but as that of a comment that does not exist.',
+	);
+
+	/**
 	 * Finds an ID of what is hidden, with some words around it.
 	 */
 	private const IDS = '/.{0,90}91827300[1-4].{0,60}/s';
@@ -253,13 +271,12 @@ final class LeakTest extends WP_UnitTestCase {
 		if ( is_multisite() ) {
 			$people[] = array( 'super admin', 'committee-4', false );
 		}
-		$all    = array();
-		$groups = array( 'pages', 'pretty_pages', 'parts', 'admin', 'ajax', 'rest', 'rest_changes', 'xmlrpc' );
-		foreach ( $groups as $group ) {
+		$all = array();
+		foreach ( self::GROUPS as $group ) {
 			$all[ "$group: administrator of WordPress, one below another" ] = array( 'administrator of WordPress', '', $group, true );
 		}
 		foreach ( $people as list( $name, $rule, $asks_everywhere ) ) {
-			foreach ( $groups as $group ) {
+			foreach ( self::GROUPS as $group ) {
 				// Those in between take many minutes and are asked if somebody wants it, see README.md.
 				if ( ! $asks_everywhere && in_array( $group, array( 'ajax', 'rest', 'rest_changes', 'xmlrpc' ), true ) && 'all' !== getenv( 'INTRAPRESS_LEAK_TEST' ) ) {
 					continue;
@@ -472,6 +489,77 @@ final class LeakTest extends WP_UnitTestCase {
 			}
 			$this->assertSame( array(), $missing, "Too little on these ways to $type." );
 		}
+	}
+
+	/**
+	 * Returns the groups of ways.
+	 *
+	 * @return array<string, array{string}>
+	 */
+	public function groups(): array {
+		return array_map( static fn ( string $group ): array => array( $group ), array_combine( self::GROUPS, self::GROUPS ) );
+	}
+
+	/**
+	 * Numbers, dates, neighbours and addresses are worked out again for what somebody sees. If that is everything, WordPress alone would say the same.
+	 *
+	 * @dataProvider groups
+	 *
+	 * @param string $group Group of ways.
+	 */
+	public function test_somebody_who_sees_everything_gets_what_wordpress_says( string $group ): void {
+		$this->prepare( $group );
+		foreach ( Audiences::types() as $type ) {
+			list( , $ways ) = $this->site( $type );
+			// WordPress does some things only once in a request, such as printing a style.
+			$this->ask( $ways, 'author', $group );
+			$here = array_map( array( self::class, 'without_counters' ), $this->ask( $ways, 'author', $group ) );
+			$this->leave_it_to_wordpress();
+			wp_cache_flush();
+			$there = array_map( array( self::class, 'without_counters' ), $this->ask( $ways, 'author', $group ) );
+			$other = array();
+			foreach ( $here as $way => $answer ) {
+				$is_on_purpose = array() !== array_filter( array_keys( self::OTHER_ON_PURPOSE ), static fn ( string $pattern ): bool => 1 === preg_match( $pattern, $way ) );
+				if ( ! $is_on_purpose && ( $there[ $way ] ?? '' ) !== $answer ) {
+					$other[ $way ] = self::difference( $answer, $there[ $way ] ?? '' );
+				}
+			}
+			$this->assertGreaterThan( 5, count( $here ) );
+			$this->assertSame( array(), $other, count( $other ) . ' of ' . count( $here ) . ' ways say something else.' );
+		}
+	}
+
+	/**
+	 * Takes out of an answer what is another one each time somebody asks: minutes, numbers WordPress counts up, and the way it writes an e-mail address. Also the links to an embed, which contents do not have.
+	 *
+	 * @param string $answer Answer.
+	 * @return string
+	 */
+	private static function without_counters( string $answer ): string {
+		return (string) preg_replace(
+			array( '/\b\d\d:\d\d\b/', '/("(?:mn|ss|hh)\W{1,2})\d+/', '/("modified":)\d+/', '/(rand|_ajax_nonce)=\w+/', '/(meta[-_\[])\d+/', "/ id='\d+'/", '/(aria-label=\\\\?"[^"\\\\]*?) \d+(?=\\\\?")/', '/(menu-ways)-\d+/', '/<link rel=\W+alternate\W+title=\W+oEmbed[^>]*>(\\\\n)?/' ),
+			array( 'TIME', '$1N', '$1N', '$1=N', '$1N', ' id=N', '$1', '$1', '' ),
+			html_entity_decode( $answer, ENT_QUOTES )
+		);
+	}
+
+	/**
+	 * Takes away every hook that limits what somebody sees.
+	 */
+	private function leave_it_to_wordpress(): void {
+		$count = 0;
+		foreach ( $GLOBALS['wp_filter'] as $name => $hook ) {
+			foreach ( $hook->callbacks as $priority => $callbacks ) {
+				foreach ( $callbacks as $callback ) {
+					$class = is_array( $callback['function'] ) ? $callback['function'][0] : '';
+					if ( str_starts_with( is_object( $class ) ? $class::class : $class, 'IntraPress\\Visibility\\' ) ) {
+						remove_filter( $name, $callback['function'], $priority );
+						++$count;
+					}
+				}
+			}
+		}
+		$this->assertGreaterThan( 50, $count );
 	}
 
 	/**

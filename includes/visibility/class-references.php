@@ -36,7 +36,6 @@ final class References {
 	 * @var array<string, list<string>>
 	 */
 	private const BLOCKS = array(
-		'core/block'      => array( 'ref' ),
 		'core/navigation' => array( 'ref', 'navigationMenuId' ),
 	);
 
@@ -50,7 +49,8 @@ final class References {
 		add_filter( 'wp_insert_post_data', array( self::class, 'forget_placeholder' ), PHP_INT_MAX, 2 );
 		add_filter( 'wp_insert_post_parent', array( self::class, 'limit_parent' ), PHP_INT_MAX, 2 );
 		add_action( 'rest_api_init', array( self::class, 'watch_answers' ) );
-		add_filter( 'xmlrpc_prepare_post', array( self::class, 'limit_xmlrpc' ), PHP_INT_MAX, 2 );
+		add_filter( 'xmlrpc_prepare_post', array( self::class, 'limit_xmlrpc' ), PHP_INT_MAX );
+		add_filter( 'xmlrpc_prepare_page', array( self::class, 'limit_xmlrpc' ), PHP_INT_MAX );
 		add_filter( 'wp_ability_execute_result', array( self::class, 'limit_ability' ), PHP_INT_MAX, 2 );
 		add_filter( 'post_thumbnail_id', array( self::class, 'limit_picture' ), PHP_INT_MAX );
 		add_filter( 'widget_display_callback', array( self::class, 'limit_widget' ), PHP_INT_MAX );
@@ -135,7 +135,7 @@ final class References {
 			return $data;
 		}
 		$id = get_post_meta( (int) $post['ID'], '_menu_item_object_id', true );
-		if ( is_numeric( $id ) && 'post_type' === get_post_meta( (int) $post['ID'], '_menu_item_type', true ) && Single::is_hidden( (int) $id ) && self::placeholder( (int) $id ) === wp_unslash( $data['post_title'] ?? '' ) ) {
+		if ( is_numeric( $id ) && Single::is_hidden( (int) $id ) && self::placeholder( (int) $id ) === wp_unslash( $data['post_title'] ?? '' ) ) {
 			$data['post_title'] = '';
 		}
 
@@ -177,18 +177,18 @@ final class References {
 	}
 
 	/**
-	 * Watches what the REST API says about contents.
+	 * Watches what the REST API says about posts. Anything can stand below a content, not only another one.
 	 *
 	 * @since 0.1.0
 	 */
 	public static function watch_answers(): void {
-		foreach ( Audiences::types() as $type ) {
+		foreach ( get_post_types( array( 'show_in_rest' => true ) ) as $type ) {
 			add_filter( "rest_prepare_$type", array( self::class, 'limit_rest' ), PHP_INT_MAX, 2 );
 		}
 	}
 
 	/**
-	 * Leaves out in the REST API that a content stands below a hidden one.
+	 * Leaves out in the REST API that something stands below a hidden content.
 	 *
 	 * @since 0.1.0
 	 *
@@ -210,22 +210,30 @@ final class References {
 	}
 
 	/**
-	 * Leaves out in XML-RPC that a content stands below a hidden one.
+	 * Leaves out in XML-RPC that something stands below a hidden content.
 	 *
 	 * @since 0.1.0
 	 *
-	 * @param mixed $answer What WordPress says about the post.
-	 * @param mixed $post   Data of the post.
+	 * @param mixed $answer What WordPress says about a post or a page.
 	 * @return mixed
 	 */
-	public static function limit_xmlrpc( mixed $answer, mixed $post = array() ): mixed {
-		$type = is_array( $post ) ? ( $post['post_type'] ?? '' ) : '';
+	public static function limit_xmlrpc( mixed $answer ): mixed {
+		if ( ! is_array( $answer ) ) {
+			return $answer;
+		}
+		// A post has a text there, a page a number.
+		if ( isset( $answer['post_parent'] ) ) {
+			$answer['post_parent'] = (string) self::seen( $answer['post_parent'] );
+		}
+		if ( isset( $answer['wp_page_parent_id'] ) ) {
+			$answer['wp_page_parent_id'] = self::seen( $answer['wp_page_parent_id'] );
+		}
 
-		return is_array( $answer ) && isset( $answer['post_parent'] ) && in_array( $type, Audiences::types(), true ) ? array_merge( $answer, array( 'post_parent' => (string) self::seen( $answer['post_parent'] ) ) ) : $answer;
+		return $answer;
 	}
 
 	/**
-	 * Leaves out in the ability of WordPress that lists posts that a content stands below a hidden one.
+	 * Leaves out in the ability of WordPress that lists posts that something stands below a hidden content.
 	 *
 	 * @since 0.1.0
 	 *
@@ -304,9 +312,10 @@ final class References {
 	 */
 	public static function limit_link( mixed $html, mixed $block = array() ): mixed {
 		$attributes = is_array( $block ) && is_array( $block['attrs'] ?? null ) ? $block['attrs'] : array();
-		$is_post    = 'taxonomy' !== ( $attributes['kind'] ?? '' ) && is_numeric( $attributes['id'] ?? null );
+		// Older blocks have no kind.
+		$is_term = 'taxonomy' === ( $attributes['kind'] ?? '' ) || in_array( $attributes['type'] ?? '', array( 'category', 'tag' ), true );
 
-		return $is_post && Single::is_hidden( (int) $attributes['id'] ) ? '' : $html;
+		return ! $is_term && Single::is_hidden( $attributes['id'] ?? 0 ) ? '' : $html;
 	}
 
 	/**

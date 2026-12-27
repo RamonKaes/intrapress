@@ -139,8 +139,8 @@ final class Secret {
 					'comment_author_email' => "{$this->words[ $name ]}@example.org",
 					'comment_content'      => $this->words[ $text ],
 					'comment_approved'     => $approved,
-					'comment_date'         => '2024-03-17 12:00:00',
-					'comment_date_gmt'     => '2024-03-17 12:00:00',
+					'comment_date'         => "2024-03-17 1$approved:00:00",
+					'comment_date_gmt'     => "2024-03-17 1$approved:00:00",
 				)
 			);
 		}
