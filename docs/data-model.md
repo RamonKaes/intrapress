@@ -253,7 +253,31 @@ index of its own.
 **What stays slow:** a media library with 10,000 files attached to contents takes 260 to 440 ms, since the content of each file has to be found; 100,000 comments, of which one in twenty is on a file, 500 to 770 ms
 to count. Without comments on files it is 90 to 110 ms.
 
-Not measured: MySQL, and databases older than MariaDB 12.3 with these queries. The integration tests do run on MySQL 8.4 and on MariaDB 5.5, see [review.md](review.md).
+**MySQL 8.4 gives the same answers and is slower.** On 2026-12-27 both were measured one after the other on the same quiet computer, each with 128 MB of memory for InnoDB. MariaDB gave about the numbers above again.
+
+| Question, 95 % | MySQL 8.4 | MariaDB 12.3 |
+| --- | --- | --- |
+| Newest 10 news, an employee | 19.0 ms | 21.3 ms |
+| … the head of the largest division | 83.7 ms | 47.4 ms |
+| Page 1 of the news with the total, an employee | 52.3 ms | 41.2 ms |
+| … the head of the largest division | 157 ms | 82.8 ms |
+| Admin list with drafts and the total, the head | 175 ms | 81.2 ms |
+| Newest 10 news together with posts, an employee | 97.5 ms | 44.0 ms |
+| One content, an employee | 17.8 ms | 14.9 ms |
+| Numbers by status, an employee | 85.2 ms | 56.1 ms |
+| Newest 5 comments, an employee | 124 ms | 61.1 ms |
+| Search in titles and texts, an employee | 1,049 ms | 1,807 ms |
+| Does somebody belong to a content, and why | 4.9 ms | 1.7 ms |
+| How many people a content reaches | 18.6 ms | 5.8 ms |
+
+So with MySQL the target is met by the newest news and by a single content for employees, and missed by a little for the page with the total. The plans show where the time goes:
+
+- The list of posts comes from the index of type, status and date in both, and the audience of an employee is made into a list once.
+- For the rights of a head MariaDB makes a list of the contents within the area once. MySQL asks for each content that is not in the audience, 30,000 times here: 133 ms instead of 47 for the page with the total.
+- Authors and people with rights need the rules, 11,386 here. MariaDB reads the table of the terms from beginning to end, MySQL begins with the taxonomy and looks up each term: 34 ms instead of 8 to 17. A persistent object
+  cache keeps that list until a rule or a department changes.
+
+Not measured: databases older than these two. The integration tests do run on MariaDB 5.5, see [review.md](review.md).
 
 ## Tables
 

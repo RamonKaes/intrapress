@@ -323,7 +323,7 @@ An entry that fits no row is a new row.
     counted, a finding of the cross-check. `AudienceFieldTest` holds that the box of the classic editor leaves alone what somebody else adds or removes in the meantime. While it waited for the lock, it had brought back
     a rule that somebody else had just removed, a finding as well. Missing: in the block editor the later of two changes wins, as for the categories; WordPress warns that somebody else has the content open.
   - Volume: measured with 50,000 contents and 80,000 rules, see [data-model.md](data-model.md#audiences). `AudienceMembershipTest` holds that the number of queries stays the same with more rules and contents,
-    `AuditLogScreenTest` the same for entries with audiences. Missing: MySQL, and a list for many people at once, such as for notifications.
+    `AuditLogScreenTest` the same for entries with audiences. Missing: a list for many people at once, such as for notifications.
   - State: `AudienceMembershipTest` has assignments that begin and end, by the time zone of the location, moved departments, a region that gets and loses locations, and the option switched off;
     `AudienceStructureTest` that nothing a content is meant for can be deleted, contents in the Trash included, and WordPress merging terms. `AudienceRulesTest` has rules of a later version and an import from another
     site.
