@@ -220,8 +220,9 @@ trait Page_Ways {
 	 * @return array<string, Closure>
 	 */
 	protected function parts(): array {
-		$type   = $this->secret->type;
-		$blocks = array(
+		$type    = $this->secret->type;
+		$content = Secret::CONTENT;
+		$blocks  = array(
 			'latest comments' => self::block( 'core/latest-comments', array( 'displayExcerpt' => true ) ),
 			'gallery'         => '[gallery id="' . Secret::CONTENT . '"][gallery ids="' . Secret::ATTACHMENT . '"][playlist id="' . Secret::CONTENT . '"]',
 			'archives'        => self::block( 'core/archives', array( 'showPostCounts' => true ) ),
@@ -260,7 +261,7 @@ trait Page_Ways {
 			'number of authors'     => fn (): array => is_wp_version_compatible( '6.8' ) ? count_many_users_posts( array( $this->secret->author ), $type ) : array(),
 			'last changes'          => static fn (): array => array( get_lastpostdate( 'gmt' ), get_lastpostmodified( 'gmt' ), get_lastpostmodified( 'server', $type ), get_lastcommentmodified( 'gmt' ) ),
 			'terms'                 => static fn (): array => array_map( static fn ( mixed $term ): mixed => is_object( $term ) ? array( $term->name, $term->count ) : $term, (array) get_terms( array( 'hide_empty' => false, 'pad_counts' => true ) ) ), // phpcs:ignore WordPress.Arrays.ArrayDeclarationSpacing -- One line.
-			'from an address to ID' => fn (): array => array_map( 'url_to_postid', array( home_url( '/?p=' . Secret::CONTENT ), home_url( "/?$type={$this->secret->words['slug']}" ), home_url( "/$type/{$this->secret->words['slug']}/" ) ) ),
+			"from address $content" => fn (): array => array_map( 'url_to_postid', array( home_url( '/?p=' . Secret::CONTENT ), home_url( "/?$type={$this->secret->words['slug']}" ), home_url( "/$type/{$this->secret->words['slug']}/" ) ) ),
 			'sitemaps'              => static function (): string {
 				$xml = '';
 				foreach ( wp_get_sitemap_providers() as $provider ) {

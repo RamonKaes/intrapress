@@ -52,7 +52,6 @@ final class LeakTest extends WP_UnitTestCase {
 		'/^calendar of the type$/'                => 'WordPress keeps one for everybody.',
 		'/oembed|parse-embed/'                    => 'WordPress keeps an embed for everybody.',
 		'/getTrackbackPings/'                     => 'It asks without a login.',
-		'/^export of /'                           => 'The rules belong to this site and are left out.',
 		'/dim-comment|comments\/\d+ with parent/' => 'The number of a post, but as that of a comment that does not exist.',
 	);
 
@@ -269,7 +268,7 @@ final class LeakTest extends WP_UnitTestCase {
 			array( 'somebody without an assignment', 'organization', false ),
 		);
 		if ( is_multisite() ) {
-			$people[] = array( 'super admin', 'committee-4', false );
+			$people[] = array( 'super admin', 'committee-4', true );
 		}
 		$all = array();
 		foreach ( self::GROUPS as $group ) {
@@ -317,7 +316,7 @@ final class LeakTest extends WP_UnitTestCase {
 			foreach ( $with as $way => $answer ) {
 				if ( ( $without[ $way ] ?? '' ) !== $answer ) {
 					$told[ $way ] = self::difference( $answer, $without[ $way ] ?? '' );
-				} elseif ( ! in_array( $group, array( 'parts', 'admin' ), true ) && ! str_contains( $way, 'menu-items' ) && 1 !== preg_match( self::IDS, $way ) && 1 === preg_match( self::IDS, self::without_known_ids( $answer ), $found ) ) {
+				} elseif ( ! str_contains( $way, 'menu-items' ) && 1 !== preg_match( self::IDS, $way ) && 1 === preg_match( self::IDS, self::without_known_ids( $answer, $way ), $found ) ) {
 					// WordPress takes the ID out of others when it deletes a content, so it would tell that there still is one.
 					$told[ $way ] = $found[0];
 				}
@@ -449,18 +448,18 @@ final class LeakTest extends WP_UnitTestCase {
 				'administrator of the intranet',
 				'admin',
 				array(
-					'list of contents'      => array( 'title', 'draft_title' ),
-					'list of drafts'        => array( 'draft_title' ),
-					'list of the media'     => array( 'file_title' ),
-					'list of the comments'  => array( 'title', 'comment', 'held_comment' ),
-					'comments of a content' => array( 'title', 'comment' ),
-					'dashboard'             => array( 'title', 'comment' ),
-					'box of the menus'      => array( 'title' ),
-					'menu as it is edited'  => array( 'title' ),
-					'custom fields'         => array( 'key' ),
-					'links'                 => array( 'title' ),
-					'export of all'         => array( 'title', 'text', 'comment', 'file_title', 'key', 'value' ),
-					'export of attachment'  => array( 'file_title' ),
+					'list of contents'     => array( 'title', 'draft_title' ),
+					'list of drafts'       => array( 'draft_title' ),
+					'list of the media'    => array( 'file_title' ),
+					'list of the comments' => array( 'title', 'comment', 'held_comment' ),
+					"comments of $content" => array( 'title', 'comment' ),
+					'dashboard'            => array( 'title', 'comment' ),
+					'box of the menus'     => array( 'title' ),
+					'menu as it is edited' => array( 'title' ),
+					'custom fields'        => array( 'key' ),
+					'links'                => array( 'title' ),
+					'export of all'        => array( 'title', 'text', 'comment', 'file_title', 'key', 'value' ),
+					'export of attachment' => array( 'file_title' ),
 				),
 			),
 		);
@@ -530,15 +529,29 @@ final class LeakTest extends WP_UnitTestCase {
 	}
 
 	/**
-	 * Takes out of an answer what is another one each time somebody asks: minutes, numbers WordPress counts up, and the way it writes an e-mail address. Also the links to an embed, which contents do not have.
+	 * Takes out of an answer what is another one each time somebody asks: minutes, numbers WordPress counts up, and the way it writes an e-mail address. Also the links to an embed, which contents do not have, and
+	 * the rules and departments in an export: the former belong to this site, the latter need a right of their own.
 	 *
 	 * @param string $answer Answer.
 	 * @return string
 	 */
 	private static function without_counters( string $answer ): string {
+		// WordPress asks for the authors in an export without an order.
+		$author = '~<wp:author>.*?</wp:author>~s';
+		preg_match_all( $author, $answer, $found );
+		$authors = $found[0];
+		sort( $authors );
+		$answer = (string) preg_replace_callback(
+			$author,
+			static function () use ( &$authors ): string {
+				return (string) array_shift( $authors );
+			},
+			$answer
+		);
+
 		return (string) preg_replace(
-			array( '/\b\d\d:\d\d\b/', '/("(?:mn|ss|hh)\W{1,2})\d+/', '/("modified":)\d+/', '/(rand|_ajax_nonce)=\w+/', '/(meta[-_\[])\d+/', "/ id='\d+'/", '/(aria-label=\\\\?"[^"\\\\]*?) \d+(?=\\\\?")/', '/(menu-ways)-\d+/', '/<link rel=\W+alternate\W+title=\W+oEmbed[^>]*>(\\\\n)?/' ),
-			array( 'TIME', '$1N', '$1N', '$1=N', '$1N', ' id=N', '$1', '$1', '' ),
+			array( '/\b\d\d:\d\d\b/', '/("(?:mn|ss|hh)\W{1,2})\d+/', '/("modified":)\d+/', '/(rand|_ajax_nonce)=\w+/', '/(meta[-_\[])\d+/', "/ id='\d+'/", '/(aria-label=\\\\?"[^"\\\\]*?) \d+(?=\\\\?")/', '/(menu-ways)-\d+/', '/<link rel=\W+alternate\W+title=\W+oEmbed[^>]*>(\\\\n)?/', '~\s*<category domain="' . Audiences::TAXONOMY . '".*?</category>~', '~\s*<wp:term>(?:(?!</wp:term>).)*<!\[CDATA\[intrapress_.*?</wp:term>~s' ),
+			array( 'TIME', '$1N', '$1N', '$1=N', '$1N', ' id=N', '$1', '$1', '', '', '' ),
 			html_entity_decode( $answer, ENT_QUOTES )
 		);
 	}
@@ -588,17 +601,23 @@ final class LeakTest extends WP_UnitTestCase {
 	 * @return string
 	 */
 	private static function without_level( string $answer ): string {
-		return (string) preg_replace( array( '~<span aria-hidden="true">(?:&#8212; ?)+</span> |&#8212; (?=<)~', '~ aria-describedby="post-hierarchy-\d+"~', '~<span id="post-hierarchy-\d+".*?</span>~', '~ \| [^<|]+: </strong>~' ), array( '', '', '', '</strong>' ), $answer );
+		return (string) preg_replace( array( '~<span aria-hidden="true">(?:&#8212; ?)+</span> |&#8212; (?=<)|(?<=>)(?:&#8212; )+~', '~ aria-describedby="post-hierarchy-\d+"~', '~<span id="post-hierarchy-\d+".*?</span>~', '~ \| [^<|]+: </strong>~' ), array( '', '', '', '</strong>' ), $answer );
 	}
 
 	/**
-	 * Takes out of an answer where the ID stands because somebody has written it down there: in a text and in the label of a menu item.
+	 * Takes out of an answer where the ID stands because somebody has written it down there, in a text and in the label of a menu item, and the hidden data for Quick Edit, see docs/visibility.md.
 	 *
 	 * @param string $answer Answer.
+	 * @param string $way    Name of the way.
 	 * @return string
 	 */
-	private static function without_known_ids( string $answer ): string {
-		return (string) preg_replace( '~/\?p=\d+(?=\\\\n|<|")|gallery id=\\\\"\d+|#\d+ \(no title\)~', '', $answer );
+	private static function without_known_ids( string $answer, string $way ): string {
+		if ( 'queries' === $way ) {
+			// These are the posts as objects, with what the database has. A theme that prints that shows the ID.
+			$answer = (string) preg_replace( '/post_parent\W+\d+/', '', $answer );
+		}
+
+		return (string) preg_replace( '~/\?p=\d+(?=\\\\*n|\s|<|")|gallery id=\\\\*"\d+|#\d+ \(no title\)|<div class="post_parent">\d+(?=</div>)~', '', $answer );
 	}
 
 	/**

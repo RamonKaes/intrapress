@@ -194,17 +194,18 @@ trait Admin_Ways {
 	 * @return array<string, Closure>
 	 */
 	protected function admin(): array {
-		$type  = $this->secret->type;
-		$lists = array(
-			'list of contents'      => array( \WP_Posts_List_Table::class, "edit-$type", array( 'post_type' => $type ) ),
-			'list of all'           => array( \WP_Posts_List_Table::class, "edit-$type", array( 'post_type' => $type, 'all_posts' => 1 ) ), // phpcs:ignore WordPress.Arrays.ArrayDeclarationSpacing -- One line.
-			'list of drafts'        => array( \WP_Posts_List_Table::class, "edit-$type", array( 'post_type' => $type, 'post_status' => 'draft' ) ), // phpcs:ignore WordPress.Arrays.ArrayDeclarationSpacing -- One line.
-			'list of the media'     => array( \WP_Media_List_Table::class, 'upload', array() ),
-			'list of the comments'  => array( \WP_Comments_List_Table::class, 'edit-comments', array() ),
-			'comments of a content' => array( \WP_Comments_List_Table::class, 'edit-comments', array( 'p' => Secret::CONTENT ) ),
-			'list of the people'    => array( \WP_Users_List_Table::class, 'users', array() ),
+		$type    = $this->secret->type;
+		$content = Secret::CONTENT;
+		$lists   = array(
+			'list of contents'     => array( \WP_Posts_List_Table::class, "edit-$type", array( 'post_type' => $type ) ),
+			'list of all'          => array( \WP_Posts_List_Table::class, "edit-$type", array( 'post_type' => $type, 'all_posts' => 1 ) ), // phpcs:ignore WordPress.Arrays.ArrayDeclarationSpacing -- One line.
+			'list of drafts'       => array( \WP_Posts_List_Table::class, "edit-$type", array( 'post_type' => $type, 'post_status' => 'draft' ) ), // phpcs:ignore WordPress.Arrays.ArrayDeclarationSpacing -- One line.
+			'list of the media'    => array( \WP_Media_List_Table::class, 'upload', array() ),
+			'list of the comments' => array( \WP_Comments_List_Table::class, 'edit-comments', array() ),
+			"comments of $content" => array( \WP_Comments_List_Table::class, 'edit-comments', array( 'p' => Secret::CONTENT ) ),
+			'list of the people'   => array( \WP_Users_List_Table::class, 'users', array() ),
 		);
-		$ways  = array();
+		$ways    = array();
 		foreach ( $lists as $name => list( $class, $screen, $values ) ) {
 			$ways[ $name ] = static function () use ( $class, $screen, $values ): string {
 				$_GET                   = $values;
@@ -232,8 +233,8 @@ trait Admin_Ways {
 		}
 
 		require_once ABSPATH . 'wp-admin/includes/export.php';
-		foreach ( array( 'all', $type, 'page', 'attachment' ) as $content ) {
-			$ways[ "export of $content" ] = static fn (): string => self::export( array( 'content' => $content ) );
+		foreach ( array( 'all', $type, 'page', 'attachment' ) as $kind ) {
+			$ways[ "export of $kind" ] = static fn (): string => self::export( array( 'content' => $kind ) );
 		}
 
 		return $ways + array(
@@ -260,6 +261,10 @@ trait Admin_Ways {
 			'choice of a parent'   => fn (): string => wp_dropdown_pages( array( 'post_type' => $type, 'echo' => false ) ) . wp_json_encode( get_pages( array( 'post_type' => $type ) ) ), // phpcs:ignore WordPress.Arrays.ArrayDeclarationSpacing, WordPress.Security.EscapeOutput -- One line, and nothing is printed.
 			'custom fields'        => fn (): string => self::printed( fn () => meta_form( get_post( $this->visible ) ) ),
 			'states of a file'     => static fn (): string => (string) wp_json_encode( get_media_states( get_post( Secret::ATTACHMENT ) ?? new \WP_Post( new \stdClass() ) ) ),
+			'box of the picture'   => function (): string {
+				require_once ABSPATH . 'wp-admin/includes/meta-boxes.php';
+				return self::printed( fn () => post_thumbnail_meta_box( get_post( $this->visible ) ) );
+			},
 			'media window'         => function (): mixed {
 				$found = array();
 				$keep  = static function ( mixed $settings ) use ( &$found ): mixed {

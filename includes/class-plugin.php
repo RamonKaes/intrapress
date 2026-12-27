@@ -55,6 +55,7 @@ final class Plugin {
 		Visibility\Counts::register();
 		Visibility\Term_Counts::register();
 		Visibility\References::register();
+		Visibility\Fields::register();
 		Visibility\Comments::register();
 		Visibility\Export::register();
 		Assignments\Upkeep::register();

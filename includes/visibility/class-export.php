@@ -14,6 +14,7 @@ use IntraPress\Database\DB;
 use IntraPress\Locations\Post_Type;
 use IntraPress\Organization\Departments;
 use IntraPress\Organization\Positions;
+use stdClass;
 use WP_Post;
 use WP_Term;
 
@@ -78,6 +79,7 @@ final class Export {
 		if ( array() !== Audiences::types() ) {
 			add_filter( 'query', array( self::class, 'limit' ), PHP_INT_MAX );
 			add_action( 'the_post', array( self::class, 'stop_at_hidden' ), PHP_INT_MIN );
+			add_filter( 'wxr_export_skip_postmeta', array( Fields::class, 'limit_export' ), PHP_INT_MAX, 3 );
 		}
 	}
 
@@ -90,6 +92,7 @@ final class Export {
 		remove_filter( 'get_terms', array( self::class, 'leave_out_terms' ), PHP_INT_MAX );
 		remove_filter( 'query', array( self::class, 'limit' ), PHP_INT_MAX );
 		remove_action( 'the_post', array( self::class, 'stop_at_hidden' ), PHP_INT_MIN );
+		remove_filter( 'wxr_export_skip_postmeta', array( Fields::class, 'limit_export' ), PHP_INT_MAX );
 	}
 
 	/**
@@ -141,7 +144,7 @@ final class Export {
 	}
 
 	/**
-	 * Ends the export at a post that should not be in it. That happens if WordPress asks in another way than `limit()` knows.
+	 * Ends the export at a post that should not be in it. That happens if WordPress asks in another way than `limit()` knows. What stands below a hidden content, or below one that is gone, goes into the file as standing below none.
 	 *
 	 * @since 0.1.0
 	 *
@@ -150,6 +153,11 @@ final class Export {
 	public static function stop_at_hidden( mixed $post ): void {
 		if ( $post instanceof WP_Post && Single::is_hidden( $post ) ) {
 			wp_die( esc_html__( 'The export stopped, because it would have contained something you may not see.', 'intrapress' ) );
+		}
+		// WordPress writes the post of its loop, which is a plain row.
+		$row = $GLOBALS['post'] ?? null;
+		if ( $row instanceof stdClass && is_numeric( $row->post_parent ?? null ) && Known_Ids::NONE === Known_Ids::post( (int) $row->post_parent ) ) {
+			$row->post_parent = 0;
 		}
 	}
 }

@@ -199,6 +199,8 @@ final class Secret {
 			"DELETE FROM $wpdb->postmeta WHERE post_id IN ( $posts )",
 			"DELETE FROM $wpdb->term_relationships WHERE object_id IN ( $posts )",
 			"DELETE FROM $wpdb->comments WHERE comment_ID IN ( $comments )",
+			// WordPress takes a picture away from every post when it deletes it.
+			"DELETE FROM $wpdb->postmeta WHERE meta_key = '_thumbnail_id' AND meta_value IN ( $posts )",
 		) as $statement ) {
 			$wpdb->query( $statement ); // phpcs:ignore WordPress.DB.PreparedSQL.NotPrepared -- Constants of this class.
 		}

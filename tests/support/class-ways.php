@@ -136,6 +136,8 @@ final class Ways {
 	/**
 	 * Takes out of an answer what is another one each time: the time, numbers WordPress counts up for the page, and IDs of what the request added.
 	 *
+	 * The time is that of now only: everything a test sets up is of 2024. WordPress writes it without the seconds in some places, and a minute can end between two answers.
+	 *
 	 * Also the number at the end of a slug that is taken. No two posts of a type can have the same address, so somebody who writes one and guesses the slug learns that it is, see docs/visibility.md.
 	 * And the number of posts somebody wrote themselves above the lists of the admin.
 	 *
@@ -149,8 +151,8 @@ final class Ways {
 		}
 
 		return (string) preg_replace(
-			array( '/\d\d:\d\d:\d\d/', '/created="[\d :-]+"/', '/(leak\w{10}leak)-2\b/', '/\b' . substr( (string) time(), 0, 6 ) . '\d{4}\b/', '/cb-select-all-\d+/', '/menu-item\[-\d+\]/', '/aria-label=(\\\\?)" \d+\\\\?"/', '/id="_wpnonce" name="_wpnonce" value="\w+"/', '/(wp-[a-z-]+?|modal|block|embed|container|gallery|search__input|elements|query|navigation|tooltip|menu|unique|listbox)-(\d+)(?!\d)/', '/#\?secret=\w+|data-secret=\\\\?"\w+/', '/"(nonce|_wpnonce)":"\w+"/', '/_wpnonce=\w+/' ),
-			array( 'TIME', 'created', '$1', 'NOW', 'cb-select-all-N', 'menu-item[-N]', 'aria-label=N', 'NONCE', '$1-N', 'SECRET', 'NONCE', 'NONCE' ),
+			array( '/\d\d:\d\d:\d\d/', '~(?:\b(?!2024)\d{4}/\d\d/\d\d|, (?!2024)\d{4}) (?:at|@) \d+:\d\d(?: [ap]m)?|\d+ [A-Z][a-z]{2} @ \d\d:\d\d~', '/created="[\d :-]+"/', '/(leak\w{10}leak)-2\b/', '/\b' . substr( (string) time(), 0, 6 ) . '\d{4}\b/', '/cb-select-all-\d+/', '/menu-item\[-\d+\]/', '/aria-label=(\\\\?)" \d+\\\\?"/', '/id="_wpnonce" name="_wpnonce" value="\w+"/', '/(wp-[a-z-]+?|modal|block|embed|container|gallery|search__input|elements|query|navigation|tooltip|menu|unique|listbox)-(\d+)(?!\d)/', '/#\?secret=\w+|data-secret=\\\\?"\w+/', '/"(nonce|_wpnonce)":"\w+"/', '/_wpnonce=\w+/' ),
+			array( 'TIME', 'NOW', 'created', '$1', 'NOW', 'cb-select-all-N', 'menu-item[-N]', 'aria-label=N', 'NONCE', '$1-N', 'SECRET', 'NONCE', 'NONCE' ),
 			$text
 		);
 	}

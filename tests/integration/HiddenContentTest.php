@@ -20,6 +20,7 @@ use IntraPress\Tests\Support\Notices;
 use IntraPress\Tests\Support\Ways;
 use IntraPress\Visibility\Addresses;
 use IntraPress\Visibility\Export;
+use IntraPress\Visibility\Fields;
 use IntraPress\Visibility\Id_Kind;
 use IntraPress\Visibility\Known_Ids;
 use IntraPress\Visibility\Single;
@@ -1001,6 +1002,68 @@ final class HiddenContentTest extends WP_UnitTestCase {
 		$this->assertSame( 0, $save( 0 ) );
 	}
 
+	/**
+	 * WordPress reads the picture as a plain field in some places, and a form sends back that there is none.
+	 */
+	public function test_nobody_reads_or_takes_away_a_picture_they_do_not_see(): void {
+		require_once ABSPATH . 'wp-admin/includes/meta-boxes.php';
+		wp_set_current_user( $this->member );
+		$picture = self::factory()->attachment->create( array( 'post_parent' => $this->content ) );
+		$another = self::factory()->attachment->create_upload_object( DIR_TESTDATA . '/images/canola.jpg' );
+		$post    = self::factory()->post->create();
+		$empty   = self::factory()->post->create();
+		update_post_meta( $post, '_thumbnail_id', $picture );
+		$read = static fn ( int $id ): array => array( get_post_meta( $id, '_thumbnail_id', true ), get_post_meta( $id, '_thumbnail_id', false ), metadata_exists( 'post', $id, '_thumbnail_id' ), str_replace( "post_id=$id&", '', get_echo( 'post_thumbnail_meta_box', array( get_post( $id ) ) ) ) );
+		$this->assertSame( array( (string) $picture, array( (string) $picture ), true ), array_slice( $read( $post ), 0, 3 ) );
+		$this->assertStringContainsString( "value=\"$picture\"", $read( $post )[3] );
+		$may = static fn ( int $user_id, int $id, string $key, string $cap = 'edit_post_meta' ): bool => ! in_array( 'do_not_allow', map_meta_cap( $cap, $user_id, $id, $key ), true );
+		$this->assertTrue( $may( $this->member, $post, '_thumbnail_id' ) );
+		$this->assertFalse( $may( $this->other, $post, '_thumbnail_id' ) );
+		$this->assertFalse( $may( $this->other, $post, '_thumbnail_id', 'delete_post_meta' ) );
+		$this->assertTrue( $may( $this->other, $post, '_thumbnail_id', 'add_post_meta' ), 'A refusal would tell that there is one.' );
+		$this->assertTrue( $may( $this->other, $post, 'mine' ) );
+		$this->assertTrue( $may( $this->other, $empty, '_thumbnail_id' ) );
+		foreach ( array( 'post_type' => false, 'taxonomy' => true ) as $type => $expected ) { // phpcs:ignore WordPress.Arrays.ArrayDeclarationSpacing -- A pair.
+			$item = self::factory()->post->create( array( 'post_type' => 'nav_menu_item', 'meta_input' => array( '_menu_item_type' => $type, '_menu_item_object_id' => $this->content, 'mine' => $this->content ) ) ); // phpcs:ignore WordPress.Arrays.ArrayDeclarationSpacing -- One line.
+			$this->assertSame( $expected, $may( $this->other, $item, '_menu_item_object_id' ), "A $type can have the same ID." );
+			$this->assertTrue( $may( $this->other, $item, 'mine' ), 'It says nothing about a field of another plugin.' );
+		}
+
+		wp_set_current_user( $this->other );
+		$this->assertSame( array( '', array(), false ), array_slice( $read( $post ), 0, 3 ) );
+		$this->assertSame( $read( $empty ), $read( $post ) );
+		update_post_meta( $post, 'mine', $picture );
+		$this->assertSame( (string) $picture, get_post_meta( $post, 'mine', true ), 'Other fields are left alone.' );
+		foreach ( array( array( '_thumbnail_id', $picture, true ), array( '_thumbnail_id', $another, false ), array( 'mine', $picture, false ) ) as list( $key, $value, $is_left_out ) ) { // phpcs:ignore WordPress.Arrays.ArrayDeclarationSpacing -- One line.
+			$this->assertSame( $is_left_out, Fields::limit_export( false, $key, (object) array( 'meta_value' => $value ) ) ); // phpcs:ignore WordPress.DB.SlowDBQuery -- A row, no query.
+		}
+		$this->assertTrue( delete_post_meta( $post, 'mine' ) );
+		update_post_meta( $empty, '_thumbnail_id', '0' );
+		$GLOBALS['post'] = get_post( $this->content ); // phpcs:ignore WordPress.WP.GlobalVariablesOverride.Prohibited -- WordPress takes it for the ID 0.
+		$this->assertSame( '0', get_post_meta( $empty, '_thumbnail_id', true ) );
+		$this->assertTrue( delete_post_thumbnail( $empty ) );
+		$this->assertFalse( delete_post_thumbnail( $post ) );
+		wp_update_post( array( 'ID' => $post, '_thumbnail_id' => -1 ) ); // phpcs:ignore WordPress.Arrays.ArrayDeclarationSpacing -- A pair.
+		wp_set_current_user( $this->member );
+		$this->assertSame( $picture, get_post_thumbnail_id( $post ), 'It is still there.' );
+		wp_set_current_user( $this->other );
+		$this->assertNotFalse( set_post_thumbnail( $post, $another ), 'They choose another one.' );
+		$this->assertSame( $another, get_post_thumbnail_id( $post ) );
+		$this->assertTrue( delete_post_thumbnail( $post ), 'They see this one.' );
+
+		update_post_meta( $post, '_thumbnail_id', $picture );
+		$given = static fn ( mixed $value, int $id, string $key ): mixed => '_thumbnail_id' === $key ? $picture : $value;
+		add_filter( 'get_post_metadata', $given, 10, 3 );
+		$this->assertSame( array( '', '' ), array( get_post_meta( $post, '_thumbnail_id', true ), get_post_meta( $empty, '_thumbnail_id', true ) ), 'Another plugin has a picture for posts without one.' );
+		remove_filter( 'get_post_metadata', $given );
+		wp_set_current_user( 0 );
+		$this->assertTrue( delete_post_thumbnail( $post ), 'A task in the background.' );
+		update_post_meta( $post, '_thumbnail_id', $picture );
+		wp_set_current_user( $this->other );
+		wp_delete_attachment( $picture, true );
+		$this->assertSame( '0', $GLOBALS['wpdb']->get_var( $GLOBALS['wpdb']->prepare( 'SELECT COUNT(*) FROM %i WHERE post_id = %d AND meta_key = %s', $GLOBALS['wpdb']->postmeta, $post, '_thumbnail_id' ) ), 'The picture itself is gone.' ); // phpcs:ignore WordPress.DB.DirectDatabaseQuery -- Past the hook.
+	}
+
 	public function test_a_picture_of_a_hidden_content_stands_above_no_other_one(): void {
 		wp_set_current_user( $this->member );
 		$post    = self::factory()->post->create();
@@ -1056,6 +1119,7 @@ final class HiddenContentTest extends WP_UnitTestCase {
 			Export::start();
 			$left = apply_filters( 'get_terms', $terms, array(), array(), new \WP_Term_Query() );
 			Export::stop();
+			$this->assertFalse( has_filter( 'wxr_export_skip_postmeta' ), 'Whoever exports and goes on has the rest as before.' );
 			$this->assertSame( $may, $type->can_export );
 			$type->can_export = true;
 			do_action( 'load-export.php' ); // phpcs:ignore WordPress.NamingConventions.ValidHookName -- A hook of WordPress.
