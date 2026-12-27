@@ -413,6 +413,12 @@ Fields of a location are post meta. The rules are in [locations.md](locations.md
 | `_intrapress_time_zone` | Name such as `Europe/Berlin` |
 | `_intrapress_languages` | List of language tags, the main language first |
 
+A file has one field as well, if the content it was attached to is deleted, see [visibility.md](visibility.md#one-place-decides).
+
+| Post meta | Content |
+| --- | --- |
+| `_intrapress_closed` | ID of the content, a colon and its type, such as `12:news`. If it was for a committee, `#uploader-` and the ID of whoever uploaded the file in place of the type. `#cover` alone for the cover of a sound or a video until it is known where that belongs. Without meaning while the file is attached to that content |
+
 Fields of a department are term meta. The rules are in [departments.md](departments.md#what-a-department-has).
 
 | Term meta | Content |

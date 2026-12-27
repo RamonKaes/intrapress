@@ -251,12 +251,15 @@ final class Reader {
 	 * @since 0.1.0
 	 *
 	 * @param WP_Post $post Post.
-	 * @return WP_Post|null Null if no audience does.
+	 * @return WP_Post|null The post itself if it is a file whose content was deleted. Null if no audience decides.
 	 */
 	public static function content_of( WP_Post $post ): ?WP_Post {
 		$content = in_array( $post->post_type, self::PARTS, true ) && $post->post_parent > 0 ? get_post( $post->post_parent ) : $post;
+		if ( $content instanceof WP_Post && in_array( $content->post_type, Audiences::types(), true ) ) {
+			return $content;
+		}
 
-		return $content instanceof WP_Post && in_array( $content->post_type, Audiences::types(), true ) ? $content : null;
+		return null === Files::mark_of( $post ) ? null : $post;
 	}
 
 	/**
@@ -268,8 +271,12 @@ final class Reader {
 	 * @return bool
 	 */
 	public function may_read( WP_Post $post ): bool {
+		$mark = Files::mark_of( $post );
+		if ( null !== $mark && ! $this->may_open_marked( $mark, (int) $post->post_author ) ) {
+			return false;
+		}
 		$content = self::content_of( $post );
-		if ( null === $content ) {
+		if ( null === $content || ( null !== $mark && $content === $post ) ) {
 			return true;
 		}
 		$rules = 0 === $this->user_id ? Audiences::unreadable() : Audiences::term_ids( $content->ID );
@@ -284,6 +291,19 @@ final class Reader {
 		}
 
 		return ( in_array( $content->post_status, self::public_statuses(), true ) && array() !== array_intersect( $rules, $this->member ) ) || $this->may_open( $content->post_type, $rules, $is_own );
+	}
+
+	/**
+	 * Tells whether the person sees a file whose content was deleted. The rules went with it, so nobody can say any more who belonged to the audience.
+	 *
+	 * @since 0.1.0
+	 *
+	 * @param string $mark     What the mark of the file says.
+	 * @param int    $uploader ID of whoever uploaded it.
+	 * @return bool
+	 */
+	private function may_open_marked( string $mark, int $uploader ): bool {
+		return $this->user_id > 0 && ( Files::of_uploader( $this->user_id ) === $mark || ( $this->user_id === $uploader && ! str_starts_with( $mark, '#' ) ) || $this->may_open( $mark, array(), false ) );
 	}
 
 	/**
@@ -329,12 +349,34 @@ final class Reader {
 		$wpdb  = DB::wpdb();
 		$parts = array( self::has_type( $posts, array( ...$types, ...self::PARTS ), 'NOT IN' ), $this->where_content( $posts ) );
 		if ( array() === $only || array() !== array_intersect( $only, array( '', 'any', ...self::PARTS ) ) ) {
-			// A part whose content is not there belongs to nobody any more, as in WordPress.
+			// A part whose content is not there belongs to nobody any more, as in WordPress. If the content was deleted, its files have a mark.
 			$of_hidden = $wpdb->prepare( 'EXISTS ( SELECT 1 FROM %i AS content WHERE content.ID = %i.post_parent AND ', $wpdb->posts, $posts ) . self::has_type( 'content', $types ) . ' AND NOT ' . $this->where_content( 'content' ) . ' )';
-			$parts[]   = '( ' . self::has_type( $posts, self::PARTS ) . " AND NOT $of_hidden )";
+			$parts[]   = '( ' . self::has_type( $posts, self::PARTS ) . " AND NOT $of_hidden AND NOT " . $this->where_marked( $posts ) . ' )';
 		}
 
 		return '( ' . implode( ' OR ', $parts ) . ' )';
+	}
+
+	/**
+	 * Returns the condition for files whose content was deleted and that the person does not see, as `may_open_marked()`. The database makes a list of them once: there are few of them, and to look for
+	 * the mark of each file takes several times as long.
+	 *
+	 * @since 0.1.0
+	 *
+	 * @param string $posts Name of the table of the posts in the query, or its alias.
+	 * @return string Prepared SQL.
+	 */
+	private function where_marked( string $posts ): string {
+		$wpdb = DB::wpdb();
+		$mark = $wpdb->prepare( "SELECT marked.ID FROM %i AS mark INNER JOIN %i AS marked ON marked.ID = mark.post_id WHERE mark.meta_key = %s AND LOCATE( CONCAT( marked.post_parent, ':' ), mark.meta_value ) <> 1", $wpdb->postmeta, $wpdb->posts, Files::MARK );
+		if ( $this->user_id > 0 ) {
+			$open  = array( Files::of_uploader( $this->user_id ), ...array_filter( Audiences::types(), fn ( string $type ): bool => $this->may_open( $type, array(), false ) ) );
+			$mark .= $wpdb->prepare( " AND ( marked.post_author <> %d OR LOCATE( '#', mark.meta_value ) > 0 )", $this->user_id );
+			// phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared, WordPress.DB.PreparedSQLPlaceholders -- One placeholder for each mark.
+			$mark .= $wpdb->prepare( " AND SUBSTRING_INDEX( mark.meta_value, ':', -1 ) NOT IN ( " . implode( ', ', array_fill( 0, count( $open ), '%s' ) ) . ' )', ...$open );
+		}
+
+		return $wpdb->prepare( '%i.ID', $posts ) . " IN ( $mark )";
 	}
 
 	/**
