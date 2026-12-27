@@ -222,7 +222,8 @@ final class Queries {
 	 * @return mixed
 	 */
 	public static function limit_comment_feed( mixed $where ): mixed {
-		return is_string( $where ) && '' !== $where ? $where . ' AND ' . Reader::nobody()->where_comment( DB::wpdb()->comments ) : $where;
+		// Whatever another plugin leaves of it, this condition stands there.
+		return ( is_string( $where ) && '' !== trim( $where ) ? "$where AND " : 'WHERE ' ) . Reader::nobody()->where_comment( DB::wpdb()->comments );
 	}
 
 	/**

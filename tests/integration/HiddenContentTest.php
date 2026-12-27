@@ -29,6 +29,8 @@ use ReflectionClass;
 use ReflectionFunction;
 use ReflectionMethod;
 use WP_Query;
+use WP_Sitemaps_Posts;
+use WP_Sitemaps_Users;
 use WP_UnitTestCase;
 use WPDieException;
 
@@ -331,6 +333,12 @@ final class HiddenContentTest extends WP_UnitTestCase {
 		$values = array( 'post' => $this->content, 'comment_post_ID' => $this->content ); // phpcs:ignore WordPress.Arrays.ArrayDeclarationSpacing -- A pair.
 		$this->assertSame( $values, $this->request( 'index.php', $values, 'wp_loaded' ), 'Not the form for comments.' );
 		$this->assertSame( $values, $this->request( 'options.php', $values ) );
+		foreach ( array(
+			array( 'action' => 'send-attachment-to-editor', 'attachment' => array( 'id' => $this->content ) ), // phpcs:ignore WordPress.Arrays.ArrayDeclarationSpacing -- A pair.
+			array( 'action' => 'add-menu-item', 'menu-item' => array( array( 'menu-item-type' => 'post_type', 'menu-item-object-id' => $this->content ) ) ), // phpcs:ignore WordPress.Arrays.ArrayDeclarationSpacing -- One line.
+		) as $of_ajax ) {
+			$this->assertSame( $of_ajax, $this->request( 'options.php', $of_ajax ), 'Another screen has an action of that name.' );
+		}
 		add_filter( 'wp_doing_ajax', '__return_true' );
 		$this->assertSame( $values + array( 'action' => 'of_another_plugin' ), $this->request( 'admin-ajax.php', $values + array( 'action' => 'of_another_plugin' ) ) );
 		remove_filter( 'wp_doing_ajax', '__return_true' );
@@ -551,7 +559,9 @@ final class HiddenContentTest extends WP_UnitTestCase {
 		foreach ( array( $this->content, $post, self::factory()->post->create( array( 'post_status' => 'draft' ) ), ...$files ) as $id ) {
 			wp_set_object_terms( $id, $term, 'test_topic' );
 		}
-		$count = static fn (): int => get_term( $term, 'test_topic' )->count;
+		$count = static function () use ( &$term ): int {
+			return get_term( $term, 'test_topic' )->count;
+		};
 		$this->assertSame( 2, $count(), 'The post and its file.' );
 		wp_update_term_count_now( array( get_term( $term )->term_taxonomy_id ), 'test_topic' );
 		$this->assertSame( 2, $count() );
@@ -563,6 +573,13 @@ final class HiddenContentTest extends WP_UnitTestCase {
 
 		register_taxonomy( 'test_topic', Notices::TYPE, array( 'update_count_callback' => '_update_generic_term_count' ) );
 		$this->assertSame( '_update_generic_term_count', get_taxonomy( 'test_topic' )->update_count_callback, 'Whoever counts in their own way goes on.' );
+		unregister_taxonomy( 'test_topic' );
+
+		register_taxonomy( 'test_topic', 'post' );
+		register_taxonomy_for_object_type( 'test_topic', Notices::TYPE );
+		$term = self::factory()->term->create( array( 'taxonomy' => 'test_topic' ) );
+		wp_set_object_terms( $this->content, $term, 'test_topic' );
+		$this->assertSame( 0, $count(), 'Contents got the taxonomy later.' );
 		unregister_taxonomy( 'test_topic' );
 	}
 
@@ -666,9 +683,6 @@ final class HiddenContentTest extends WP_UnitTestCase {
 	}
 
 	/**
-	 * The right to export is one of WordPress and says nothing about the structure of the organization.
-	 */
-	/**
 	 * With and without a type of content that has an audience: the organization is there from the first day on.
 	 *
 	 * @testWith [true]
@@ -704,6 +718,7 @@ final class HiddenContentTest extends WP_UnitTestCase {
 			$this->assertSame( '', $ask( array( 'type' => "quick-search-$name" ) ) );
 			$this->assertSame( '', $ask( array( 'type' => 'get-post-item', 'object_type' => explode( '-', $name )[1], 'ID' => $id ) ) ); // phpcs:ignore WordPress.Arrays.ArrayDeclarationSpacing -- One line.
 		}
+		$this->assertSame( '', $ask( array( 'type' => 'get-post-item', 'object_type' => 'page' ) ), 'Somebody named no page.' ); // phpcs:ignore WordPress.Arrays.ArrayDeclarationSpacing -- A pair.
 		$_POST    = array();
 		$_REQUEST = array();
 		Notices::register();
@@ -1014,7 +1029,41 @@ final class HiddenContentTest extends WP_UnitTestCase {
 			wp_set_current_user( $this->other );
 			$this->assertSame( array( $this->author => 0 ), array_map( 'intval', count_many_users_posts( array( $this->author ), Notices::TYPE ) ) );
 		}
+		$this->assertNull( apply_filters( 'pre_count_many_users_posts', null, array(), Notices::TYPE, false ), 'Nobody to count for.' );
+		$this->assertSame( '', $GLOBALS['wpdb']->last_error );
 		$this->assertSame( 'mine', apply_filters( 'pre_count_many_users_posts', 'mine', array( $this->author ), 'post', false ), 'Another plugin counts other posts.' );
+	}
+
+	/**
+	 * WordPress has a number with all, and one that leaves out private ones if whoever asks has no right for them in WordPress.
+	 */
+	public function test_private_contents_are_counted_as_wordpress_does(): void {
+		$this->notice( array( 'post_status' => 'private' ) );
+		$count = static fn ( string $perm ): int => (int) ( wp_count_posts( Notices::TYPE, $perm )->private ?? 0 );
+		$head  = Grants::person( 'head_of_department', Scope::department( (int) substr( $this->rule, strlen( 'departments-' ) ) ) );
+		$asked = array();
+		foreach ( array( 'head' => $head, 'author' => $this->author, 'other' => $this->other, 'visitor' => 0 ) as $name => $person ) { // phpcs:ignore WordPress.Arrays.ArrayDeclarationSpacing -- One line.
+			wp_set_current_user( $person );
+			$asked[ $name ] = array( $count( '' ), $count( 'readable' ) );
+		}
+		$this->assertSame( array( 'head' => array( 1, 0 ), 'author' => array( 1, 1 ), 'other' => array( 0, 0 ), 'visitor' => array( 0, 0 ) ), $asked ); // phpcs:ignore WordPress.Arrays.ArrayDeclarationSpacing -- One line.
+		get_userdata( $this->author )->set_role( 'subscriber' );
+		wp_set_current_user( $this->author );
+		$this->assertSame( array( 1, 1 ), array( $count( '' ), $count( 'readable' ) ), 'Their own one.' );
+	}
+
+	/**
+	 * Programs keep sitemaps and pass them on, so there is none of it even for those who see it.
+	 */
+	public function test_sitemaps_hold_no_content_for_anybody(): void {
+		$writer = self::factory()->user->create();
+		self::factory()->post->create( array( 'post_author' => $writer ) );
+		wp_set_current_user( $this->member );
+		$types = ( new WP_Sitemaps_Posts() )->get_object_subtypes();
+		$this->assertArrayHasKey( 'post', $types );
+		$this->assertArrayNotHasKey( Notices::TYPE, $types );
+		$this->assertSame( array( get_author_posts_url( $writer ) ), array_column( ( new WP_Sitemaps_Users() )->get_url_list( 1 ), 'loc' ) );
+		$this->assertSame( array(), get_users( apply_filters( 'wp_sitemaps_users_query_args', array( 'has_published_posts' => array( Notices::TYPE ) ) ) ), 'A site may have nothing else.' );
 	}
 
 	/**
@@ -1029,6 +1078,7 @@ final class HiddenContentTest extends WP_UnitTestCase {
 			$this->assertSame( '', get_lastpostdate( 'blog', Notices::TYPE ) );
 			$this->assertSame( '2024-03-15 12:00:00', get_lastpostdate( 'blog', 'post' ) );
 		}
+		$this->assertStringStartsWith( 'WHERE', apply_filters( 'comment_feed_where', '' ), 'Another plugin leaves out the condition.' );
 	}
 
 	/**
