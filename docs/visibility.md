@@ -53,7 +53,7 @@ REST API, `admin-ajax.php`, the screens and XML-RPC. It gives no right and chang
 
 | Way | How WordPress asks | What happens here |
 | --- | --- | --- |
-| Lists, search, archives, sticky posts, single pages, the admin lists, blocks and widgets that query | `WP_Query` | The condition in `posts_where`. `suppress_filters`, which `get_posts()` sets, is switched off for queries that can find contents. If the condition is missing all the same, or another plugin answers instead of the database (`posts_pre_query`), the query finds nothing |
+| Lists, search, archives, sticky posts, single pages, the admin lists, blocks and widgets that query, the ability `core/content-query` | `WP_Query` | The condition in `posts_where`. `suppress_filters`, which `get_posts()` sets, is switched off for queries that can find contents. If the condition is missing all the same, or another plugin answers instead of the database (`posts_pre_query`), the query finds nothing |
 | Previous and next, lists of months | Statements of their own with a hook for the condition | The condition |
 | Numbers above lists and in filters, months, MIME types, names of custom fields, last changes | Statements of their own, mostly one answer for everybody | Worked out again with the condition and kept for each condition (`Counts`). For "Mine", which has no hook, the condition is put into the statement |
 | One content by its ID | `get_post()`, without a hook | `read_post` and the rights to edit, publish and delete come from the `Reader`. The title, the excerpt, the address, the status, whether comments are open and the image are empty or closed for a content that is hidden |
@@ -66,7 +66,7 @@ REST API, `admin-ajax.php`, the screens and XML-RPC. It gives no right and chang
 | Number of posts of a term | One stored number for everybody | Contents are not counted in it, in every taxonomy they have, as `_update_post_term_count()` counts otherwise |
 | Rules of the audience | The hidden taxonomy | In no list of terms, not in `the_taxonomies()`, in the REST API only for whoever edits the content |
 | Menus and blocks that keep an ID | `get_post()` | The item is invalid, the block shows what it shows for a post that was deleted. Labels somebody wrote themselves stay for those who edit the menu |
-| A content above another one | Its slug in the address, its ID in the REST API, in XML-RPC and in the ability that lists posts, its title in the breadcrumbs | The address is the plain one with the ID, as WordPress has it for drafts, and the content seems to stand below none. Nobody puts a post below a content they do not see, and saving does not take one away from there |
+| A content above another one, or above a page | Its slug in the address, its ID in the REST API, in XML-RPC and in the ability that lists posts, its title in the breadcrumbs | The address is the plain one with the ID, as WordPress has it for drafts, and what stands below seems to stand below none. Nobody puts a post below a content they do not see, and saving does not take one away from there |
 | A picture above a post | `get_post_thumbnail_id()` | None if the picture belongs to a hidden content. XML-RPC would send its title and its text along. A widget with such a file is left out, as for a file that was deleted |
 | Tools > Export | Statements of its own, without a hook but `query` | The condition is put into them while the export runs. If a hidden content comes along all the same, the export stops before a word of it is written. Rules of an audience are never in the file |
 | Export and erasure of personal data | Comments of a person | All of them, also those on contents whoever runs the tool does not see, but without the title of these |
@@ -118,6 +118,9 @@ A plugin cannot prevent the following. It is written down so that nobody relies 
   its addresses look like.
 - **A content below a hidden one.** In the admin list a dash stands before its title, the hidden data for **Quick Edit** and an export have the ID of the one above, and its address is a plain one. So whoever may edit it can tell that
   something stands above it, but not what. Whoever knows the usual address of the lower one gets there with it, and so could try names for the upper one.
+- **A page below a hidden content.** No screen of WordPress offers that, but a program can do it. `wp.getPageList` of XML-RPC gives the ID of the one above then, without a word of it.
+- **The names of categories, tags and other terms** are for everybody, also of those that only hidden contents have. WordPress gives them out in lists of their own, such as in the REST API. The number next to them does not
+  tell that there is a content, but a tag named "Layoffs in May" does. So a type should have only terms whose names everybody may read.
 - **A guessed title.** Whoever saves a menu item for a hidden content with a label of its own that is exactly the title loses the label, as WordPress does for each item.
 - **Before somebody is deleted** WordPress asks what to do with their contents, whatever kind they are. It says that there are some, without a number or a title.
 - **`get_lastcommentmodified()`** counts comments on contents if a theme calls it by itself.
@@ -134,6 +137,8 @@ answers have to be the same.** So it finds not only words of the content but als
 
 - It asks as people who must not see it, from a visitor to an administrator of WordPress, the Intranet Administrator and a super admin for a content of a committee.
 - The counter-test asks as those who see it and finds the title and the text, so that a way that no longer answers is noticed.
+- **Whoever sees everything gets what WordPress alone would say.** The test asks on all ways as the author of the hidden content, takes the hooks of `Visibility` away and asks again. So a number, a list of months or a neighbour that is
+  worked out here cannot be another one than that of WordPress. Where it is another one on purpose, `OTHER_ON_PURPOSE` in the test says why: feeds, sitemaps, embeds, the calendar, trackbacks and the export.
 - Routes and content types are taken from WordPress. One that is new and that the test does not know turns it red.
 - Others name the content as well: a menu, a page with its address, sticky posts, a picture above a post that everybody sees, and in one round a content that everybody sees stands below it. Where the ID stands in an answer although nobody asked for it, that is red too.
 

@@ -23,7 +23,7 @@ a plugin or theme:
 | `posts_pre_query`, such as a search service | Your answer is not used for a query that can find contents. |
 | `suppress_filters` | It is switched off for such a query. `$query->get( 'suppress_filters' )` tells. |
 | `map_meta_cap` for one post | `do_not_allow` stands for whoever does not see the content, and `exist` for `read_post` of whoever does. |
-| `the_title`, `get_the_excerpt`, `post_type_link` | They are empty, or the address with the ID, for a content that is hidden from whoever is logged in. |
+| `the_title`, `get_the_excerpt`, `post_type_link`, `page_link` | They are empty, or the address with the ID, for a content that is hidden from whoever is logged in. A page below such a content has the address with the ID as well. |
 
 A query for posts without an audience, such as blog posts, is left as it is. On a site without a content type that has an audience, all of this does nothing.
 
