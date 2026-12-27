@@ -70,7 +70,7 @@ An audience says for whom a content is meant: the whole organization, a departme
 
 Regions can be an audience as well. Switch that on under **Settings > IntraPress**. More in [docs/audiences.md](docs/audiences.md).
 
-A content is seen by its audience, by whoever wrote it, and by those with a right for all areas it names, such as the head of the department. For everybody else it does not exist: it is in no list, search, number, feed, menu or answer of the REST API, and its address says "not found". That holds for administrators of WordPress as well, and what is meant for a committee is closed to intranet administrators too. A test asks on every way WordPress has, with and without the content, and expects the same answer. What a plugin cannot prevent, and what a theme has to do, stands in [docs/visibility.md](docs/visibility.md).
+A content is seen by its audience, by whoever wrote it, and by those with a right for all areas it names, such as the head of the department. For everybody else it does not exist: it is in no list, search, number, feed, menu or answer of the REST API, and its address says "not found". That holds for administrators of WordPress as well, and what is meant for a committee is closed to intranet administrators too. The files of a content stay closed when it is deleted. A test asks on every way WordPress has, with and without the content, and expects the same answer. What a plugin cannot prevent, and what a theme has to do, stands in [docs/visibility.md](docs/visibility.md).
 
 The first contents with an audience, news, come with a later version; all of this is ready for them.
 
