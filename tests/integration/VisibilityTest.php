@@ -326,6 +326,9 @@ final class VisibilityTest extends WP_UnitTestCase {
 		}
 		$in_committee = array( 'post_author' => $chair, 'post_status' => 'draft' ); // phpcs:ignore WordPress.Arrays.ArrayDeclarationSpacing -- A pair.
 		$this->assertContains( $this->content( array( 'committee-4' ), $in_committee ), $this->seen( $chair ) );
+		foreach ( array( Notices::TYPE, self::OTHER ) as $type ) {
+			$this->assertContains( $this->content( array( "departments-$sales" ), $in_committee + array( 'post_type' => $type ) ), $this->seen( $chair ), 'What they wrote for others.' );
+		}
 		$this->assertNotContains( $this->content( array( 'committee-4' ), $in_committee + array( 'post_type' => self::OTHER ) ), $this->seen( $chair ), 'Their right in the committee is one for another module.' );
 		$chosen = $this->content( array( "departments-$sales" ), array( 'post_type' => self::OTHER ) );
 		$this->assertContains( $chosen, $this->seen( $hr ), 'The right to read belongs to the module of the type.' );
