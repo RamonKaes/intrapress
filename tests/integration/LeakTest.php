@@ -103,6 +103,10 @@ final class LeakTest extends WP_UnitTestCase {
 		$GLOBALS['wp_rest_server'] = null;
 		restore_error_handler();
 		parent::tear_down();
+		// A constant stays for the rest of the process, and with one of these WordPress behaves in another way in the tests that follow.
+		foreach ( array( 'DOING_AUTOSAVE', 'DOING_AJAX', 'DOING_CRON', 'IFRAME_REQUEST', 'REST_REQUEST', 'XMLRPC_REQUEST', 'WP_ADMIN' ) as $constant ) {
+			$this->assertFalse( defined( $constant ), "$constant is set for all other tests." );
+		}
 	}
 
 	/**

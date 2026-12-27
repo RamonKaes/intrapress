@@ -194,11 +194,13 @@ final class GrantsTest extends WP_UnitTestCase {
 
 		wp_set_current_user( Grants::administrator() );
 		set_current_screen( 'tools_page_intrapress-audit-log' );
-		$GLOBALS['title'] = 'Audit Log'; // phpcs:ignore WordPress.WP.GlobalVariablesOverride.Prohibited -- As wp-admin/admin.php sets it.
+		$GLOBALS['hook_suffix'] = 'tools_page_intrapress-audit-log'; // phpcs:ignore WordPress.WP.GlobalVariablesOverride.Prohibited -- As wp-admin/admin.php sets it.
+		$GLOBALS['title']       = 'Audit Log'; // phpcs:ignore WordPress.WP.GlobalVariablesOverride.Prohibited -- As wp-admin/admin.php sets it.
 		Audit_Log_Screen::load();
 		ob_start();
 		Audit_Log_Screen::render();
-		$html = (string) ob_get_clean();
+		$html                   = (string) ob_get_clean();
+		$GLOBALS['hook_suffix'] = null; // phpcs:ignore WordPress.WP.GlobalVariablesOverride.Prohibited -- As before the test.
 		set_current_screen( 'front' );
 		$this->assertSame( 2, substr_count( $html, 'Not recorded, because this is a protected area.' ) );
 	}

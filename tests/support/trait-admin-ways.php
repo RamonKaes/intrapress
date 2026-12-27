@@ -139,12 +139,15 @@ trait Admin_Ways {
 				set_current_screen( 'dashboard' );
 				do_action( 'admin_init' );
 				unset( $GLOBALS['current_screen'] );
+				// Some actions build a list without a screen. WordPress keeps the columns of a screen for the rest of the process, so everybody has one of their own.
+				$GLOBALS['hook_suffix'] = 'ajax-' . get_current_user_id(); // phpcs:ignore WordPress.WP.GlobalVariablesOverride.Prohibited -- Reset below.
 				self::handler( $name )( $name );
 				$answer = 'Ended.';
 			} catch ( Stopped $stop ) {
 				$answer = $stop->getMessage();
 			}
 			$answer .= ob_get_clean();
+			unset( $GLOBALS['hook_suffix'] );
 			if ( null === $nonce ) {
 				break;
 			}
@@ -211,6 +214,11 @@ trait Admin_Ways {
 				$_GET                   = $values;
 				$_REQUEST               = $values; // phpcs:ignore WordPress.Security -- As in a request.
 				$_SERVER['REQUEST_URI'] = '/wp-admin/edit.php';
+				if ( 'users' === $screen ) {
+					// Not everybody has the same columns there, and WordPress keeps those of a screen for the rest of the process.
+					$screen .= '-' . get_current_user_id();
+					add_filter( "manage_{$screen}_columns", static fn ( array $columns ): array => (array) apply_filters( 'manage_users_columns', $columns ) );
+				}
 				set_current_screen( $screen );
 				do_action( 'admin_init' );
 				if ( str_starts_with( $screen, 'edit-' ) && isset( $values['post_type'] ) ) {

@@ -16,6 +16,8 @@ if ( ! file_exists( $intrapress_tests_dir . '/includes/functions.php' ) ) {
 	exit( 1 );
 }
 
+// An autosave in the REST API sets the constant DOING_AUTOSAVE, and WordPress keeps no revision for the rest of the process then. It does not set it if this one is there. It is false, since these are not the tests of WordPress itself.
+define( 'WP_RUN_CORE_TESTS', false );
 define( 'WP_TESTS_PHPUNIT_POLYFILLS_PATH', dirname( __DIR__, 2 ) . '/vendor/yoast/phpunit-polyfills' );
 
 require_once $intrapress_tests_dir . '/includes/functions.php';
