@@ -1166,6 +1166,10 @@ final class HiddenContentTest extends WP_UnitTestCase {
 
 	public function test_numbers_of_authors_count_what_somebody_sees(): void {
 		$this->assertContains( $this->author, array_map( 'intval', get_users( array( 'has_published_posts' => array( Notices::TYPE ), 'fields' => 'ID', 'blog_id' => 0 ) ) ), 'WordPress takes no notice of the posts then.' ); // phpcs:ignore WordPress.Arrays.ArrayDeclarationSpacing -- One line.
+		$answer = static fn (): array => array( 7 );
+		add_filter( 'users_pre_query', $answer );
+		$this->assertSame( array( 7 ), get_users( array( 'has_published_posts' => array( Notices::TYPE ), 'fields' => 'ID', 'blog_id' => 5 ) ), 'Another plugin answers for a site WordPress does not have.' ); // phpcs:ignore WordPress.Arrays.ArrayDeclarationSpacing -- One line.
+		remove_filter( 'users_pre_query', $answer );
 		$ask = fn (): array => array( (int) count_user_posts( $this->author, Notices::TYPE ), array_map( 'intval', get_users( array( 'has_published_posts' => array( Notices::TYPE ), 'fields' => 'ID' ) ) ) ); // phpcs:ignore WordPress.Arrays.ArrayDeclarationSpacing -- One line.
 		$this->assertSame( array( 0, array() ), $ask() );
 		wp_set_current_user( $this->member );
