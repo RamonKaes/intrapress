@@ -53,7 +53,6 @@ final class Single {
 		add_filter( 'the_title', array( self::class, 'hide_text' ), PHP_INT_MAX, 2 );
 		add_filter( 'get_the_excerpt', array( self::class, 'hide_text' ), PHP_INT_MAX, 2 );
 		add_filter( 'post_type_link', array( self::class, 'hide_address' ), PHP_INT_MAX, 2 );
-		add_filter( 'post_link', array( self::class, 'hide_address' ), PHP_INT_MAX, 2 );
 		add_filter( 'page_link', array( self::class, 'hide_address' ), PHP_INT_MAX, 2 );
 		add_filter( 'attachment_link', array( self::class, 'hide_address' ), PHP_INT_MAX, 2 );
 		add_filter( 'get_page_uri', array( self::class, 'hide_path' ), PHP_INT_MAX, 2 );
