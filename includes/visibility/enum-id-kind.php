@@ -30,4 +30,11 @@ enum Id_Kind {
 	 * @since 0.1.0
 	 */
 	case Comment;
+
+	/**
+	 * The picture above a post, where -1 stands for none.
+	 *
+	 * @since 0.1.0
+	 */
+	case Picture;
 }

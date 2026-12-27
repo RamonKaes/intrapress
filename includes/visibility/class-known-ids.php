@@ -92,7 +92,9 @@ final class Known_Ids {
 		}
 		$parts = is_string( $value ) ? wp_parse_list( $value ) : array();
 		if ( count( $parts ) > 1 ) {
-			return implode( ',', array_map( static fn ( string $part ): string => (string) self::known( $part, $kind, $reader ), $parts ) );
+			$known = array_map( static fn ( string $part ): string => (string) self::known( $part, $kind, $reader ), $parts );
+
+			return $known === $parts ? $value : implode( ',', $known );
 		}
 
 		return self::known( $value, $kind, $reader );
@@ -109,6 +111,9 @@ final class Known_Ids {
 	 * @return bool|float|int|string
 	 */
 	private static function known( bool|float|int|string $value, Id_Kind $kind, ?Reader $reader ): bool|float|int|string {
+		if ( Id_Kind::Picture === $kind && is_numeric( $value ) && -1 === (int) $value ) {
+			return $value;
+		}
 		$id    = absint( $value );
 		$known = Id_Kind::Comment === $kind ? self::comment( $id, $reader ) : self::post( $id, $reader );
 
