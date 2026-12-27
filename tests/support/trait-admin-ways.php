@@ -139,8 +139,8 @@ trait Admin_Ways {
 				set_current_screen( 'dashboard' );
 				do_action( 'admin_init' );
 				unset( $GLOBALS['current_screen'] );
-				// Some actions build a list without a screen. WordPress keeps the columns of a screen for the rest of the process, so everybody has one of their own.
-				$GLOBALS['hook_suffix'] = 'ajax-' . get_current_user_id(); // phpcs:ignore WordPress.WP.GlobalVariablesOverride.Prohibited -- Reset below.
+				// Some actions build a list without a screen. WordPress keeps the columns of a screen for the rest of the process, so each action has one of its own for everybody.
+				$GLOBALS['hook_suffix'] = "ajax-$name-" . get_current_user_id(); // phpcs:ignore WordPress.WP.GlobalVariablesOverride.Prohibited -- Reset below.
 				self::handler( $name )( $name );
 				$answer = 'Ended.';
 			} catch ( Stopped $stop ) {
@@ -210,15 +210,12 @@ trait Admin_Ways {
 		);
 		$ways    = array();
 		foreach ( $lists as $name => list( $class, $screen, $values ) ) {
-			$ways[ $name ] = static function () use ( $class, $screen, $values ): string {
+			$number        = count( $ways );
+			$ways[ $name ] = static function () use ( $class, $screen, $values, $number ): string {
 				$_GET                   = $values;
 				$_REQUEST               = $values; // phpcs:ignore WordPress.Security -- As in a request.
-				$_SERVER['REQUEST_URI'] = '/wp-admin/edit.php';
-				if ( 'users' === $screen ) {
-					// Not everybody has the same columns there, and WordPress keeps those of a screen for the rest of the process.
-					$screen .= '-' . get_current_user_id();
-					add_filter( "manage_{$screen}_columns", static fn ( array $columns ): array => (array) apply_filters( 'manage_users_columns', $columns ) );
-				}
+				$GLOBALS['pagenow']     = isset( $values['post_type'] ) ? 'edit.php' : "$screen.php"; // phpcs:ignore WordPress.WP.GlobalVariablesOverride.Prohibited -- As WordPress sets it.
+				$_SERVER['REQUEST_URI'] = "/wp-admin/{$GLOBALS['pagenow']}";
 				set_current_screen( $screen );
 				do_action( 'admin_init' );
 				if ( str_starts_with( $screen, 'edit-' ) && isset( $values['post_type'] ) ) {
@@ -228,13 +225,22 @@ trait Admin_Ways {
 				$GLOBALS['post_type_object'] = get_post_type_object( $GLOBALS['post_type'] ); // phpcs:ignore WordPress.WP.GlobalVariablesOverride.Prohibited -- As the screen does.
 				$GLOBALS['per_page']         = 20; // phpcs:ignore WordPress.WP.GlobalVariablesOverride.Prohibited -- As the screen does.
 				$GLOBALS['mode']             = 'list'; // phpcs:ignore WordPress.WP.GlobalVariablesOverride.Prohibited -- As the screen does.
-				$table                       = _get_list_table( $class, array( 'screen' => $screen ) );
+				// Not every list of a screen has the same columns, nor does everybody see all of them, and WordPress keeps those of a screen for the rest of the process.
+				$own     = clone get_current_screen();
+				$own->id = "$screen-$number-" . get_current_user_id();
+				add_filter( "manage_{$own->id}_columns", static fn ( array $columns ): array => (array) apply_filters( "manage_{$screen}_columns", $columns ) );
+				$table = _get_list_table( $class, array( 'screen' => $own ) );
 				ob_start();
 				$table->prepare_items();
+				if ( isset( $values['p'] ) ) {
+					// What wp-admin/edit-comments.php writes above the list.
+					$post_id = (int) $GLOBALS['post_id'];
+					echo wp_json_encode( array( wp_count_comments( $post_id ), get_edit_post_link( $post_id ), _draft_or_post_title( $post_id ), get_permalink( $post_id ), get_post_type_object( (string) get_post_type( $post_id ) )?->labels->view_item ) );
+				}
 				$table->views();
 				$table->display();
 				$html = ob_get_clean() . wp_json_encode( array( $table->get_pagination_arg( 'total_items' ), $table->get_pagination_arg( 'total_pages' ) ) );
-				unset( $GLOBALS['current_screen'], $GLOBALS['post_type'], $GLOBALS['post_type_object'], $GLOBALS['per_page'], $GLOBALS['mode'] );
+				unset( $GLOBALS['current_screen'], $GLOBALS['post_type'], $GLOBALS['post_type_object'], $GLOBALS['per_page'], $GLOBALS['mode'], $GLOBALS['post_id'] );
 				$GLOBALS['wp_query'] = $GLOBALS['wp_the_query'] ?? new WP_Query(); // phpcs:ignore WordPress.WP.GlobalVariablesOverride.Prohibited -- As before.
 				return $html;
 			};

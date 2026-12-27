@@ -47,7 +47,7 @@ final class LeakTest extends WP_UnitTestCase {
 	 * Ways on which even somebody who sees everything does not get what WordPress alone would say, see docs/visibility.md.
 	 */
 	private const OTHER_ON_PURPOSE = array(
-		'/feed/'                                  => 'A feed has no login, so no content is in it.',
+		'/feed| by other comments$/'              => 'A feed has no login, so no content is in it, nor the date of its last comment.',
 		'/^(sitemaps|last changes)$/'             => 'They are made for everybody at once.',
 		'/^calendar of the type$/'                => 'WordPress keeps one for everybody.',
 		'/oembed|parse-embed/'                    => 'WordPress keeps an embed for everybody.',
@@ -207,6 +207,7 @@ final class LeakTest extends WP_UnitTestCase {
 			array(
 				'post_type'    => 'page',
 				'post_title'   => 'With blocks',
+				'post_date'    => '2024-04-02 12:00:00',
 				'post_author'  => $this->people['other author'],
 				'post_content' => home_url( '/?p=' . Secret::CONTENT ) . "\n\n" . '[gallery id="' . Secret::CONTENT . '"]',
 			)
@@ -456,7 +457,7 @@ final class LeakTest extends WP_UnitTestCase {
 					'list of drafts'       => array( 'draft_title' ),
 					'list of the media'    => array( 'file_title' ),
 					'list of the comments' => array( 'title', 'comment', 'held_comment' ),
-					"comments of $content" => array( 'title', 'comment' ),
+					"comments of $content" => array( 'title', 'comment', 'held_comment' ),
 					'dashboard'            => array( 'title', 'comment' ),
 					'box of the menus'     => array( 'title' ),
 					'menu as it is edited' => array( 'title' ),

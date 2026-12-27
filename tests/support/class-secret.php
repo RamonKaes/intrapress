@@ -95,6 +95,8 @@ final class Secret {
 				'post_title'   => $this->words['draft_title'],
 				'post_content' => $this->words['draft_text'],
 				'post_name'    => $this->words['draft_slug'],
+				// A month nothing else is of. No two posts have the same date, since a database puts them in any order then.
+				'post_date'    => '2024-01-10 12:00:00',
 			)
 		);
 		$this->post(
@@ -127,6 +129,7 @@ final class Secret {
 				'post_title'   => $this->words['revision_title'],
 				'post_content' => $this->words['revision_text'],
 				'post_name'    => self::CONTENT . '-revision-v1',
+				'post_date'    => '2024-03-15 13:00:00',
 			)
 		);
 		add_post_meta( self::CONTENT, '_wp_old_slug', $this->words['old_slug'] );

@@ -1,0 +1,128 @@
+<?php
+/**
+ * Tests for contents on two sites of a network.
+ *
+ * @package IntraPress
+ */
+
+namespace IntraPress\Tests\Integration;
+
+use IntraPress\Database\Installer;
+use IntraPress\Tests\Support\Assignments;
+use IntraPress\Tests\Support\Departments;
+use IntraPress\Tests\Support\Locations;
+use IntraPress\Tests\Support\Notices;
+use WP_UnitTest_Factory;
+use WP_UnitTestCase;
+
+/**
+ * Covers who sees contents on each of two sites.
+ *
+ * @group ms-required
+ * @covers \IntraPress\Visibility\Reader
+ * @covers \IntraPress\Visibility\Counts
+ */
+final class NetworkContentsTest extends WP_UnitTestCase {
+
+	/**
+	 * ID of the second site.
+	 *
+	 * @var int
+	 */
+	private static int $other;
+
+	/**
+	 * Creates the second site before the first test. Within a test its tables would be temporary ones, which MySQL and MariaDB before 10.2 cannot read twice in one statement.
+	 *
+	 * @param WP_UnitTest_Factory $factory Factory.
+	 */
+	public static function wpSetUpBeforeClass( WP_UnitTest_Factory $factory ): void { // phpcs:ignore WordPress.NamingConventions.ValidFunctionName -- Name of WordPress.
+		self::$other = $factory->blog->create();
+		switch_to_blog( self::$other );
+		Installer::maybe_upgrade();
+		restore_current_blog();
+	}
+
+	/**
+	 * Deletes it with its tables.
+	 */
+	public static function wpTearDownAfterClass(): void { // phpcs:ignore WordPress.NamingConventions.ValidFunctionName -- Name of WordPress.
+		wp_delete_site( self::$other );
+	}
+
+	/**
+	 * Two sites with contents of the same IDs and the same rules. What a site knows about somebody must not be used on the other one.
+	 */
+	public function test_contents_are_shown_to_people_of_their_own_site(): void {
+		Notices::register();
+		$other      = self::$other;
+		$department = Departments::add();
+		$person     = self::factory()->user->create( array( 'role' => 'subscriber' ) );
+		$author     = self::factory()->user->create( array( 'role' => 'editor' ) );
+		$super      = self::factory()->user->create( array( 'role' => 'administrator' ) );
+		grant_super_admin( $super );
+		Assignments::add( $person, array( 'department' => $department ) );
+		$add      = static fn (): array => array_map(
+			static function ( int $id, string $rule ) use ( $author ): int {
+				$content = wp_insert_post( array( 'import_id' => $id, 'post_type' => Notices::TYPE, 'post_title' => "Notice $id", 'post_status' => 'publish', 'post_author' => $author ) ); // phpcs:ignore WordPress.Arrays.ArrayDeclarationSpacing -- One line.
+				Notices::force( $content, $rule );
+				return $content;
+			},
+			array( 700001, 700002, 700003 ),
+			array( 'organization', "departments-$department", 'committee-4' )
+		);
+		$contents = $add();
+		$this->assertSame( array( 700001, 700002, 700003 ), $contents );
+		$ask = function ( int $user_id ) use ( $contents ): array {
+			wp_set_current_user( $user_id );
+			$found = get_posts( array( 'post_type' => Notices::TYPE, 'fields' => 'ids', 'orderby' => 'ID', 'order' => 'ASC' ) ); // phpcs:ignore WordPress.Arrays.ArrayDeclarationSpacing -- One line.
+			$this->assertSame( $found, array_values( array_filter( $contents, static fn ( int $id ): bool => current_user_can( 'read_post', $id ) ) ) );
+			$this->assertSame( count( $found ), (int) wp_count_posts( Notices::TYPE )->publish );
+
+			return array_map( static fn ( int $id ): int => $id - 700000, $found );
+		};
+		$all = static fn (): array => array(
+			'person' => $ask( $person ),
+			'author' => $ask( $author ),
+			'super'  => $ask( $super ),
+			'nobody' => $ask( 0 ),
+		);
+		$own = array(
+			'person' => array( 1, 2 ),
+			'author' => array( 1, 2 ),
+			'super'  => array( 1, 2 ),
+			'nobody' => array(),
+		);
+		$this->assertSame( $own, $all(), 'A committee is closed to the super admin, and to the author who is not in it.' );
+
+		switch_to_blog( $other );
+		// The terms have IDs of their own there, and the department is another one or none.
+		$add();
+		$none = array(
+			'person' => array(),
+			'author' => array(),
+			'super'  => array( 1, 2 ),
+			'nobody' => array(),
+		);
+		$this->assertSame( $none, $all(), 'Whoever is not on the site sees nothing, even of what they wrote.' );
+		add_user_to_blog( $other, $person, 'subscriber' );
+		add_user_to_blog( $other, $author, 'editor' );
+		$this->assertSame( array_replace( $none, array( 'author' => array( 1, 2 ) ) ), $all(), 'Whoever is there, but has no assignment.' );
+
+		restore_current_blog();
+		$authors = static function ( int $user_id, mixed $site ): array {
+			wp_set_current_user( $user_id );
+			return array_map( 'intval', get_users( array( 'blog_id' => $site, 'has_published_posts' => array( Notices::TYPE ), 'fields' => 'ID' ) ) ); // phpcs:ignore WordPress.Arrays.ArrayDeclarationSpacing -- One line.
+		};
+		$here    = get_current_blog_id();
+		$this->assertSame( array( array( $author ), array(), array(), array( $author ) ), array( $authors( $person, $here ), $authors( $person, $other ), $authors( $person, -$other ), $authors( $super, $other ) ), 'Who wrote something, asked from the first site.' );
+		$this->assertSame( $here, get_current_blog_id() );
+		switch_to_blog( $other );
+		Assignments::add( $person, array( 'location' => Locations::add() ) );
+		$this->assertSame( array( 1 ), $ask( $person ) );
+		restore_current_blog();
+		$this->assertSame( $own, $all() );
+		wp_set_current_user( 0 );
+		Notices::unregister();
+	}
+}
