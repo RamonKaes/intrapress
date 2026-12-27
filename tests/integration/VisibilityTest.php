@@ -7,12 +7,14 @@
 
 namespace IntraPress\Tests\Integration;
 
+use IntraPress\Assignments\Assignments as Assigned;
 use IntraPress\Audience\Areas;
 use IntraPress\Audience\Audiences;
 use IntraPress\Audience\Contents;
 use IntraPress\Audience\Membership;
 use IntraPress\Audience\Rule;
 use IntraPress\Audience\Rule_Type;
+use IntraPress\Database\Schema;
 use IntraPress\Database\Term_Map;
 use IntraPress\Options;
 use IntraPress\Organization\Department_Field;
@@ -423,6 +425,79 @@ final class VisibilityTest extends WP_UnitTestCase {
 		$this->assertSame( array( $content ), $this->seen( $person ) );
 		get_userdata( $person )->set_role( '' );
 		$this->assertSame( array(), $this->seen( $person ), 'Without a role on the site not even what they wrote.' );
+	}
+
+	/**
+	 * What is known about a person is kept within a second. Here nothing changes but the one thing, while the plugin itself has everything read again after a change.
+	 */
+	public function test_a_single_change_counts_within_the_same_second(): void {
+		$sales   = Departments::add( 'Sales' );
+		$content = $this->content( array( "departments-$sales" ) );
+		$person  = Grants::person();
+		$this->assertSame( array(), $this->seen( $person ) );
+		Assignments::add( $person, array( 'department' => $sales ) );
+		$this->assertSame( array( $content ), $this->seen( $person ) );
+		$administrator = Grants::administrator();
+		wp_set_current_user( $administrator );
+		$above = Departments::add( 'Above' );
+		$other = $this->content( array( "departments-$above" ) );
+		$this->assertSame( array( $content ), $this->seen( $person ) );
+		wp_set_current_user( $administrator );
+		wp_update_term( $sales, \IntraPress\Organization\Departments::NAME, array( 'parent' => $above ) );
+		$this->assertSame( array( $content, $other ), $this->seen( $person ), 'Their department is below the other one now.' );
+		wp_delete_post( $other, true );
+		$this->assertSame( array( $content ), $this->seen( $person ) );
+		$wpdb = $GLOBALS['wpdb'];
+		$wpdb->delete( Schema::table( 'assignments' ), array( 'user_id' => $person ) );
+		Assigned::forget();
+		$this->assertSame( array(), $this->seen( $person ) );
+
+		// As WordPress gives them what somebody has written whose account is deleted.
+		$wpdb->update( $wpdb->posts, array( 'post_author' => $person ), array( 'ID' => $content ) );
+		clean_post_cache( $content );
+		$this->assertSame( array( $content ), $this->seen( $person ) );
+
+		$this->assertSame( array( $content ), $this->seen( $administrator ) );
+		update_option( Options::DB_VERSION, Schema::SINCE_GRANTS - 1 );
+		$this->assertSame( array(), $this->seen( $administrator ), 'Without the table nobody has a right.' );
+		update_option( Options::DB_VERSION, Schema::VERSION );
+		$this->assertSame( array( $content ), $this->seen( $administrator ) );
+	}
+
+	/**
+	 * A plugin can ask before the content types are registered, and that a type is registered changes no stamp.
+	 */
+	public function test_a_content_type_counts_from_when_it_is_registered(): void {
+		$sales   = Departments::add( 'Sales' );
+		$author  = Grants::person();
+		$editor  = Grants::person( 'editor', Scope::department( $sales ) );
+		$content = $this->content( array( "departments-$sales" ), array( 'post_author' => $author ) );
+		Notices::unregister();
+		foreach ( array( $author, $editor ) as $person ) {
+			$this->assertSame( array(), $this->seen( $person, array( 'post_type' => self::OTHER ) ) );
+		}
+		Notices::register();
+		foreach ( array( $author, $editor ) as $person ) {
+			$this->assertSame( array( $content ), $this->seen( $person ) );
+		}
+		get_post_type_object( Notices::TYPE )->intrapress_module = 'assignments';
+		$this->assertSame( array(), $this->seen( $editor ), 'Their role has no right in that module.' );
+	}
+
+	/**
+	 * A command can run for hours, and nothing tells it that an assignment has ended.
+	 */
+	public function test_time_goes_on_during_a_request(): void {
+		$sales   = Departments::add( 'Sales' );
+		$content = $this->content( array( "departments-$sales" ) );
+		$person  = Grants::person();
+		Assignments::add( $person, array( 'department' => $sales ) );
+		$wpdb = $GLOBALS['wpdb'];
+		$wpdb->update( Schema::table( 'assignments' ), array( 'ends_at' => gmdate( 'Y-m-d H:i:s', time() + 2 ) ), array( 'user_id' => $person ) );
+		Assigned::forget();
+		$this->assertSame( array( $content ), $this->seen( $person ) );
+		sleep( 3 );
+		$this->assertSame( array(), $this->seen( $person ) );
 	}
 
 	/**

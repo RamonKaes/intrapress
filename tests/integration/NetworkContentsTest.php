@@ -7,7 +7,10 @@
 
 namespace IntraPress\Tests\Integration;
 
+use IntraPress\Assignments\Assignments as Assigned;
 use IntraPress\Database\Installer;
+use IntraPress\Database\Term_Map;
+use IntraPress\Permissions\Grants;
 use IntraPress\Tests\Support\Assignments;
 use IntraPress\Tests\Support\Departments;
 use IntraPress\Tests\Support\Locations;
@@ -123,6 +126,49 @@ final class NetworkContentsTest extends WP_UnitTestCase {
 		restore_current_blog();
 		$this->assertSame( $own, $all() );
 		wp_set_current_user( 0 );
+		Notices::unregister();
+	}
+
+	/**
+	 * What is known about somebody is kept for as long as nothing has changed. That a site notices a change by stamps of its own must not be all that keeps the two apart.
+	 */
+	public function test_what_is_kept_for_one_site_is_not_used_on_the_other_one(): void {
+		Notices::register();
+		$person = self::factory()->user->create( array( 'role' => 'subscriber' ) );
+		Assignments::add( $person, array( 'department' => Departments::add() ) );
+		$add  = static function (): void {
+			$content = wp_insert_post( array( 'import_id' => 700004, 'post_type' => Notices::TYPE, 'post_title' => 'Notice', 'post_status' => 'publish' ) ); // phpcs:ignore WordPress.Arrays.ArrayDeclarationSpacing -- One line.
+			Notices::force( $content, 'organization' );
+			// A rule has the same number on both sites by chance.
+			$wpdb = $GLOBALS['wpdb'];
+			$rule = $wpdb->get_var( $wpdb->prepare( 'SELECT term_taxonomy_id FROM %i WHERE object_id = %d', $wpdb->term_relationships, $content ) );
+			$wpdb->update( $wpdb->term_relationships, array( 'term_taxonomy_id' => 900001 ), array( 'term_taxonomy_id' => $rule ) );
+			$wpdb->update( $wpdb->term_taxonomy, array( 'term_taxonomy_id' => 900001 ), array( 'term_taxonomy_id' => $rule ) );
+		};
+		$same = function (): void {
+			foreach ( array( 'posts', 'terms', 'intrapress_terms', 'intrapress_assignments', 'intrapress_grants' ) as $group ) {
+				wp_cache_set( 'last_changed', 'x', $group );
+			}
+			$this->assertSame( array( 'x', 'x', 'x:x', 'x' ), array( Assigned::stamp(), Grants::stamp(), Term_Map::stamp(), wp_cache_get_last_changed( 'posts' ) ) );
+		};
+		$add();
+		switch_to_blog( self::$other );
+		add_user_to_blog( self::$other, $person, 'subscriber' );
+		$add();
+		wp_cache_flush();
+		$same();
+		restore_current_blog();
+		$same();
+
+		$this->assertTrue( user_can( $person, 'read_post', 700004 ), 'They have an assignment here.' );
+		switch_to_blog( self::$other );
+		$this->assertFalse( user_can( $person, 'read_post', 700004 ), 'They have none there.' );
+		grant_super_admin( $person );
+		$this->assertTrue( user_can( $person, 'read_post', 700004 ), 'They manage the network now.' );
+		revoke_super_admin( $person );
+		$this->assertFalse( user_can( $person, 'read_post', 700004 ) );
+		restore_current_blog();
+		$this->assertTrue( user_can( $person, 'read_post', 700004 ) );
 		Notices::unregister();
 	}
 }
