@@ -48,6 +48,11 @@ final class Secret {
 	public const HELD_COMMENT = 817263012;
 
 	/**
+	 * Where the IDs of new terms begin, far from those of posts and comments.
+	 */
+	private const TERM = 716253001;
+
+	/**
 	 * Words by the place they stand in.
 	 *
 	 * @var array<string, string>
@@ -145,11 +150,10 @@ final class Secret {
 			);
 		}
 		// Whatever is added from now on gets a number that stands nowhere else in an answer. Posts and comments do so already.
-		$last = max( self::posts() );
-		$wpdb->insert( $wpdb->terms, array( 'term_id' => $last ) );
-		$wpdb->delete( $wpdb->terms, array( 'term_id' => $last ) );
-		$wpdb->insert( $wpdb->term_taxonomy, array( 'term_taxonomy_id' => $last, 'taxonomy' => 'none' ) ); // phpcs:ignore WordPress.Arrays.ArrayDeclarationSpacing -- A pair.
-		$wpdb->delete( $wpdb->term_taxonomy, array( 'term_taxonomy_id' => $last ) );
+		$wpdb->insert( $wpdb->terms, array( 'term_id' => self::TERM ) );
+		$wpdb->delete( $wpdb->terms, array( 'term_id' => self::TERM ) );
+		$wpdb->insert( $wpdb->term_taxonomy, array( 'term_taxonomy_id' => self::TERM, 'taxonomy' => 'none' ) ); // phpcs:ignore WordPress.Arrays.ArrayDeclarationSpacing -- A pair.
+		$wpdb->delete( $wpdb->term_taxonomy, array( 'term_taxonomy_id' => self::TERM ) );
 		wp_update_comment_count_now( self::CONTENT );
 		foreach ( array( self::CONTENT, self::DRAFT ) as $id ) {
 			Notices::force( $id, $rule );

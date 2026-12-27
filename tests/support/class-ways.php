@@ -92,7 +92,8 @@ final class Ways {
 		$ways = $this->$group();
 		foreach ( array() === $only ? $ways : array_intersect_key( $ways, array_flip( $only ) ) as $way => $ask ) {
 			$level = ob_get_level();
-			unset( $GLOBALS['post'], $GLOBALS['comment'], $GLOBALS['comment_alt'], $GLOBALS['comment_depth'], $GLOBALS['comment_thread_alt'], $GLOBALS['pagenow'] );
+			// A feed says for the rest of the request that every page has comments.
+			unset( $GLOBALS['withcomments'], $GLOBALS['post'], $GLOBALS['comment'], $GLOBALS['comment_alt'], $GLOBALS['comment_depth'], $GLOBALS['comment_thread_alt'], $GLOBALS['pagenow'] );
 			// The list of comments adds an avatar with a hook and never takes it away.
 			$avatars = clone ( $GLOBALS['wp_filter']['comment_author'] ?? new \WP_Hook() );
 			$added   = count( $created );
