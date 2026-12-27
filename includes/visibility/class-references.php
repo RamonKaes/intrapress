@@ -278,7 +278,7 @@ final class References {
 	}
 
 	/**
-	 * Leaves out a picture above a post that belongs to a hidden content. XML-RPC would send its title and its text along.
+	 * Leaves out a picture that another plugin puts above a post and that belongs to a hidden content. XML-RPC would send its title and its text along. For the custom field see `Fields`.
 	 *
 	 * @since 0.1.0
 	 *

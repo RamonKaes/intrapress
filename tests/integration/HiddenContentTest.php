@@ -1101,6 +1101,9 @@ final class HiddenContentTest extends WP_UnitTestCase {
 		wp_set_current_user( $this->other );
 		$this->assertSame( 0, get_post_thumbnail_id( $post ) );
 		$this->assertFalse( has_post_thumbnail( $post ) );
+		add_filter( 'post_thumbnail_id', static fn (): int => $picture );
+		$this->assertSame( 0, get_post_thumbnail_id( $post ), 'Another plugin has a picture for posts without one.' );
+		$this->assertFalse( has_post_thumbnail( $post ) );
 	}
 
 	/**
