@@ -1170,6 +1170,7 @@ final class HiddenContentTest extends WP_UnitTestCase {
 		add_filter( 'users_pre_query', $answer );
 		$this->assertSame( array( 7 ), get_users( array( 'has_published_posts' => array( Notices::TYPE ), 'fields' => 'ID', 'blog_id' => 5 ) ), 'Another plugin answers for a site WordPress does not have.' ); // phpcs:ignore WordPress.Arrays.ArrayDeclarationSpacing -- One line.
 		remove_filter( 'users_pre_query', $answer );
+		$this->assertContains( $this->member, array_map( 'intval', get_users( array( 'fields' => 'ID' ) ) ), 'Whoever asks for all people gets them.' );
 		$ask = fn (): array => array( (int) count_user_posts( $this->author, Notices::TYPE ), array_map( 'intval', get_users( array( 'has_published_posts' => array( Notices::TYPE ), 'fields' => 'ID' ) ) ) ); // phpcs:ignore WordPress.Arrays.ArrayDeclarationSpacing -- One line.
 		$this->assertSame( array( 0, array() ), $ask() );
 		wp_set_current_user( $this->member );

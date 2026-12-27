@@ -259,7 +259,26 @@ trait Admin_Ways {
 			},
 			'choice of a parent'   => fn (): string => wp_dropdown_pages( array( 'post_type' => $type, 'echo' => false ) ) . wp_json_encode( get_pages( array( 'post_type' => $type ) ) ), // phpcs:ignore WordPress.Arrays.ArrayDeclarationSpacing, WordPress.Security.EscapeOutput -- One line, and nothing is printed.
 			'custom fields'        => fn (): string => self::printed( fn () => meta_form( get_post( $this->visible ) ) ),
-			'months'               => static fn (): string => (string) wp_json_encode( get_media_states( get_post( Secret::ATTACHMENT ) ?? new \WP_Post( new \stdClass() ) ) ),
+			'states of a file'     => static fn (): string => (string) wp_json_encode( get_media_states( get_post( Secret::ATTACHMENT ) ?? new \WP_Post( new \stdClass() ) ) ),
+			'media window'         => function (): mixed {
+				$found = array();
+				$keep  = static function ( mixed $settings ) use ( &$found ): mixed {
+					$found = $settings;
+					return $settings;
+				};
+				list( $scripts, $styles ) = array( wp_scripts(), wp_styles() );
+				$GLOBALS['wp_scripts']    = clone $scripts; // phpcs:ignore WordPress.WP.GlobalVariablesOverride.Prohibited -- Only for this way.
+				$GLOBALS['wp_styles']     = clone $styles; // phpcs:ignore WordPress.WP.GlobalVariablesOverride.Prohibited -- Only for this way.
+				// WordPress does it once in a request.
+				unset( $GLOBALS['wp_actions']['wp_enqueue_media'] );
+				add_filter( 'media_view_settings', $keep, PHP_INT_MAX );
+				wp_enqueue_media( array( 'post' => $this->visible ) );
+				remove_filter( 'media_view_settings', $keep, PHP_INT_MAX );
+				unset( $GLOBALS['wp_actions']['wp_enqueue_media'] );
+				$GLOBALS['wp_scripts'] = $scripts; // phpcs:ignore WordPress.WP.GlobalVariablesOverride.Prohibited -- As before.
+				$GLOBALS['wp_styles']  = $styles; // phpcs:ignore WordPress.WP.GlobalVariablesOverride.Prohibited -- As before.
+				return $found;
+			},
 			'links'                => static function (): mixed {
 				if ( ! class_exists( \_WP_Editors::class, false ) ) {
 					require_once ABSPATH . WPINC . '/class-wp-editor.php';
