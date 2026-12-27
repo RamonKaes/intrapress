@@ -36,6 +36,15 @@ final class Audiences {
 	public const TAXONOMY = 'intrapress_audience';
 
 	/**
+	 * Group in the object cache.
+	 *
+	 * @since 0.1.0
+	 *
+	 * @var string
+	 */
+	private const GROUP = 'intrapress_audience';
+
+	/**
 	 * Number of rules a content can have.
 	 *
 	 * @since 0.1.0
@@ -150,6 +159,9 @@ final class Audiences {
 	/**
 	 * Returns all rules of a content as IDs, also those this version does not know.
 	 *
+	 * WordPress keeps that a content has no terms, also if the database did not answer when it asked for them, such as for all posts of a list. A content without a rule is open to more people
+	 * than one of a committee, so that answer is checked.
+	 *
 	 * @since 0.1.0
 	 *
 	 * @param int $post_id ID of the content.
@@ -157,13 +169,26 @@ final class Audiences {
 	 */
 	public static function term_ids( int $post_id ): array|WP_Error {
 		$terms = get_object_term_cache( $post_id, self::TAXONOMY );
-		if ( is_array( $terms ) ) {
-			return array_values( array_map( static fn ( mixed $term ): int => $term instanceof WP_Term ? $term->term_taxonomy_id : 0, $terms ) );
+		$known = is_array( $terms ) ? array_filter( $terms, static fn ( mixed $term ): bool => $term instanceof WP_Term ) : array();
+		if ( array() !== $known && $known === $terms ) {
+			return array_values( array_column( $known, 'term_taxonomy_id' ) );
+		}
+		// The stamp is taken before the tables are read. It changes with the rules of any content, see `forget_queries()`.
+		$key   = "without_rules:$post_id";
+		$stamp = wp_cache_get_last_changed( 'posts' );
+		if ( wp_cache_get( $key, self::GROUP ) === $stamp ) {
+			return array();
 		}
 		$wpdb = DB::wpdb();
 		$rows = DB::rows( (string) $wpdb->prepare( 'SELECT relation.term_taxonomy_id AS id FROM %i AS relation INNER JOIN %i AS kind ON kind.term_taxonomy_id = relation.term_taxonomy_id WHERE relation.object_id = %d AND kind.taxonomy = %s', $wpdb->term_relationships, $wpdb->term_taxonomy, $post_id, self::TAXONOMY ) );
+		if ( null === $rows ) {
+			return self::unreadable();
+		}
+		if ( array() === $rows ) {
+			wp_cache_set( $key, $stamp, self::GROUP, DAY_IN_SECONDS );
+		}
 
-		return null === $rows ? self::unreadable() : array_map( static fn ( array $row ): int => is_numeric( $row['id'] ?? null ) ? (int) $row['id'] : 0, $rows );
+		return array_map( static fn ( array $row ): int => is_numeric( $row['id'] ?? null ) ? (int) $row['id'] : 0, $rows );
 	}
 
 	/**

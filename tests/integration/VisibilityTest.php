@@ -523,9 +523,11 @@ final class VisibilityTest extends WP_UnitTestCase {
 		$id    = $this->content( array( "departments-$sales" ) );
 		$other = Grants::person();
 		$admin = Grants::administrator();
-		$given = static fn (): array => array( get_post( $id ) );
+		$given = static fn (): array => array( get_post( $id ), get_post( $id ) );
 		add_filter( 'posts_pre_query', $given );
 		$this->assertSame( array(), $this->seen( $other ) );
+		$this->assertSame( array( $id ), $this->seen( $admin ), 'The database is asked instead.' );
+		wp_set_current_user( $other );
 		remove_filter( 'posts_pre_query', $given );
 		$given = static function ( ?array $posts, WP_Query $query ) use ( $id ): array {
 			$query->found_posts   = 17;
@@ -647,6 +649,39 @@ final class VisibilityTest extends WP_UnitTestCase {
 	 * The rules of one content are not read one by one, and a page with many contents asks nothing for each.
 	 */
 	/**
+	 * WordPress keeps that a post has no terms if the database gives no answer. A content without a rule is open to its author, and one of a committee is not.
+	 */
+	public function test_an_empty_list_of_rules_is_checked(): void {
+		global $wpdb;
+		$author = Grants::person( '', null, array( 'role' => 'editor' ) );
+		$closed = $this->content( array(), array( 'post_author' => $author ) );
+		$draft  = $this->content( array(), array( 'post_author' => $author, 'post_status' => 'draft' ) ); // phpcs:ignore WordPress.Arrays.ArrayDeclarationSpacing -- A pair.
+		Notices::force( $closed, 'committee-4' );
+		$suppress = $wpdb->suppress_errors();
+		$break    = static fn ( string $query ): string => str_contains( $query, 'object_id IN' ) ? 'SELECT NOTHING FROM' : $query;
+		wp_cache_flush();
+		add_filter( 'query', $break );
+		_prime_post_caches( array( $closed, $draft ), true );
+		remove_filter( 'query', $break );
+		$wpdb->suppress_errors( $suppress );
+		$this->assertSame( array(), get_object_term_cache( $closed, Audiences::TAXONOMY ), 'As WordPress has it.' );
+		$sees = static fn ( int $id ): bool => Reader::of( $author )->may_read( get_post( $id ) );
+		$this->assertFalse( $sees( $closed ) );
+		$this->assertTrue( $sees( $draft ) );
+		$before = $wpdb->num_queries;
+		$this->assertTrue( $sees( $draft ) );
+		$this->assertSame( $before, $wpdb->num_queries, 'It is checked once.' );
+		Notices::force( $draft, 'committee-4' );
+		$this->assertFalse( $sees( $draft ), 'And again after a change.' );
+
+		$sales = 'departments-' . Departments::add( 'Sales' );
+		Notices::force( $draft, $sales );
+		wp_cache_set( $draft, array( get_term_by( 'slug', $sales, Audiences::TAXONOMY )->term_id, 987654321 ), Audiences::TAXONOMY . '_relationships' );
+		$this->assertCount( 2, get_object_term_cache( $draft, Audiences::TAXONOMY ) );
+		$this->assertFalse( $sees( $draft ), 'A rule WordPress cannot find is not one less.' );
+	}
+
+	/**
 	 * What stands below a content, such as a page of a manual, has an audience of its own. It is no part of the other one, as a file is.
 	 */
 	public function test_a_content_below_another_one_has_its_own_audience(): void {
@@ -692,6 +727,8 @@ final class VisibilityTest extends WP_UnitTestCase {
 		$this->assertStringNotContainsString( 'NOT IN', $where, 'The shorter form asks for no other types.' );
 		$this->assertStringNotContainsString( 'post_parent', Reader::of( $person )->where( 'p', array( 'post', Notices::TYPE ) ), 'Without files nobody has to ask for the content of one: 1,700 ms for ten posts.' );
 		$this->assertStringContainsString( 'post_parent', Reader::of( $person )->where( 'p', array( 'any' ) ) );
+		$all = Reader::of( $person )->where( 'p' ) . Reader::of( $person )->where_comment( 'c' );
+		$this->assertSame( $all, $GLOBALS['wpdb']->remove_placeholder_escape( $all ), 'WordPress writes another word for each percent sign in every request, so nothing would be found again in a persistent cache.' );
 		$lists = substr_count( Reader::of( $person )->where_comment( 'c' ), 'LIMIT' );
 		$this->assertSame( 2, $lists, 'Without it the database reads the post of each comment: 880 ms to count 5,000, on every screen.' );
 	}
