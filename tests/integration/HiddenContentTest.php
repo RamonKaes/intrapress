@@ -1106,6 +1106,17 @@ final class HiddenContentTest extends WP_UnitTestCase {
 		$this->assertFalse( has_post_thumbnail( $post ) );
 	}
 
+	public function test_a_file_of_a_hidden_content_has_no_icon(): void {
+		$icon = static fn ( int $id ): array|bool => wp_get_attachment_image_src( $id, 'thumbnail', true );
+		wp_set_current_user( $this->member );
+		$file = self::factory()->attachment->create( array( 'post_parent' => $this->content, 'post_mime_type' => 'audio/mpeg' ) ); // phpcs:ignore WordPress.Arrays.ArrayDeclarationSpacing -- A pair.
+		$this->assertStringContainsString( 'audio', implode( ' ', (array) $icon( $file ) ) );
+		wp_set_current_user( $this->other );
+		$this->assertStringContainsString( 'default', implode( ' ', (array) $icon( $file ) ), 'It says what kind of file it is.' );
+		$this->assertSame( $icon( self::MISSING ), $icon( $file ), 'Nor does it say that there is one.' );
+		$this->assertFalse( wp_get_attachment_image_src( $file ) );
+	}
+
 	/**
 	 * WordPress shows neither the widget nor its title if the file was deleted.
 	 */
