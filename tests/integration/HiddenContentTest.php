@@ -814,16 +814,20 @@ final class HiddenContentTest extends WP_UnitTestCase {
 	public function test_an_old_address_leads_to_the_content_somebody_sees(): void {
 		$first = Notices::add( array(), array( 'post_author' => $this->other ) );
 		$own   = Notices::add( array(), array( 'post_author' => $this->other, 'post_date' => '2024-01-01 12:00:00' ) ); // phpcs:ignore WordPress.Arrays.ArrayDeclarationSpacing -- A pair.
-		$later = Notices::add( array(), array( 'post_author' => $this->other ) );
+		$later = Notices::add( array(), array( 'post_author' => $this->other, 'post_date' => '2023-02-03 12:00:00' ) ); // phpcs:ignore WordPress.Arrays.ArrayDeclarationSpacing -- A pair.
+		wp_update_post( array( 'ID' => $this->content, 'post_date' => '2023-02-03 12:00:00' ) ); // phpcs:ignore WordPress.Arrays.ArrayDeclarationSpacing -- A pair.
 		add_post_meta( $first, 'other_field', 'before' );
 		foreach ( array( $this->content, $own, $later ) as $id ) {
 			add_post_meta( $id, '_wp_old_slug', 'before' );
 		}
-		$ask = function (): mixed {
-			$this->go_to( '/?name=before&post_type=' . Notices::TYPE );
+		$ask = function ( string $date = '' ): mixed {
+			$this->go_to( "/?name=before$date&post_type=" . Notices::TYPE );
 			return apply_filters( 'old_slug_redirect_post_id', _find_post_by_old_slug( Notices::TYPE ) );
 		};
 		$this->assertSame( $own, $ask() );
+		foreach ( array( '&year=2023', '&monthnum=2', '&day=3' ) as $date ) {
+			$this->assertSame( $later, $ask( $date ), $date );
+		}
 		$this->go_to( '/?name=another&post_type=' . Notices::TYPE );
 		$this->assertSame( $own, apply_filters( 'old_slug_redirect_post_id', $own ), 'WordPress can have found it by an old date.' );
 		wp_set_current_user( $this->member );
