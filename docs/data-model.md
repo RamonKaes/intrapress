@@ -237,6 +237,13 @@ The target of 50 ms is met by what employees open all day. It is missed by lists
 WordPress asks for the total with `SQL_CALC_FOUND_ROWS`. What helps is what WordPress offers: `no_found_rows` where nobody needs the number of pages, and a persistent object cache, which keeps a
 result until a content or an audience changes.
 
+**There is no other clean way in WordPress to make the total faster**, so with 50,000 contents the target stays missed for heads, authors and administrators. A statement of its own for the total, which the hook `found_posts_query` would
+allow, was tried on 2026-12-27 for the head: 187 ms instead of 157 under the same load, since the contents have to be found twice. A table of who sees what would have to be written again with every assignment, right and day, for which
+WordPress has nothing.
+
+The cross-check asked all of these questions once more on that day, while other tests ran on the computer: the same answers, practically the same number of rows, and most medians about twice as long, for WordPress without an audience as
+well. So it confirms the rows and the proportions, but not the times themselves.
+
 **Search and the next content are slow in WordPress itself.** The search reads every text, and the way to the next content reads the rows of the later ones. Neither is slower with an audience. A search across all modules needs an
 index of its own.
 
@@ -250,8 +257,10 @@ index of its own.
   the highest number there is keeps it from taking the list apart again. For the comments of a single content it still looks at the one post.
 - A shorter form for comments on files, with the parent as a value, gave wrong answers in MariaDB 12.3 for 46 of 98,000 comments. So nothing is asked in that way, and the random test compares comments as well.
 
-**What stays slow:** a media library with 10,000 files attached to contents takes 260 to 440 ms, since the content of each file has to be found; 100,000 comments, of which one in twenty is on a file, 500 to 770 ms
-to count. Without comments on files it is 90 to 110 ms.
+**What stays slow:** a media library with 10,000 files attached to contents takes 260 to 440 ms, since the content of each file has to be found. Files whose content was deleted add nothing to that: the database makes a list of them once. To look for
+each file by itself took two to five times as long, with 1,000 contents and 11,000 files.
+
+Counting 100,000 comments, of which one in twenty is on a file, takes 500 to 770 ms, without comments on files 90 to 110 ms.
 
 **MySQL 8.4 gives the same answers and is slower.** On 2026-12-27 both were measured one after the other on the same quiet computer, each with 128 MB of memory for InnoDB. MariaDB gave about the numbers above again.
 
