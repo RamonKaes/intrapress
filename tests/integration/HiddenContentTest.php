@@ -1176,6 +1176,25 @@ final class HiddenContentTest extends WP_UnitTestCase {
 	}
 
 	/**
+	 * A content for a committee can have an author who does not belong to it. WordPress asks for this number with a statement of its own.
+	 */
+	public function test_the_number_of_ones_own_contents_leaves_out_closed_ones(): void {
+		global $wpdb;
+		$this->notice( array( 'post_author' => $this->other ) );
+		Notices::force( Notices::add( array(), array( 'post_author' => $this->other ) ), 'committee-4' );
+		$ask = fn (): string => (string) $wpdb->get_var( "SELECT COUNT( 1 )\n\t\t\tFROM $wpdb->posts\n\t\t\tWHERE post_type = 'test_notice'\n\t\t\tAND post_status NOT IN ( 'trash' )\n\t\t\tAND post_author = $this->other" ); // phpcs:ignore WordPress.DB -- As the list of WordPress asks.
+		$this->assertSame( '2', $ask(), 'It is about the list only.' );
+		foreach ( array( 'edit-post' => '2', 'edit-' . Notices::TYPE => '1' ) as $screen => $expected ) { // phpcs:ignore WordPress.Arrays.ArrayDeclarationSpacing -- A pair.
+			set_current_screen( $screen );
+			do_action( 'load-edit.php' ); // phpcs:ignore WordPress.NamingConventions.ValidHookName -- A hook of WordPress.
+			$this->assertSame( '5', $wpdb->get_var( 'SELECT 5' ), 'Every other statement stays.' );
+			$this->assertSame( $expected, $ask(), $screen );
+		}
+		$this->assertSame( '2', $ask(), 'WordPress asks once.' );
+		set_current_screen( 'front' );
+	}
+
+	/**
 	 * The links below a post skip what somebody does not see.
 	 */
 	public function test_the_neighbours_of_a_content_are_those_somebody_sees(): void {
@@ -1196,9 +1215,9 @@ final class HiddenContentTest extends WP_UnitTestCase {
 	}
 
 	/**
-	 * Programs keep sitemaps and pass them on, so there is none of it even for those who see it.
+	 * Programs keep sitemaps and feeds and pass them on, so there is none of it even for those who see it.
 	 */
-	public function test_sitemaps_hold_no_content_for_anybody(): void {
+	public function test_sitemaps_and_feeds_hold_no_content_for_anybody(): void {
 		$writer = self::factory()->user->create();
 		self::factory()->post->create( array( 'post_author' => $writer ) );
 		wp_set_current_user( $this->member );
@@ -1207,6 +1226,8 @@ final class HiddenContentTest extends WP_UnitTestCase {
 		$this->assertArrayNotHasKey( Notices::TYPE, $types );
 		$this->assertSame( array( get_author_posts_url( $writer ) ), array_column( ( new WP_Sitemaps_Users() )->get_url_list( 1 ), 'loc' ) );
 		$this->assertSame( array(), get_users( apply_filters( 'wp_sitemaps_users_query_args', array( 'has_published_posts' => array( Notices::TYPE ) ) ) ), 'A site may have nothing else.' );
+		$this->assertCount( 1, ( new WP_Query( array( 'post_type' => Notices::TYPE ) ) )->posts );
+		$this->assertCount( 0, ( new WP_Query( array( 'post_type' => Notices::TYPE, 'feed' => 'rss2' ) ) )->posts, 'A feed that a program makes itself.' ); // phpcs:ignore WordPress.Arrays.ArrayDeclarationSpacing -- A pair.
 	}
 
 	/**

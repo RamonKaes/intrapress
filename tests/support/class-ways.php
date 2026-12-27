@@ -79,7 +79,7 @@ final class Ways {
 		// WordPress warns about some of what is asked here, such as a gallery without a post, and about headers in a test. The plugin must not.
 		set_error_handler( // phpcs:ignore WordPress.PHP.DevelopmentFunctions -- Restored below.
 			static function ( int $level, string $message, string $file ): bool {
-				if ( str_contains( $file, 'intrapress/includes' ) ) {
+				if ( str_starts_with( $file, dirname( __DIR__, 2 ) . '/includes/' ) ) {
 					throw new \RuntimeException( "$message in $file" ); // phpcs:ignore WordPress.Security.EscapeOutput -- Read by developers only.
 				}
 				return true;

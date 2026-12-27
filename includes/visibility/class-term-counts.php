@@ -40,7 +40,6 @@ final class Term_Counts {
 	 * @since 0.1.0
 	 */
 	public static function register(): void {
-		add_action( 'registered_post_type', array( self::class, 'take_over' ), PHP_INT_MAX, 0 );
 		add_action( 'registered_taxonomy', array( self::class, 'take_over' ), PHP_INT_MAX, 0 );
 		add_action( 'registered_taxonomy_for_object_type', array( self::class, 'take_over' ), PHP_INT_MAX, 0 );
 		add_filter( 'get_terms_args', array( self::class, 'leave_out_children' ), PHP_INT_MAX, 2 );
