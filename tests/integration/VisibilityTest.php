@@ -448,6 +448,15 @@ final class VisibilityTest extends WP_UnitTestCase {
 		add_filter( 'posts_pre_query', $given );
 		$this->assertSame( array(), $this->seen( $other ) );
 		remove_filter( 'posts_pre_query', $given );
+		$given = static function ( ?array $posts, WP_Query $query ) use ( $id ): array {
+			$query->found_posts   = 17;
+			$query->max_num_pages = 3;
+			return array( get_post( $id ) );
+		};
+		add_filter( 'posts_pre_query', $given, 10, 2 );
+		$query = new WP_Query( array( 'post_type' => Notices::TYPE ) );
+		$this->assertSame( array( array(), 0, 0 ), array( $query->posts, $query->found_posts, $query->max_num_pages ), 'The number would tell as well.' );
+		remove_filter( 'posts_pre_query', $given );
 
 		$request = static fn (): string => "SELECT ID FROM {$GLOBALS['wpdb']->posts}";
 		add_filter( 'posts_request', $request, PHP_INT_MAX );

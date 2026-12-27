@@ -279,6 +279,36 @@ final class HiddenContentTest extends WP_UnitTestCase {
 		}
 		$this->assertSame( array(), array_diff( $others, $known ), 'WordPress does not ask for these any more.' );
 		$this->assertGreaterThan( 30, $asked );
+
+		// Two have the ID further inside.
+		$ask  = static function ( string $action, string $name, mixed $value ): mixed {
+			$_REQUEST = array( 'action' => $action );
+			$_POST    = array( $name => $value );
+			Requests::replace();
+			$new      = $_POST[ $name ]; // phpcs:ignore WordPress.Security -- Read by the test.
+			$_REQUEST = array();
+			$_POST    = array();
+			return $new;
+		};
+		$item = static fn ( string $type, int $id ): array => array( 'menu-item-type' => $type, 'menu-item-object-id' => $id ); // phpcs:ignore WordPress.Arrays.ArrayDeclarationSpacing -- A pair.
+		$this->assertSame(
+			array( $item( 'post_type', Known_Ids::NONE ), $item( 'taxonomy', $this->content ), array( 'menu-item-type' => 'post_type' ), 'nothing' ),
+			$ask( 'add-menu-item', 'menu-item', array( $item( 'post_type', $this->content ), $item( 'taxonomy', $this->content ), array( 'menu-item-type' => 'post_type' ), 'nothing' ) ),
+			'A term can have the same ID.'
+		);
+		$this->assertSame( array( 'id' => Known_Ids::NONE ), $ask( 'send-attachment-to-editor', 'attachment', array( 'id' => $this->content ) ) );
+		$this->assertSame( array( 'url' => '' ), $ask( 'send-attachment-to-editor', 'attachment', array( 'url' => '' ) ) );
+		foreach ( array( 'menu-item' => array( $item( 'post_type', $this->content ) ), 'attachment' => array( 'id' => $this->content ) ) as $name => $value ) { // phpcs:ignore WordPress.Arrays.ArrayDeclarationSpacing -- One line.
+			$this->assertSame( $value, $ask( 'of_another_plugin', $name, $value ) );
+		}
+		foreach ( array( Notices::TYPE => Known_Ids::NONE, 'category' => $this->content ) as $of => $expected ) { // phpcs:ignore WordPress.Arrays.ArrayDeclarationSpacing -- A pair.
+			$_REQUEST = array( 'action' => 'menu-quick-search' );
+			$_POST    = array( 'type' => 'get-post-item', 'object_type' => $of, 'ID' => $this->content ); // phpcs:ignore WordPress.Arrays.ArrayDeclarationSpacing -- One line.
+			Requests::replace();
+			$this->assertSame( $expected, $_POST['ID'], $of ); // phpcs:ignore WordPress.Security -- Read by the test.
+		}
+		$_REQUEST = array();
+		$_POST    = array();
 	}
 
 	/**
@@ -646,6 +676,15 @@ final class HiddenContentTest extends WP_UnitTestCase {
 		add_filter( 'update_post_term_count_statuses', '__return_empty_array' );
 		wp_update_term_count_now( array( get_term( $term )->term_taxonomy_id ), 'test_topic' );
 		$this->assertSame( 0, $count(), 'Another plugin has none of them counted.' );
+		remove_filter( 'update_post_term_count_statuses', '__return_empty_array' );
+		unregister_taxonomy( 'test_topic' );
+
+		Notices::unregister();
+		register_taxonomy( 'test_topic', array( Notices::TYPE, 'post' ) );
+		Notices::register();
+		$term = self::factory()->term->create( array( 'taxonomy' => 'test_topic' ) );
+		wp_set_object_terms( $this->content, $term, 'test_topic' );
+		$this->assertSame( 0, $count(), 'The type came after its taxonomy.' );
 		unregister_taxonomy( 'test_topic' );
 	}
 
@@ -981,6 +1020,9 @@ final class HiddenContentTest extends WP_UnitTestCase {
 			$left = apply_filters( 'get_terms', $terms, array(), array(), new \WP_Term_Query() );
 			Export::stop();
 			$this->assertSame( $may, $type->can_export );
+			$type->can_export = true;
+			do_action( 'load-export.php' ); // phpcs:ignore WordPress.NamingConventions.ValidHookName -- A hook of WordPress.
+			$this->assertSame( $may, $type->can_export, 'The choice on the screen.' );
 			$this->assertSame( $may ? array( 'IT' ) : array(), wp_list_pluck( $left, 'name' ), 'The rules of an audience are for this site only.' );
 		}
 		$type->can_export = true;
@@ -1119,6 +1161,38 @@ final class HiddenContentTest extends WP_UnitTestCase {
 		get_userdata( $this->author )->set_role( 'subscriber' );
 		wp_set_current_user( $this->author );
 		$this->assertSame( array( 1, 1 ), array( $count( '' ), $count( 'readable' ) ), 'Their own one.' );
+		$queries = get_num_queries();
+		$count( '' );
+		$this->assertSame( $queries, get_num_queries(), 'The number is kept.' );
+
+		wp_cache_set_posts_last_changed();
+		$break = static fn ( string $query ): string => str_contains( $query, 'GROUP BY post_status' ) ? 'SELECT NOTHING FROM' : $query;
+		add_filter( 'query', $break );
+		$GLOBALS['wpdb']->suppress_errors( true );
+		$this->assertSame( 0, $count( '' ) );
+		remove_filter( 'query', $break );
+		$GLOBALS['wpdb']->suppress_errors( false );
+		$this->assertSame( 1, $count( '' ), 'That the database did not answer is not kept.' );
+	}
+
+	/**
+	 * The links below a post skip what somebody does not see.
+	 */
+	public function test_the_neighbours_of_a_content_are_those_somebody_sees(): void {
+		$add = fn ( array $rules, string $date ): int => Notices::add( $rules, array( 'post_author' => $this->author, 'post_date' => "$date 12:00:00" ) ); // phpcs:ignore WordPress.Arrays.ArrayDeclarationSpacing -- A pair.
+		$one = $add( array( 'organization' ), '2024-03-01' );
+		$two = $add( array( $this->rule ), '2024-03-02' );
+		$six = $add( array( 'organization' ), '2024-03-06' );
+		Assignments::add( $this->other, array( 'department' => Departments::add( 'IT' ) ) );
+		foreach ( array( $this->other => array( $six, $one ), $this->member => array( $two, $two ) ) as $person => $expected ) { // phpcs:ignore WordPress.Arrays.ArrayDeclarationSpacing -- A pair.
+			wp_set_current_user( $person );
+			$found = array();
+			foreach ( array( array( $one, false ), array( $six, true ) ) as list( $from, $is_previous ) ) {
+				$GLOBALS['post'] = get_post( $from ); // phpcs:ignore WordPress.WP.GlobalVariablesOverride.Prohibited -- WordPress starts from there.
+				$found[]         = get_adjacent_post( false, '', $is_previous )->ID;
+			}
+			$this->assertSame( $expected, $found );
+		}
 	}
 
 	/**
@@ -1140,11 +1214,15 @@ final class HiddenContentTest extends WP_UnitTestCase {
 	 */
 	public function test_the_date_of_the_last_post_is_not_that_of_a_content(): void {
 		self::factory()->post->create( array( 'post_date' => '2024-03-15 12:00:00' ) );
-		$this->notice( array( 'post_date' => '2024-05-15 12:00:00' ) );
+		$later = $this->notice( array( 'post_date' => '2024-05-15 12:00:00' ) );
+		$GLOBALS['wpdb']->update( $GLOBALS['wpdb']->posts, array( 'post_modified' => '2050-01-01 12:00:00', 'post_modified_gmt' => '2050-01-01 12:00:00' ), array( 'ID' => $later ) ); // phpcs:ignore WordPress.Arrays.ArrayDeclarationSpacing -- One line.
+		clean_post_cache( $later );
 		foreach ( array( $this->other, $this->member ) as $person ) {
 			wp_set_current_user( $person );
 			$this->assertSame( '2024-03-15 12:00:00', get_lastpostdate( 'blog' ) );
 			$this->assertSame( '', get_lastpostdate( 'blog', Notices::TYPE ) );
+			$this->assertLessThan( '2050', get_lastpostmodified( 'blog' ) );
+			$this->assertSame( '', (string) get_lastpostmodified( 'blog', Notices::TYPE ) );
 			$this->assertSame( '2024-03-15 12:00:00', get_lastpostdate( 'blog', 'post' ) );
 		}
 		$this->assertStringStartsWith( 'WHERE', apply_filters( 'comment_feed_where', '' ), 'Another plugin leaves out the condition.' );
