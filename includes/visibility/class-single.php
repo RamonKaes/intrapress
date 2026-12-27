@@ -58,6 +58,7 @@ final class Single {
 		add_filter( 'attachment_link', array( self::class, 'hide_address' ), PHP_INT_MAX, 2 );
 		add_filter( 'get_page_uri', array( self::class, 'hide_path' ), PHP_INT_MAX, 2 );
 		add_filter( 'wp_get_attachment_url', array( self::class, 'hide_text' ), PHP_INT_MAX, 2 );
+		add_filter( 'wp_get_attachment_caption', array( self::class, 'hide_text' ), PHP_INT_MAX, 2 );
 		add_filter( 'rest_route_for_post', array( self::class, 'hide_text' ), PHP_INT_MAX, 2 );
 		add_filter( 'wp_get_attachment_image_src', array( self::class, 'close' ), PHP_INT_MAX, 2 );
 		add_filter( 'comments_open', array( self::class, 'close' ), PHP_INT_MAX, 2 );

@@ -234,6 +234,7 @@ trait Page_Ways {
 			'navigation'      => self::block( 'core/navigation', array( 'ref' => Secret::CONTENT ) ),
 			'reusable block'  => self::block( 'core/block', array( 'ref' => Secret::CONTENT ) ),
 			'image'           => self::block( 'core/image', array( 'id' => Secret::ATTACHMENT ), '<figure class="wp-block-image"><img class="wp-image-' . Secret::ATTACHMENT . '"/></figure>' ),
+			'video'           => self::block( 'core/video', array( 'id' => Secret::ATTACHMENT ), '<figure><video src="x.mp4"></video></figure>' ),
 			'cover'           => self::block( 'core/cover', array( 'id' => Secret::ATTACHMENT, 'url' => '#' ) ), // phpcs:ignore WordPress.Arrays.ArrayDeclarationSpacing -- A pair.
 		);
 		foreach ( get_object_taxonomies( $type, 'objects' ) as $taxonomy ) {
@@ -253,6 +254,12 @@ trait Page_Ways {
 			'menu'                  => static fn (): string => (string) wp_nav_menu( array( 'menu' => 'Ways', 'echo' => false, 'fallback_cb' => false ) ), // phpcs:ignore WordPress.Arrays.ArrayDeclarationSpacing -- One line.
 			'title and link'        => static fn (): array => array_map( static fn ( int $id ): array => array( get_the_title( $id ), str_replace( home_url( "/?p=$id" ), '', (string) get_permalink( $id ) ), get_the_excerpt( $id ), comments_open( $id ), pings_open( $id ), is_post_publicly_viewable( $id ), get_edit_post_link( $id ), str_replace( home_url( "/?p=$id" ), '', wp_get_attachment_link( $id ) ) ), Secret::posts() ),
 			'rights'                => static fn (): array => array_map( static fn ( int $id ): array => array_map( static fn ( string $cap ): bool => current_user_can( $cap, $id ), array( 'read_post', 'edit_post', 'delete_post', 'publish_post', 'edit_post_meta' ) ), Secret::posts() ),
+			'image that opens'      => static function (): mixed {
+				do_blocks( self::block( 'core/image', array( 'id' => Secret::ATTACHMENT, 'lightbox' => array( 'enabled' => true ) ), '<figure><img src="x.jpg"/></figure>' ) ); // phpcs:ignore WordPress.Arrays.ArrayDeclarationSpacing -- One line per block.
+				// The state is kept for the rest of the process.
+				$states = wp_interactivity_state( 'core/image' )['metadata'] ?? array();
+				return end( $states );
+			},
 			'widgets with a file'   => static fn (): string => implode( '', array_map( static fn ( string $name ): string => get_echo( 'the_widget', array( "WP_Widget_Media_$name", array( 'attachment_id' => Secret::ATTACHMENT, 'ids' => array( Secret::ATTACHMENT ), 'link_type' => 'post', 'title' => $name ) ) ), array( 'Image', 'Audio', 'Video', 'Gallery' ) ) ), // phpcs:ignore WordPress.Arrays.ArrayDeclarationSpacing -- One line.
 			'comments'              => static fn (): array => array( wp_list_pluck( get_comments(), 'comment_content' ), get_comments( array( 'count' => true ) ), get_comments( array( 'post_id' => Secret::CONTENT, 'count' => true ) ), (array) wp_count_comments(), (array) wp_count_comments( Secret::CONTENT ) ), // phpcs:ignore WordPress.Arrays.ArrayDeclarationSpacing -- One line.
 			'counts'                => static fn (): array => array( (array) wp_count_posts( $type ), (array) wp_count_posts( $type, 'readable' ), (array) wp_count_attachments(), count_user_posts( (int) get_post_field( 'post_author', Secret::CONTENT ), $type ) ),

@@ -13,6 +13,8 @@ use IntraPress\Locations\Post_Type;
 use IntraPress\Organization\Departments;
 use IntraPress\Organization\Positions;
 use stdClass;
+use WP_Customize_Manager;
+use WP_Customize_Nav_Menu_Item_Setting;
 use WP_Post;
 use WP_REST_Response;
 use WP_Term;
@@ -29,7 +31,7 @@ defined( 'ABSPATH' ) || exit;
 final class References {
 
 	/**
-	 * Blocks that show the post whose ID they have, with the names of the attributes.
+	 * Blocks that read the post whose ID they have, with the names of the attributes. A picture and a video say how large the file is.
 	 *
 	 * @since 0.1.0
 	 *
@@ -37,6 +39,8 @@ final class References {
 	 */
 	private const BLOCKS = array(
 		'core/navigation' => array( 'ref', 'navigationMenuId' ),
+		'core/image'      => array( 'id' ),
+		'core/video'      => array( 'id' ),
 	);
 
 	/**
@@ -55,6 +59,9 @@ final class References {
 		add_filter( 'post_thumbnail_id', array( self::class, 'limit_picture' ), PHP_INT_MAX );
 		add_filter( 'widget_display_callback', array( self::class, 'limit_widget' ), PHP_INT_MAX );
 		add_filter( 'render_block_data', array( self::class, 'limit_block' ), PHP_INT_MAX );
+		add_filter( 'wp_img_tag_add_width_and_height_attr', array( self::class, 'limit_size' ), PHP_INT_MAX, 4 );
+		add_filter( 'wp_img_tag_add_srcset_and_sizes_attr', array( self::class, 'limit_size' ), PHP_INT_MAX, 4 );
+		add_action( 'customize_register', array( self::class, 'watch_customizer' ), PHP_INT_MAX );
 		add_filter( 'render_block_core/navigation-link', array( self::class, 'limit_link' ), PHP_INT_MAX, 2 );
 		add_filter( 'render_block_core/navigation-submenu', array( self::class, 'limit_link' ), PHP_INT_MAX, 2 );
 		add_filter( 'block_core_breadcrumbs_items', array( self::class, 'limit_breadcrumbs' ), PHP_INT_MAX );
@@ -86,7 +93,9 @@ final class References {
 			return $item;
 		}
 		$id = is_numeric( $item->object_id ?? null ) ? (int) $item->object_id : 0;
-		if ( ! self::is_never_in_menus( $item->object ) && ( 'post_type' !== $item->type || ! Single::is_hidden( $id ) ) ) {
+		// In the preview of the Customizer WordPress shows a new item without a word if there is no such post. On the site it leaves the item out, and both have to look the same.
+		$is_gone = 'post_type' === $item->type && ( Single::is_hidden( $id ) || ( $id > 0 && is_customize_preview() && array() !== Audiences::types() && null === get_post( $id ) ) );
+		if ( ! $is_gone && ! self::is_never_in_menus( $item->object ) ) {
 			return $item;
 		}
 		$own    = $item instanceof WP_Post && 'nav_menu_item' === $item->post_type ? $item->post_title : '';
@@ -281,7 +290,7 @@ final class References {
 	}
 
 	/**
-	 * Replaces the ID in a block that shows a post.
+	 * Replaces the ID in a block that reads a post.
 	 *
 	 * @since 0.1.0
 	 *
@@ -299,6 +308,48 @@ final class References {
 		}
 
 		return $block;
+	}
+
+	/**
+	 * Adds nothing to a picture in a text that belongs to a hidden content. WordPress takes the ID from the class, and writes the size and the names of the other sizes into the text.
+	 *
+	 * @since 0.1.0
+	 *
+	 * @param mixed $is_added Whether WordPress adds it.
+	 * @param mixed $image    Not used.
+	 * @param mixed $context  Not used.
+	 * @param mixed $file_id  ID of the picture.
+	 * @return mixed
+	 */
+	public static function limit_size( mixed $is_added, mixed $image = '', mixed $context = '', mixed $file_id = 0 ): mixed {
+		return Single::is_hidden( $file_id ) ? false : $is_added;
+	}
+
+	/**
+	 * Watches what the Customizer says about the menu items there are.
+	 *
+	 * @since 0.1.0
+	 *
+	 * @param mixed $manager Customizer.
+	 */
+	public static function watch_customizer( mixed $manager ): void {
+		foreach ( $manager instanceof WP_Customize_Manager ? $manager->settings() : array() as $setting ) {
+			if ( $setting instanceof WP_Customize_Nav_Menu_Item_Setting ) {
+				add_filter( "customize_sanitize_js_$setting->id", array( self::class, 'limit_customizer' ), PHP_INT_MAX );
+			}
+		}
+	}
+
+	/**
+	 * Leaves out in the Customizer that there is a content below a menu item, which would be there without a title.
+	 *
+	 * @since 0.1.0
+	 *
+	 * @param mixed $item Values of the menu item.
+	 * @return mixed
+	 */
+	public static function limit_customizer( mixed $item ): mixed {
+		return is_array( $item ) && 'post_type' === ( $item['type'] ?? '' ) && Single::is_hidden( $item['object_id'] ?? 0 ) ? array_merge( $item, array( 'original_title' => '' ) ) : $item;
 	}
 
 	/**
