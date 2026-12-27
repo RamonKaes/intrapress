@@ -349,7 +349,7 @@ An entry that fits no row is a new row.
   - Failure: if the database does not answer, nobody sees anything, authors and administrators included. If the condition is missing in a query, it finds nothing, and an export that would contain something hidden stops. Missing: somebody sees "not found" then, and not that the database did not answer.
   - Display: a content that is hidden looks like one that does not exist, which WordPress shows. Seen by hand on 2026-12-26 in Chromium with WordPress 7.2, in English and German: archive, search, single page, neighbours and an ID that is missing as an employee; the admin list with its numbers and the comments as an
     administrator of WordPress and as the Intranet Administrator, the dashboard, the link to edit and the export as the former, the editor as the latter; the pages without a login. Missing: a test in a browser; WordPress 6.7, 320 pixels, the menus and the media library by hand.
-  - Multisite: the suite and the leak test run on a network as well, the latter also as a super admin for a content of a committee. `NetworkTest` has contents with the same IDs on two sites. Missing: the search of the network admin.
+  - Multisite: the suite and the leak test run on a network as well, the latter also as a super admin for a content of a committee. `NetworkTest` has contents with the same IDs on two sites, and asks from one of them who wrote something on the other. Missing: the search of the network admin.
   - Core: the counterparts stand in the document.
 - **Actions of `admin-post.php`:** two: a WordPress administrator takes the role of the intranet administrator, and ends the reminder of it.
   `AdministratorOfferTest` takes them from WordPress, so that a third one is red.

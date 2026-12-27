@@ -125,7 +125,6 @@ final class Requests {
 		'parse-media-shortcode'       => array(),
 		'replyto-comment'             => array( 'approve_parent' => Id_Kind::Comment ),
 		'edit-comment'                => array(),
-		'add-menu-item'               => array(),
 		'delete-comment'              => array( 'id' => Id_Kind::Comment ),
 		'dim-comment'                 => array( 'id' => Id_Kind::Comment ),
 		'get-comments'                => array( 'p' => Id_Kind::Post ),

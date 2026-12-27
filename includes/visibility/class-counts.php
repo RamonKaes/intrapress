@@ -259,13 +259,22 @@ final class Counts {
 	public static function limit_authors( WP_User_Query $query ): void {
 		$types = $query->get( 'has_published_posts' );
 		$types = true === $types ? array_values( get_post_types( array( 'public' => true ) ) ) : array_values( array_filter( (array) $types, 'is_string' ) );
-		$blog  = $query->get( 'blog_id' );
-		if ( array() === $types || ! Reader::concerns( $types ) || ( is_numeric( $blog ) && (int) $blog > 0 && get_current_blog_id() !== (int) $blog ) ) {
+		$site  = $query->get( 'blog_id' );
+		$site  = is_scalar( $site ) ? absint( $site ) : 0;
+		// Without a site WordPress takes no notice of the posts.
+		if ( array() === $types || ! Reader::concerns( $types ) || $site < 1 ) {
 			return;
+		}
+		$is_other = is_multisite() && get_current_blog_id() !== $site;
+		if ( $is_other ) {
+			switch_to_blog( $site );
 		}
 		$wpdb = DB::wpdb();
 		// phpcs:ignore WordPress.DB.PreparedSQL, WordPress.DB.PreparedSQLPlaceholders -- One placeholder for each type.
 		$where = $wpdb->prepare( " AND %i.ID IN ( SELECT post_author FROM %i WHERE post_status = 'publish' AND post_type IN ( " . implode( ', ', array_fill( 0, count( $types ), '%s' ) ) . ' ) AND ', $wpdb->users, $wpdb->posts, ...$types ) . self::visible( $types ) . ' )';
+		if ( $is_other ) {
+			restore_current_blog();
+		}
 
 		$query->query_where = ( is_string( $query->query_where ) ? $query->query_where : 'WHERE 1=1' ) . $where;
 	}

@@ -183,6 +183,16 @@ final class NetworkTest extends WP_UnitTestCase {
 		add_user_to_blog( $other, $person, 'subscriber' );
 		add_user_to_blog( $other, $author, 'editor' );
 		$this->assertSame( array_replace( $none, array( 'author' => array( 1, 2 ) ) ), $all(), 'Whoever is there, but has no assignment.' );
+
+		restore_current_blog();
+		$authors = static function ( int $user_id, mixed $site ): array {
+			wp_set_current_user( $user_id );
+			return array_map( 'intval', get_users( array( 'blog_id' => $site, 'has_published_posts' => array( Notices::TYPE ), 'fields' => 'ID' ) ) ); // phpcs:ignore WordPress.Arrays.ArrayDeclarationSpacing -- One line.
+		};
+		$here    = get_current_blog_id();
+		$this->assertSame( array( array( $author ), array(), array(), array( $author ) ), array( $authors( $person, $here ), $authors( $person, $other ), $authors( $person, -$other ), $authors( $super, $other ) ), 'Who wrote something, asked from the first site.' );
+		$this->assertSame( $here, get_current_blog_id() );
+		switch_to_blog( $other );
 		Assignments::add( $person, array( 'location' => Locations::add() ) );
 		$this->assertSame( array( 1 ), $ask( $person ) );
 		restore_current_blog();

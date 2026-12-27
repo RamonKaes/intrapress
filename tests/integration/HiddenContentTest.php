@@ -362,6 +362,9 @@ final class HiddenContentTest extends WP_UnitTestCase {
 		$given = array( 0, 'one@example.org', '', $this->content );
 		$this->assertSame( $given, XMLRPC_Requests::replace( 'wp_getPost', $given ), 'WordPress looks for a username first.' );
 
+		$given = array( 0, get_userdata( $this->member )->user_email, '', $this->content );
+		$this->assertSame( $given, XMLRPC_Requests::replace( 'wp_getPost', $given ), 'An address is a login as well.' );
+
 		$others = array( 'one' => 'mine_wp_getPost', 'two' => 'this:wp_getUser' ); // phpcs:ignore WordPress.Arrays.ArrayDeclarationSpacing -- A pair.
 		$this->assertSame( $others, XMLRPC_Requests::wrap( $others ), 'A function of another plugin, and a method without a post.' );
 	}
@@ -414,6 +417,12 @@ final class HiddenContentTest extends WP_UnitTestCase {
 		foreach ( array( 'post_type' => $none, 'taxonomy' => $hidden ) as $type => $expected ) { // phpcs:ignore WordPress.Arrays.ArrayDeclarationSpacing -- A pair.
 			$this->assertSame( $expected, $ask( '/wp/v2/menu-items', array( 'type' => $type, 'object_id' => $hidden ) )[0][1]['object_id'], $type ); // phpcs:ignore WordPress.Arrays.ArrayDeclarationSpacing -- A pair.
 		}
+		$given = array( 'type' => 'post_type', 'object_id' => $hidden ); // phpcs:ignore WordPress.Arrays.ArrayDeclarationSpacing -- A pair.
+		$this->assertSame( $given, $ask( '/wp/v2/posts', $given )[0][1], 'Only a menu item leads to something.' );
+		$given = array( 'id' => $this->comment );
+		$this->assertSame( array( 'id' => $none ), $ask( "/wp/v2/comments/$comment", $given )[0][1] );
+		// Another plugin takes the route of the terms away.
+		add_filter( 'rest_route_for_taxonomy_items', '__return_empty_string' );
 		$given = array( 'id' => $comment, 'parent' => $this->comment, 'post' => $hidden ); // phpcs:ignore WordPress.Arrays.ArrayDeclarationSpacing -- One line.
 		$this->assertSame( array( "/wp/v2/comments/$none", array( 'id' => $comment, 'parent' => $none, 'post' => $none ) ), $ask( "/wp/v2/comments/$this->comment", $given )[0] ); // phpcs:ignore WordPress.Arrays.ArrayDeclarationSpacing -- A pair.
 		$this->assertSame( array( '/batch/v1', array( 'requests' => 'nothing' ) ), $ask( '/batch/v1', array( 'requests' => 'nothing' ) )[0] );
@@ -424,6 +433,8 @@ final class HiddenContentTest extends WP_UnitTestCase {
 		$this->assertSame( $values, $this->request( 'index.php', $values, 'wp_loaded' ), 'Not the form for comments.' );
 		$this->assertSame( $values, $this->request( 'options.php', $values ) );
 		foreach ( array(
+			array( 'delete_all' => '1', 'post_type' => Notices::TYPE, 'post_status' => 'trash' ), // phpcs:ignore WordPress.Arrays.ArrayDeclarationSpacing -- One line.
+			array( 'action' => 'menu-quick-search', 'type' => 'quick-search-posttype-' . Post_Type::NAME ), // phpcs:ignore WordPress.Arrays.ArrayDeclarationSpacing -- A pair.
 			array( 'action' => 'send-attachment-to-editor', 'attachment' => array( 'id' => $this->content ) ), // phpcs:ignore WordPress.Arrays.ArrayDeclarationSpacing -- A pair.
 			array( 'action' => 'add-menu-item', 'menu-item' => array( array( 'menu-item-type' => 'post_type', 'menu-item-object-id' => $this->content ) ) ), // phpcs:ignore WordPress.Arrays.ArrayDeclarationSpacing -- One line.
 		) as $of_ajax ) {
@@ -524,6 +535,7 @@ final class HiddenContentTest extends WP_UnitTestCase {
 		$this->assertFalse( $ask( "author=$this->author" ) );
 		$this->assertSame( 'https://example.org/there/', $ask( "author_name=$login" ), 'Whoever asks knows the name.' );
 		$this->assertSame( 'https://example.org/there/', $ask( 'p=1' ), 'Every other address goes on.' );
+		$this->assertSame( 'https://example.org/there/', $ask( "author=$this->author&p=1" ), 'It is no page of an author.' );
 		wp_set_current_user( $this->member );
 		$this->assertSame( 'https://example.org/there/', $ask( "author=$this->author" ) );
 		$break = static fn ( string $query ): string => str_contains( $query, 'post_author = ' ) && str_contains( $query, 'LIMIT 1' ) ? 'SELECT NOTHING FROM' : $query;
@@ -583,6 +595,7 @@ final class HiddenContentTest extends WP_UnitTestCase {
 		wp_set_current_user( 0 );
 		wp_notify_postauthor( $this->comment );
 		$this->assertSame( array( get_userdata( $this->author )->user_email ), $to, 'The author of the content sees it.' );
+		$this->assertSame( array( get_userdata( $this->member )->user_email ), apply_filters( 'comment_notification_recipients', $add_member( array() ), $this->comment ) );
 		$to = array();
 		wp_set_comment_status( $this->comment, 'hold' );
 		$to = array();
@@ -613,6 +626,14 @@ final class HiddenContentTest extends WP_UnitTestCase {
 		$this->assertStringNotContainsString( 'notice', str_replace( Notices::TYPE . '=', '', $text ) );
 		$this->assertTrue( $export['done'] );
 		$this->assertSame( array(), get_comments(), 'Only the tool finds them.' );
+		$asked = array();
+		$note  = static function ( \WP_Comment_Query $query ) use ( &$asked ): void {
+			$asked[] = $query->query_vars;
+		};
+		add_action( 'pre_get_comments', $note, 1 );
+		call_user_func( $exporters['wordpress-comments']['callback'], 'writer@example.org', 1 );
+		remove_action( 'pre_get_comments', $note, 1 );
+		$this->assertSame( array(), get_comments( $asked[0] ), 'What the tool found is not kept for others.' );
 
 		$erasers = apply_filters( 'wp_privacy_personal_data_erasers', array() );
 		$erased  = call_user_func( $erasers['wordpress-comments']['callback'], 'writer@example.org', 1 );
@@ -660,6 +681,8 @@ final class HiddenContentTest extends WP_UnitTestCase {
 		$this->assertSame( 0, $count() );
 		$terms = get_terms( array( 'taxonomy' => 'test_topic', 'pad_counts' => true, 'hide_empty' => false, 'hierarchical' => true ) ); // phpcs:ignore WordPress.Arrays.ArrayDeclarationSpacing -- One line.
 		$this->assertSame( array( 0, 0 ), wp_list_pluck( $terms, 'count' ), 'WordPress would count those below it itself.' );
+		$this->assertTrue( apply_filters( 'get_terms_args', array( 'pad_counts' => true ), array( 'category' ) )['pad_counts'], 'No content has a category.' );
+		$this->assertSame( '', (string) get_taxonomy( 'category' )->update_count_callback );
 		unregister_taxonomy( 'test_topic' );
 
 		register_taxonomy( 'test_topic', Notices::TYPE, array( 'update_count_callback' => '_update_generic_term_count' ) );
@@ -673,6 +696,13 @@ final class HiddenContentTest extends WP_UnitTestCase {
 		$this->assertSame( 0, $count(), 'Contents got the taxonomy later.' );
 		wp_set_object_terms( self::factory()->post->create(), $term, 'test_topic' );
 		$this->assertSame( 1, $count() );
+		$break = static fn ( string $query ): string => str_contains( $query, 'relation.term_taxonomy_id' ) ? 'SELECT NOTHING FROM' : $query;
+		add_filter( 'query', $break );
+		$GLOBALS['wpdb']->suppress_errors( true );
+		wp_update_term_count_now( array( get_term( $term )->term_taxonomy_id ), 'test_topic' );
+		$GLOBALS['wpdb']->suppress_errors( false );
+		remove_filter( 'query', $break );
+		$this->assertSame( 1, $count(), 'The database failed.' );
 		add_filter( 'update_post_term_count_statuses', '__return_empty_array' );
 		wp_update_term_count_now( array( get_term( $term )->term_taxonomy_id ), 'test_topic' );
 		$this->assertSame( 0, $count(), 'Another plugin has none of them counted.' );
@@ -685,6 +715,13 @@ final class HiddenContentTest extends WP_UnitTestCase {
 		$term = self::factory()->term->create( array( 'taxonomy' => 'test_topic' ) );
 		wp_set_object_terms( $this->content, $term, 'test_topic' );
 		$this->assertSame( 0, $count(), 'The type came after its taxonomy.' );
+		unregister_taxonomy( 'test_topic' );
+
+		register_taxonomy( 'test_topic', Notices::TYPE );
+		$term = self::factory()->term->create( array( 'taxonomy' => 'test_topic' ) );
+		$GLOBALS['wpdb']->update( $GLOBALS['wpdb']->term_taxonomy, array( 'count' => 5 ), array( 'term_id' => $term ) );
+		wp_set_object_terms( $this->content, $term, 'test_topic' );
+		$this->assertSame( 0, $count(), 'Only contents have it, and it had a number before.' );
 		unregister_taxonomy( 'test_topic' );
 	}
 
@@ -1128,6 +1165,7 @@ final class HiddenContentTest extends WP_UnitTestCase {
 	}
 
 	public function test_numbers_of_authors_count_what_somebody_sees(): void {
+		$this->assertContains( $this->author, array_map( 'intval', get_users( array( 'has_published_posts' => array( Notices::TYPE ), 'fields' => 'ID', 'blog_id' => 0 ) ) ), 'WordPress takes no notice of the posts then.' ); // phpcs:ignore WordPress.Arrays.ArrayDeclarationSpacing -- One line.
 		$ask = fn (): array => array( (int) count_user_posts( $this->author, Notices::TYPE ), array_map( 'intval', get_users( array( 'has_published_posts' => array( Notices::TYPE ), 'fields' => 'ID' ) ) ) ); // phpcs:ignore WordPress.Arrays.ArrayDeclarationSpacing -- One line.
 		$this->assertSame( array( 0, array() ), $ask() );
 		wp_set_current_user( $this->member );
@@ -1246,7 +1284,21 @@ final class HiddenContentTest extends WP_UnitTestCase {
 			$this->assertSame( '', (string) get_lastpostmodified( 'blog', Notices::TYPE ) );
 			$this->assertSame( '2024-03-15 12:00:00', get_lastpostdate( 'blog', 'post' ) );
 		}
+		$this->assertSame( 'days', apply_filters( 'get_calendar', 'days', array( 'post_type' => 'post' ) ) );
+		$this->assertSame( '', apply_filters( 'get_calendar', 'days', array( 'post_type' => Notices::TYPE ) ) );
 		$this->assertStringStartsWith( 'WHERE', apply_filters( 'comment_feed_where', '' ), 'Another plugin leaves out the condition.' );
+	}
+
+	/**
+	 * WordPress sends the date of the last comment along with each feed.
+	 */
+	public function test_the_date_of_the_last_comment_in_a_feed_is_not_that_on_a_content(): void {
+		update_option( 'timezone_string', 'Asia/Tokyo' );
+		$post = self::factory()->post->create();
+		self::factory()->comment->create( array( 'comment_post_ID' => $post, 'comment_date' => '2024-03-15 21:00:00', 'comment_date_gmt' => '2024-03-15 12:00:00' ) ); // phpcs:ignore WordPress.Arrays.ArrayDeclarationSpacing -- One line.
+		wp_set_current_user( $this->member );
+		$this->go_to( '/?feed=rss2' );
+		$this->assertSame( array( '2024-03-15 12:00:00', '2024-03-15 12:00:00', '2024-03-15 21:00:00' ), array_map( 'get_lastcommentmodified', array( 'gmt', 'server', 'blog' ) ) );
 	}
 
 	/**
