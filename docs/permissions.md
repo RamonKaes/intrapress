@@ -142,6 +142,10 @@ The second value says what it is about:
 Every right of the plugin is a meta capability in `Capabilities`. Nobody has it stored. `map_meta_cap` turns it into `exist`, which
 everybody has, or into `do_not_allow`.
 
+**One exception from "None".** WordPress saves the form of a term in the file of the list, and asks there for the right to manage the taxonomy without saying which term it is about.
+While somebody saves the form of a department, that question is about this department, once, see [departments.md](departments.md#who-may-do-what). Regions and positions
+do not need it, since nobody has a right for a single one. If a role ever gets one, `TermFormTest` is red until the form can be saved as well.
+
 **A right somewhere.** `Capabilities::READ_SOME_GRANTS`, `Capabilities::EDIT_SOME_ASSIGNMENTS` and `Capabilities::PUBLISH_SOME_NEWS` ask whether somebody has the right in at least one
 area. They open a screen and say nothing about any object on it. What belongs to the person themselves does not count.
 
