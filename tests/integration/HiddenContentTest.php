@@ -29,6 +29,7 @@ use ReflectionClass;
 use ReflectionFunction;
 use ReflectionMethod;
 use WP_Query;
+use WP_REST_Request;
 use WP_Sitemaps_Posts;
 use WP_Sitemaps_Users;
 use WP_UnitTestCase;
@@ -325,8 +326,67 @@ final class HiddenContentTest extends WP_UnitTestCase {
 			$hidden = array( $index => array( $name => Known_Ids::NONE, 'number' => $id ) ) + $given; // phpcs:ignore WordPress.Arrays.ArrayDeclarationSpacing -- A pair.
 			$this->assertSame( $hidden, XMLRPC_Requests::replace( $method, $given ), "$method $name" );
 		}
+		$twin = self::factory()->user->create( array( 'user_login' => 'one@example.org' ) );
+		self::factory()->user->create( array( 'user_email' => 'one@example.org' ) );
+		Assignments::add( $twin, array( 'department' => (int) substr( $this->rule, strlen( 'departments-' ) ) ) );
+		$given = array( 0, 'one@example.org', '', $this->content );
+		$this->assertSame( $given, XMLRPC_Requests::replace( 'wp_getPost', $given ), 'WordPress looks for a username first.' );
+
 		$others = array( 'one' => 'mine_wp_getPost', 'two' => 'this:wp_getUser' ); // phpcs:ignore WordPress.Arrays.ArrayDeclarationSpacing -- A pair.
 		$this->assertSame( $others, XMLRPC_Requests::wrap( $others ), 'A function of another plugin, and a method without a post.' );
+	}
+
+	/**
+	 * A post and a comment, or a term, can have the same ID. So the route decides what an ID is of.
+	 */
+	public function test_the_rest_api_gets_no_hidden_id(): void {
+		$GLOBALS['wp_rest_server'] = null; // phpcs:ignore WordPress.WP.GlobalVariablesOverride.Prohibited -- One of another test has lost its hooks.
+
+		$post    = self::factory()->post->create();
+		$comment = self::factory()->comment->create( array( 'comment_post_ID' => $post ) );
+		$item    = wp_update_nav_menu_item( wp_create_nav_menu( 'Main' ), 0, array( 'menu-item-type' => 'post_type', 'menu-item-object' => 'post', 'menu-item-object-id' => $post, 'menu-item-status' => 'publish' ) ); // phpcs:ignore WordPress.Arrays.ArrayDeclarationSpacing -- One line.
+		$none    = Known_Ids::NONE;
+		$hidden  = $this->content;
+		$all     = array( 'id' => $hidden, 'parent' => $hidden, 'post' => $hidden, 'featured_media' => $hidden, 'post_id' => $hidden, 'object_id' => $hidden, 'number' => $hidden ); // phpcs:ignore WordPress.Arrays.ArrayDeclarationSpacing -- One line.
+		$as_post = array( 'id' => $none, 'parent' => $none, 'post' => $none, 'featured_media' => $none ); // phpcs:ignore WordPress.Arrays.ArrayDeclarationSpacing -- One line.
+		$as_term = array( 'post' => $none, 'post_id' => $none ); // phpcs:ignore WordPress.Arrays.ArrayDeclarationSpacing -- A pair.
+		$ask     = static function ( string $route, array $given ): array {
+			$request = new WP_REST_Request( 'POST', $route );
+			$request->set_body_params( $given );
+			apply_filters( 'rest_pre_dispatch', null, rest_get_server(), $request );
+			$single = array( $request->get_route(), array_replace( $given, array_intersect_key( $request->get_params(), $given ) ) );
+
+			$many = new WP_REST_Request( 'POST', '/batch/v1' );
+			$many->set_body_params( array( 'requests' => array( array( 'path' => $route, 'body' => $given ), array( 'path' => "$route?" . http_build_query( $given ) ), 'nothing' ) ) ); // phpcs:ignore WordPress.Arrays.ArrayDeclarationSpacing -- One line.
+			apply_filters( 'rest_pre_dispatch', null, rest_get_server(), $many );
+			list( $with_body, $with_query, $last ) = $many->get_param( 'requests' );
+			list( $path, $query )                  = array( ...explode( '?', $with_query['path'] ), '' );
+			parse_str( $query, $values );
+			return array( $single, array( $with_body['path'], $with_body['body'] ), array( $path, array_map( 'intval', $values ) ), $last, isset( $with_query['body'] ) );
+		};
+		foreach ( array(
+			array( "/wp/v2/notices/$hidden", "/wp/v2/notices/$none", $as_post ),
+			array( "/WP/v2/Notices/$hidden", "/WP/v2/Notices/$none", $as_post ),
+			array( "/wp/v2/posts/$post", "/wp/v2/posts/$post", $as_post ),
+			array( "/wp/v2/posts/$post/revisions/$hidden", "/wp/v2/posts/$post/revisions/$none", $as_post ),
+			array( "/wp/v2/posts/$post/Autosaves/$hidden", "/wp/v2/posts/$post/Autosaves/$none", $as_post ),
+			array( "/wp/v2/posts/$post/other/$hidden", "/wp/v2/posts/$post/other/$hidden", $as_post ),
+			array( "/wp/v2/notices-of-another-plugin/$hidden", "/wp/v2/notices-of-another-plugin/$hidden", array() ),
+			array( "/wp/v2/users/$hidden", "/wp/v2/users/$hidden", array() ),
+			array( "/wp/v2/categories/$hidden", "/wp/v2/categories/$hidden", $as_term ),
+			array( '/wp/v2/block-renderer/core/post-title', '/wp/v2/block-renderer/core/post-title', $as_term ),
+			array( "/wp/v2/menu-items/$item", "/wp/v2/menu-items/$item", array( 'object_id' => $none ) + $as_post ),
+			array( '/wp/v2/menu-items', '/wp/v2/menu-items', $as_post ),
+		) as list( $route, $path, $changed ) ) {
+			$expected = array( $path, array_replace( $all, $changed ) );
+			$this->assertSame( array( $expected, $expected, $expected, 'nothing', false ), $ask( $route, $all ), $route );
+		}
+		foreach ( array( 'post_type' => $none, 'taxonomy' => $hidden ) as $type => $expected ) { // phpcs:ignore WordPress.Arrays.ArrayDeclarationSpacing -- A pair.
+			$this->assertSame( $expected, $ask( '/wp/v2/menu-items', array( 'type' => $type, 'object_id' => $hidden ) )[0][1]['object_id'], $type ); // phpcs:ignore WordPress.Arrays.ArrayDeclarationSpacing -- A pair.
+		}
+		$given = array( 'id' => $comment, 'parent' => $this->comment, 'post' => $hidden ); // phpcs:ignore WordPress.Arrays.ArrayDeclarationSpacing -- One line.
+		$this->assertSame( array( "/wp/v2/comments/$none", array( 'id' => $comment, 'parent' => $none, 'post' => $none ) ), $ask( "/wp/v2/comments/$this->comment", $given )[0] ); // phpcs:ignore WordPress.Arrays.ArrayDeclarationSpacing -- A pair.
+		$this->assertSame( array( '/batch/v1', array( 'requests' => 'nothing' ) ), $ask( '/batch/v1', array( 'requests' => 'nothing' ) )[0] );
 	}
 
 	public function test_other_requests_are_left_alone(): void {
@@ -340,7 +400,8 @@ final class HiddenContentTest extends WP_UnitTestCase {
 			$this->assertSame( $of_ajax, $this->request( 'options.php', $of_ajax ), 'Another screen has an action of that name.' );
 		}
 		add_filter( 'wp_doing_ajax', '__return_true' );
-		$this->assertSame( $values + array( 'action' => 'of_another_plugin' ), $this->request( 'admin-ajax.php', $values + array( 'action' => 'of_another_plugin' ) ) );
+		$values += array( 'action' => 'of_another_plugin', 'type' => 'quick-search-posttype-' . Post_Type::NAME ); // phpcs:ignore WordPress.Arrays.ArrayDeclarationSpacing -- A pair.
+		$this->assertSame( $values, $this->request( 'admin-ajax.php', $values ) );
 		remove_filter( 'wp_doing_ajax', '__return_true' );
 		Notices::unregister();
 		$this->assertSame( $values, $this->request( 'post.php', $values ) );
@@ -580,6 +641,11 @@ final class HiddenContentTest extends WP_UnitTestCase {
 		$term = self::factory()->term->create( array( 'taxonomy' => 'test_topic' ) );
 		wp_set_object_terms( $this->content, $term, 'test_topic' );
 		$this->assertSame( 0, $count(), 'Contents got the taxonomy later.' );
+		wp_set_object_terms( self::factory()->post->create(), $term, 'test_topic' );
+		$this->assertSame( 1, $count() );
+		add_filter( 'update_post_term_count_statuses', '__return_empty_array' );
+		wp_update_term_count_now( array( get_term( $term )->term_taxonomy_id ), 'test_topic' );
+		$this->assertSame( 0, $count(), 'Another plugin has none of them counted.' );
 		unregister_taxonomy( 'test_topic' );
 	}
 
@@ -1032,6 +1098,7 @@ final class HiddenContentTest extends WP_UnitTestCase {
 		$this->assertNull( apply_filters( 'pre_count_many_users_posts', null, array(), Notices::TYPE, false ), 'Nobody to count for.' );
 		$this->assertSame( '', $GLOBALS['wpdb']->last_error );
 		$this->assertSame( 'mine', apply_filters( 'pre_count_many_users_posts', 'mine', array( $this->author ), 'post', false ), 'Another plugin counts other posts.' );
+		$this->assertSame( array( 'mine' ), apply_filters( 'postmeta_form_keys', array( 'mine' ), get_post( $this->content ) ), 'Another plugin names the custom fields itself.' );
 	}
 
 	/**
@@ -1040,13 +1107,15 @@ final class HiddenContentTest extends WP_UnitTestCase {
 	public function test_private_contents_are_counted_as_wordpress_does(): void {
 		$this->notice( array( 'post_status' => 'private' ) );
 		$count = static fn ( string $perm ): int => (int) ( wp_count_posts( Notices::TYPE, $perm )->private ?? 0 );
-		$head  = Grants::person( 'head_of_department', Scope::department( (int) substr( $this->rule, strlen( 'departments-' ) ) ) );
+		$sales = Scope::department( (int) substr( $this->rule, strlen( 'departments-' ) ) );
+		$head  = Grants::person( 'head_of_department', $sales );
+		$both  = Grants::person( 'head_of_department', $sales, array( 'role' => 'administrator' ) );
 		$asked = array();
-		foreach ( array( 'head' => $head, 'author' => $this->author, 'other' => $this->other, 'visitor' => 0 ) as $name => $person ) { // phpcs:ignore WordPress.Arrays.ArrayDeclarationSpacing -- One line.
+		foreach ( array( 'head' => $head, 'head and administrator' => $both, 'author' => $this->author, 'other' => $this->other, 'visitor' => 0 ) as $name => $person ) { // phpcs:ignore WordPress.Arrays.ArrayDeclarationSpacing -- One line.
 			wp_set_current_user( $person );
 			$asked[ $name ] = array( $count( '' ), $count( 'readable' ) );
 		}
-		$this->assertSame( array( 'head' => array( 1, 0 ), 'author' => array( 1, 1 ), 'other' => array( 0, 0 ), 'visitor' => array( 0, 0 ) ), $asked ); // phpcs:ignore WordPress.Arrays.ArrayDeclarationSpacing -- One line.
+		$this->assertSame( array( 'head' => array( 1, 0 ), 'head and administrator' => array( 1, 1 ), 'author' => array( 1, 1 ), 'other' => array( 0, 0 ), 'visitor' => array( 0, 0 ) ), $asked ); // phpcs:ignore WordPress.Arrays.ArrayDeclarationSpacing -- One line.
 		get_userdata( $this->author )->set_role( 'subscriber' );
 		wp_set_current_user( $this->author );
 		$this->assertSame( array( 1, 1 ), array( $count( '' ), $count( 'readable' ) ), 'Their own one.' );
