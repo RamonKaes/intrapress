@@ -17,6 +17,7 @@ use IntraPress\Tests\Support\Departments;
 use IntraPress\Tests\Support\Grants;
 use IntraPress\Tests\Support\Locations;
 use IntraPress\Tests\Support\Notices;
+use IntraPress\Tests\Support\Ways;
 use IntraPress\Visibility\Addresses;
 use IntraPress\Visibility\Export;
 use IntraPress\Visibility\Id_Kind;
@@ -249,32 +250,28 @@ final class HiddenContentTest extends WP_UnitTestCase {
 	public function test_every_id_wordpress_reads_in_an_ajax_action_is_looked_at(): void {
 		// What is no post and no comment.
 		$others = array( 'delete-tag tag_ID', 'delete-link id', 'delete-meta id', 'inline-save-tax tax_ID', 'autocomplete-user site_id', 'heartbeat screen_id', 'destroy-sessions user_id', 'send-password-reset user_id', 'wp-privacy-export-personal-data id', 'wp-privacy-erase-personal-data id' );
-		$file   = (string) file_get_contents( ABSPATH . 'wp-admin/admin-ajax.php' );
-		require_once ABSPATH . 'wp-admin/includes/ajax-actions.php';
+		$source = static function ( string $name ): string {
+			$about = new ReflectionFunction( $name );
+			return implode( '', array_slice( (array) file( (string) $about->getFileName() ), (int) $about->getStartLine(), (int) $about->getEndLine() - (int) $about->getStartLine() ) );
+		};
+		$known  = array();
+		$asked  = 0;
 		add_filter( 'wp_doing_ajax', '__return_true' );
-		$known = array();
-		$asked = 0;
-		foreach ( array( 'get', 'post' ) as $list ) {
-			preg_match( "/core_actions_$list = array\((.*?)\);/s", $file, $match );
-			preg_match_all( "/'([\w-]+)'/", $match[1] ?? '', $actions );
-			foreach ( $actions[1] as $action ) {
-				$function = 'wp_ajax_' . str_replace( '-', '_', $action );
-				if ( ! function_exists( $function ) ) {
+		foreach ( Ways::ajax_actions() as $action => $function ) {
+			$code = $source( $function );
+			// Some only hand over to another one.
+			preg_match_all( '/\bwp_ajax_\w+(?=\()/', $code, $next );
+			$code .= implode( '', array_map( $source, $next[0] ) );
+			preg_match_all( "/\\\$_(?:GET|POST|REQUEST)\[\s*'(\w+)'\s*\]/", $code, $names );
+			foreach ( preg_grep( '/(^|_)(id|ids|post|parent|p|postid)$/i', array_unique( $names[1] ) ) as $name ) {
+				if ( in_array( "$action $name", $others, true ) ) {
+					$known[] = "$action $name";
 					continue;
 				}
-				$about  = new ReflectionFunction( $function );
-				$source = implode( '', array_slice( (array) file( (string) $about->getFileName() ), (int) $about->getStartLine(), (int) $about->getEndLine() - (int) $about->getStartLine() ) );
-				preg_match_all( "/\\\$_(?:GET|POST|REQUEST)\[\s*'(\w+)'\s*\]/", $source, $names );
-				foreach ( preg_grep( '/(^|_)(id|ids|post|parent|p|postid)$/i', array_unique( $names[1] ) ) as $name ) {
-					if ( in_array( "$action $name", $others, true ) ) {
-						$known[] = "$action $name";
-						continue;
-					}
-					$is_comment = in_array( $name, array( 'comment_ID', 'approve_parent' ), true ) || in_array( $action, array( 'delete-comment', 'dim-comment' ), true );
-					$values     = $this->request( 'admin-ajax.php', array( 'action' => $action, $name => $is_comment ? $this->comment : $this->content ) ); // phpcs:ignore WordPress.Arrays.ArrayDeclarationSpacing -- A pair.
-					$this->assertSame( Known_Ids::NONE, $values[ $name ], "$action $name" );
-					++$asked;
-				}
+				$is_comment = in_array( $name, array( 'comment_ID', 'approve_parent' ), true ) || in_array( $action, array( 'delete-comment', 'dim-comment' ), true );
+				$values     = $this->request( 'admin-ajax.php', array( 'action' => $action, $name => $is_comment ? $this->comment : $this->content ) ); // phpcs:ignore WordPress.Arrays.ArrayDeclarationSpacing -- A pair.
+				$this->assertSame( Known_Ids::NONE, $values[ $name ], "$action $name" );
+				++$asked;
 			}
 		}
 		$this->assertSame( array(), array_diff( $others, $known ), 'WordPress does not ask for these any more.' );

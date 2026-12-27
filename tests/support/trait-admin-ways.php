@@ -23,17 +23,9 @@ trait Admin_Ways {
 	 * @return array<string, Closure>
 	 */
 	protected function ajax(): array {
-		require_once ABSPATH . 'wp-admin/includes/ajax-actions.php';
-		$file  = (string) file_get_contents( ABSPATH . 'wp-admin/admin-ajax.php' );
-		$names = array();
-		foreach ( array( 'get', 'post' ) as $list ) {
-			preg_match( "/core_actions_$list = array\((.*?)\);/s", $file, $match );
-			preg_match_all( "/'([\\w-]+)'/", $match[1] ?? '', $found );
-			$names = array( ...$names, ...$found[1] );
-		}
 		$ways = array();
-		foreach ( array_unique( $names ) as $name ) {
-			if ( 1 === preg_match( self::NO_CONTENT, $name ) || ! function_exists( 'wp_ajax_' . str_replace( '-', '_', $name ) ) ) {
+		foreach ( array_keys( self::ajax_actions() ) as $name ) {
+			if ( 1 === preg_match( self::NO_CONTENT, $name ) ) {
 				continue;
 			}
 			foreach ( array( Secret::CONTENT, Secret::DRAFT, Secret::ATTACHMENT, Secret::REVISION, Secret::COMMENT ) as $id ) {
@@ -45,6 +37,26 @@ trait Admin_Ways {
 		}
 
 		return $ways;
+	}
+
+	/**
+	 * Returns the actions WordPress has in `admin-ajax.php`, the deprecated ones included, with their functions.
+	 *
+	 * @return array<string, string>
+	 */
+	public static function ajax_actions(): array {
+		require_once ABSPATH . 'wp-admin/includes/ajax-actions.php';
+		$file    = (string) file_get_contents( ABSPATH . 'wp-admin/admin-ajax.php' );
+		$actions = array();
+		foreach ( array( 'get', 'post', 'post_deprecated' ) as $list ) {
+			preg_match( "/core_actions_$list = array\((.*?)\);/s", $file, $match );
+			preg_match_all( "/'([\\w-]+)'/", $match[1] ?? '', $found );
+			foreach ( $found[1] as $name ) {
+				$actions[ $name ] = 'wp_ajax_' . str_replace( '-', '_', $name );
+			}
+		}
+
+		return array_filter( $actions, 'function_exists' );
 	}
 
 	/**

@@ -24,9 +24,9 @@ final class Ways {
 	use XMLRPC_Ways;
 
 	/**
-	 * Actions of `admin-ajax.php` that are left out: they change plugins, themes or sessions, ask another server, or end the process. None of them takes a post.
+	 * Actions of `admin-ajax.php` that are left out: they change plugins, themes or sessions, ask another server, need another plugin, or end the process. None of them takes a post.
 	 */
-	private const NO_CONTENT = '/plugin|theme|health|sessions|password|community|privacy|wporg|update-widget|crop-image|rest-nonce/';
+	private const NO_CONTENT = '/plugin|theme|health|sessions|password|community|privacy|wporg|update-widget|crop-image|rest-nonce|press-this/';
 
 	/**
 	 * Login of whoever asks, for XML-RPC.
