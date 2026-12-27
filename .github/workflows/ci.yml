@@ -133,3 +133,6 @@ jobs:
           build-dir: intrapress/dist/intrapress
           include-experimental: true
           strict: true
+          # The action uses the token only to comment on the pull request, which this workflow
+          # may not do. Without one it skips the comment; the result still decides the job.
+          repo-token: ''
