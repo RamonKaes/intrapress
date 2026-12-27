@@ -23,6 +23,10 @@ use IntraPress\Visibility\Id_Kind;
 use IntraPress\Visibility\Known_Ids;
 use IntraPress\Visibility\Single;
 use IntraPress\Visibility\Requests;
+use IntraPress\Visibility\XMLRPC_Requests;
+use ReflectionClass;
+use ReflectionFunction;
+use ReflectionMethod;
 use WP_Query;
 use WP_UnitTestCase;
 use WPDieException;
@@ -39,6 +43,7 @@ use WPDieException;
  * @covers \IntraPress\Visibility\Queries
  * @covers \IntraPress\Visibility\References
  * @covers \IntraPress\Visibility\Term_Counts
+ * @covers \IntraPress\Visibility\XMLRPC_Requests
  */
 final class HiddenContentTest extends WP_UnitTestCase {
 
@@ -238,6 +243,93 @@ final class HiddenContentTest extends WP_UnitTestCase {
 		$this->assertSame( $value( $id ), $ask( $id )[ $name ] );
 	}
 
+	/**
+	 * WordPress names the parameters in the function of each action, so a new action or parameter is noticed here.
+	 */
+	public function test_every_id_wordpress_reads_in_an_ajax_action_is_looked_at(): void {
+		// What is no post and no comment.
+		$others = array( 'delete-tag tag_ID', 'delete-link id', 'delete-meta id', 'inline-save-tax tax_ID', 'autocomplete-user site_id', 'heartbeat screen_id', 'destroy-sessions user_id', 'send-password-reset user_id', 'wp-privacy-export-personal-data id', 'wp-privacy-erase-personal-data id' );
+		$file   = (string) file_get_contents( ABSPATH . 'wp-admin/admin-ajax.php' );
+		require_once ABSPATH . 'wp-admin/includes/ajax-actions.php';
+		add_filter( 'wp_doing_ajax', '__return_true' );
+		$known = array();
+		$asked = 0;
+		foreach ( array( 'get', 'post' ) as $list ) {
+			preg_match( "/core_actions_$list = array\((.*?)\);/s", $file, $match );
+			preg_match_all( "/'([\w-]+)'/", $match[1] ?? '', $actions );
+			foreach ( $actions[1] as $action ) {
+				$function = 'wp_ajax_' . str_replace( '-', '_', $action );
+				if ( ! function_exists( $function ) ) {
+					continue;
+				}
+				$about  = new ReflectionFunction( $function );
+				$source = implode( '', array_slice( (array) file( (string) $about->getFileName() ), (int) $about->getStartLine(), (int) $about->getEndLine() - (int) $about->getStartLine() ) );
+				preg_match_all( "/\\\$_(?:GET|POST|REQUEST)\[\s*'(\w+)'\s*\]/", $source, $names );
+				foreach ( preg_grep( '/(^|_)(id|ids|post|parent|p|postid)$/i', array_unique( $names[1] ) ) as $name ) {
+					if ( in_array( "$action $name", $others, true ) ) {
+						$known[] = "$action $name";
+						continue;
+					}
+					$is_comment = in_array( $name, array( 'comment_ID', 'approve_parent' ), true ) || in_array( $action, array( 'delete-comment', 'dim-comment' ), true );
+					$values     = $this->request( 'admin-ajax.php', array( 'action' => $action, $name => $is_comment ? $this->comment : $this->content ) ); // phpcs:ignore WordPress.Arrays.ArrayDeclarationSpacing -- A pair.
+					$this->assertSame( Known_Ids::NONE, $values[ $name ], "$action $name" );
+					++$asked;
+				}
+			}
+		}
+		$this->assertSame( array(), array_diff( $others, $known ), 'WordPress does not ask for these any more.' );
+		$this->assertGreaterThan( 30, $asked );
+	}
+
+	/**
+	 * WordPress says in the comment of each method which argument is an ID and which one the username.
+	 */
+	public function test_every_id_in_a_method_of_xmlrpc_is_looked_at(): void {
+		require_once ABSPATH . WPINC . '/class-IXR.php';
+		require_once ABSPATH . WPINC . '/class-wp-xmlrpc-server.php';
+		$login = get_userdata( $this->member )->user_login;
+		$asked = 0;
+		foreach ( ( new ReflectionClass( 'wp_xmlrpc_server' ) )->getMethods( ReflectionMethod::IS_PUBLIC ) as $method ) {
+			$comment = (string) $method->getDocComment();
+			preg_match_all( '/@type\s+\S+\s+\$(\d+)\s+(Post|Page|Attachment|Revision|Comment) ID/', $comment, $found, PREG_SET_ORDER );
+			preg_match( '/@type\s+\S+\s+\$(\d+)\s+Username/', $comment, $user );
+			foreach ( $found as list( , $index, $kind ) ) {
+				$id     = 'Comment' === $kind ? $this->comment : $this->content;
+				$given  = array( $index => $id ) + array_fill( 0, 5, '' );
+				$hidden = array( $index => Known_Ids::NONE ) + $given;
+				$this->assertSame( $hidden, XMLRPC_Requests::replace( $method->name, $given ), "$method->name without a login" );
+				$given[ $user[1] ] = $login;
+				$this->assertSame( $given, XMLRPC_Requests::replace( $method->name, $given ), "$method->name for whoever sees it" );
+				++$asked;
+			}
+		}
+		$this->assertGreaterThan( 20, $asked );
+		$this->assertSame( Known_Ids::NONE, XMLRPC_Requests::replace( 'mt_getTrackbackPings', $this->content ) );
+
+		foreach ( array(
+			array( 'wp_newPost', 3, 'post_parent' ),
+			array( 'wp_newPost', 3, 'post_thumbnail' ),
+			array( 'wp_editPost', 4, 'post_parent' ),
+			array( 'wp_editPost', 4, 'post_thumbnail' ),
+			array( 'wp_newPage', 3, 'wp_page_parent_id' ),
+			array( 'wp_editPage', 4, 'wp_page_parent_id' ),
+			array( 'mw_newPost', 3, 'wp_page_parent_id' ),
+			array( 'mw_newPost', 3, 'wp_post_thumbnail' ),
+			array( 'mw_editPost', 3, 'wp_page_parent_id' ),
+			array( 'mw_editPost', 3, 'wp_post_thumbnail' ),
+			array( 'wp_getMediaLibrary', 3, 'parent_id' ),
+			array( 'wp_getComments', 3, 'post_id' ),
+			array( 'wp_newComment', 4, 'comment_parent' ),
+		) as list( $method, $index, $name ) ) {
+			$id     = 'comment_parent' === $name ? $this->comment : $this->content;
+			$given  = array( $index => array( $name => $id, 'number' => $id ) ) + array_fill( 0, 5, '' ); // phpcs:ignore WordPress.Arrays.ArrayDeclarationSpacing -- A pair.
+			$hidden = array( $index => array( $name => Known_Ids::NONE, 'number' => $id ) ) + $given; // phpcs:ignore WordPress.Arrays.ArrayDeclarationSpacing -- A pair.
+			$this->assertSame( $hidden, XMLRPC_Requests::replace( $method, $given ), "$method $name" );
+		}
+		$others = array( 'one' => 'mine_wp_getPost', 'two' => 'this:wp_getUser' ); // phpcs:ignore WordPress.Arrays.ArrayDeclarationSpacing -- A pair.
+		$this->assertSame( $others, XMLRPC_Requests::wrap( $others ), 'A function of another plugin, and a method without a post.' );
+	}
+
 	public function test_other_requests_are_left_alone(): void {
 		$values = array( 'post' => $this->content, 'comment_post_ID' => $this->content ); // phpcs:ignore WordPress.Arrays.ArrayDeclarationSpacing -- A pair.
 		$this->assertSame( $values, $this->request( 'index.php', $values, 'wp_loaded' ), 'Not the form for comments.' );
@@ -406,6 +498,11 @@ final class HiddenContentTest extends WP_UnitTestCase {
 		$comment = self::factory()->comment->create( array( 'comment_post_ID' => $free, 'comment_approved' => '0' ) ); // phpcs:ignore WordPress.Arrays.ArrayDeclarationSpacing -- A pair.
 		wp_notify_moderator( $comment );
 		$this->assertContains( get_userdata( $this->other )->user_email, $to, 'Mails about other posts go as before.' );
+		$this->assertContains( 'nobody@example.org', $to, 'An address without an account as well.' );
+		$GLOBALS['wpdb']->update( $GLOBALS['wpdb']->comments, array( 'comment_post_ID' => 0 ), array( 'comment_ID' => $comment ) );
+		clean_comment_cache( $comment );
+		$GLOBALS['post'] = get_post( $this->content ); // phpcs:ignore WordPress.WP.GlobalVariablesOverride.Prohibited -- WordPress takes it for the ID 0.
+		$this->assertSame( array( 'nobody@example.org' ), apply_filters( 'comment_notification_recipients', array( 'nobody@example.org' ), $comment ), 'A comment on nothing.' );
 	}
 
 	/**
@@ -491,7 +588,10 @@ final class HiddenContentTest extends WP_UnitTestCase {
 		$add( $as_edited->title, $item );
 		$add( 'New label', $named );
 		wp_set_current_user( $this->member );
-		$this->assertSame( array( 'Notice', 'New label' ), wp_list_pluck( wp_get_nav_menu_items( $menu ), 'title' ) );
+		$titles = static fn (): array => wp_list_pluck( wp_get_nav_menu_items( $menu ), 'title' );
+		$this->assertSame( array( 'Notice', 'New label' ), $titles() );
+		$add( $as_edited->title, $named );
+		$this->assertSame( array( 'Notice', $as_edited->title ), $titles(), 'Whoever sees the content can call it what they want.' );
 	}
 
 	/**
@@ -700,6 +800,25 @@ final class HiddenContentTest extends WP_UnitTestCase {
 			$this->assertNull( redirect_canonical( get_permalink( $id ), false ), 'WordPress sends nobody on.' );
 		}
 		$this->assertSame( home_url( '/orphan/' ), get_permalink( $orphan ), 'Without a content nothing changes for a page.' );
+		$this->assertSame( 'https://example.org/', apply_filters( 'page_link', 'https://example.org/', self::MISSING ), 'Another plugin gives an address to what is no post.' );
+	}
+
+	/**
+	 * What is flat names nothing above it.
+	 */
+	public function test_a_flat_post_below_a_hidden_content_stays_as_it_is(): void {
+		$GLOBALS['wp_rest_server'] = null; // phpcs:ignore WordPress.WP.GlobalVariablesOverride.Prohibited -- One of another test has lost its hooks.
+
+		$post   = self::factory()->post->create();
+		$notice = Notices::add( array( 'organization' ), array( 'post_name' => 'canteen' ) );
+		foreach ( array( $post, $notice ) as $id ) {
+			$GLOBALS['wpdb']->update( $GLOBALS['wpdb']->posts, array( 'post_parent' => $this->content ), array( 'ID' => $id ) );
+			clean_post_cache( $id );
+		}
+		Assignments::add( $this->other, array( 'department' => Departments::add( 'IT' ) ) );
+		wp_set_current_user( $this->other );
+		$this->assertSame( home_url( '/?' . Notices::TYPE . '=canteen' ), get_permalink( $notice ) );
+		$this->assertArrayNotHasKey( 'parent', rest_do_request( "/wp/v2/posts/$post" )->get_data() );
 	}
 
 	/**
@@ -817,6 +936,7 @@ final class HiddenContentTest extends WP_UnitTestCase {
 		$later = Notices::add( array(), array( 'post_author' => $this->other, 'post_date' => '2023-02-03 12:00:00' ) ); // phpcs:ignore WordPress.Arrays.ArrayDeclarationSpacing -- A pair.
 		wp_update_post( array( 'ID' => $this->content, 'post_date' => '2023-02-03 12:00:00' ) ); // phpcs:ignore WordPress.Arrays.ArrayDeclarationSpacing -- A pair.
 		add_post_meta( $first, 'other_field', 'before' );
+		add_post_meta( $first, '_wp_old_slug', 'long-before' );
 		foreach ( array( $this->content, $own, $later ) as $id ) {
 			add_post_meta( $id, '_wp_old_slug', 'before' );
 		}
@@ -830,6 +950,8 @@ final class HiddenContentTest extends WP_UnitTestCase {
 		}
 		$this->go_to( '/?name=another&post_type=' . Notices::TYPE );
 		$this->assertSame( $own, apply_filters( 'old_slug_redirect_post_id', $own ), 'WordPress can have found it by an old date.' );
+		wp_update_post( array( 'ID' => $own, 'post_status' => 'draft' ) ); // phpcs:ignore WordPress.Arrays.ArrayDeclarationSpacing -- A pair.
+		$this->assertSame( $own, $ask(), 'WordPress asks for no status either.' );
 		wp_set_current_user( $this->member );
 		$this->assertSame( $this->content, $ask() );
 		wp_set_current_user( self::factory()->user->create() );
@@ -878,6 +1000,7 @@ final class HiddenContentTest extends WP_UnitTestCase {
 		$this->assertFalse( $show( $link ) );
 		$this->assertFalse( $show( array( 'kind' => '' ) + $link ) );
 		$this->assertTrue( $show( array( 'kind' => 'taxonomy', 'type' => 'category' ) + $link ), 'A category with the same ID.' ); // phpcs:ignore WordPress.Arrays.ArrayDeclarationSpacing -- A pair.
+		$this->assertTrue( $show( array( 'kind' => 'taxonomy', 'type' => 'topic' ) + $link ), 'A term of another plugin.' ); // phpcs:ignore WordPress.Arrays.ArrayDeclarationSpacing -- A pair.
 		$this->assertTrue( $show( array( 'id' => $this->content, 'type' => 'tag' ) ), 'Older blocks have only the type.' ); // phpcs:ignore WordPress.Arrays.ArrayDeclarationSpacing -- A pair.
 		$this->assertTrue( $show( array( 'kind' => 'custom' ) ), 'An address of its own.' );
 		wp_set_current_user( $this->member );
@@ -894,5 +1017,36 @@ final class HiddenContentTest extends WP_UnitTestCase {
 			wp_set_current_user( $this->other );
 			$this->assertSame( array( $this->author => 0 ), array_map( 'intval', count_many_users_posts( array( $this->author ), Notices::TYPE ) ) );
 		}
+		$this->assertSame( 'mine', apply_filters( 'pre_count_many_users_posts', 'mine', array( $this->author ), 'post', false ), 'Another plugin counts other posts.' );
+	}
+
+	/**
+	 * Feeds and themes say it to everybody.
+	 */
+	public function test_the_date_of_the_last_post_is_not_that_of_a_content(): void {
+		self::factory()->post->create( array( 'post_date' => '2024-03-15 12:00:00' ) );
+		$this->notice( array( 'post_date' => '2024-05-15 12:00:00' ) );
+		foreach ( array( $this->other, $this->member ) as $person ) {
+			wp_set_current_user( $person );
+			$this->assertSame( '2024-03-15 12:00:00', get_lastpostdate( 'blog' ) );
+			$this->assertSame( '', get_lastpostdate( 'blog', Notices::TYPE ) );
+			$this->assertSame( '2024-03-15 12:00:00', get_lastpostdate( 'blog', 'post' ) );
+		}
+	}
+
+	/**
+	 * WordPress counts a file without a type as well.
+	 */
+	public function test_files_are_counted_by_type_as_wordpress_does(): void {
+		wp_set_current_user( $this->member );
+		foreach ( array( '', 'image/png', 'image/png' ) as $type ) {
+			self::factory()->attachment->create( array( 'post_mime_type' => $type ) );
+		}
+		self::factory()->attachment->create( array( 'post_mime_type' => 'image/png', 'post_parent' => $this->content ) ); // phpcs:ignore WordPress.Arrays.ArrayDeclarationSpacing -- A pair.
+		$count = static fn (): array => array_map( 'intval', (array) wp_count_attachments() );
+		wp_set_current_user( $this->other );
+		$this->assertEquals( array( '' => 1, 'image/png' => 2, 'trash' => 0 ), $count() ); // phpcs:ignore WordPress.Arrays.ArrayDeclarationSpacing -- One line.
+		wp_set_current_user( $this->member );
+		$this->assertEquals( array( '' => 1, 'image/png' => 3, 'trash' => 0 ), $count() ); // phpcs:ignore WordPress.Arrays.ArrayDeclarationSpacing -- One line.
 	}
 }

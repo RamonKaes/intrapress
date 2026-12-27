@@ -172,15 +172,11 @@ final class Counts {
 		$wpdb = DB::wpdb();
 		$mime = is_array( $mime ) ? array_values( array_filter( $mime, 'is_string' ) ) : ( is_string( $mime ) ? $mime : '' );
 		$from = $wpdb->prepare( "FROM %i WHERE post_type = 'attachment'", $wpdb->posts ) . wp_post_mime_type_where( $mime ) . ' AND ' . self::visible();
-		$new  = new stdClass();
-		foreach ( self::rows( "SELECT post_mime_type, COUNT(*) AS total $from AND post_status != 'trash' GROUP BY post_mime_type" ) as $row ) {
-			if ( is_string( $row['post_mime_type'] ?? null ) && '' !== $row['post_mime_type'] ) {
-				$new->{$row['post_mime_type']} = $row['total'] ?? 0;
-			}
-		}
-		$new->trash = self::rows( "SELECT COUNT(*) AS total $from AND post_status = 'trash'" )[0]['total'] ?? 0;
+		$new  = array_column( self::rows( "SELECT post_mime_type, COUNT(*) AS total $from AND post_status != 'trash' GROUP BY post_mime_type" ), 'total', 'post_mime_type' );
 
-		return $new;
+		$new['trash'] = self::rows( "SELECT COUNT(*) AS total $from AND post_status = 'trash'" )[0]['total'] ?? 0;
+
+		return (object) $new;
 	}
 
 	/**

@@ -131,7 +131,7 @@ final class References {
 	 * @return mixed
 	 */
 	public static function forget_placeholder( mixed $data, mixed $post = array() ): mixed {
-		if ( ! is_array( $data ) || 'nav_menu_item' !== ( $data['post_type'] ?? '' ) || ! is_array( $post ) || ! is_numeric( $post['ID'] ?? null ) || (int) $post['ID'] < 1 ) {
+		if ( ! is_array( $data ) || 'nav_menu_item' !== ( $data['post_type'] ?? '' ) || ! is_array( $post ) || ! is_numeric( $post['ID'] ?? null ) ) {
 			return $data;
 		}
 		$id = get_post_meta( (int) $post['ID'], '_menu_item_object_id', true );
