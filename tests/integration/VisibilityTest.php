@@ -9,6 +9,7 @@ namespace IntraPress\Tests\Integration;
 
 use IntraPress\Audience\Areas;
 use IntraPress\Audience\Audiences;
+use IntraPress\Audience\Contents;
 use IntraPress\Audience\Membership;
 use IntraPress\Audience\Rule;
 use IntraPress\Audience\Rule_Type;
@@ -600,6 +601,7 @@ final class VisibilityTest extends WP_UnitTestCase {
 		$query = new WP_Query( array( 'post_type' => 'any', 'suppress_filters' => true ) ); // phpcs:ignore WordPress.Arrays.ArrayDeclarationSpacing, WordPressVIPMinimum -- A pair.
 		$this->assertTrue( $query->get( 'suppress_filters' ) );
 		$this->assertSame( array( '1 = 1', '1 = 1' ), array( Reader::of( 0 )->where( 'p' ), Reader::of( 0 )->where_comment( 'c' ) ) );
+		$this->assertFalse( Contents::has_written( Grants::administrator() ) );
 	}
 
 	/**
