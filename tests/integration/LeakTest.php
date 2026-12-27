@@ -26,7 +26,7 @@ use WP_UnitTestCase;
  *
  * It runs for every content type that has an audience, and `Ways` finds new routes of the REST API and new actions of `admin-ajax.php` by itself.
  *
- * It takes some minutes. While working, leave it out with `--exclude-group leak`.
+ * It takes some minutes. While working, leave it out as README.md says.
  *
  * @group leak
  * @coversNothing

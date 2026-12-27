@@ -142,7 +142,7 @@ answers have to be the same.** So it finds not only words of the content but als
 - Routes and content types are taken from WordPress. One that is new and that the test does not know turns it red.
 - Others name the content as well: a menu, a page with its address, sticky posts, a picture above a post that everybody sees, and in one round a content that everybody sees stands below it. Where the ID stands in an answer although nobody asked for it, that is red too.
 
-It takes some minutes. `INTRAPRESS_LEAK_TEST=all` has everybody ask on every way, `--exclude-group leak` leaves it out while working.
+It takes some minutes. `INTRAPRESS_LEAK_TEST=all` has everybody ask on every way, `--exclude-group leak,ms-required` leaves it out while working, on a multisite `--exclude-group leak,ms-excluded`. The second group stands in the configuration of PHPUnit, which does not count any more once one is named here.
 
 What it does not see: how long an answer takes, what another plugin adds, headers that only a web server sends, and the two requests that end the process of the test, the export of a theme and the image editor for a
 file that is no image.

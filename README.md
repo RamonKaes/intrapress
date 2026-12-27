@@ -118,8 +118,8 @@ npm install
 | `composer analyse` | PHPStan at the strictest level |
 | `composer test:unit` | Unit tests |
 | `npm run env:start` | Start the development site (http://localhost:8890) and the test site (http://localhost:8891) |
-| `npm run test:php` | Integration tests; they reset the database of the test site. The leak test takes some minutes of it, `-- --exclude-group leak` leaves it out while you work. With `INTRAPRESS_LEAK_TEST=all` in the environment of PHPUnit everybody asks on every way, which takes about half as long again |
-| `npm run test:php:multisite` | Integration tests on a multisite |
+| `npm run test:php` | Integration tests; they reset the database of the test site. The leak test takes some minutes of it, `-- --exclude-group leak,ms-required` leaves it out while you work. With `INTRAPRESS_LEAK_TEST=all` in the environment of PHPUnit everybody asks on every way, which takes about half as long again |
+| `npm run test:php:multisite` | Integration tests on a multisite, without the leak test with `-- --exclude-group leak,ms-excluded` |
 | `npm run plugin-check` | Plugin Check on the release archive of the last commit |
 | `npm run i18n` | Update the translation files in `languages` after texts have changed. Then translate what is new in the PO file and run it again. |
 | `npm run measure` | Compare tables with the structures of WordPress on the development site, about two minutes; see [docs/data-model.md](docs/data-model.md#measurement) |
