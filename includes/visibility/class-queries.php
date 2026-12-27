@@ -72,9 +72,7 @@ final class Queries {
 		add_filter( 'getarchives_where', array( self::class, 'limit_archives' ), PHP_INT_MAX, 2 );
 		add_action( 'pre_get_comments', array( self::class, 'separate_comments' ), PHP_INT_MAX );
 		add_filter( 'comments_clauses', array( self::class, 'limit_comments' ), PHP_INT_MAX, 2 );
-		// WordPress saves a revision at 10 or, since version 6.4, at 9.
-		add_action( 'post_updated', array( self::class, 'begin_saving' ), 9 );
-		add_action( 'post_updated', array( self::class, 'end_saving' ), 11, 0 );
+		// WordPress saves a revision at 9.
 		add_action( 'wp_after_insert_post', array( self::class, 'begin_saving' ), 8 );
 		add_action( 'wp_after_insert_post', array( self::class, 'end_saving' ), 10, 0 );
 	}
