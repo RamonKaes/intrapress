@@ -4,7 +4,7 @@
 	"name": "intrapress/news-channels",
 	"title": "Channels of a News Item",
 	"category": "theme",
-	"icon": "category",
+	"icon": "tag",
 	"description": "The channels a news item stands in.",
 	"keywords": [
 		"news",

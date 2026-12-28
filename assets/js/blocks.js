@@ -10,11 +10,11 @@
 	'use strict';
 
 	const { __, sprintf } = wp.i18n;
-	const { createElement: el, Fragment, useState } = wp.element;
-	const { useRegistry, useSelect } = wp.data;
+	const { createElement: el, Fragment, useMemo, useState } = wp.element;
+	const { useDispatch, useRegistry, useSelect } = wp.data;
 	const { escapeHTML } = wp.escapeHtml;
 	const { decodeEntities } = wp.htmlEntities;
-	const { BlockControls, InspectorControls, useBlockProps } = wp.blockEditor;
+	const { BlockControls, BlockEditorProvider, BlockList, InspectorControls, useBlockProps } = wp.blockEditor;
 	const { Button, PanelBody, Placeholder, ToggleControl, ToolbarButton, TreeSelect } = wp.components;
 	const { getBlockType, registerBlockType } = wp.blocks;
 	const { createHigherOrderComponent, useRefEffect } = wp.compose;
@@ -136,14 +136,14 @@
 	}
 
 	/**
-	 * Returns what changes the channel of a list, and names it in the heading if nobody has written another one there.
+	 * Returns what changes the channel of a list, and names it in the heading if nobody has written another one there. Both are one step for "Undo".
 	 *
 	 * @param {Object} props Properties of the block Query Loop.
-	 * @return {Function} Takes the ID of a channel, or 0 for none.
+	 * @return {Function} Takes the ID of a channel.
 	 */
 	function useChannel( { attributes, clientId, setAttributes } ) {
 		const { query } = attributes;
-		const { dispatch, select } = useRegistry();
+		const { batch, dispatch, select } = useRegistry();
 		const channels = useSelect( allChannels, [] );
 		// Without a channel it is the heading a new list has.
 		const headingOf = ( id ) => decodeEntities( ( channels.find( ( channel ) => channel.id === id ) || { name: __( 'News', 'intrapress' ) } ).name );
@@ -151,11 +151,13 @@
 		return ( id ) => {
 			const heading = select( 'core/block-editor' ).getBlocks( clientId ).find( ( block ) => 'core/heading' === block.name );
 			const before = headingOf( chosenChannel( query ) );
-			// The form of the parameter of the REST API, which the preview asks with.
-			setAttributes( { query: { ...query, channels: id ? { terms: [ id ], include_children: true } : undefined } } );
-			if ( heading && decodeEntities( String( heading.attributes.content ) ) === before ) {
-				dispatch( 'core/block-editor' ).updateBlockAttributes( heading.clientId, { content: escapeHTML( headingOf( id ) ) } );
-			}
+			batch( () => {
+				// The form of the parameter of the REST API, which the preview asks with.
+				setAttributes( { query: { ...query, channels: { terms: [ id ], include_children: true } } } );
+				if ( heading && decodeEntities( String( heading.attributes.content ) ) === before ) {
+					dispatch( 'core/block-editor' ).updateBlockAttributes( heading.clientId, { content: escapeHTML( headingOf( id ) ) } );
+				}
+			} );
 		};
 	}
 
@@ -165,12 +167,13 @@
 	 * @param {Object}           props          Properties.
 	 * @param {number|undefined} props.chosen   ID of the channel that is chosen.
 	 * @param {Function}         props.onChoose Takes the ID of another one, or 0 for none.
+	 * @param {boolean}          props.hasNone  Whether none can be chosen.
 	 * @return {Object} Element.
 	 */
-	function ChannelSelect( { chosen, onChoose } ) {
+	function ChannelSelect( { chosen, onChoose, hasNone } ) {
 		return el( TreeSelect, {
 			label: __( 'Channel', 'intrapress' ),
-			noOptionLabel: __( 'Choose a channel', 'intrapress' ),
+			noOptionLabel: hasNone ? __( 'Choose a channel', 'intrapress' ) : undefined,
 			tree: toTree( useSelect( allChannels, [] ) ),
 			selectedId: chosen ? String( chosen ) : '',
 			onChange: ( id ) => onChoose( Number( id ) ),
@@ -202,7 +205,7 @@
 			return () => element.removeEventListener( 'keydown', keep );
 		}, [] );
 		const blockProps = useBlockProps();
-		const hasNone = useSelect( ( select ) => {
+		const isEmpty = useSelect( ( select ) => {
 			const channels = select( 'core' ).getEntityRecords( ...ALL_CHANNELS );
 
 			return !! channels && ! channels.length;
@@ -214,20 +217,42 @@
 			el(
 				Placeholder,
 				{
-					icon: 'category',
 					isColumnLayout: true,
 					label: __( 'News of a Channel', 'intrapress' ),
-					instructions: hasNone ? __( 'There are no channels yet. Intranet administrators add them under News > Channels.', 'intrapress' ) : __( 'Choose the channel whose news this list shows.', 'intrapress' ),
+					instructions: isEmpty ? __( 'There are no channels yet. Intranet administrators add them under News > Channels.', 'intrapress' ) : __( 'Choose the channel whose news this list shows.', 'intrapress' ),
 				},
-				! hasNone && el( 'div', { ref: keepArrows }, el( ChannelSelect, { chosen: id, onChoose: setId } ) ),
+				! isEmpty && el( 'div', { ref: keepArrows }, el( ChannelSelect, { chosen: id, onChoose: setId, hasNone: true } ) ),
 				el(
 					'div',
 					null,
-					! hasNone && el( Button, { variant: 'primary', disabled: ! id, accessibleWhenDisabled: true, onClick: () => onChoose( id ), __next40pxDefaultSize: true }, __( 'Show This Channel', 'intrapress' ) ),
+					! isEmpty && el( Button, { variant: 'primary', disabled: ! id, accessibleWhenDisabled: true, onClick: () => onChoose( id ), __next40pxDefaultSize: true }, __( 'Show This Channel', 'intrapress' ) ),
 					onCancel && el( Button, { variant: 'tertiary', onClick: onCancel, __next40pxDefaultSize: true }, __( 'Cancel', 'intrapress' ) )
 				)
 			)
 		);
+	}
+
+	/**
+	 * Shows what a list without a channel looks like, with the news for everybody. It is for the choice of a design, where the form would look the same for each of them.
+	 *
+	 * The list in it stands in a store of its own, so nothing of this gets into the page.
+	 *
+	 * @param {Object} props          Properties.
+	 * @param {string} props.clientId ID of the block Query Loop.
+	 * @return {Object} Element.
+	 */
+	function DesignPreview( { clientId } ) {
+		const { block, settings } = useSelect(
+			( select ) => {
+				const { getBlock, getSettings } = select( 'core/block-editor' );
+
+				return { block: getBlock( clientId ), settings: getSettings() };
+			},
+			[ clientId ]
+		);
+		const value = useMemo( () => [ { ...block, attributes: { ...block.attributes, query: { ...block.attributes.query, section: 'organization' } } } ], [ block ] );
+
+		return el( 'div', useBlockProps(), el( BlockEditorProvider, { value, settings }, el( BlockList, { renderAppender: false } ) ) );
 	}
 
 	/**
@@ -242,14 +267,30 @@
 		const [ isOpen, setIsOpen ] = useState( false );
 		const change = useChannel( block );
 		const chosen = chosenChannel( block.attributes.query );
+		const { selectBlock } = useDispatch( 'core/block-editor' );
+		const isPreview = useSelect( ( select ) => {
+			const settings = select( 'core/block-editor' ).getSettings();
+
+			// The name before WordPress 6.8. Asking for the old one where there is a new one makes WordPress warn.
+			return 'isPreviewMode' in settings ? settings.isPreviewMode : settings.__unstableIsPreviewMode;
+		}, [] );
+		if ( ! chosen && isPreview ) {
+			return el( DesignPreview, { clientId: block.clientId } );
+		}
 		if ( ! chosen || isOpen ) {
+			const close = () => {
+				setIsOpen( false );
+				// The button that was pressed is gone. This gives the focus to the list, also if it was chosen with a click before.
+				selectBlock( block.clientId );
+			};
+
 			return el( ChannelForm, {
 				chosen,
 				onChoose: ( id ) => {
 					change( id );
-					setIsOpen( false );
+					close();
 				},
-				onCancel: chosen ? () => setIsOpen( false ) : undefined,
+				onCancel: chosen ? close : undefined,
 			} );
 		}
 
