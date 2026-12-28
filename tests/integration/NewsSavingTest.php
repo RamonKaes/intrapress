@@ -137,7 +137,7 @@ final class NewsSavingTest extends WP_UnitTestCase {
 			'original_post_status'      => get_post_status( $id ),
 			'post_status'               => $status,
 			'visibility'                => 'private' === $status ? 'private' : 'public',
-			'publish'                   => 'Publish',
+			'publish'                   => 'draft' === $status ? '' : 'Publish',
 			'intrapress_audience'       => array(
 				'sender'          => "department-{$this->departments[0]}",
 				'shown'           => array( "departments-{$this->departments[0]}" ),
@@ -388,6 +388,21 @@ final class NewsSavingTest extends WP_UnitTestCase {
 				$this->assertStringEndsWith( 'form' === $way ? self::DRAFT : 'It is saved as a draft.', $text );
 			}
 		}
+	}
+
+	/**
+	 * Somebody makes a draft of an item with an audience they have no right for, and another plugin wants to keep it published.
+	 */
+	public function test_another_plugin_keeps_no_new_text_out_whose_audience_is_refused(): void {
+		$id = $this->add();
+		$this->log_in_colleague();
+		$keep = static fn ( array $data ): array => ( Post_Type::NAME === $data['post_type'] ? array( 'post_status' => 'publish' ) : array() ) + $data;
+		add_filter( 'wp_insert_post_data', $keep );
+		$text = $this->save( 'form', $id, 'draft', null, array( 'intrapress_audience' => array( 'sender' => 'organization' ) ) );
+		$this->assertStringStartsWith( 'Sender and audience were not changed.', $text );
+		$this->assertStringEndsWith( self::DRAFT, $text );
+		$this->assertSame( array( 'draft', array( "department-{$this->departments[0]}" ), array( "departments-{$this->departments[0]}" ) ), News::stored( $id ) );
+		$this->assertSame( 'New', get_post( $id )->post_content );
 	}
 
 	/**

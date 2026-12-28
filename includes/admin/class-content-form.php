@@ -183,7 +183,8 @@ final class Content_Form {
 		}
 		self::$sent[ $id ]['is_out'] = true;
 		if ( $wanted === $was && 'future' !== $was ) {
-			$error = null === $sent['error'] ? $sent['exchange']->take( $sent['gone'] ) : null;
+			// If it was to become a draft, another plugin can keep it out here although its audience was refused.
+			$error = $sent['error'] ?? $sent['exchange']->take( $sent['gone'] );
 			if ( null !== $error ) {
 				self::$sent[ $id ]['error'] = $error;
 				$data['post_status']        = 'draft';
