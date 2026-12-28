@@ -50,6 +50,15 @@ final class Sections {
 	public const PARAMETER = 'section';
 
 	/**
+	 * Name of the query variable with the condition for the channels, as WordPress has it in `tax_query`.
+	 *
+	 * @since 0.1.0
+	 *
+	 * @var string
+	 */
+	private const CHANNELS = 'intrapress_news_channels';
+
+	/**
 	 * Items that a block with urgent news has shown on this page.
 	 *
 	 * @since 0.1.0
@@ -74,6 +83,7 @@ final class Sections {
 	 */
 	public static function register(): void {
 		add_filter( 'query_loop_block_query_vars', array( self::class, 'limit_block' ), 10, 2 );
+		add_action( 'pre_get_posts', array( self::class, 'take_channels' ), PHP_INT_MAX );
 		add_filter( 'the_posts', array( self::class, 'remember' ), 10, 2 );
 		add_filter( 'render_block_core/query', array( self::class, 'leave_out_block' ), 10, 2 );
 	}
@@ -158,13 +168,11 @@ final class Sections {
 			return '';
 		}
 		$everybody = self::everybody();
-		$of_all    = self::meant_for( $posts, $everybody );
-
 		return match ( is_string( $name ) ? Section::tryFrom( $name ) : null ) {
 			Section::Urgent       => array() === $urgent ? '1 = 0' : "$posts.ID IN ( " . DB::numbers( $urgent ) . ' )',
-			Section::Organization => $of_all,
-			Section::Own_Area     => self::meant_for( $posts, array_values( array_diff( self::own(), $everybody ) ) ) . " AND NOT ( $of_all )",
-			Section::Channel      => Channels::is_on() && self::has_channel( $query ) ? '1 = 1' : '1 = 0',
+			Section::Organization => self::has_term( $posts, $everybody ),
+			Section::Own_Area     => self::has_term( $posts, array_values( array_diff( self::own(), $everybody ) ) ) . ' AND NOT ' . self::has_term( $posts, $everybody ),
+			Section::Channel      => self::has_term( $posts, self::channel_terms( $query->get( self::CHANNELS ) ) ),
 			default               => '1 = 0',
 		};
 	}
@@ -196,34 +204,76 @@ final class Sections {
 	}
 
 	/**
-	 * Returns the condition for items with one of some rules.
+	 * Returns the condition for items with one of some terms.
+	 *
+	 * The second half finds nothing. Without an OR MariaDB would begin with the terms and read each of their items from the table, see docs/data-model.md.
 	 *
 	 * @since 0.1.0
 	 *
 	 * @param string $posts Name of the table of posts in the statement.
-	 * @param int[]  $rules IDs of the terms in their taxonomy.
-	 * @return string Prepared SQL.
+	 * @param int[]  $terms IDs of the terms in their taxonomy.
+	 * @return string Prepared SQL in brackets.
 	 *
-	 * @phpstan-param list<int> $rules
+	 * @phpstan-param list<int> $terms
 	 */
-	private static function meant_for( string $posts, array $rules ): string {
+	private static function has_term( string $posts, array $terms ): string {
 		$wpdb = DB::wpdb();
 
-		return array() === $rules ? '1 = 0' : (string) $wpdb->prepare( '%i.ID IN ( SELECT object_id FROM %i WHERE term_taxonomy_id IN ', $posts, $wpdb->term_relationships ) . '( ' . DB::numbers( $rules ) . ' ) )';
+		return array() === $terms ? '( 1 = 0 )' : (string) $wpdb->prepare( '( %i.ID IN ( SELECT object_id FROM %i WHERE term_taxonomy_id IN ', $posts, $wpdb->term_relationships ) . '( ' . DB::numbers( $terms ) . ' ) )' . (string) $wpdb->prepare( ' OR %i.ID IN ( SELECT ID FROM %i WHERE ID = 0 ) )', $posts, $wpdb->posts );
 	}
 
 	/**
-	 * Tells whether a query names a channel. WordPress makes the condition of it, and finds nothing if there is no such channel.
+	 * Takes the channels of a section out of the conditions of WordPress, which joins the tables and groups the result: 780 ms for a channel with 10,000 items. `where()` asks for them in its own way.
+	 *
+	 * Only the usual condition is taken: items in one of some channels, named by their IDs. Any other stays with WordPress and the section finds nothing.
 	 *
 	 * @since 0.1.0
 	 *
 	 * @param WP_Query $query Query.
-	 * @return bool
 	 */
-	private static function has_channel( WP_Query $query ): bool {
+	public static function take_channels( WP_Query $query ): void {
 		$conditions = $query->get( 'tax_query' );
+		if ( Section::Channel->value !== $query->get( self::VARIABLE ) || ! is_array( $conditions ) ) {
+			return;
+		}
+		foreach ( $conditions as $key => $condition ) {
+			if ( is_array( $condition ) && Channels::NAME === ( $condition['taxonomy'] ?? '' ) && 'IN' === ( $condition['operator'] ?? 'IN' ) && 'term_id' === ( $condition['field'] ?? 'term_id' ) ) {
+				unset( $conditions[ $key ] );
+				$query->set( 'tax_query', $conditions );
+				$query->set( self::CHANNELS, $condition );
+				return;
+			}
+		}
+	}
 
-		return is_array( $conditions ) && array() !== array_filter( $conditions, static fn ( mixed $condition ): bool => is_array( $condition ) && Channels::NAME === ( $condition['taxonomy'] ?? '' ) && 'NOT IN' !== ( $condition['operator'] ?? '' ) && ! empty( $condition['terms'] ) );
+	/**
+	 * Returns the channels of a condition, with those below them.
+	 *
+	 * @since 0.1.0
+	 *
+	 * @param mixed $condition Condition in the form of WordPress.
+	 * @return list<int> IDs of the terms in their taxonomy. None while channels are off, and if there is no such channel.
+	 */
+	private static function channel_terms( mixed $condition ): array {
+		$asked = is_array( $condition ) ? $condition : array();
+		$ids   = array_values( array_filter( array_map( static fn ( mixed $id ): int => is_numeric( $id ) ? (int) $id : 0, (array) ( $asked['terms'] ?? array() ) ) ) );
+		if ( array() === $ids || ! Channels::is_on() ) {
+			return array();
+		}
+		foreach ( false === ( $asked['include_children'] ?? true ) ? array() : $ids as $id ) {
+			$below = get_term_children( $id, Channels::NAME );
+			$ids   = array( ...$ids, ...( is_array( $below ) ? array_values( array_filter( $below, 'is_int' ) ) : array() ) );
+		}
+		$terms = get_terms(
+			array(
+				'taxonomy'   => Channels::NAME,
+				'include'    => $ids,
+				'hide_empty' => false,
+				'fields'     => 'tt_ids',
+			)
+		);
+
+		return is_array( $terms ) ? array_values( array_filter( array_map( static fn ( mixed $id ): int => is_numeric( $id ) ? (int) $id : 0, $terms ) ) ) : array();
 	}
 
 	/**

@@ -35,10 +35,12 @@ final class Templates {
 	/**
 	 * Registers the templates while the module is on.
 	 *
+	 * Before 6.7.2 WordPress takes no underscore in the name of a template, but asks for one with the name of the type. There the template of the theme shows the items, and `Theme_Details` adds the sender.
+	 *
 	 * @since 0.1.0
 	 */
 	public static function add(): void {
-		if ( ! Module::News->is_on() || ! wp_is_block_theme() ) {
+		if ( ! Module::News->is_on() || ! wp_is_block_theme() || ! is_wp_version_compatible( '6.7.2' ) ) {
 			return;
 		}
 		register_block_template(

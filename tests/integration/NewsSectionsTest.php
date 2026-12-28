@@ -9,6 +9,7 @@ namespace IntraPress\Tests\Integration;
 
 use IntraPress\News\Channels;
 use IntraPress\News\Details;
+use IntraPress\News\Lists;
 use IntraPress\News\Post_Type;
 use IntraPress\News\Section;
 use IntraPress\News\Sections;
@@ -19,6 +20,7 @@ use IntraPress\Tests\Support\Departments;
 use IntraPress\Tests\Support\Grants;
 use IntraPress\Tests\Support\Locations;
 use IntraPress\Tests\Support\News;
+use WP_Query;
 use WP_REST_Request;
 use WP_UnitTestCase;
 
@@ -228,6 +230,15 @@ final class NewsSectionsTest extends WP_UnitTestCase {
 			$this->assertSame( array(), self::names( do_blocks( self::block( $query( $broken ) ) ) ) );
 		}
 		$this->assertSame( array(), self::preview( array( 'section' => 'channel' ) ) );
+		// The other ways the REST API and a plugin have to name channels.
+		$this->assertSame( array( 'all' ), self::preview( $query( array( 'terms' => array( $magazine ), 'include_children' => false ) ) ) ); // phpcs:ignore WordPress.Arrays.ArrayDeclarationSpacing -- One line.
+		$this->assertSame( array( 'all' ), self::preview( $of( $magazine ) + array( 'channels_exclude' => array( $sports ) ) ) );
+		$this->assertSame( array(), self::preview( array( 'section' => 'channel', 'channels_exclude' => array( $sports ) ) ) ); // phpcs:ignore WordPress.Arrays.ArrayDeclarationSpacing -- One line.
+		$slug = get_term( $magazine )->slug;
+		wp_update_term( $sports, Channels::NAME, array( 'slug' => (string) $magazine ) );
+		$this->assertSame( array(), $this->section( 'channel', array( 'taxonomy' => Channels::NAME, 'field' => 'slug', 'terms' => $slug ) )->posts ); // phpcs:ignore WordPress.Arrays.ArrayDeclarationSpacing -- One condition.
+		$this->assertSame( array(), $this->section( 'channel', array( 'taxonomy' => Channels::NAME, 'field' => 'slug', 'terms' => (string) $magazine ) )->posts ); // phpcs:ignore WordPress.Arrays.ArrayDeclarationSpacing -- One condition.
+		$this->assertCount( 2, $this->section( 'channel', array( 'taxonomy' => Channels::NAME, 'terms' => $magazine ) )->posts ); // phpcs:ignore WordPress.Arrays.ArrayDeclarationSpacing -- One condition.
 
 		wp_delete_term( $sports, Channels::NAME );
 		$this->assertSame( array(), self::names( do_blocks( self::block( $of( $sports ) ) ) ) );
@@ -238,6 +249,38 @@ final class NewsSectionsTest extends WP_UnitTestCase {
 		$GLOBALS['wp_rest_server'] = null;
 		$this->assertSame( array(), self::names( do_blocks( self::block( $of( $magazine ) ) ) ) );
 		$this->assertSame( array(), self::preview( $of( $magazine ) ) );
+	}
+
+	/**
+	 * Asks for a section as another plugin does it.
+	 *
+	 * @param string               $name    Section.
+	 * @param array<string, mixed> $channel Condition for the channels, or empty for none.
+	 * @return WP_Query
+	 */
+	private function section( string $name, array $channel = array() ): WP_Query {
+		$arguments = array(
+			'post_type'        => Post_Type::NAME,
+			Lists::VARIABLE    => true,
+			Sections::VARIABLE => $name,
+		);
+
+		return new WP_Query( $arguments + ( array() === $channel ? array() : array( 'tax_query' => array( $channel ) ) ) ); // phpcs:ignore WordPress.DB.SlowDBQuery -- Three items.
+	}
+
+	/**
+	 * With 50,000 contents a join took 780 ms, and a condition MariaDB can begin with up to 565 ms. Few items show no difference, so this asks for the form.
+	 */
+	public function test_the_database_does_not_begin_with_a_section(): void {
+		global $wpdb;
+		$channel = self::factory()->term->create( array( 'taxonomy' => Channels::NAME ) );
+		foreach ( array( 'organization', 'own_area', 'channel' ) as $name ) {
+			$sql = $this->section( $name, 'channel' === $name ? array( 'taxonomy' => Channels::NAME, 'terms' => array( $channel ) ) : array() )->request; // phpcs:ignore WordPress.Arrays.ArrayDeclarationSpacing -- One condition.
+			$this->assertDoesNotMatchRegularExpression( "~FROM $wpdb->posts\s+LEFT JOIN|GROUP BY~", $sql, $name );
+			$without_or = preg_match_all( "~AND \( `$wpdb->posts`.ID IN \( SELECT object_id [^()]+\( [-0-9, ]+ \) \) \)~", $sql );
+			$this->assertSame( 0, $without_or, $name );
+			$this->assertStringContainsString( " ) ) OR `$wpdb->posts`.ID IN ( SELECT ID FROM `$wpdb->posts` WHERE ID = 0 ) )", $sql, $name );
+		}
 	}
 
 	/**

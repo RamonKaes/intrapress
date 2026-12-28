@@ -344,6 +344,16 @@ question which items stand in front, 13 ms, which a persistent object cache keep
 - **A list names the status.** Without it WordPress asks for `post_status = 'publish' OR ( post_author = … AND post_status = 'private' )` as soon as somebody is logged in. No index has type, status, date and author, so the database reads all items: 351 ms for
   the first page and 854 ms for the newest ten, instead of 16 and 0.1, in WordPress alone and without an audience. The tables above name the status as well.
 
+**Lists on a page.** The same contents, with 20 channels, of which the first has 10,000 items. Each time is that of the finished HTML of a block with five items (three for the urgent ones), with title, sender, date and excerpt. "Nothing known" is a request without a persistent object cache, "again" one
+with such a cache after somebody has asked before.
+
+@@TABLE@@
+
+- **MariaDB must not begin with a section.** It took a condition for the items of a term as the start and read each of them from the table: 565 ms for the list for everybody and 780 ms for a channel, in some requests and not in others. The condition has a second half now that finds nothing, as the one of the
+  audience has. `NewsSectionsTest` holds the form of the statement.
+- **The channels are asked for in a condition of our own.** WordPress joins the tables and groups the result. `/intrapress/v1/news?channels=12` without `section` still does it as WordPress has it.
+- **Most of the time goes into the order,** since urgent and pinned items stand in front of the others. Without that the database could stop after the first five. The home page has more than three lists later and is measured again then.
+
 ## Tables
 
 Each site has its own tables, with its table prefix. Dates are in UTC. A reference to nothing is

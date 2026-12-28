@@ -177,6 +177,13 @@ final class NewsPagesTest extends WP_UnitTestCase {
 		$this->use_theme( 'twentytwentyfive' );
 
 		$html = $this->page( $this->url(), 'single' );
+		if ( ! is_wp_version_compatible( '6.7.2' ) ) {
+			// The template of the theme, with the sender above the text.
+			$this->assertSame( 'twentytwentyfive//single', $GLOBALS['_wp_current_template_id'] );
+			$this->assertSame( 1, substr_count( $html, 'intrapress-news-details' ) );
+			$this->assertSame( 1, substr_count( $html, 'From: Sales' ) );
+			return;
+		}
 		$this->assertSame( 'twentytwentyfive//single-intrapress_news', $GLOBALS['_wp_current_template_id'] );
 		foreach ( array( '<h1 ', '<main ', '<header ', '<footer ', '<strong>Urgent</strong>', 'From: Sales', 'For: Sales without sub-departments', 'Current until', 'We move in May.' ) as $part ) {
 			$this->assertSame( 1, substr_count( $html, $part ), $part );

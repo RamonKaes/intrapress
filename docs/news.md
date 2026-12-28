@@ -86,7 +86,7 @@ Five small blocks stand beside the title of an item, in a Query Loop or in the t
 
 **Every item says who sends it, whatever the theme.** Themes show the account that wrote an item, but a head or an editor writes in the name of an area.
 
-- **Block themes** get two templates, **News Item** and **News Archive**, with the header and the footer of the theme. They can be changed in the Site Editor. If the theme brings `single-intrapress_news` or `archive-intrapress_news` itself, that one is used.
+- **Block themes** get two templates, **News Item** and **News Archive**, with the header and the footer of the theme. They can be changed in the Site Editor. If the theme brings `single-intrapress_news` or `archive-intrapress_news` itself, that one is used. WordPress 6.7 and 6.7.1 do not take these names from a plugin; there the next point holds for block themes as well.
 - **Everywhere else** the sender is added above the text or the excerpt, together with the mark for urgent items, the audience and the end: in every classic theme, and in a template of a block theme from which the block for the sender was taken out. It has the class `intrapress-news-details` and no styles.
 - It is added once. A sender in a list beside the item does not count, since it belongs to another place. If a theme shows the sender only below the text and in a pattern or a template part, it stands there twice.
 - **Not covered:** a theme that shows only titles in its lists, such as many block themes on the page with search results, shows them there without a sender. The page of the item has it.
