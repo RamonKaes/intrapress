@@ -7,6 +7,7 @@
 
 namespace IntraPress\Tests\Integration;
 
+use IntraPress\Tests\Support\Log_Data;
 use IntraPress\Tests\Support\Rest_Audit;
 use WP_Error;
 use WP_REST_Request;
@@ -25,6 +26,15 @@ final class RestGuardTest extends WP_UnitTestCase {
 
 	private const FIXTURE = 'intrapress-fixture/v1';
 
+	/**
+	 * Every endpoint with the roles of WordPress it lets through. A new one is missing here, and the
+	 * guard is red until somebody has decided who may use it.
+	 */
+	private const ROLES = array(
+		'GET /intrapress/v1/audit-log'               => array( 'administrator' ),
+		'GET /intrapress/v1/audit-log/(?P<id>[\d]+)' => array( 'administrator' ),
+	);
+
 	public function set_up(): void {
 		parent::set_up();
 		// A new server, so that the routes of one test do not reach the next.
@@ -36,8 +46,22 @@ final class RestGuardTest extends WP_UnitTestCase {
 		parent::tear_down();
 	}
 
+	/**
+	 * Returns the audit of the plugin, with objects behind its routes.
+	 *
+	 * @return Rest_Audit
+	 */
 	private function audit(): Rest_Audit {
-		return new Rest_Audit( rest_get_server(), 'intrapress/v1' );
+		$entry = Log_Data::add(
+			array(
+				'user_id'    => 1,
+				'old_values' => '{"role":"author"}',
+			)
+		);
+		$audit = new Rest_Audit( rest_get_server(), 'intrapress/v1', array( '/intrapress/v1/audit-log/(?P<id>[\d]+)' => $entry ) );
+		$this->assertNotEmpty( $audit->endpoints(), 'A guard without routes sees nothing.' );
+
+		return $audit;
 	}
 
 	/**
@@ -146,6 +170,100 @@ final class RestGuardTest extends WP_UnitTestCase {
 		$this->assertSame( 0, $ran, 'The probe runs no callback.' );
 	}
 
+	/**
+	 * Finds endpoints that let somebody through, for each role.
+	 *
+	 * @param Rest_Audit $audit Audit.
+	 * @return array<string, string[]> Endpoint to roles, sorted.
+	 */
+	private function roles_let_through( Rest_Audit $audit ): array {
+		$through = array_fill_keys( array_keys( $audit->endpoints() ), array() );
+		foreach ( array( '', ...array_keys( wp_roles()->roles ) ) as $role ) {
+			wp_set_current_user( self::factory()->user->create( array( 'role' => $role ) ) );
+			foreach ( $audit->not_refused( 403 ) as $breach ) {
+				$endpoint = preg_replace( '/: let through$/', '', $breach );
+				// Any other status than a refusal stands there as well and matches no endpoint.
+				$through[ $endpoint ][] = '' === $role ? 'no role' : $role;
+			}
+		}
+		ksort( $through );
+
+		return $through;
+	}
+
+	public function test_each_role_is_let_through_or_refused_as_decided(): void {
+		$this->assertSame( self::ROLES, $this->roles_let_through( $this->audit() ) );
+	}
+
+	public function test_the_guard_sees_a_route_open_to_other_roles(): void {
+		$audit = $this->fixture(
+			array(
+				'/editors' => array(
+					'callback'            => '__return_null',
+					'permission_callback' => static fn (): bool => current_user_can( 'edit_others_posts' ),
+				),
+				'/members' => array(
+					'callback'            => '__return_null',
+					'permission_callback' => 'is_user_logged_in',
+				),
+			)
+		);
+
+		$this->assertSame(
+			array(
+				'GET /' . self::FIXTURE . '/editors' => array( 'administrator', 'editor' ),
+				'GET /' . self::FIXTURE . '/members' => array( 'no role', 'administrator', 'editor', 'author', 'contributor', 'subscriber' ),
+			),
+			$this->roles_let_through( $audit )
+		);
+	}
+
+	public function test_every_answer_is_as_its_schema_says(): void {
+		wp_set_current_user( self::factory()->user->create( array( 'role' => 'administrator' ) ) );
+
+		$this->assertSame( array(), $this->audit()->mismatches() );
+	}
+
+	public function test_the_guard_sees_answers_that_differ_from_their_schema(): void {
+		wp_set_current_user( self::factory()->user->create( array( 'role' => 'administrator' ) ) );
+		$route = static fn ( mixed $answer ): array => array(
+			array(
+				'callback'            => static fn (): mixed => $answer,
+				'permission_callback' => 'is_user_logged_in',
+			),
+			'schema' => static fn (): array => array(
+				'type'       => 'object',
+				'properties' => array(
+					'id'   => array( 'type' => 'integer' ),
+					'name' => array( 'type' => 'string' ),
+				),
+			),
+		);
+		$good  = array(
+			'id'   => 1,
+			'name' => 'a',
+		);
+		$audit = $this->fixture(
+			array(
+				'/good'    => $route( array( $good ) ),
+				'/type'    => $route( array( 'id' => 'x' ) + $good ),
+				'/extra'   => $route( array( $good + array( 'secret' => 1 ) ) ),
+				'/missing' => $route( array( 'id' => 1 ) ),
+				'/empty'   => $route( array() ),
+			)
+		);
+
+		$this->assertSame(
+			array(
+				'GET /' . self::FIXTURE . '/type: item[id] is not of type integer.',
+				'GET /' . self::FIXTURE . '/extra: secret is not in the schema',
+				'GET /' . self::FIXTURE . '/missing: name is missing',
+				'GET /' . self::FIXTURE . '/empty: no item to look at',
+			),
+			$audit->mismatches()
+		);
+	}
+
 	public function test_no_route_fails_on_malformed_values(): void {
 		wp_set_current_user( self::factory()->user->create( array( 'role' => 'administrator' ) ) );
 
@@ -156,7 +274,7 @@ final class RestGuardTest extends WP_UnitTestCase {
 		wp_set_current_user( self::factory()->user->create( array( 'role' => 'administrator' ) ) );
 		$audit = $this->fixture(
 			array(
-				'/safe'   => array(
+				'/safe'                => array(
 					'callback'            => static fn ( WP_REST_Request $request ): string => trim( $request['a'] ),
 					'permission_callback' => 'is_user_logged_in',
 					'args'                => array(
@@ -166,16 +284,32 @@ final class RestGuardTest extends WP_UnitTestCase {
 						),
 					),
 				),
-				'/unsafe' => array(
+				'/unsafe'              => array(
 					'callback'            => static fn ( WP_REST_Request $request ): string => trim( $request['a'] ),
 					'permission_callback' => 'is_user_logged_in',
 					'args'                => array( 'a' => array() ),
+				),
+				'/query'               => array(
+					'callback'            => static fn ( WP_REST_Request $request ): array => array( $GLOBALS['wpdb']->get_col( "SELECT 1 LIMIT 1 OFFSET {$request['offset']}" ), get_option( 'not_there' ) ),
+					'permission_callback' => 'is_user_logged_in',
+					'args'                => array(
+						'offset' => array(
+							'type'    => 'integer',
+							'default' => 0,
+						),
+					),
+				),
+				'/items/(?P<id>[\d]+)' => array(
+					'callback'            => static fn ( WP_REST_Request $request ): int => $request['id'],
+					'permission_callback' => 'is_user_logged_in',
 				),
 			)
 		);
 
 		$crashes = $audit->crashes();
 		$this->assertContains( 'GET /' . self::FIXTURE . '/unsafe: a, list: TypeError', $crashes );
+		$this->assertContains( 'GET /' . self::FIXTURE . '/query: offset, negative: error of the database', $crashes );
+		$this->assertContains( 'GET /' . self::FIXTURE . '/items/(?P<id>[\d]+): 99999999999999999999 in the path: TypeError', $crashes );
 		$this->assertSame( array(), preg_grep( '#/safe#', $crashes ) );
 	}
 }

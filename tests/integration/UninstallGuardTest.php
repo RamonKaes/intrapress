@@ -7,19 +7,21 @@
 
 namespace IntraPress\Tests\Integration;
 
+use IntraPress\Audit\Retention;
 use IntraPress\Database\Schema;
 use IntraPress\Options;
 use IntraPress\Tests\Support\Table_Audit;
 use IntraPress\Uninstaller;
+use IntraPress\User_Options;
 use WP_UnitTestCase;
 use const IntraPress\PLUGIN_FILE;
 
 /**
- * Holds that every table and option of the plugin is gone after an uninstall that was chosen, and
- * that all of them stay otherwise. `NetworkTest` has the same for the sites of a network.
+ * Holds that every table, option, user meta and scheduled event of the plugin is gone after an
+ * uninstall that was chosen, and that all but the events stay otherwise. `NetworkTest` has the same
+ * for the sites of a network.
  *
- * Not seen: data in the tables of WordPress, such as contents, terms and user meta. The plugin has
- * none yet; the step that brings the first adds it here.
+ * Not seen: contents and terms. The plugin has none yet; the step that brings the first adds it here.
  *
  * @covers \IntraPress\Uninstaller
  */
@@ -43,6 +45,8 @@ final class UninstallGuardTest extends WP_UnitTestCase {
 		parent::set_up();
 		$this->prefix = $wpdb->prefix;
 		if ( is_multisite() ) {
+			// What belongs to users goes only if no site keeps its data.
+			update_option( Options::DELETE_DATA, '1' );
 			switch_to_blog( self::factory()->blog->create() );
 			\IntraPress\Database\Network::add_site( get_current_blog_id() );
 		} else {
@@ -50,8 +54,12 @@ final class UninstallGuardTest extends WP_UnitTestCase {
 		}
 		Schema::install();
 		foreach ( Options::names() as $name ) {
-			update_option( $name, '1' );
+			update_option( $name, Options::AUDIT_LOG_RETENTION_DAYS === $name ? 90 : '1' );
 		}
+		foreach ( User_Options::names() as $name ) {
+			update_user_meta( 1, $name, '1' );
+		}
+		Retention::schedule();
 	}
 
 	public function tear_down(): void {
@@ -63,29 +71,41 @@ final class UninstallGuardTest extends WP_UnitTestCase {
 	}
 
 	/**
-	 * Returns the tables and options the site has.
+	 * Returns the tables, options, user metas and scheduled events the site has.
 	 *
-	 * @return array{string[], array<string, string>}
+	 * @return array{string[], array<string, string>, string[], string[]}
 	 */
 	private function data(): array {
-		return array( Table_Audit::tables( $GLOBALS['wpdb']->prefix ), Table_Audit::options() );
+		return array( Table_Audit::tables( $GLOBALS['wpdb']->prefix ), Table_Audit::options(), Table_Audit::user_meta(), Table_Audit::events() );
 	}
 
 	public function test_nothing_is_left_if_the_site_chose_it(): void {
 		$data = $this->data();
 		$this->assertSame( Schema::table_names( $GLOBALS['wpdb']->prefix ), $data[0] );
 		$this->assertCount( count( Options::names() ), $data[1] );
+		$this->assertCount( count( User_Options::names() ), $data[2] );
+		$this->assertSame( array( Retention::CRON_HOOK ), $data[3] );
 
 		Uninstaller::run();
-		$this->assertSame( array( array(), array() ), $this->data() );
+		$this->assertSame( array( array(), array(), array(), array() ), $this->data() );
 	}
 
 	public function test_the_guard_sees_what_is_left(): void {
 		update_option( 'intrapress_forgotten', 'x' );
+		update_user_meta( 1, 'managetoplevel_page_intrapresscolumnshidden', 'x' );
 		Uninstaller::run();
 		Schema::install();
+		wp_schedule_single_event( time() + HOUR_IN_SECONDS, 'intrapress_forgotten' );
 
-		$this->assertSame( array( Schema::table_names( $GLOBALS['wpdb']->prefix ), array( 'intrapress_forgotten' => 'x' ) ), $this->data() );
+		$this->assertSame(
+			array(
+				Schema::table_names( $GLOBALS['wpdb']->prefix ),
+				array( 'intrapress_forgotten' => 'x' ),
+				array( 'managetoplevel_page_intrapresscolumnshidden' ),
+				array( 'intrapress_forgotten' ),
+			),
+			$this->data()
+		);
 	}
 
 	/**
@@ -121,11 +141,11 @@ final class UninstallGuardTest extends WP_UnitTestCase {
 
 		Uninstaller::run();
 		$this->assertSame( Schema::table_names( $GLOBALS['wpdb']->prefix ), $data[0] );
-		$this->assertSame( $data, $this->data() );
+		$this->assertSame( array( $data[0], $data[1], $data[2], array() ), $this->data(), 'An event does nothing without the plugin.' );
 	}
 
 	public function test_deleting_the_plugin_in_wordpress_runs_it(): void {
 		$this->assertTrue( uninstall_plugin( plugin_basename( PLUGIN_FILE ) ) );
-		$this->assertSame( array( array(), array() ), $this->data() );
+		$this->assertSame( array( array(), array(), array(), array() ), $this->data() );
 	}
 }

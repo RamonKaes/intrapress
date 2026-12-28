@@ -18,6 +18,10 @@
 	<rule ref="WordPress"/>
 	<rule ref="WordPress-Docs"/>
 	<rule ref="PHPCompatibilityWP"/>
+	<!-- The sniff does not know enums, whose methods have $this like those of a class. -->
+	<rule ref="PHPCompatibility.Variables.ForbiddenThisUseContexts.OutsideObjectContext">
+		<exclude-pattern>*/enum-*.php</exclude-pattern>
+	</rule>
 
 	<rule ref="WordPress.WP.I18n">
 		<properties>

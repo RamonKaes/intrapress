@@ -45,7 +45,8 @@ final class SchemaGuardTest extends WP_UnitTestCase {
 		$tables = $wpdb->get_col( $wpdb->prepare( "SELECT TABLE_NAME FROM information_schema.TABLES WHERE TABLE_SCHEMA = DATABASE() AND TABLE_TYPE = 'BASE TABLE' AND TABLE_NAME LIKE %s", '%intrapress%' ) );
 
 		$this->assertNotEmpty( $tables );
-		$this->assertSame( Schema::table_names( $wpdb->prefix ), $tables );
+		// The server lists them in any order.
+		$this->assertEqualsCanonicalizing( Schema::table_names( $wpdb->prefix ), $tables );
 	}
 
 	/**

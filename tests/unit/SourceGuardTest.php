@@ -99,9 +99,9 @@ final class SourceGuardTest extends TestCase {
 
 	public function test_the_guard_sees_declarations_without_since(): void {
 		$since  = '/** @since 0.1.0 */';
-		$source = "<?php\n$since final class A {\n$since public const B = 1;\nconst C = 2;\n$since private static ?int \$d = null;\nprotected int|string \$e = 1;\n$since public function f( int \$x ): void { \$y = static function () {}; }\n/** @since 1.0 */ private function g(): void {}\n}\nclass H {}";
+		$source = "<?php\n$since final class A {\n$since public const B = 1;\nconst C = 2;\n$since private static ?int \$d = null;\nprotected int|string \$e = 1;\n$since public function f( int \$x ): void { \$y = static function () {}; }\n/** @since 1.0 */ private function g(): void {}\n}\nclass H {}\n$since enum I: string {\n$since case J = 'j';\ncase K = 'k';\n$since function l() { switch ( 1 ) { case M: } }\n}";
 
-		$this->assertSame( array( 'C, line 4', '$e, line 6', 'g, line 8', 'H, line 10' ), Source_Audit::without_since( $source ) );
+		$this->assertSame( array( 'C, line 4', '$e, line 6', 'g, line 8', 'H, line 10', 'K, line 13' ), Source_Audit::without_since( $source ) );
 	}
 
 	public function test_every_hook_is_documented_where_it_fires_and_in_the_reference(): void {

@@ -277,7 +277,7 @@ final class Source_Audit {
 	}
 
 	/**
-	 * Finds classes, functions, methods, properties and constants that do not say since when they exist.
+	 * Finds classes, functions, methods, properties, constants and cases of enums that do not say since when they exist.
 	 *
 	 * @param string $source PHP source.
 	 * @return string[] Kind, name and line.
@@ -287,7 +287,8 @@ final class Source_Audit {
 		$comment = '';
 		$braces  = 0;
 		$parens  = 0;
-		$tokens  = array_values( array_filter( PhpToken::tokenize( $source ), static fn ( PhpToken $token ): bool => ! $token->is( array( T_WHITESPACE, T_COMMENT ) ) ) );
+		// A `case` in a function belongs to a switch and stands deeper.
+		$tokens = array_values( array_filter( PhpToken::tokenize( $source ), static fn ( PhpToken $token ): bool => ! $token->is( array( T_WHITESPACE, T_COMMENT ) ) ) );
 		foreach ( $tokens as $index => $token ) {
 			$next = $tokens[ $index + 1 ] ?? null;
 			$name = null;
@@ -298,7 +299,7 @@ final class Source_Audit {
 
 			if ( $token->is( array( T_CLASS, T_INTERFACE, T_TRAIT, T_ENUM ) ) && null !== $next && $next->is( T_STRING ) ) {
 				$name = $next->text;
-			} elseif ( $braces <= 1 && $token->is( array( T_FUNCTION, T_CONST ) ) && null !== $next && ! in_array( $next->text, array( '(', '&' ), true ) ) {
+			} elseif ( $braces <= 1 && $token->is( array( T_FUNCTION, T_CONST, T_CASE ) ) && null !== $next && ! in_array( $next->text, array( '(', '&' ), true ) ) {
 				$name = $next->text;
 			} elseif ( 1 === $braces && 0 === $parens && $token->is( T_VARIABLE ) ) {
 				$name = $token->text;

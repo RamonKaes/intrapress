@@ -13,6 +13,7 @@ use IntraPress\Database\Schema;
 use IntraPress\Options;
 use IntraPress\Tests\Support\Table_Audit;
 use IntraPress\Uninstaller;
+use IntraPress\User_Options;
 use WP_UnitTestCase;
 use const IntraPress\PLUGIN_FILE;
 
@@ -133,6 +134,7 @@ final class NetworkTest extends WP_UnitTestCase {
 		$kept    = $this->site_with_tables();
 		$deleted = $this->site_with_tables();
 		$this->delete_site_without_plugin( $deleted );
+		update_user_meta( 1, User_Options::AUDIT_LOG_PER_PAGE, 5 );
 
 		Uninstaller::run();
 
@@ -142,6 +144,7 @@ final class NetworkTest extends WP_UnitTestCase {
 		$this->assertEquals( Schema::VERSION, get_blog_option( $kept, Options::DB_VERSION ) );
 		$this->assertSame( array(), $this->tables( $deleted ), 'Nobody can choose for a deleted site any more.' );
 		$this->assertContains( $kept, Network::sites() );
+		$this->assertSame( array( User_Options::AUDIT_LOG_PER_PAGE ), Table_Audit::user_meta(), 'The users of the site that is left still need it.' );
 		$this->assertNotContains( $chose, Network::sites() );
 		$this->assertNotContains( $deleted, Network::sites() );
 		$this->assertTrue( is_main_site(), 'Back on the site of the request.' );
@@ -152,7 +155,10 @@ final class NetworkTest extends WP_UnitTestCase {
 		$this->site_with_tables( true );
 		update_option( Options::DELETE_DATA, '1' );
 
+		update_user_meta( 1, User_Options::AUDIT_LOG_PER_PAGE, 5 );
+
 		Uninstaller::run();
+		$this->assertSame( array(), Table_Audit::user_meta() );
 		$this->assertSame( array(), $wpdb->get_col( "SELECT meta_key FROM {$wpdb->sitemeta} WHERE meta_key LIKE '%intrapress%'" ) );
 	}
 

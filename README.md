@@ -11,7 +11,7 @@
 
 IntraPress turns WordPress into an intranet in which everyone sees exactly the content of their locations, departments and committees.
 
-> **Status:** early development. Version 0.1.0 is the foundation only and has no features for users yet. IntraPress is a working title.
+> **Status:** early development. Version 0.1.0 is the foundation; its only feature so far is an audit log of rights. IntraPress is a working title.
 
 ## Requirements
 
@@ -43,6 +43,10 @@ wp option update intrapress_delete_data_on_uninstall 1
 
 What is stored where is described in [docs/data-model.md](docs/data-model.md).
 
+## Audit log
+
+Under **Tools > Audit Log**, administrators see who gave or took which role, and when. Reading is never recorded, nor are IP addresses or browsers. Entries are deleted after a year; you can choose another period under **Settings > IntraPress**. More in [docs/audit-log.md](docs/audit-log.md).
+
 ## Structure
 
 | Path | Content |
@@ -50,7 +54,7 @@ What is stored where is described in [docs/data-model.md](docs/data-model.md).
 | `intrapress.php` | Plugin header, constants and start |
 | `uninstall.php` | Runs when the plugin is deleted |
 | `includes/` | Classes in the namespace `IntraPress` |
-| `docs/` | [Data model](docs/data-model.md), [hooks](docs/hooks.md) and the [review matrix](docs/review.md) |
+| `docs/` | [Data model](docs/data-model.md), [audit log](docs/audit-log.md), [hooks](docs/hooks.md) and the [review matrix](docs/review.md) |
 | `tests/support/` | Shared code of the guards |
 | `tests/unit/` | Tests without WordPress |
 | `tests/integration/` | Tests with the WordPress test suite |
@@ -81,6 +85,7 @@ npm install
 | `npm run test:php:multisite` | Integration tests on a multisite |
 | `npm run plugin-check` | Plugin Check on the release archive of the last commit |
 | `npm run measure` | Compare tables with the structures of WordPress on the development site, about two minutes; see [docs/data-model.md](docs/data-model.md#measurement) |
+| `npm run measure:audit-log` | The same for the audit log, about three minutes with `-- 100000 1000000` |
 | `npm run env:stop` | Stop both sites |
 
 ## Help and contributing

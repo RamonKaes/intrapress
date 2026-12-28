@@ -37,3 +37,5 @@ tests_add_filter(
 require $intrapress_tests_dir . '/includes/bootstrap.php';
 require_once dirname( __DIR__ ) . '/support/class-rest-audit.php';
 require_once dirname( __DIR__ ) . '/support/class-table-audit.php';
+require_once dirname( __DIR__ ) . '/support/class-log-data.php';
+require_once dirname( __DIR__ ) . '/support/class-query-count.php';

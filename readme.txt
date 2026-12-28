@@ -12,7 +12,7 @@ An intranet in which everyone sees exactly the content of their locations, depar
 
 == Description ==
 
-IntraPress is in early development. This version is the foundation only and has no features for users yet.
+IntraPress is in early development. This version is the foundation. Its only feature so far is an audit log: administrators see who gave or took which role, and when. It does not record what anyone reads.
 
 The goal is an intranet for organizations with one or many locations that keep their data on their own site: news, people, documents and emergency information, each shown to the audience it is meant for.
 
@@ -27,4 +27,5 @@ No. Everything stays, so that you can install IntraPress again, unless you set t
 == Changelog ==
 
 = 0.1.0 =
-* Foundation of the plugin, without features for users.
+* Foundation of the plugin.
+* Audit log of roles and settings.

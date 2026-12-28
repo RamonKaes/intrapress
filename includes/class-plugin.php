@@ -25,6 +25,14 @@ final class Plugin {
 	public function register(): void {
 		Database\Installer::register();
 		Database\Network::register();
+		Capabilities::register();
+		Audit\WordPress_Changes::register();
+		Audit\Retention::register();
+		Audit\Privacy::register();
+		REST\Audit_Log_Controller::register();
+		Admin\Settings_Screen::register();
+		Admin\Audit_Log_Screen::register();
+		Admin\Site_Health::register();
 
 		/**
 		 * Fires when IntraPress is loaded, so that other plugins can connect to it.
