@@ -159,6 +159,11 @@ final class Field {
 						'type'        => 'string',
 						'readonly'    => true,
 					),
+					'text'            => array(
+						'description' => __( 'The rule in the words its readers see.', 'intrapress' ),
+						'type'        => 'string',
+						'readonly'    => true,
+					),
 				),
 			),
 		);
@@ -182,6 +187,7 @@ final class Field {
 			'position'        => $rule->position_id,
 			'committee'       => $rule->committee_id,
 			'label'           => $rule->label(),
+			'text'            => $rule->text(),
 		);
 	}
 

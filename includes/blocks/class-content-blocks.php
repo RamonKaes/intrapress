@@ -67,7 +67,7 @@ final class Content_Blocks {
 		wp_register_script(
 			self::SCRIPT,
 			'' === $address ? false : $address,
-			array( 'wp-block-editor', 'wp-blocks', 'wp-components', 'wp-compose', 'wp-core-data', 'wp-data', 'wp-element', 'wp-hooks', 'wp-html-entities', 'wp-i18n' ),
+			array( 'wp-block-editor', 'wp-blocks', 'wp-components', 'wp-compose', 'wp-core-data', 'wp-data', 'wp-element', 'wp-escape-html', 'wp-hooks', 'wp-html-entities', 'wp-i18n' ),
 			\IntraPress\VERSION,
 			array( 'in_footer' => true )
 		);

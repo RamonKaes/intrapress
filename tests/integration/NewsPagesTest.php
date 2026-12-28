@@ -130,7 +130,7 @@ final class NewsPagesTest extends WP_UnitTestCase {
 		wp_set_object_terms( $this->item, array( $channel ), Channels::NAME );
 		update_option( 'date_format', 'Y-m-d' );
 		update_option( 'time_format', 'H:i' );
-		$details = '<p class="intrapress-news-details"><strong class="intrapress-news-urgent">Urgent</strong><br><span class="intrapress-news-sender">From: Sales</span><br><span class="intrapress-news-audience">For: Sales without sub-departments</span><br><span class="intrapress-news-end">Current until 2199-12-31, 12:00</span>';
+		$details = '<p class="intrapress-news-details"><strong class="intrapress-news-urgent">Urgent</strong><br><span class="intrapress-news-sender">From: Sales</span><br><span class="intrapress-news-audience">For: Sales</span><br><span class="intrapress-news-end">Current until 2199-12-31, 12:00</span>';
 		$this->assertSame( "$details<br><span class=\"intrapress-news-channels\">Staff [gallery] Magazine</span></p>\n<p>We move in May.</p>", trim( $this->classic( $this->url(), 'the_content' ) ) );
 
 		// In a list with whole texts, with excerpts WordPress makes, and with those somebody wrote.
@@ -185,9 +185,11 @@ final class NewsPagesTest extends WP_UnitTestCase {
 			return;
 		}
 		$this->assertSame( 'twentytwentyfive//single-intrapress_news', $GLOBALS['_wp_current_template_id'] );
-		foreach ( array( '<h1 ', '<main ', '<header ', '<footer ', '<strong>Urgent</strong>', 'From: Sales', 'For: Sales without sub-departments', 'Current until', 'We move in May.' ) as $part ) {
+		foreach ( array( '<h1 ', '<main ', '<header ', '<footer ', '<strong>Urgent</strong>', 'From: Sales', 'For: Sales', 'Current until', 'We move in May.' ) as $part ) {
 			$this->assertSame( 1, substr_count( $html, $part ), $part );
 		}
+		// Whoever goes from heading to heading with a screen reader does not hear what stands before one.
+		$this->assertGreaterThan( strpos( $html, '</h1>' ), strpos( $html, '>Urgent<' ) );
 		$this->assertStringNotContainsString( 'intrapress-news-details', $html );
 
 		$html = $this->page( home_url( '/?post_type=' . Post_Type::NAME ), 'archive' );
@@ -196,6 +198,7 @@ final class NewsPagesTest extends WP_UnitTestCase {
 			$this->assertSame( 1, substr_count( $html, $part ), $part );
 		}
 		$this->assertMatchesRegularExpression( '~<h1 [^>]*>News</h1>~', $html );
+		$this->assertGreaterThan( strpos( $html, '</h2>' ), strpos( $html, '>Urgent<' ) );
 		$this->assertStringNotContainsString( 'There is nothing new at the moment.', $html );
 		$this->assertStringNotContainsString( 'intrapress-news-details', $html );
 

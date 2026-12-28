@@ -8,7 +8,7 @@ msgstr ""
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "MIME-Version: 1.0\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
-"POT-Creation-Date: 2026-12-28T18:25:32+00:00\n"
+"POT-Creation-Date: 2026-12-28T18:59:45+00:00\n"
 "Project-Id-Version: IntraPress 0.1.0\n"
 "Report-Msgid-Bugs-To: https://wordpress.org/support/plugin/intrapress\n"
 "X-Domain: intrapress\n"
@@ -1848,6 +1848,9 @@ msgstr ""
 msgid "The rule as text."
 msgstr ""
 
+msgid "The rule in the words its readers see."
+msgstr ""
+
 msgid "Choose the area in whose name you write."
 msgstr ""
 
@@ -1911,6 +1914,30 @@ msgstr ""
 #. translators: %s: name of a department.
 #, js-format,php-format
 msgid "%s without sub-departments"
+msgstr ""
+
+#. translators: 1: name of a position, 2: name of a department.
+#, php-format
+msgid "%1$s in %2$s"
+msgstr ""
+
+#. translators: 1: name of a department or a position, 2: name of a location.
+#, php-format
+msgid "everybody at %s"
+msgstr ""
+
+#, php-format
+msgctxt "department at a location"
+msgid "%1$s at %2$s"
+msgstr ""
+
+#. translators: 1: name of a department or a position, 2: name of a region.
+#, php-format
+msgid "everybody in the region %s"
+msgstr ""
+
+#, php-format
+msgid "%1$s in the region %2$s"
 msgstr ""
 
 #. translators: %s: number.
@@ -2237,7 +2264,7 @@ msgstr ""
 msgid "From: %s"
 msgstr ""
 
-#. translators: %s: for whom a news item is meant, such as "Sales with sub-departments, Hamburg".
+#. translators: %s: for whom a news item is meant, such as "Sales with sub-departments at Hamburg".
 #, js-format,php-format
 msgid "For: %s"
 msgstr ""
@@ -2246,7 +2273,7 @@ msgid "Urgent"
 msgstr ""
 
 #, php-format
-msgid "Not current any more since %1$s, %2$s"
+msgid "No longer current since %1$s, %2$s"
 msgstr ""
 
 #, php-format
@@ -2256,7 +2283,7 @@ msgstr ""
 msgid "Urgent News"
 msgstr ""
 
-msgid "What is urgent for the reader now. If there is nothing, the whole block with its heading is absent. Lists of news below it leave out what it shows."
+msgid "What is urgent now and meant for the reader. If there is nothing, the whole block with its heading is absent. Lists of news below it leave out what it shows."
 msgstr ""
 
 msgid "News for Everybody"
@@ -2265,16 +2292,16 @@ msgstr ""
 msgid "News that is meant for the whole organization."
 msgstr ""
 
-msgid "News for the Own Area"
+msgid "News for the Area of the Reader"
 msgstr ""
 
-msgid "News that is meant for the department, the location or the position of the reader, and not for everybody."
+msgid "News that is meant for the department, the location or the position of the reader, and not for everybody. The editor shows what is meant for you."
 msgstr ""
 
 msgid "News of a Channel"
 msgstr ""
 
-msgid "News of a channel that you choose in the settings of the block, with those of the channels below it."
+msgid "News of a channel that you choose in the settings of the block, including the channels below it."
 msgstr ""
 
 msgid "There is nothing new for everybody at the moment."
@@ -2544,7 +2571,7 @@ msgstr ""
 msgid "Choose an end that is later than the moment of publishing. Otherwise nobody finds the news item in a list."
 msgstr ""
 
-msgid "News of the organization, a location, a department or human resources, each for the people it is meant for."
+msgid "News from the organization, its locations and departments, and human resources. Everybody sees what is meant for them."
 msgstr ""
 
 msgctxt "post type general name"
@@ -3327,16 +3354,24 @@ msgstr ""
 
 #. translators: %s: name of a block, such as "Urgent Mark".
 #, js-format
+msgid "%s: works only in a news item and in a list of news"
+msgstr ""
+
+#. translators: %s: name of a block, such as "Urgent Mark".
+#, js-format
 msgid "%s: nothing for this item"
 msgstr ""
 
 msgid "Settings"
 msgstr ""
 
-msgid "Say what it is"
+msgid "Show “From:” in front"
 msgstr ""
 
-msgid "Sender and audience are areas both. Without the word in front, nobody knows which of them is meant."
+msgid "Show “For:” in front"
+msgstr ""
+
+msgid "Sender and audience are both names of areas. Without the word in front, nobody knows which of them is meant."
 msgstr ""
 
 msgid "Channel"

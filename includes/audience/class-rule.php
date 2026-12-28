@@ -257,4 +257,41 @@ final class Rule {
 
 		return implode( wp_get_list_item_separator(), $parts );
 	}
+
+	/**
+	 * Returns the rule in words for its readers, such as "Sales with sub-departments at Hamburg" or "everybody at Hamburg". A place in a label stands behind a comma, and beside other rules nobody knows whether it belongs to the department.
+	 *
+	 * It asks for no rights and is not escaped.
+	 *
+	 * @since 0.1.0
+	 *
+	 * @return string
+	 */
+	public function text(): string {
+		if ( Rule_Type::Place !== $this->type ) {
+			return $this->label();
+		}
+		$who = 0 === $this->position_id ? '' : Labels::position( $this->position_id );
+		if ( 0 !== $this->department_id ) {
+			$department = Labels::department( $this->department_id );
+			if ( $this->with_sub_departments ) {
+				/* translators: %s: name of a department. */
+				$department = sprintf( __( '%s with sub-departments', 'intrapress' ), $department );
+			}
+			/* translators: 1: name of a position, 2: name of a department. */
+			$who = '' === $who ? $department : sprintf( __( '%1$s in %2$s', 'intrapress' ), $who, $department );
+		}
+		if ( 0 !== $this->location_id ) {
+			$location = Labels::location( $this->location_id );
+			/* translators: 1: name of a department or a position, 2: name of a location. */
+			return '' === $who ? sprintf( __( 'everybody at %s', 'intrapress' ), $location ) : sprintf( _x( '%1$s at %2$s', 'department at a location', 'intrapress' ), $who, $location );
+		}
+		if ( 0 !== $this->region_id ) {
+			$region = Regions::label( $this->region_id );
+			/* translators: 1: name of a department or a position, 2: name of a region. */
+			return '' === $who ? sprintf( __( 'everybody in the region %s', 'intrapress' ), $region ) : sprintf( __( '%1$s in the region %2$s', 'intrapress' ), $who, $region );
+		}
+
+		return $who;
+	}
 }

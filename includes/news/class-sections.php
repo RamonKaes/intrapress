@@ -169,7 +169,7 @@ final class Sections {
 		}
 		$everybody = self::everybody();
 		return match ( is_string( $name ) ? Section::tryFrom( $name ) : null ) {
-			Section::Urgent       => array() === $urgent ? '1 = 0' : "$posts.ID IN ( " . DB::numbers( $urgent ) . ' )',
+			Section::Urgent       => array() === $urgent ? '1 = 0' : "$posts.ID IN ( " . DB::numbers( $urgent ) . ' ) AND ' . self::has_term( $posts, self::own() ),
 			Section::Organization => self::has_term( $posts, $everybody ),
 			Section::Own_Area     => self::has_term( $posts, array_values( array_diff( self::own(), $everybody ) ) ) . ' AND NOT ' . self::has_term( $posts, $everybody ),
 			Section::Channel      => self::has_term( $posts, self::channel_terms( $query->get( self::CHANNELS ) ) ),
@@ -191,7 +191,7 @@ final class Sections {
 	}
 
 	/**
-	 * Returns the rules that fit the reader because of where they work.
+	 * Returns the rules that fit the reader because of where they work, with the one for the whole organization.
 	 *
 	 * @since 0.1.0
 	 *

@@ -86,9 +86,9 @@ final class Texts {
 			$rules   = $reasons instanceof WP_Error ? array() : array_column( $reasons, 'rule' );
 		}
 		// The names of an area can have commas in them.
-		$name = implode( '; ', array_unique( array_map( static fn ( Rule $rule ): string => $rule->label(), $rules ) ) );
+		$name = implode( '; ', array_unique( array_map( static fn ( Rule $rule ): string => $rule->text(), $rules ) ) );
 
-		/* translators: %s: for whom a news item is meant, such as "Sales with sub-departments, Hamburg". */
+		/* translators: %s: for whom a news item is meant, such as "Sales with sub-departments at Hamburg". */
 		return '' === $name || ! $has_label ? $name : sprintf( __( 'For: %s', 'intrapress' ), $name );
 	}
 
@@ -126,7 +126,7 @@ final class Texts {
 		return sprintf(
 			$details->is_over_at( time() )
 				/* translators: 1: date, 2: time. */
-				? __( 'Not current any more since %1$s, %2$s', 'intrapress' )
+				? __( 'No longer current since %1$s, %2$s', 'intrapress' )
 				/* translators: 1: date, 2: time. */
 				: __( 'Current until %1$s, %2$s', 'intrapress' ),
 			$format( get_option( 'date_format' ) ),

@@ -6,7 +6,7 @@ msgstr ""
 "Language-Team: German\n"
 "Last-Translator: Ramon Kaes\n"
 "MIME-Version: 1.0\n"
-"PO-Revision-Date: 2026-12-28T18:25:33+00:00\n"
+"PO-Revision-Date: 2026-12-28T18:59:47+00:00\n"
 "POT-Creation-Date: 2026-12-22T18:59:36+00:00\n"
 "Plural-Forms: nplurals=2; plural=(n != 1);\n"
 "Project-Id-Version: IntraPress 0.1.0\n"
@@ -1848,6 +1848,9 @@ msgstr "Die ID eines Gremiums, oder 0."
 msgid "The rule as text."
 msgstr "Die Regel als Text."
 
+msgid "The rule in the words its readers see."
+msgstr "Die Regel in den Worten, die ihre Leser sehen."
+
 msgid "Choose the area in whose name you write."
 msgstr "Wähle den Bereich, in dessen Namen du schreibst."
 
@@ -1912,6 +1915,30 @@ msgstr "%s mit Unterabteilungen"
 #, js-format,php-format
 msgid "%s without sub-departments"
 msgstr "%s ohne Unterabteilungen"
+
+#. translators: 1: name of a position, 2: name of a department.
+#, php-format
+msgid "%1$s in %2$s"
+msgstr "%1$s im Bereich %2$s"
+
+#. translators: 1: name of a department or a position, 2: name of a location.
+#, php-format
+msgid "everybody at %s"
+msgstr "alle am Standort %s"
+
+#, php-format
+msgctxt "department at a location"
+msgid "%1$s at %2$s"
+msgstr "%1$s am Standort %2$s"
+
+#. translators: 1: name of a department or a position, 2: name of a region.
+#, php-format
+msgid "everybody in the region %s"
+msgstr "alle in der Region %s"
+
+#, php-format
+msgid "%1$s in the region %2$s"
+msgstr "%1$s in der Region %2$s"
 
 #. translators: %s: number.
 #, php-format
@@ -2237,7 +2264,7 @@ msgstr "Zurzeit gibt es nichts Neues."
 msgid "From: %s"
 msgstr "Von: %s"
 
-#. translators: %s: for whom a news item is meant, such as "Sales with sub-departments, Hamburg".
+#. translators: %s: for whom a news item is meant, such as "Sales with sub-departments at Hamburg".
 #, js-format,php-format
 msgid "For: %s"
 msgstr "Für: %s"
@@ -2246,7 +2273,7 @@ msgid "Urgent"
 msgstr "Dringend"
 
 #, php-format
-msgid "Not current any more since %1$s, %2$s"
+msgid "No longer current since %1$s, %2$s"
 msgstr "Nicht mehr aktuell seit %1$s, %2$s"
 
 #, php-format
@@ -2256,8 +2283,8 @@ msgstr "Aktuell bis %1$s, %2$s"
 msgid "Urgent News"
 msgstr "Dringende News"
 
-msgid "What is urgent for the reader now. If there is nothing, the whole block with its heading is absent. Lists of news below it leave out what it shows."
-msgstr "Was für den Leser gerade dringend ist. Gibt es nichts, fehlt der ganze Block samt Überschrift. Listen mit News darunter lassen weg, was er zeigt."
+msgid "What is urgent now and meant for the reader. If there is nothing, the whole block with its heading is absent. Lists of news below it leave out what it shows."
+msgstr "Was gerade dringend und für den Leser bestimmt ist. Gibt es nichts, fehlt der ganze Block samt Überschrift. Listen mit News darunter lassen weg, was er zeigt."
 
 msgid "News for Everybody"
 msgstr "News für alle"
@@ -2265,17 +2292,17 @@ msgstr "News für alle"
 msgid "News that is meant for the whole organization."
 msgstr "News, die für die ganze Organisation bestimmt sind."
 
-msgid "News for the Own Area"
-msgstr "News für den eigenen Bereich"
+msgid "News for the Area of the Reader"
+msgstr "News für den Bereich des Lesers"
 
-msgid "News that is meant for the department, the location or the position of the reader, and not for everybody."
-msgstr "News, die für die Abteilung, den Standort oder die Position des Lesers bestimmt sind und nicht für alle."
+msgid "News that is meant for the department, the location or the position of the reader, and not for everybody. The editor shows what is meant for you."
+msgstr "News, die für die Abteilung, den Standort oder die Position des Lesers bestimmt sind und nicht für alle. Der Editor zeigt, was für dich bestimmt ist."
 
 msgid "News of a Channel"
 msgstr "News eines Kanals"
 
-msgid "News of a channel that you choose in the settings of the block, with those of the channels below it."
-msgstr "News eines Kanals, den du in den Einstellungen des Blocks wählst, mit denen der Kanäle darunter."
+msgid "News of a channel that you choose in the settings of the block, including the channels below it."
+msgstr "News eines Kanals, den du in den Einstellungen des Blocks wählst, einschließlich der Kanäle darunter."
 
 msgid "There is nothing new for everybody at the moment."
 msgstr "Zurzeit gibt es nichts Neues für alle."
@@ -2544,8 +2571,8 @@ msgstr "Wähle ein Ende für den dringenden News-Beitrag. Bis dahin steht er vor
 msgid "Choose an end that is later than the moment of publishing. Otherwise nobody finds the news item in a list."
 msgstr "Wähle ein Ende, das nach dem Zeitpunkt der Veröffentlichung liegt. Sonst findet niemand den News-Beitrag in einer Liste."
 
-msgid "News of the organization, a location, a department or human resources, each for the people it is meant for."
-msgstr "News der Organisation, eines Standorts, einer Abteilung oder der Personalabteilung, jeweils für die Menschen, für die sie bestimmt sind."
+msgid "News from the organization, its locations and departments, and human resources. Everybody sees what is meant for them."
+msgstr "News von der Organisation, ihren Standorten und Abteilungen und der Personalabteilung. Alle sehen, was für sie bestimmt ist."
 
 msgctxt "post type general name"
 msgid "News"
@@ -3327,17 +3354,25 @@ msgstr "Gedacht für:"
 
 #. translators: %s: name of a block, such as "Urgent Mark".
 #, js-format
+msgid "%s: works only in a news item and in a list of news"
+msgstr "%s: funktioniert nur in einem News-Beitrag und in einer Liste mit News"
+
+#. translators: %s: name of a block, such as "Urgent Mark".
+#, js-format
 msgid "%s: nothing for this item"
 msgstr "%s: nichts bei diesem Beitrag"
 
 msgid "Settings"
 msgstr "Einstellungen"
 
-msgid "Say what it is"
-msgstr "Dazuschreiben, was es ist"
+msgid "Show “From:” in front"
+msgstr "„Von:“ davor zeigen"
 
-msgid "Sender and audience are areas both. Without the word in front, nobody knows which of them is meant."
-msgstr "Absender und Zielgruppe sind beide Bereiche. Ohne das Wort davor weiß niemand, was gemeint ist."
+msgid "Show “For:” in front"
+msgstr "„Für:“ davor zeigen"
+
+msgid "Sender and audience are both names of areas. Without the word in front, nobody knows which of them is meant."
+msgstr "Absender und Zielgruppe sind beide Namen von Bereichen. Ohne das Wort davor weiß niemand, was gemeint ist."
 
 msgid "Channel"
 msgstr "Kanal"

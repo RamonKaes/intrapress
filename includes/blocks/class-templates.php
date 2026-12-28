@@ -90,9 +90,9 @@ final class Templates {
 	 * @return string
 	 */
 	private static function item(): string {
-		return '<!-- wp:intrapress/news-urgent /-->
+		return '<!-- wp:post-title {"level":1} /-->
 
-<!-- wp:post-title {"level":1} /-->
+<!-- wp:intrapress/news-urgent /-->
 
 <!-- wp:group {"layout":{"type":"flex","flexWrap":"wrap"}} -->
 <div class="wp-block-group"><!-- wp:intrapress/sender /-->
@@ -123,9 +123,9 @@ final class Templates {
 
 <!-- wp:query {"query":{"perPage":10,"pages":0,"offset":0,"postType":"' . Post_Type::NAME . '","order":"desc","orderBy":"date","author":"","search":"","exclude":[],"sticky":"","inherit":true}} -->
 <div class="wp-block-query"><!-- wp:post-template -->
-<!-- wp:intrapress/news-urgent /-->
-
 <!-- wp:post-title {"isLink":true} /-->
+
+<!-- wp:intrapress/news-urgent /-->
 
 <!-- wp:group {"layout":{"type":"flex","flexWrap":"wrap"}} -->
 <div class="wp-block-group"><!-- wp:intrapress/sender /-->

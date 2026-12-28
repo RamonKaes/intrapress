@@ -11,7 +11,8 @@
 
 	const { __, sprintf } = wp.i18n;
 	const { createElement: el, Fragment } = wp.element;
-	const { useSelect } = wp.data;
+	const { useRegistry, useSelect } = wp.data;
+	const { escapeHTML } = wp.escapeHtml;
 	const { decodeEntities } = wp.htmlEntities;
 	const { InspectorControls, useBlockProps } = wp.blockEditor;
 	const { PanelBody, ToggleControl, TreeSelect } = wp.components;
@@ -25,7 +26,7 @@
 	 */
 	const TEXTS = {
 		'intrapress/sender': ( item ) => item.sender_name,
-		'intrapress/audience': ( item ) => ( item.audience || NOTHING ).map( ( rule ) => rule.label ).join( '; ' ),
+		'intrapress/audience': ( item ) => ( item.audience || NOTHING ).map( ( rule ) => rule.text ).join( '; ' ),
 		'intrapress/news-urgent': ( item ) => ( item.urgent ? __( 'Urgent', 'intrapress' ) : '' ),
 		'intrapress/news-end': ( item ) => ( item.end ? item.end.slice( 0, 16 ).replace( 'T', ' ' ) : '' ),
 		'intrapress/news-channels': ( item, channels ) => channels.filter( ( channel ) => ( item.channels || NOTHING ).includes( channel.id ) ).map( ( channel ) => channel.name ).join( ', ' ),
@@ -47,7 +48,7 @@
 	 * @param {Object} props Properties of the block.
 	 * @return {Object} Element.
 	 */
-	function TextBlock( { name, attributes, setAttributes, context } ) {
+	function TextBlock( { name, attributes, setAttributes, context, isSelected } ) {
 		const { postId, postType } = context;
 		const text = useSelect(
 			( select ) => {
@@ -64,8 +65,15 @@
 			/* translators: %s: name of the area in whose name a news item is written, such as "Sales, Hamburg". */
 			shown = sprintf( 'intrapress/sender' === name ? __( 'From: %s', 'intrapress' ) : __( 'For: %s', 'intrapress' ), text );
 		} else if ( ! text ) {
-			/* translators: %s: name of a block, such as "Urgent Mark". */
-			shown = postId ? sprintf( __( '%s: nothing for this item', 'intrapress' ), title ) : title;
+			// A template has no item and shows the name of the block. An item without such a text shows nothing, as on the page, until somebody chooses the block in the list view.
+			shown = title;
+			if ( postId && postType && 'intrapress_news' !== postType ) {
+				/* translators: %s: name of a block, such as "Urgent Mark". */
+				shown = sprintf( __( '%s: works only in a news item and in a list of news', 'intrapress' ), title );
+			} else if ( postId ) {
+				/* translators: %s: name of a block, such as "Urgent Mark". */
+				shown = isSelected ? sprintf( __( '%s: nothing for this item', 'intrapress' ), title ) : '';
+			}
 		}
 
 		return el(
@@ -78,8 +86,8 @@
 					PanelBody,
 					{ title: __( 'Settings', 'intrapress' ) },
 					el( ToggleControl, {
-						label: __( 'Say what it is', 'intrapress' ),
-						help: __( 'Sender and audience are areas both. Without the word in front, nobody knows which of them is meant.', 'intrapress' ),
+						label: 'intrapress/sender' === name ? __( 'Show “From:” in front', 'intrapress' ) : __( 'Show “For:” in front', 'intrapress' ),
+						help: __( 'Sender and audience are both names of areas. Without the word in front, nobody knows which of them is meant.', 'intrapress' ),
 						checked: attributes.hasLabel,
 						onChange: ( isChecked ) => setAttributes( { hasLabel: isChecked } ),
 						__nextHasNoMarginBottom: true,
@@ -111,10 +119,38 @@
 	 * @param {Object} props Properties of the block Query Loop.
 	 * @return {Object} Element.
 	 */
-	function ChannelControl( { attributes, setAttributes } ) {
+	function ChannelControl( { attributes, clientId, setAttributes } ) {
 		const { query } = attributes;
+		const { dispatch, select } = useRegistry();
 		const channels = useSelect( allChannels, [] );
 		const [ chosen ] = ( query.channels && query.channels.terms ) || NOTHING;
+
+		/**
+		 * Returns the heading of the list for a channel.
+		 *
+		 * @param {number} id ID of the channel, or 0.
+		 * @return {string} Name as text, without one the heading a new list has.
+		 */
+		function headingOf( id ) {
+			const channel = channels.find( ( other ) => other.id === id );
+
+			return channel ? decodeEntities( channel.name ) : __( 'News', 'intrapress' );
+		}
+
+		/**
+		 * Chooses a channel, and names it in the heading if nobody has written another one there.
+		 *
+		 * @param {string} value ID, empty for none.
+		 */
+		function choose( value ) {
+			const id = Number( value );
+			const heading = select( 'core/block-editor' ).getBlocks( clientId ).find( ( block ) => 'core/heading' === block.name );
+			// The form of the parameter of the REST API, which the preview asks with.
+			setAttributes( { query: { ...query, channels: id ? { terms: [ id ], include_children: true } : undefined } } );
+			if ( heading && decodeEntities( String( heading.attributes.content ) ) === headingOf( chosen ) ) {
+				dispatch( 'core/block-editor' ).updateBlockAttributes( heading.clientId, { content: escapeHTML( headingOf( id ) ) } );
+			}
+		}
 
 		return el(
 			InspectorControls,
@@ -128,8 +164,7 @@
 					noOptionLabel: __( 'Choose a channel', 'intrapress' ),
 					tree: toTree( channels ),
 					selectedId: chosen ? String( chosen ) : '',
-					// The form of the parameter of the REST API, which the preview asks with.
-					onChange: ( id ) => setAttributes( { query: { ...query, channels: id ? { terms: [ Number( id ) ], include_children: true } : undefined } } ),
+					onChange: choose,
 					__next40pxDefaultSize: true,
 					__nextHasNoMarginBottom: true,
 				} )

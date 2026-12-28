@@ -52,14 +52,14 @@ A page can show a part of the news instead of all in one list. `News\Sections` k
 
 | Section | What stands in it | If there is nothing |
 | --- | --- | --- |
-| `urgent` | What is urgent for the reader now | The whole block is absent, with its heading |
+| `urgent` | What is urgent now and meant for the reader | The whole block is absent, with its heading |
 | `organization` | What is meant for everybody | A sentence that says so |
 | `own_area` | What is meant for the reader because of their department, location or position, and not for everybody | A sentence that says so |
 | `channel` | The items of a channel and of those below it | A sentence that says so |
 
-They are not separated from each other: an item for everybody can stand in a channel as well. An item can be missing from all of them, for instance because its reader wrote it for another department. It is in the archive.
+They are not separated from each other: an item for everybody can stand in a channel as well. An item can be missing from all of them, for instance because its reader wrote it for another department or sees it because of a role. It is in the archive.
 
-In the editor each section is offered as a variation of the block **Query Loop** of WordPress: Urgent News, News for Everybody, News for the Own Area and News of a Channel. Whoever builds the page can change everything in it, as in any Query Loop.
+In the editor each section is offered as a variation of the block **Query Loop** of WordPress: Urgent News, News for Everybody, News for the Area of the Reader and News of a Channel. Whoever builds the page can change everything in it, as in any Query Loop. The name of the chosen channel becomes the heading of its list, unless somebody has written another one there.
 
 - **What an urgent block shows is left out by the lists below it,** so that nothing stands on the page twice. So it has to be the first one. Lists above it do not know yet what it will show.
 - **The preview in the editor** shows the same items as the page does for whoever edits it. Only what the urgent block shows is not left out there, and an urgent block without items stays visible, or nobody could edit it.
@@ -75,9 +75,9 @@ Five small blocks stand beside the title of an item, in a Query Loop or in the t
 | Block | What it shows |
 | --- | --- |
 | **Sender** `intrapress/sender` | "From: Sales" |
-| **Audience** `intrapress/audience` | "For: Hamburg". Readers get the rules that apply to themselves, and not who else gets the item. Whoever may edit it gets all of them. It is empty for somebody who sees an item only because they wrote it. |
+| **Audience** `intrapress/audience` | "For: Sales at Hamburg" or "For: everybody at Hamburg". Readers get the rules that apply to themselves, and not who else gets the item. Whoever may edit it gets all of them. It is empty for somebody who sees an item only because they wrote it. |
 | **Urgent Mark** `intrapress/news-urgent` | "Urgent" as a word, not only as a color, while the item is urgent |
-| **End of a News Item** `intrapress/news-end` | "Current until …" or "Not current any more since …". Whoever finds an old item by search sees that it does not hold any more. |
+| **End of a News Item** `intrapress/news-end` | "Current until …" or "No longer current since …". Whoever finds an old item by search sees that it does not hold any more. |
 | **Channels of a News Item** `intrapress/news-channels` | The names of its channels |
 
 "From" and "For" can be left out in the settings of the block. Sender and audience are areas both, so the page should then say in another way which is which. A block says nothing about an item its reader does not see, also not in the preview of the editor, and an empty one leaves no gap.
@@ -89,7 +89,7 @@ Five small blocks stand beside the title of an item, in a Query Loop or in the t
 - **Block themes** get two templates, **News Item** and **News Archive**, with the header and the footer of the theme. They can be changed in the Site Editor. If the theme brings `single-intrapress_news` or `archive-intrapress_news` itself, that one is used. WordPress 6.7 and 6.7.1 do not take these names from a plugin; there the next point holds for block themes as well.
 - **Everywhere else** the sender is added above the text or the excerpt, together with the mark for urgent items, the audience and the end: in every classic theme, and in a template of a block theme from which the block for the sender was taken out. It has the class `intrapress-news-details` and no styles.
 - It is added once. A sender in a list beside the item does not count, since it belongs to another place. If a theme shows the sender only below the text and in a pattern or a template part, it stands there twice.
-- **Not covered:** a theme that shows only titles in its lists, such as many block themes on the page with search results, shows them there without a sender. The page of the item has it.
+- **Not covered:** a theme that shows only titles in its lists, such as many block themes on the page with search results, shows them there without a sender. The page of the item has it. And a classic theme that gives a date to posts only, such as Twenty Twenty-One, shows news without one.
 
 **Shortcode.** `[intrapress_news]` shows the same lists in the classic editor and in page builders:
 

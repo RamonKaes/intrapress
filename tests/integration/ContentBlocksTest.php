@@ -148,19 +148,19 @@ final class ContentBlocksTest extends WP_UnitTestCase {
 		$it       = array( 'department' => $this->areas['it'] );
 		$hamburg  = array( 'department' => Departments::add( 'Purchasing' ), 'location' => $this->areas['hamburg'] ); // phpcs:ignore WordPress.Arrays.ArrayDeclarationSpacing -- One assignment.
 		$expected = array(
-			'For: IT without sub-departments'          => array( $it ),
-			'For: Hamburg'                             => array( $hamburg ),
-			'For: IT without sub-departments; Hamburg' => array( $it, $hamburg ),
+			'For: IT'                       => array( $it ),
+			'For: everybody at Hamburg'     => array( $hamburg ),
+			'For: IT; everybody at Hamburg' => array( $it, $hamburg ),
 		);
 		foreach ( $expected as $text => $places ) {
 			wp_set_current_user( $this->employee( ...$places ) );
 			$this->assertSame( $text, $this->text( 'audience', $this->item ) );
 		}
-		$this->assertSame( 'IT without sub-departments; Hamburg', $this->text( 'audience', $this->item, '{"hasLabel":false}' ) );
+		$this->assertSame( 'IT; everybody at Hamburg', $this->text( 'audience', $this->item, '{"hasLabel":false}' ) );
 
 		// Whoever may edit it sees all, whoever wrote it and works elsewhere none.
 		wp_set_current_user( Grants::administrator() );
-		$this->assertSame( 'For: IT without sub-departments; Sales &amp; Service with sub-departments; Hamburg', $this->text( 'audience', $this->item ) );
+		$this->assertSame( 'For: IT; Sales &amp; Service with sub-departments; everybody at Hamburg', $this->text( 'audience', $this->item ) );
 		$author = $this->employee( array( 'department' => Departments::add( 'Kitchen' ) ) );
 		wp_update_post( array( 'ID' => $this->item, 'post_author' => $author ) ); // phpcs:ignore WordPress.Arrays.ArrayDeclarationSpacing -- One item.
 		wp_set_current_user( $author );
@@ -190,7 +190,7 @@ final class ContentBlocksTest extends WP_UnitTestCase {
 		$this->assertSame( '', $this->text( 'news-end', $this->item ) );
 		foreach ( array(
 			'2199-12-31 22:30:00' => 'Current until 2200-01-01, 07:30',
-			'2020-06-30 10:00:00' => 'Not current any more since 2020-06-30, 19:00',
+			'2020-06-30 10:00:00' => 'No longer current since 2020-06-30, 19:00',
 		) as $end => $text ) {
 			( new Details( false, false, $end ) )->store( $this->item );
 			$this->assertSame( $text, $this->text( 'news-end', $this->item ) );
@@ -284,6 +284,9 @@ final class ContentBlocksTest extends WP_UnitTestCase {
 			$this->assertSame( $expected[ $name ], $titles[1], $name );
 			$this->assertStringContainsString( (string) $variation['innerBlocks'][0][1]['content'], $html );
 			$this->assertSame( array() === $titles[1], str_contains( $html, 'There is nothing new in this channel at the moment.' ) );
+			if ( 'intrapress/news-own-area' === $name ) {
+				$this->assertGreaterThan( strpos( $html, 'Fire drill' ), strpos( $html, '<strong>Urgent</strong>' ), 'After its title, or a screen reader that goes from heading to heading leaves it out.' );
+			}
 		}
 		$this->assertGreaterThan( 0, $urgent );
 	}

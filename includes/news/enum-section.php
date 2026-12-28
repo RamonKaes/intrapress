@@ -18,7 +18,7 @@ defined( 'ABSPATH' ) || exit;
 enum Section: string {
 
 	/**
-	 * What is urgent now.
+	 * What is urgent now and meant for the reader. What somebody sees for another reason does not belong here, see below: at the top of a page it would say that they have to do something.
 	 *
 	 * @since 0.1.0
 	 */

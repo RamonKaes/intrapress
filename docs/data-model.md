@@ -344,10 +344,16 @@ question which items stand in front, 13 ms, which a persistent object cache keep
 - **A list names the status.** Without it WordPress asks for `post_status = 'publish' OR ( post_author = … AND post_status = 'private' )` as soon as somebody is logged in. No index has type, status, date and author, so the database reads all items: 351 ms for
   the first page and 854 ms for the newest ten, instead of 16 and 0.1, in WordPress alone and without an audience. The tables above name the status as well.
 
-**Lists on a page.** The same contents, with 20 channels, of which the first has 10,000 items. Each time is that of the finished HTML of a block with five items (three for the urgent ones), with title, sender, date and excerpt. "Nothing known" is a request without a persistent object cache, "again" one
+**Lists on a page.** The same contents, with 20 channels, of which the first has 10,000 items. Each time is that of the finished HTML of a block with five items (three for the urgent ones), with title, sender, date and excerpt. "Nothing known" is a request without a persistent object cache, "again" the median
 with such a cache after somebody has asked before.
 
-@@TABLE@@
+| Median / 95 %, nothing known | Urgent | For everybody | Own area | Channel | The first three on a page | These three again |
+| --- | --- | --- | --- | --- | --- | --- |
+| An employee | 27.6 / 28.7 ms | 68.3 / 71.2 ms | 76.3 / 79.1 ms | 87.7 / 133.7 ms | 156.9 / 175.1 ms | 34.0 ms |
+| Somebody who wrote every tenth content | 40.0 / 41.2 ms | 87.8 / 90.9 ms | 89.4 / 92.8 ms | 92.1 / 94.1 ms | 157.9 / 162.4 ms | 31.7 ms |
+| Somebody in human resources | 63.2 / 71.3 ms | 125.7 / 130.9 ms | 126.6 / 131.0 ms | 127.2 / 130.3 ms | 210.2 / 216.8 ms | 62.5 ms |
+| The head of the largest division | 58.7 / 61.5 ms | 135.8 / 139.7 ms | 138.5 / 144.1 ms | 140.1 / 144.4 ms | 244.5 / 255.1 ms | 58.2 ms |
+| An intranet administrator | 60.5 / 63.3 ms | 134.7 / 143.1 ms | 139.6 / 143.6 ms | 142.3 / 148.6 ms | 235.5 / 242.3 ms | 62.1 ms |
 
 - **MariaDB must not begin with a section.** It took a condition for the items of a term as the start and read each of them from the table: 565 ms for the list for everybody and 780 ms for a channel, in some requests and not in others. The condition has a second half now that finds nothing, as the one of the
   audience has. `NewsSectionsTest` holds the form of the statement.

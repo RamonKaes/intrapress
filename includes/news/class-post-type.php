@@ -71,7 +71,7 @@ final class Post_Type {
 			self::NAME,
 			array(
 				'labels'                          => self::labels(),
-				'description'                     => __( 'News of the organization, a location, a department or human resources, each for the people it is meant for.', 'intrapress' ),
+				'description'                     => __( 'News from the organization, its locations and departments, and human resources. Everybody sees what is meant for them.', 'intrapress' ),
 				'public'                          => $is_on,
 				'has_archive'                     => $is_on,
 				'menu_position'                   => 5,

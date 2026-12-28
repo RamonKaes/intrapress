@@ -158,12 +158,16 @@ final class NewsSectionsTest extends WP_UnitTestCase {
 	/**
 	 * An intranet administrator sees every item. Their own area is where they work all the same.
 	 */
-	public function test_a_right_puts_nothing_into_the_own_area(): void {
+	public function test_a_right_puts_nothing_into_the_own_area_or_under_urgent(): void {
 		wp_set_current_user( Grants::administrator() );
 		$this->assertContains( 'it', self::names( do_blocks( self::block( array() ) ) ) );
 		$this->assertSame( array(), self::names( do_blocks( self::block( array( 'section' => 'own_area' ) ) ) ) );
+		$this->assertSame( array(), self::preview( array( 'section' => 'urgent' ) ), 'Nor into what they have to know now.' );
+		$this->assertSame( '', do_blocks( self::block( array( 'section' => 'urgent' ) ) ) );
+		Sections::forget();
 		Assignments::add( get_current_user_id(), array( 'department' => $this->areas['it'] ) );
 		$this->assertSame( array( 'it, urgent', 'it', 'it, own' ), self::names( do_blocks( self::block( array( 'section' => 'own_area' ) ) ) ) );
+		$this->assertSame( array( 'all, urgent', 'it, urgent' ), self::preview( array( 'section' => 'urgent' ) ) );
 
 		// Nor do a head of the department and whoever wrote it.
 		wp_set_current_user( Grants::person( 'head_of_department', Scope::department( $this->areas['it'] ) ) );
