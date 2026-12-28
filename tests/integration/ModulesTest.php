@@ -45,6 +45,8 @@ final class ModulesTest extends WP_UnitTestCase {
 			unregister_post_type( self::TYPE );
 		}
 		Notices::unregister();
+		// WordPress keeps it for the next test.
+		unregister_setting( Settings_Screen::PAGE, Options::MODULE_NEWS );
 		parent::tear_down();
 	}
 
