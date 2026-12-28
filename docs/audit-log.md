@@ -58,6 +58,7 @@ after.
 - Roles that another plugin adds in memory only, without storing them.
 - That an assignment or a granted role begins or ends by its date: nobody does anything then. The entry has the days that were entered.
 - That a department or position is archived. It changes nobody's rights.
+- Channels of news: whether the site uses them, which there are, and which an item has. They say what an item is about, and not who sees it.
 - That a content is deleted, and with it its audience: nobody can see it any more. The entries before that stay.
 - Changes before the plugin had its table: the first administrator of a new site is not in its log.
 

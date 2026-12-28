@@ -59,13 +59,14 @@ A page can show a part of the news instead of all in one list. `News\Sections` k
 
 They are not separated from each other: an item for everybody can stand in a channel as well. An item can be missing from all of them, for instance because its reader wrote it for another department or sees it because of a role. It is in the archive.
 
-In the editor each section is offered as a variation of the block **Query Loop** of WordPress: Urgent News, News for Everybody, News for the Area of the Reader and News of a Channel. Whoever builds the page can change everything in it, as in any Query Loop. The name of the chosen channel becomes the heading of its list, unless somebody has written another one there.
+In the editor each section is offered as a variation of the block **Query Loop** of WordPress: Urgent News, News for Everybody, News for the Area of the Reader and News of a Channel. Whoever builds the page can change everything in it, as in any Query Loop. The name of the chosen channel becomes the heading of its list, unless somebody has written another one there. From then on it is text of the page: everybody who may read the page reads it, a visitor of a public page included, and it stays as it is if the channel is renamed.
 
 **Change design** at such a list offers two designs: with excerpts, and titles and senders only. The editor takes everything but the type from the chosen pattern, so a channel has to be chosen again afterwards: a list without one shows the choice in its place. **Change channel** in the toolbar opens it again. The previews of the two designs show the news for everybody, since the channel is not known there. Another plugin or a theme can add more with a pattern whose `blockTypes` has
 `core/query/intrapress/news-urgent`, `…/news-organization`, `…/news-own-area` or `…/news-channel`. Its `query` has to name the `section`, or the list shows all news. The patterns for posts are not offered: they have no sender.
 
-- **What an urgent block shows is left out by the lists below it,** so that nothing stands on the page twice. So it has to be the first one. Lists above it do not know yet what it will show.
-- **The preview in the editor** shows the same items as the page does for whoever edits it. Only what the urgent block shows is not left out there, and an urgent block without items stays visible, or nobody could edit it.
+- **What an urgent block shows is left out by the lists below it,** so that nothing stands on the page twice. So it has to be the first one. Lists above it do not know yet what it will show. An urgent block that is hidden, from everybody or only on some screens, leaves nothing out. What one has shown counts for the same page and the same reader only.
+- **The preview in the editor** shows the items that whoever edits the page may see and that the REST API gives them for editing. For somebody without a role for news that is nothing, and for an editor of one area it can be fewer than on the page. What the urgent block shows is not left out there, and an urgent block without items stays visible, or nobody could edit it.
+- **A list of a section never takes over the items of the page it stands on,** also if its settings say so.
 - **An unknown section is an empty list,** not one with all news, since the heading above it says something else. The same holds for a channel that was deleted, and for all channels while they are off.
 - While the module is off, a block with news is absent. WordPress alone would show posts in its place.
 
@@ -90,8 +91,9 @@ Five small blocks stand beside the title of an item, in a Query Loop or in the t
 **Every item says who sends it, whatever the theme.** Themes show the account that wrote an item, but a head or an editor writes in the name of an area.
 
 - **Block themes** get two templates, **News Item** and **News Archive**, with the header and the footer of the theme. They can be changed in the Site Editor. If the theme brings `single-intrapress_news` or `archive-intrapress_news` itself, that one is used. WordPress 6.7 and 6.7.1 do not take these names from a plugin; there the next point holds for block themes as well.
-- **Everywhere else** the sender is added above the text or the excerpt, together with the mark for urgent items, the audience and the end: in every classic theme, and in a template of a block theme from which the block for the sender was taken out. It has the class `intrapress-news-details` and no styles.
-- It is added once. A sender in a list beside the item does not count, since it belongs to another place. If a theme shows the sender only below the text and in a pattern or a template part, it stands there twice.
+- **Everywhere else** the sender is added above the text or the excerpt, together with the mark for urgent items, the audience and the end: in every classic theme, in a template of a block theme from which the block for the sender was taken out, and in every list with texts or excerpts, such as the search results of many block themes. It has the class `intrapress-news-details` and no styles.
+- It is added to each text, unless the block for the sender stands above it, or in the template of a single item below it. A block that is hidden does not count, not even if it is hidden on some screens only. Nor does one in a list beside the item, since it belongs to another place, or one in the text of the item: whoever writes that could name somebody else beside it.
+- So it can stand there twice: if a theme shows excerpt and text of the same item, and if it shows the sender only below the text and in a pattern or a template part.
 - **Not covered:** a theme that shows only titles in its lists, such as many block themes on the page with search results, shows them there without a sender. The page of the item has it. And a classic theme that gives a date to posts only, such as Twenty Twenty-One, shows news without one.
 
 **Shortcode.** `[intrapress_news]` shows the same lists in the classic editor and in page builders:
@@ -108,12 +110,12 @@ Five small blocks stand beside the title of an item, in a Query Loop or in the t
 A site can sort its news into channels, such as "Staff Magazine" and "IT Notices". **They are off at first,** and an intranet that has few news needs none. Whoever may change the settings switches them on under **Settings > IntraPress**.
 
 - **A channel says what an item is about, not who sees it.** That is decided by the audience alone, also in a list of a channel.
-- **The names are for everybody with an account,** also if no item of the channel is meant for them. A visitor does not get them. So whoever adds a channel names it like a sign in the hallway.
+- **The names are for everybody with an account,** also if no item of the channel is meant for them. A visitor does not get them, except where somebody has written one into a public page, such as the heading of a list. So whoever adds a channel names it like a sign in the hallway.
 - **Only who may manage news for the whole organization adds, renames and deletes channels:** the intranet administrator. Whoever writes news anywhere chooses from them, several if need be, in both editors, in the quick edit and with the REST API.
 - They can stand below each other. A list of a channel has the items of those below it as well.
 - **Nothing says how many items a channel has,** see [data-model.md](data-model.md). The numbers of WordPress are for everybody at once, and would tell of items somebody does not see.
 - A channel that is deleted leaves its items. Those below it move up.
-- While channels are off, or the module is, nothing of them is shown and nothing is lost: the items keep theirs. If an item is deleted in the meantime, its rows go with it.
+- While channels are off, or the module is, no page, no screen and no answer of the REST API shows anything of them, and nothing is lost: the items keep theirs. XML-RPC, the old interface of WordPress for programs, still gives them to those who may write news and lets them choose. It gives them no right they would not have otherwise. If an item is deleted in the meantime, its rows go with it.
 
 The taxonomy `intrapress_channel` is not public. So no block, menu, sitemap or address of WordPress shows a name, whoever is logged in: a page is often kept by a cache and then shown to somebody else. Our own block shows those of an item to whoever sees the item. Channels are at `/intrapress/v1/channels`, which works as
 `/wp/v2/categories` with these differences: a request without a login gets 401, `count` is always 0, and a name that is too long or empty is refused with 400. An item has the field `channels` with their IDs, and `/intrapress/v1/news?channels=12` lists those of a channel.

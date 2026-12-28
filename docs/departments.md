@@ -107,7 +107,7 @@ The address of the form in the list names the list, and WordPress links to it af
 Nobody else learns of a department or position. The taxonomies are not public: they have no address in the front end and are in no
 search, feed or sitemap. Three blocks of WordPress ask nobody, though: Tag Cloud, Terms List and Terms Query
 show any taxonomy that is named in a post. Whoever may write posts could show all departments to every visitor that
-way. `Hidden_Terms` keeps blocks empty that name a taxonomy of the plugin, regions included. While the
+way. `Hidden_Terms` keeps blocks empty that name a taxonomy of the plugin, regions included. The same holds for Terms Query without a taxonomy, since WordPress then shows the terms of all of them. While the
 plugin is deactivated, WordPress does not know the taxonomies and shows nothing of them.
 
 ## Audit log

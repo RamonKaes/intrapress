@@ -162,7 +162,7 @@
 	}
 
 	/**
-	 * Shows the channels to choose from.
+	 * Shows the channels to choose from. If the chosen one was deleted, none is chosen: the browser would show the first one instead, and choosing that would change nothing.
 	 *
 	 * @param {Object}           props          Properties.
 	 * @param {number|undefined} props.chosen   ID of the channel that is chosen.
@@ -171,11 +171,14 @@
 	 * @return {Object} Element.
 	 */
 	function ChannelSelect( { chosen, onChoose, hasNone } ) {
+		const channels = useSelect( allChannels, [] );
+		const isThere = channels.some( ( channel ) => channel.id === chosen );
+
 		return el( TreeSelect, {
 			label: __( 'Channel', 'intrapress' ),
-			noOptionLabel: hasNone ? __( 'Choose a channel', 'intrapress' ) : undefined,
-			tree: toTree( useSelect( allChannels, [] ) ),
-			selectedId: chosen ? String( chosen ) : '',
+			noOptionLabel: hasNone || ! isThere ? __( 'Choose a channel', 'intrapress' ) : undefined,
+			tree: toTree( channels ),
+			selectedId: isThere ? String( chosen ) : '',
 			onChange: ( id ) => onChoose( Number( id ) ),
 			__next40pxDefaultSize: true,
 			__nextHasNoMarginBottom: true,
@@ -205,10 +208,16 @@
 			return () => element.removeEventListener( 'keydown', keep );
 		}, [] );
 		const blockProps = useBlockProps();
-		const isEmpty = useSelect( ( select ) => {
-			const channels = select( 'core' ).getEntityRecords( ...ALL_CHANNELS );
+		const isThere = useSelect( allChannels, [] ).some( ( channel ) => channel.id === id );
+		// Why there is nothing to choose from, or empty if there is something.
+		const reason = useSelect( ( select ) => {
+			const { getEntityRecords, hasFinishedResolution } = select( 'core' );
+			const channels = getEntityRecords( ...ALL_CHANNELS );
+			if ( channels ) {
+				return channels.length ? '' : __( 'There are no channels yet. Intranet administrators add them under News > Channels.', 'intrapress' );
+			}
 
-			return !! channels && ! channels.length;
+			return hasFinishedResolution( 'getEntityRecords', ALL_CHANNELS ) ? __( 'The channels cannot be loaded. Perhaps they are switched off under Settings > IntraPress.', 'intrapress' ) : '';
 		}, [] );
 
 		return el(
@@ -219,13 +228,13 @@
 				{
 					isColumnLayout: true,
 					label: __( 'News of a Channel', 'intrapress' ),
-					instructions: isEmpty ? __( 'There are no channels yet. Intranet administrators add them under News > Channels.', 'intrapress' ) : __( 'Choose the channel whose news this list shows.', 'intrapress' ),
+					instructions: reason || __( 'Choose the channel whose news this list shows.', 'intrapress' ),
 				},
-				! isEmpty && el( 'div', { ref: keepArrows }, el( ChannelSelect, { chosen: id, onChoose: setId, hasNone: true } ) ),
+				! reason && el( 'div', { ref: keepArrows }, el( ChannelSelect, { chosen: id, onChoose: setId, hasNone: true } ) ),
 				el(
 					'div',
 					null,
-					! isEmpty && el( Button, { variant: 'primary', disabled: ! id, accessibleWhenDisabled: true, onClick: () => onChoose( id ), __next40pxDefaultSize: true }, __( 'Show This Channel', 'intrapress' ) ),
+					! reason && el( Button, { variant: 'primary', disabled: ! isThere, accessibleWhenDisabled: true, onClick: () => onChoose( id ), __next40pxDefaultSize: true }, __( 'Show This Channel', 'intrapress' ) ),
 					onCancel && el( Button, { variant: 'tertiary', onClick: onCancel, __next40pxDefaultSize: true }, __( 'Cancel', 'intrapress' ) )
 				)
 			)
@@ -299,7 +308,7 @@
 			null,
 			el( BlockEdit, block ),
 			block.isSelected && el( BlockControls, { group: 'other' }, el( ToolbarButton, { onClick: () => setIsOpen( true ) }, __( 'Change channel', 'intrapress' ) ) ),
-			block.isSelected && el( InspectorControls, null, el( PanelBody, { title: __( 'Channel', 'intrapress' ) }, el( ChannelSelect, { chosen, onChoose: change } ) ) )
+			block.isSelected && el( InspectorControls, null, el( PanelBody, { title: __( 'Channel', 'intrapress' ) }, el( ChannelSelect, { chosen, onChoose: ( id ) => id && change( id ) } ) ) )
 		);
 	}
 
