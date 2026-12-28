@@ -6,7 +6,7 @@ msgstr ""
 "Language-Team: German\n"
 "Last-Translator: Ramon Kaes\n"
 "MIME-Version: 1.0\n"
-"PO-Revision-Date: 2026-12-28T19:11:24+00:00\n"
+"PO-Revision-Date: 2026-12-28T19:14:55+00:00\n"
 "POT-Creation-Date: 2026-12-22T18:59:36+00:00\n"
 "Plural-Forms: nplurals=2; plural=(n != 1);\n"
 "Project-Id-Version: IntraPress 0.1.0\n"
@@ -3395,11 +3395,14 @@ msgstr "Absender, Zielgruppe und Kanäle sind alle nur Namen. Ohne das Wort davo
 msgid "Channel"
 msgstr "Kanal"
 
-msgid "The list is empty until you choose a channel."
-msgstr "Die Liste ist leer, bis du einen Kanal wählst."
-
 msgid "Choose a channel"
 msgstr "Kanal wählen"
+
+msgid "There are no channels yet. Intranet administrators add them under News > Channels."
+msgstr "Es gibt noch keine Kanäle. Intranet-Administratoren legen sie unter News > Kanäle an."
+
+msgid "Choose the channel whose news this list shows."
+msgstr "Wähle den Kanal, dessen News diese Liste zeigt."
 
 msgctxt "block title"
 msgid "Audience"

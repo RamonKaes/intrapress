@@ -15,10 +15,10 @@
 	const { escapeHTML } = wp.escapeHtml;
 	const { decodeEntities } = wp.htmlEntities;
 	const { InspectorControls, useBlockProps } = wp.blockEditor;
-	const { PanelBody, ToggleControl, TreeSelect } = wp.components;
+	const { PanelBody, Placeholder, ToggleControl, TreeSelect } = wp.components;
 	const { getBlockType, registerBlockType } = wp.blocks;
 
-	const CHANNELS = 'intrapress_channel';
+	const ALL_CHANNELS = [ 'taxonomy', 'intrapress_channel', { per_page: -1, context: 'view' } ];
 	const NOTHING = [];
 
 	/**
@@ -51,7 +51,7 @@
 	 * @return {Array} None while they are loaded.
 	 */
 	function allChannels( select ) {
-		return select( 'core' ).getEntityRecords( 'taxonomy', CHANNELS, { per_page: -1, context: 'view' } ) || NOTHING;
+		return select( 'core' ).getEntityRecords( ...ALL_CHANNELS ) || NOTHING;
 	}
 
 	/**
@@ -125,16 +125,26 @@
 	}
 
 	/**
-	 * Shows the choice of the channel in the settings of a list.
+	 * Returns the channel of a list.
+	 *
+	 * @param {Object} query Attribute of the block Query Loop.
+	 * @return {number|undefined} ID, if one is chosen.
+	 */
+	function chosenChannel( query ) {
+		return ( ( query.channels && query.channels.terms ) || NOTHING )[ 0 ];
+	}
+
+	/**
+	 * Shows the choice of the channel.
 	 *
 	 * @param {Object} props Properties of the block Query Loop.
 	 * @return {Object} Element.
 	 */
-	function ChannelControl( { attributes, clientId, setAttributes } ) {
+	function ChannelSelect( { attributes, clientId, setAttributes } ) {
 		const { query } = attributes;
 		const { dispatch, select } = useRegistry();
 		const channels = useSelect( allChannels, [] );
-		const [ chosen ] = ( query.channels && query.channels.terms ) || NOTHING;
+		const chosen = chosenChannel( query );
 
 		/**
 		 * Returns the heading of the list for a channel.
@@ -163,23 +173,53 @@
 			}
 		}
 
+		return el( TreeSelect, {
+			label: __( 'Channel', 'intrapress' ),
+			noOptionLabel: __( 'Choose a channel', 'intrapress' ),
+			tree: toTree( channels ),
+			selectedId: chosen ? String( chosen ) : '',
+			onChange: choose,
+			__next40pxDefaultSize: true,
+			__nextHasNoMarginBottom: true,
+		} );
+	}
+
+	/**
+	 * Shows a list of a channel: the choice in its settings, and in its place as long as there is none. A list whose design was changed has lost its channel, and WordPress then hides the settings of a block that comes from a pattern.
+	 *
+	 * @param {Object}   props           Properties.
+	 * @param {Function} props.BlockEdit What shows the block.
+	 * @param {Object}   props.block     Properties of the block Query Loop.
+	 * @return {Object} Element.
+	 */
+	function ChannelList( { BlockEdit, block } ) {
+		const blockProps = useBlockProps();
+		const hasNone = useSelect( ( select ) => {
+			const channels = select( 'core' ).getEntityRecords( ...ALL_CHANNELS );
+
+			return !! channels && ! channels.length;
+		}, [] );
+		if ( ! chosenChannel( block.attributes.query ) ) {
+			return el(
+				'div',
+				blockProps,
+				el(
+					Placeholder,
+					{
+						icon: 'category',
+						label: __( 'News of a Channel', 'intrapress' ),
+						instructions: hasNone ? __( 'There are no channels yet. Intranet administrators add them under News > Channels.', 'intrapress' ) : __( 'Choose the channel whose news this list shows.', 'intrapress' ),
+					},
+					! hasNone && el( ChannelSelect, block )
+				)
+			);
+		}
+
 		return el(
-			InspectorControls,
+			Fragment,
 			null,
-			el(
-				PanelBody,
-				{ title: __( 'Channel', 'intrapress' ) },
-				el( TreeSelect, {
-					label: __( 'Channel', 'intrapress' ),
-					help: chosen ? undefined : __( 'The list is empty until you choose a channel.', 'intrapress' ),
-					noOptionLabel: __( 'Choose a channel', 'intrapress' ),
-					tree: toTree( channels ),
-					selectedId: chosen ? String( chosen ) : '',
-					onChange: choose,
-					__next40pxDefaultSize: true,
-					__nextHasNoMarginBottom: true,
-				} )
-			)
+			el( BlockEdit, block ),
+			block.isSelected && el( InspectorControls, null, el( PanelBody, { title: __( 'Channel', 'intrapress' ) }, el( ChannelSelect, block ) ) )
 		);
 	}
 
@@ -189,9 +229,8 @@
 		wp.compose.createHigherOrderComponent(
 			( BlockEdit ) => ( props ) => {
 				const { query } = props.attributes;
-				const isChannel = 'core/query' === props.name && query && 'channel' === query.section;
 
-				return el( Fragment, null, el( BlockEdit, props ), isChannel && props.isSelected && el( ChannelControl, props ) );
+				return 'core/query' === props.name && query && 'channel' === query.section ? el( ChannelList, { BlockEdit, block: props } ) : el( BlockEdit, props );
 			},
 			'withChannelControl'
 		)
