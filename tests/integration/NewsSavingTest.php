@@ -14,6 +14,7 @@ use IntraPress\Database\Schema;
 use IntraPress\News\Details;
 use IntraPress\News\Field;
 use IntraPress\News\Post_Type;
+use IntraPress\Options;
 use IntraPress\Permissions\Scope;
 use IntraPress\Tests\Support\Assignments;
 use IntraPress\Tests\Support\Departments;
@@ -254,9 +255,9 @@ final class NewsSavingTest extends WP_UnitTestCase {
 	 */
 	public function test_an_item_whose_text_is_not_stored_keeps_its_audience(): void {
 		$stops = array(
-			// Another plugin does not want it, or the database refuses it.
-			'wp_insert_post_empty_content' => '__return_true',
-			'wp_insert_post_data'          => static fn ( array $data ): array => array( 'post_mime_type' => str_repeat( 'x', 200 ) ) + $data,
+			// Another plugin does not want this text, or the database refuses it. It would take a draft with the old one.
+			'wp_insert_post_empty_content' => static fn ( bool $is_empty, array $postarr ): bool => $is_empty || 'New' === $postarr['post_content'],
+			'wp_insert_post_data'          => static fn ( array $data ): array => ( 'New' === $data['post_content'] ? array( 'post_mime_type' => str_repeat( 'x', 200 ) ) : array() ) + $data,
 		);
 		foreach ( $stops as $hook => $stop ) {
 			foreach ( array( 'form', 'rest' ) as $way ) {
@@ -264,11 +265,92 @@ final class NewsSavingTest extends WP_UnitTestCase {
 					list( $was, $status ) = explode( ' ', $change );
 					$id                   = $this->add( $was );
 					$this->log_in_colleague();
-					add_filter( $hook, $stop );
+					add_filter( $hook, $stop, 10, 2 );
 					$text = $this->save( $way, $id, $status );
 					remove_filter( $hook, $stop );
 					$this->assertSame( 'rest' === $way, '' !== $text, "$hook, $way" );
 					$this->assert_old( $id, $was );
+				}
+			}
+		}
+	}
+
+	/**
+	 * Rules somebody else adds between the check and the new text would have gone out with it, without a right for them.
+	 */
+	public function test_nobody_else_changes_the_audience_until_the_new_one_is_stored(): void {
+		global $wpdb;
+		$holder = static fn (): int => (int) $wpdb->get_var( $wpdb->prepare( 'SELECT option_value FROM %i WHERE option_name = %s', $wpdb->options, Options::ORGANIZATION_LOCK ) );
+		$seen   = array();
+		$look   = static function () use ( &$seen, $holder ): void {
+			$seen[] = $holder() > time();
+		};
+		add_action( 'pre_post_update', $look );
+		add_action( 'save_post', $look );
+		foreach ( array( 'form', 'rest' ) as $way ) {
+			foreach ( array( 'publish', 'private' ) as $status ) {
+				$id = $this->add();
+				$this->log_in_colleague();
+				$seen = array();
+				$this->assertSame( '', $this->save( $way, $id, $status ) );
+				$this->assertSame( array( true, false ), array_slice( $seen, 0, 2 ), "$way, $status" );
+			}
+
+			$id = $this->add();
+			$this->log_in_colleague();
+			$wpdb->update( $wpdb->options, array( 'option_value' => ( time() + 30 ) . ' another' ), array( 'option_name' => Options::ORGANIZATION_LOCK ) );
+			$this->assertStringContainsString( 'Please try again.', $this->save( $way, $id, 'private' ) );
+			$this->assert_old( $id );
+			$wpdb->update( $wpdb->options, array( 'option_value' => '0' ), array( 'option_name' => Options::ORGANIZATION_LOCK ) );
+		}
+
+		// Of a draft only sender and audience are refused, and nobody has to wait for the rest.
+		$id = $this->add( 'draft' );
+		$this->log_in_colleague();
+		$seen = array();
+		$this->assertStringStartsWith( 'Sender and audience were not changed.', $this->save( 'form', $id, 'draft', null, array( 'intrapress_audience' => array( 'sender' => 'organization' ) ) ) );
+		$this->assertNotContains( true, $seen );
+	}
+
+	/**
+	 * The order holds also if the content is stored in between with its old text.
+	 */
+	public function test_a_plugin_that_saves_an_item_in_between_changes_nothing_of_the_order(): void {
+		foreach ( array( 'wp_insert_post_parent', 'wp_insert_post_data', 'save_post' ) as $hook ) {
+			foreach ( array( 'form', 'rest' ) as $way ) {
+				foreach ( array( 'publish publish', 'publish private', 'private publish', 'draft publish' ) as $change ) {
+					list( $was, $status ) = explode( ' ', $change );
+					$id                   = $this->add( $was );
+					$this->log_in_colleague();
+					$is_done = false;
+					$inner   = static function ( mixed $value ) use ( &$is_done, $id ): mixed {
+						if ( ! $is_done ) {
+							$is_done = true;
+							wp_update_post( array( 'ID' => $id, 'post_excerpt' => 'Added' ) ); // phpcs:ignore WordPress.Arrays.ArrayDeclarationSpacing -- One step.
+						}
+
+						return $value;
+					};
+					$notes   = array();
+					$note    = static function ( int $post_id ) use ( &$notes, $id ): void {
+						if ( $post_id === $id ) {
+							$notes[] = array( get_post( $id )->post_content, News::stored( $id )[2], get_post( $id )->post_status );
+						}
+					};
+					add_filter( $hook, $inner, 10 );
+					add_action( 'save_post', $note, 99 );
+					$text = $this->save( $way, $id, $status );
+					remove_filter( $hook, $inner, 10 );
+					remove_action( 'save_post', $note, 99 );
+					$name = "$hook, $way, $change";
+					$this->assertSame( '', $text, $name );
+					$this->assert_new( $id, $status );
+					$old     = array( "departments-{$this->departments[0]}" );
+					$new     = array( "departments-{$this->departments[1]}" );
+					$held    = $was === $status ? $status : 'draft';
+					$between = 'save_post' === $hook ? array( 'New', $new, $held ) : array( 'Old', $old, $was );
+					$this->assertContains( $notes[0], array( $between, array( 'Old', array(), $was ) ), "$name: " . wp_json_encode( $notes ) );
+					$this->assertSame( array( 'New', $new, $held ), $notes[1], "$name: " . wp_json_encode( $notes ) );
 				}
 			}
 		}

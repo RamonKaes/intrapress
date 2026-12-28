@@ -64,11 +64,11 @@ final class Content_Form {
 
 	/**
 	 * What was sent for the contents of this request, by their ID: sender and rules, why they were refused, whether nothing at all is stored because of that, the status that is held back, whether it is out then, the one before, whether WordPress is
-	 * about to store the text, whether it has, the change of the audience, and the level of the hooks in which WordPress saves it, see `Exchange::level()`. Other plugins save it once more in one of these hooks, and that is no new form.
+	 * about to store the text, whether it has, the change of the audience, what WordPress was handed, and the level of the hooks in which it saves it, see `Exchange::level()`. Other plugins save it once more in one of these hooks, and that is no new form.
 	 *
 	 * @since 0.1.0
 	 *
-	 * @var array<int, array{sender: Scope|null, added: list<Rule>, gone: list<string>, error: WP_Error|null, is_stopped: bool, status: string|null, is_out: bool, was: string, is_begun: bool, is_stored: bool, exchange: Exchange, level: int}>
+	 * @var array<int, array{sender: Scope|null, added: list<Rule>, gone: list<string>, error: WP_Error|null, is_stopped: bool, status: string|null, is_out: bool, was: string, is_begun: bool, is_stored: bool, exchange: Exchange, data: mixed[], level: int}>
 	 */
 	private static array $sent = array();
 
@@ -131,6 +131,7 @@ final class Content_Form {
 			'is_begun'   => false,
 			'is_stored'  => false,
 			'exchange'   => $exchange,
+			'data'       => $postarr,
 			'level'      => $level,
 		);
 		if ( $is_stopped ) {
@@ -169,7 +170,8 @@ final class Content_Form {
 	public static function hold( mixed $data, mixed $postarr ): mixed {
 		$id   = is_array( $postarr ) && is_numeric( $postarr['ID'] ?? null ) ? (int) $postarr['ID'] : 0;
 		$sent = self::$sent[ $id ] ?? null;
-		$post = null !== $sent && ! $sent['is_stored'] ? get_post( $id ) : null;
+		// WordPress hands on here the same as at the beginning. Another plugin that saves it in between comes with something else.
+		$post = null !== $sent && $sent['data'] === $postarr ? get_post( $id ) : null;
 		if ( ! is_array( $data ) || ! is_array( $postarr ) || null === $post || ! is_string( $data['post_status'] ?? null ) ) {
 			return $data;
 		}
