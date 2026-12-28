@@ -110,7 +110,7 @@ final class Sender_Choices {
 	}
 
 	/**
-	 * Splits a sender into the values of the two lists.
+	 * Splits a sender into the values of the two lists. A department at all locations is in them for whoever has it at one, since somebody else may have chosen it.
 	 *
 	 * @since 0.1.0
 	 *
@@ -120,7 +120,7 @@ final class Sender_Choices {
 	public function values( Scope $sender ): ?array {
 		$has   = static fn ( array $choices, int $id ): bool => in_array( $id, array_column( $choices, 'value' ), true );
 		$is_in = match ( $sender->type ) {
-			Scope_Type::Department => $this->has_all_places && $has( $this->departments, $sender->id ),
+			Scope_Type::Department => $has( $this->departments, $sender->id ),
 			Scope_Type::Team       => $has( $this->departments, $sender->id ) && $has( $this->places, $sender->location_id ),
 			Scope_Type::Location   => $has( $this->locations, $sender->location_id ),
 			default                => array() !== array_filter( $this->whole, static fn ( Scope $area ): bool => $area->equals( $sender ) ),

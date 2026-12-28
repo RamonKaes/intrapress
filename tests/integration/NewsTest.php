@@ -7,6 +7,8 @@
 
 namespace IntraPress\Tests\Integration;
 
+use IntraPress\Audience\Content_Rights;
+use IntraPress\Audience\Editor;
 use IntraPress\Audience\Publication;
 use IntraPress\Capabilities;
 use IntraPress\Database\Installer;
@@ -14,12 +16,18 @@ use IntraPress\News\Details;
 use IntraPress\News\Field;
 use IntraPress\News\Post_Type;
 use IntraPress\Options;
+use IntraPress\Permissions\Module;
+use IntraPress\Permissions\Right;
+use IntraPress\Permissions\Role;
+use IntraPress\Permissions\Roles;
 use IntraPress\Permissions\Scope;
+use IntraPress\Permissions\Scope_Type;
 use IntraPress\Rewrite_Rules;
 use IntraPress\Tests\Support\Departments;
 use IntraPress\Tests\Support\Grants;
 use IntraPress\Tests\Support\Locations;
 use IntraPress\Tests\Support\News;
+use IntraPress\Tests\Support\Notices;
 use WP_Post;
 use WP_UnitTestCase;
 use const IntraPress\PLUGIN_FILE;
@@ -213,6 +221,59 @@ final class NewsTest extends WP_UnitTestCase {
 			$expect( array( 'author', ...$whole ), $whole, array( 'author', ...$whole ), $add( '', array(), $status ), "Without a sender, $status." );
 		}
 		$expect( $whole, $whole, $whole, $add( '', array(), 'publish' ), 'Without a sender it cannot be out, and other code has done it.' );
+
+		$this->assertFalse( Content_Rights::may( $this->people['colleague'], Right::Edit, get_post( $add( '', array(), 'draft' ) ) ), 'Not even if they see it.' );
+
+		// Whoever has lost the right to write has begun for nothing.
+		$this->people['author'] = $this->people['employee'];
+		$expect( $whole, $whole, $whole, $add( '', array(), 'draft' ), 'Nobody writes without a role.' );
+	}
+
+	/**
+	 * No role of ours is without the right to publish, but an own role can be.
+	 */
+	public function test_who_may_not_publish_changes_only_what_is_not_out(): void {
+		$roles = new \ReflectionProperty( Roles::class, 'roles' );
+		$roles->setValue( null, array( 'writer' => new Role( 'writer', array( Scope_Type::Department ), array( Module::News->value => array( Right::Create, Right::Edit, Right::Delete ) ) ) ) + Roles::all() );
+		$this->people = array( 'writer' => Grants::person( 'writer', Scope::department( $this->departments[0] ) ) );
+		$can          = array();
+		foreach ( array( 'draft', 'pending', 'publish', 'private' ) as $status ) {
+			$post_id        = News::add( $this->key( 0, 'department' ), array( $this->key() ), array( 'post_status' => $status ) );
+			$can[ $status ] = $this->who( 'edit_post', $post_id );
+			wp_trash_post( $post_id );
+			$this->assertSame( $can[ $status ], $this->who( 'edit_post', $post_id ), "From the Trash it comes back as it was, $status." );
+			$this->assertSame( array( 'writer' ), $this->who( 'delete_post', $post_id ) );
+		}
+		$roles->setValue( null, null );
+		$this->assertSame( array( 'draft' => array( 'writer' ), 'pending' => array( 'writer' ), 'publish' => array(), 'private' => array() ), $can ); // phpcs:ignore WordPress.Arrays.ArrayDeclarationSpacing -- One line.
+	}
+
+	/**
+	 * Whoever takes the last rule away has taken it back without the right to withdraw it, and nobody sees why it is gone.
+	 */
+	public function test_what_is_out_keeps_an_audience(): void {
+		wp_set_current_user( $this->people['author'] );
+		foreach ( array( 'publish', 'private', 'draft' ) as $status ) {
+			$post_id = News::add( $this->key( 0, 'department' ), array( $this->key() ), array( 'post_status' => $status ) );
+			$may     = Capabilities::may_send_as( $post_id );
+			$errors  = array( Editor::refusal( $post_id, null, array(), $may ), Editor::address( $post_id, null, array(), $may ) );
+			$this->assertSame( 'draft' === $status ? array( null, null ) : array_fill( 0, 2, 'intrapress_cannot_publish' ), array_map( static fn ( ?\WP_Error $error ): ?string => $error?->get_error_code(), $errors ), $status );
+			$this->assertSame( 'draft' === $status ? array() : array( $this->key() ), News::stored( $post_id )[2] );
+		}
+	}
+
+	/**
+	 * Fewer readers need no right, but a committee stays: somebody would open what was only for its members.
+	 */
+	public function test_a_committee_is_not_taken_away_before_the_text_is_stored(): void {
+		$post_id = News::add( $this->key( 0, 'department' ), array( $this->key(), $this->key( 1 ) ) );
+		Notices::force( $post_id, 'committee-4' );
+		wp_set_current_user( $this->people['administrator'] );
+		$may = Capabilities::may_send_as( $post_id );
+		$this->assertInstanceOf( \WP_Error::class, Editor::withhold( $post_id, array( 'committee-4', $this->key( 1 ) ), $may ) );
+		$this->assertSame( array( 'committee-4', $this->key(), $this->key( 1 ) ), News::stored( $post_id )[2] );
+		$this->assertNull( Editor::withhold( $post_id, array( $this->key( 1 ) ), $may ) );
+		$this->assertSame( array( 'committee-4', $this->key() ), News::stored( $post_id )[2] );
 	}
 
 	public function test_an_unknown_sender_or_rule_closes_an_item_to_everybody(): void {

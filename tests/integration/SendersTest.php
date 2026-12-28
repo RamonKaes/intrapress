@@ -193,6 +193,32 @@ final class SendersTest extends WP_UnitTestCase {
 	}
 
 	/**
+	 * If the request ends in the middle, the content must not be there for more people than before or than wanted.
+	 */
+	public function test_between_the_old_and_the_new_sender_nobody_gets_more(): void {
+		wp_set_current_user( Grants::administrator() );
+		$sales = Departments::add( 'Sales' );
+		$id    = Notices::send_as( Notices::add( array( 'organization', "departments-$sales" ) ), 'human_resources' );
+		$seen  = array();
+		$look  = static function () use ( &$seen, $id ): void {
+			clean_object_term_cache( $id, Notices::TYPE );
+			$seen[] = array( ...self::keys( $id ), ...Notices::keys( $id ) );
+		};
+		add_action( 'added_term_relationship', $look );
+		add_action( 'deleted_term_relationships', $look );
+		$rule = Rule::from_key( "departments-$sales" );
+		$this->assertNull( Editor::address( $id, Scope::department( $sales ), array( $rule ), Capabilities::may_send_as( $id ) ) );
+		$this->assertSame( array( 'human_resources', "departments-$sales" ), $seen[0], 'The rule that goes is gone first.' );
+		$this->assertSame( array( "department-$sales", "departments-$sales" ), end( $seen ) );
+		$this->assertSame( array(), array_filter( $seen, static fn ( array $keys ): bool => in_array( "department-$sales", $keys, true ) && in_array( 'organization', $keys, true ) ) );
+
+		$seen = array();
+		$this->assertNull( Editor::address( $id, Scope::human_resources(), array( $rule, Rule::from_key( 'organization' ) ), Capabilities::may_send_as( $id ) ) );
+		$this->assertSame( array(), array_filter( $seen, static fn ( array $keys ): bool => in_array( "department-$sales", $keys, true ) && in_array( 'organization', $keys, true ) ), 'The new rule comes last.' );
+		$this->assertSame( array( 'human_resources', "departments-$sales", 'organization' ), end( $seen ) );
+	}
+
+	/**
 	 * Whoever may write to everybody in one name could give the content another one afterwards that may not.
 	 */
 	public function test_another_sender_needs_the_right_for_the_whole_audience(): void {

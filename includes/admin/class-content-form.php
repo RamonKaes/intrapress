@@ -153,16 +153,12 @@ final class Content_Form {
 	 * @param mixed[] $postarr Slashed data with the new text.
 	 */
 	private static function keep_text( WP_Post $post, array $postarr ): void {
-		$text   = array_filter( array_intersect_key( $postarr, _wp_post_revision_fields( $post ) ), 'is_string' );
-		$stored = $post->to_array();
-		if ( array() !== array_filter( $text, static fn ( string $value, string $name ): bool => wp_unslash( $value ) !== $stored[ $name ], ARRAY_FILTER_USE_BOTH ) ) {
-			wp_create_post_autosave(
-				array(
-					'post_ID'   => $post->ID,
-					'post_type' => $post->post_type,
-				) + $text
-			);
-		}
+		wp_create_post_autosave(
+			array(
+				'post_ID'   => $post->ID,
+				'post_type' => $post->post_type,
+			) + array_intersect_key( $postarr, _wp_post_revision_fields( $post ) )
+		);
 	}
 
 	/**

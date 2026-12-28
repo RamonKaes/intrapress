@@ -34,3 +34,4 @@ A query for posts without an audience, such as blog posts, is left as it is. On 
 | --- | --- | --- |
 | The type has an audience, see [audiences.md](audiences.md#connecting-a-content-type) | `taxonomies` with `intrapress_audience` | 0.1.0 |
 | Whose rights open its contents, see [visibility.md](visibility.md#connecting-a-content-type), and with which switch they go, see [modules.md](modules.md) | `intrapress_module` | 0.1.0 |
+| What a content needs to go live besides a title, a sender and an audience, see [news.md](news.md#going-live) | `intrapress_publication`, a function `( int $post_id, ?int $start ): ?WP_Error`. `$start` is the moment at which it goes live as Unix time, or null if it is out already | 0.1.0 |

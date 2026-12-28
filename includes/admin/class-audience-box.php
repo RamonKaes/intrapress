@@ -15,6 +15,7 @@ use IntraPress\Audience\Rule;
 use IntraPress\Audience\Senders;
 use IntraPress\Capabilities;
 use IntraPress\Permissions\Scope;
+use IntraPress\Permissions\Scope_Type;
 use WP_Error;
 use WP_Post;
 
@@ -141,7 +142,7 @@ final class Audience_Box {
 		echo '<fieldset aria-describedby="intrapress-audience-sender-help"><legend class="screen-reader-text">' . esc_html__( 'Sender', 'intrapress' ) . '</legend>';
 		self::show_list( 'sender', __( 'Written in the name of', 'intrapress' ), $areas );
 		if ( array() !== $choices->departments && array() !== $choices->places ) {
-			self::show_list( 'sender_place', __( 'Location of the department', 'intrapress' ), Choices::option( '', $choices->has_all_places ? __( 'All locations', 'intrapress' ) : __( '— Select —', 'intrapress' ), $values[1] ) . self::options( $choices->places, '', $values[1] ) );
+			self::show_list( 'sender_place', __( 'Location of the department', 'intrapress' ), Choices::option( '', $choices->has_all_places || Scope_Type::Department === $chosen?->type ? __( 'All locations', 'intrapress' ) : __( '— Select —', 'intrapress' ), $values[1] ) . self::options( $choices->places, '', $values[1] ) );
 		}
 		echo '<p class="description" id="intrapress-audience-sender-help">' . esc_html__( 'Everybody who gets it reads this name above it.', 'intrapress' ) . '</p></fieldset>';
 	}

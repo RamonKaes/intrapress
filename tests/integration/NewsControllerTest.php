@@ -439,8 +439,8 @@ final class NewsControllerTest extends WP_UnitTestCase {
 		$this->assertSame( 'publish', $this->send( array( 'status' => 'publish' ), $post_id )->get_data()['status'] );
 		$this->send( array(), $post_id, 'DELETE' );
 		add_filter( 'map_meta_cap', static fn ( array $caps, string $cap ): array => 'delete_post' === $cap ? array( 'do_not_allow' ) : $caps, 10, 2 );
-		$this->assertSame( 403, $this->send( array( 'status' => 'publish' ), $post_id )->get_status(), 'Whoever may not delete it does not take it out either.' );
-		$this->assertSame( 'trash', get_post( $post_id )->post_status );
+		$this->assertSame( 403, $this->send( array( 'status' => 'publish', 'title' => 'New' ), $post_id )->get_status(), 'Whoever may not delete it does not take it out either.' ); // phpcs:ignore WordPress.Arrays.ArrayDeclarationSpacing -- A pair.
+		$this->assertSame( array( 'trash', 'Trade fair' ), array( get_post( $post_id )->post_status, get_post( $post_id )->post_title ), 'Nothing of it is stored.' );
 	}
 
 	/**

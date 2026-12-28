@@ -358,6 +358,26 @@ final class NewsFormTest extends WP_UnitTestCase {
 		}
 	}
 
+	/**
+	 * Fewer people read a private item than before, so that waits for nothing.
+	 */
+	public function test_an_item_is_taken_back_at_once(): void {
+		$this->log_in();
+		$seen = array();
+		add_action(
+			'save_post_' . Post_Type::NAME,
+			static function ( int $post_id, WP_Post $post ) use ( &$seen ): void {
+				$seen[] = $post->post_status;
+			},
+			1,
+			2
+		);
+		$id   = News::add();
+		$seen = array();
+		$this->assertSame( '', $this->send( $id, array( 'save' => 'Update', 'visibility' => 'private', 'post_status' => 'private', 'content' => 'New' ) ) ); // phpcs:ignore WordPress.Arrays.ArrayDeclarationSpacing -- One line.
+		$this->assertSame( array( 'private' ), $seen );
+	}
+
 	public function test_nobody_is_kept_from_withdrawing_an_item(): void {
 		$this->log_in( 'head_of_department' );
 		list( $sender, $rule ) = $this->keys();
@@ -423,6 +443,11 @@ final class NewsFormTest extends WP_UnitTestCase {
 		$html = $this->box( array( Audience_Box::class, 'show' ), $this->open() );
 		$this->assertSame( array( '', "department-$sales*" ), $options( $html, 'sender' ) );
 		$this->assertSame( array( '', "$munich*" ), $options( $html, 'sender_place' ) );
+
+		$whole = $this->box( array( Audience_Box::class, 'show' ), News::add( "department-$sales", array( "departments-$sales" ), array( 'post_status' => 'draft' ) ) );
+		$this->assertSame( array( '', "department-$sales*" ), $options( $whole, 'sender' ), 'The department is there once, also if somebody else has chosen it at all locations.' );
+		$this->assertStringContainsString( '<option value="" selected=\'selected\'>All locations</option>', $whole );
+		$this->assertStringNotContainsString( 'All locations', $html );
 
 		// Somebody else has chosen it. It is there and stays, but nothing else that is not theirs.
 		$foreign = News::add( "department-$it", array( "departments-$sales" ), array( 'post_status' => 'draft' ) );

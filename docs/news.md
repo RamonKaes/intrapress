@@ -25,6 +25,30 @@ There are no comments, categories or tags.
 
 The end is stored in UTC and entered in the time of the site. An item cannot go live after its end. An end in the past on an item that is out means that it ends now.
 
+## Going live
+
+An item is out when its status is `publish`, `private` or `future`, or one of another plugin. Before that it needs a title, a sender, an audience, and whoever publishes it the right for the sender and everybody it is meant for.
+`Audience\Publication` asks for it on `wp_insert_post_data`, which every way of WordPress goes through. **It asks for what is stored at that moment.** So whoever saves a whole item stores everything as a draft and changes the status last.
+Otherwise other plugins would hear of an item that nobody may see yet, and a request that dies in between would leave it out for the wrong people or without its end.
+
+| Way | What happens to an item that lacks something |
+| --- | --- |
+| Block editor, REST API | Nothing is stored. The answer names the field, 400, or 403 without the right. |
+| Classic editor | The text is stored as a draft, since a form cannot give it back. The next page says what is missing. |
+| Quick edit | Nothing is stored. The reason stands below the fields. |
+| Bulk edit | It keeps its status. The next page says how many did. |
+| XML-RPC, `wp_insert_post()`, `wp_update_post()` | It keeps its status, a new one is a draft. `Publication::refusal_of()` has the reason. These ways know neither sender nor audience, and publish what has both. |
+| Cron, WP-CLI without `--user` | It is not asked: there is nobody whose right counts. |
+
+**What is out is changed as a whole or not at all.**
+
+- The rules that go are taken away before the new text is stored, and the new ones come after it. In between it reaches fewer people and never the wrong ones.
+- If sender or audience are refused, nothing is stored. In the classic editor the text becomes an autosave, which WordPress offers on the next page. Only the custom fields are stored all the same if somebody has switched on their box,
+  since WordPress does that before it asks anybody.
+- It cannot lose its title or its last rule. To take it back there are the draft and the Trash, for whoever may edit or delete it.
+
+**The author** says who typed it and gives no right. Only those with the right to edit in the whole organization choose another one, and the others do not get the list of authors.
+
 ## The address
 
 `/news/` has the list, and an item is at `/news/123/`. **The number is its ID, and the title is not in the address.** WordPress would add `-2` to the second item with the same title, and that tells whoever writes it that there is one they
