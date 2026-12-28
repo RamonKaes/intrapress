@@ -28,9 +28,16 @@ a plugin or theme:
 
 A query for posts without an audience, such as blog posts, is left as it is. On a site without a content type that has an audience, all of this does nothing.
 
+## Arguments of `WP_Query`
+
+| Argument | Effect | Since |
+| --- | --- | --- |
+| `'intrapress_news_list' => true` | With `'post_type' => 'intrapress_news'`: urgent and pinned items first, without what has ended, see [news.md](news.md#lists). The archive and the block Query Loop have it by themselves. | 0.1.0 |
+
 ## Arguments of a content type
 
 | What it says | Argument of `register_post_type()` | Since |
 | --- | --- | --- |
 | The type has an audience, see [audiences.md](audiences.md#connecting-a-content-type) | `taxonomies` with `intrapress_audience` | 0.1.0 |
 | Whose rights open its contents, see [visibility.md](visibility.md#connecting-a-content-type), and with which switch they go, see [modules.md](modules.md) | `intrapress_module` | 0.1.0 |
+| What a content needs to go live besides a title, a sender and an audience, see [news.md](news.md#going-live) | `intrapress_publication`, a function `( int $post_id, ?int $start ): ?WP_Error`. `$start` is the moment at which it goes live as Unix time, or null if it is out already | 0.1.0 |

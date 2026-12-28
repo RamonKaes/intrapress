@@ -1,6 +1,6 @@
 <?php
 /**
- * Meta box for the audience in the classic editor.
+ * Meta box for sender and audience in the classic editor.
  *
  * @package IntraPress
  * @since 0.1.0
@@ -8,21 +8,23 @@
 
 namespace IntraPress\Admin;
 
+use IntraPress\Assignments\Labels;
 use IntraPress\Audience\Audiences;
-use IntraPress\Audience\Editor;
 use IntraPress\Audience\Reach;
 use IntraPress\Audience\Rule;
-use IntraPress\Audience\Rules;
+use IntraPress\Audience\Senders;
 use IntraPress\Capabilities;
+use IntraPress\Permissions\Scope;
+use IntraPress\Permissions\Scope_Type;
 use WP_Error;
 use WP_Post;
 
 defined( 'ABSPATH' ) || exit;
 
 /**
- * Shows the audience of a content where there is no block editor, as WordPress has the categories twice as well. In the block editor `Audience_Panel` takes its place.
+ * Shows sender and audience of a content where there is no block editor, as WordPress has the categories twice as well. In the block editor `Audience_Panel` takes its place.
  *
- * There is no script. Each time it is saved, one more rule can be added.
+ * There is no script. Each time it is saved, one more rule can be added. What was sent is stored by `Content_Form`.
  *
  * @since 0.1.0
  */
@@ -38,34 +40,12 @@ final class Audience_Box {
 	private const FORM = 'intrapress_audience';
 
 	/**
-	 * Parameter of the address that names the rules that were refused after saving.
-	 *
-	 * @since 0.1.0
-	 *
-	 * @var string
-	 */
-	private const REFUSED = 'intrapress_audience_refused';
-
-	/**
-	 * Keys of the rules that were not added or not removed in this request, by the ID of the content.
-	 *
-	 * @since 0.1.0
-	 *
-	 * @var array<int, string[]>
-	 */
-	private static array $refused = array();
-
-	/**
-	 * Registers the hooks.
+	 * Registers the hook.
 	 *
 	 * @since 0.1.0
 	 */
 	public static function register(): void {
 		add_action( 'add_meta_boxes', array( self::class, 'add' ) );
-		add_action( 'save_post', array( self::class, 'save' ), 10, 2 );
-		add_filter( 'redirect_post_location', array( self::class, 'add_refused' ), 10, 2 );
-		add_filter( 'removable_query_args', array( self::class, 'add_removable' ) );
-		add_action( 'admin_notices', array( self::class, 'show_refused' ) );
 	}
 
 	/**
@@ -77,8 +57,20 @@ final class Audience_Box {
 	 */
 	public static function add( string $type ): void {
 		if ( in_array( $type, Audiences::types(), true ) ) {
-			add_meta_box( 'intrapress-audience', __( 'Audience', 'intrapress' ), array( self::class, 'show' ), $type, 'side', 'core', array( '__back_compat_meta_box' => true ) );
+			add_meta_box( 'intrapress-audience', self::has_sender( $type ) ? __( 'Sender and audience', 'intrapress' ) : __( 'Audience', 'intrapress' ), array( self::class, 'show' ), $type, 'side', 'core', array( '__back_compat_meta_box' => true ) );
 		}
+	}
+
+	/**
+	 * Tells whether contents of a type have a sender.
+	 *
+	 * @since 0.1.0
+	 *
+	 * @param string $type Name of the post type.
+	 * @return bool
+	 */
+	private static function has_sender( string $type ): bool {
+		return in_array( $type, Senders::types(), true );
 	}
 
 	/**
@@ -89,9 +81,11 @@ final class Audience_Box {
 	 * @param WP_Post $post Content.
 	 */
 	public static function show( WP_Post $post ): void {
-		$rules   = Audiences::of( $post->ID );
+		$rules = Audiences::of( $post->ID );
+		// Without a script the list cannot follow the sender. It offers what is possible with any of them.
 		$choices = Audience_Choices::of( get_current_user_id(), Audiences::module( $post->post_type ) );
-		if ( $rules instanceof WP_Error || $choices instanceof WP_Error ) {
+		$senders = self::has_sender( $post->post_type ) ? Sender_Choices::of( get_current_user_id(), Audiences::module( $post->post_type ) ) : null;
+		if ( $rules instanceof WP_Error || $choices instanceof WP_Error || $senders instanceof WP_Error ) {
 			// Without the fields nothing is changed when the content is saved.
 			wp_admin_notice(
 				esc_html( $rules instanceof WP_Error ? $rules->get_error_message() : Audiences::unreadable()->get_error_message() ),
@@ -103,6 +97,9 @@ final class Audience_Box {
 			return;
 		}
 		wp_nonce_field( self::FORM . '_' . $post->ID, self::FORM . '_nonce', false );
+		if ( null !== $senders ) {
+			self::show_sender( Senders::of( $post->ID ), $senders, 'auto-draft' === $post->post_status );
+		}
 		self::show_rules( $rules, $post->ID );
 		if ( $choices->is_empty() ) {
 			echo '<p>' . esc_html( Audience_Choices::nothing() ) . '</p>';
@@ -112,6 +109,56 @@ final class Audience_Box {
 			printf( '<p><label><input type="checkbox" name="%1$s[organization]" value="1" /> %2$s</label></p>', esc_attr( self::FORM ), esc_html__( 'Add the whole organization', 'intrapress' ) );
 		}
 		self::show_new( $choices );
+	}
+
+	/**
+	 * Shows the area in whose name the content is written, and what else can be chosen.
+	 *
+	 * @since 0.1.0
+	 *
+	 * @param Scope|WP_Error|null $sender  Sender, null if none is chosen yet, or why it is not known.
+	 * @param Sender_Choices      $choices What can be chosen.
+	 * @param bool                $is_new  Whether the content is new.
+	 */
+	private static function show_sender( Scope|WP_Error|null $sender, Sender_Choices $choices, bool $is_new ): void {
+		if ( $sender instanceof WP_Error || $choices->is_empty() ) {
+			/* translators: %s: name of the area in whose name a content is written. */
+			echo '<p>' . esc_html( sprintf( __( 'Written in the name of: %s', 'intrapress' ), null === $sender ? __( 'Nobody', 'intrapress' ) : Labels::area( $sender instanceof Scope ? $sender : null ) ) ) . '</p>';
+			return;
+		}
+		$chosen = null === $sender && $is_new ? Senders::from_key( $choices->only ) : $sender;
+		$values = null === $chosen ? array( '', '' ) : $choices->values( $chosen );
+		$other  = '';
+		if ( null !== $chosen && null === $values ) {
+			// Chosen by somebody else. It stays as long as nobody chooses another one.
+			$values = array( Senders::key( $chosen ), '' );
+			$other  = Choices::option( $values[0], Labels::area( $chosen ), $values[0] );
+		}
+		$areas = Choices::option( '', __( '— Select —', 'intrapress' ), $values[0] ) . $other;
+		foreach ( $choices->whole as $area ) {
+			$areas .= Choices::option( Senders::key( $area ), Senders::name( $area ), $values[0] );
+		}
+		$areas .= self::group( __( 'Departments', 'intrapress' ), self::options( $choices->departments, 'department-', $values[0] ) );
+		$areas .= self::group( __( 'All departments at a location', 'intrapress' ), self::options( $choices->locations, 'location-', $values[0] ) );
+		echo '<fieldset aria-describedby="intrapress-audience-sender-help"><legend class="screen-reader-text">' . esc_html__( 'Sender', 'intrapress' ) . '</legend>';
+		self::show_list( 'sender', __( 'Written in the name of', 'intrapress' ), $areas );
+		if ( array() !== $choices->departments && array() !== $choices->places ) {
+			self::show_list( 'sender_place', __( 'Location of the department', 'intrapress' ), Choices::option( '', $choices->has_all_places || Scope_Type::Department === $chosen?->type ? __( 'All locations', 'intrapress' ) : __( '— Select —', 'intrapress' ), $values[1] ) . self::options( $choices->places, '', $values[1] ) );
+		}
+		echo '<p><span class="description" id="intrapress-audience-sender-help">' . esc_html__( 'Everybody who gets it reads this name above it.', 'intrapress' ) . '</span></p></fieldset>';
+	}
+
+	/**
+	 * Returns options with a title above them.
+	 *
+	 * @since 0.1.0
+	 *
+	 * @param string $title   Title.
+	 * @param string $options Options, escaped.
+	 * @return string Empty without options.
+	 */
+	private static function group( string $title, string $options ): string {
+		return '' === $options ? '' : sprintf( '<optgroup label="%1$s">%2$s</optgroup>', esc_attr( $title ), $options );
 	}
 
 	/**
@@ -160,7 +207,7 @@ final class Audience_Box {
 		printf( '<p><label><input type="checkbox" name="%1$s[sub_departments]" value="1" checked="checked" /> %2$s</label></p>', esc_attr( self::FORM ), esc_html__( 'With all sub-departments, also those that are added later', 'intrapress' ) );
 		$places = self::options( $choices->locations, 'location-' );
 		if ( array() !== $choices->regions ) {
-			$places = sprintf( '<optgroup label="%1$s">%2$s</optgroup><optgroup label="%3$s">%4$s</optgroup>', esc_attr__( 'Regions', 'intrapress' ), self::options( $choices->regions, 'region-' ), esc_attr__( 'Locations', 'intrapress' ), $places );
+			$places = self::group( __( 'Regions', 'intrapress' ), self::options( $choices->regions, 'region-' ) ) . self::group( __( 'Locations', 'intrapress' ), $places );
 		}
 		self::show_list( 'place', array() === $choices->regions ? __( 'Location', 'intrapress' ) : __( 'Location or region', 'intrapress' ), Choices::option( '', $choices->has_all_locations ? __( 'Any location', 'intrapress' ) : $select, null ) . $places );
 		if ( array() !== $choices->positions ) {
@@ -188,47 +235,46 @@ final class Audience_Box {
 	 *
 	 * @since 0.1.0
 	 *
-	 * @param array[] $choices Choices.
-	 * @param string  $prefix  What stands before the ID, so that a location and a region can be in one list.
+	 * @param array[]     $choices Choices.
+	 * @param string      $prefix  What stands before the ID, so that a location and a region can be in one list.
+	 * @param string|null $chosen  Chosen value.
 	 * @return string
 	 *
 	 * @phpstan-param list<array{value: int, label: string, name: string, disabled: bool}> $choices
 	 */
-	private static function options( array $choices, string $prefix = '' ): string {
-		return implode( '', array_map( static fn ( array $choice ): string => Choices::option( $prefix . $choice['value'], $choice['label'], null, $choice['disabled'] ), $choices ) );
+	private static function options( array $choices, string $prefix = '', ?string $chosen = null ): string {
+		return implode( '', array_map( static fn ( array $choice ): string => Choices::option( $prefix . $choice['value'], $choice['label'], $chosen, $choice['disabled'] ), $choices ) );
 	}
 
 	/**
-	 * Stores what was sent.
+	 * Reads what was sent for a content.
 	 *
-	 * WordPress has checked its own nonce and the right to edit before. This one says that the fields come from this box, since other ways of saving fire the same hook.
+	 * WordPress has checked its own nonce and the right to edit before. This one says that the fields come from this box, since other ways of saving use the same hooks.
 	 * What somebody else has changed meanwhile stays: only a rule that was shown and has no mark any more is removed.
 	 *
 	 * @since 0.1.0
 	 *
-	 * @param int     $post_id ID of the content.
-	 * @param WP_Post $post    Content.
+	 * @param int    $post_id ID of the content.
+	 * @param string $type    Its post type.
+	 * @return array{sender: Scope|null, added: list<Rule>, gone: list<string>}|null Null if the box was not sent. The sender is null if it stays.
 	 */
-	public static function save( int $post_id, WP_Post $post ): void {
+	public static function sent( int $post_id, string $type ): ?array {
 		$nonce = sanitize_key( wp_unslash( $_POST[ self::FORM . '_nonce' ] ?? '' ) );
-		if ( ! in_array( $post->post_type, Audiences::types(), true ) || false === wp_verify_nonce( $nonce, self::FORM . '_' . $post_id ) || ! current_user_can( 'edit_post', $post_id ) ) {
-			return;
+		if ( ! in_array( $type, Audiences::types(), true ) || false === wp_verify_nonce( $nonce, self::FORM . '_' . $post_id ) || ! current_user_can( 'edit_post', $post_id ) ) {
+			return null;
 		}
-		unset( self::$refused[ $post_id ] );
 		// phpcs:ignore WordPress.Security.ValidatedSanitizedInput -- Only known keys and numbers are taken from it.
-		$sent  = wp_unslash( $_POST[ self::FORM ] ?? array() );
-		$sent  = is_array( $sent ) ? $sent : array();
-		$added = self::added( $sent );
-		$gone  = array_diff( self::texts( $sent['shown'] ?? array() ), self::texts( $sent['kept'] ?? array() ) );
-		if ( array() === $added && array() === $gone ) {
-			return;
-		}
-		$result = Editor::change( $post_id, $added, $gone, Capabilities::may_change_audience( $post_id ) );
-		if ( $result instanceof WP_Error ) {
-			// Of the rules that go only these can be refused.
-			$closed                    = Audiences::rules( array_filter( $gone, array( Rule::class, 'is_closed' ) ) );
-			self::$refused[ $post_id ] = array_map( static fn ( Rule $rule ): string => $rule->key(), array( ...$closed, ...$added ) );
-		}
+		$sent   = wp_unslash( $_POST[ self::FORM ] ?? array() );
+		$sent   = is_array( $sent ) ? $sent : array();
+		$text   = static fn ( string $name ): string => is_string( $sent[ $name ] ?? null ) ? $sent[ $name ] : '';
+		$sender = self::has_sender( $type ) ? Sender_Choices::chosen( $text( 'sender' ), $text( 'sender_place' ) ) : null;
+		$before = null === $sender ? null : Senders::of( $post_id, true );
+
+		return array(
+			'sender' => $before instanceof Scope && true === $sender?->equals( $before ) ? null : $sender,
+			'added'  => self::added( $sent ),
+			'gone'   => array_values( array_diff( self::texts( $sent['shown'] ?? array() ), self::texts( $sent['kept'] ?? array() ) ) ),
+		);
 	}
 
 	/**
@@ -269,63 +315,5 @@ final class Audience_Box {
 	 */
 	private static function texts( mixed $value ): array {
 		return is_array( $value ) ? array_values( array_filter( $value, 'is_string' ) ) : array();
-	}
-
-	/**
-	 * Hands the refused rules on to the next page.
-	 *
-	 * @since 0.1.0
-	 *
-	 * @param mixed $location Address.
-	 * @param int   $post_id  ID of the content that was saved.
-	 * @return mixed
-	 */
-	public static function add_refused( mixed $location, int $post_id ): mixed {
-		return is_string( $location ) && isset( self::$refused[ $post_id ] ) ? add_query_arg( self::REFUSED, implode( ',', array( '0', ...self::$refused[ $post_id ] ) ), $location ) : $location;
-	}
-
-	/**
-	 * Lets WordPress take the parameter out of the address after it was shown.
-	 *
-	 * @since 0.1.0
-	 *
-	 * @param mixed $names Names of parameters.
-	 * @return mixed
-	 */
-	public static function add_removable( mixed $names ): mixed {
-		return is_array( $names ) ? array( ...$names, self::REFUSED ) : $names;
-	}
-
-	/**
-	 * Says that the audience was not changed, and why. The reason is worked out again from the rule, so that nobody can make the page say something else with an address.
-	 *
-	 * @since 0.1.0
-	 */
-	public static function show_refused(): void {
-		// phpcs:ignore WordPress.Security.NonceVerification.Recommended, WordPress.Security.ValidatedSanitizedInput -- Nothing is changed; only keys of rules count.
-		$keys = $_GET[ self::REFUSED ] ?? null;
-		$post = get_post();
-		if ( ! is_string( $keys ) || 'post' !== get_current_screen()?->base || ! $post instanceof WP_Post || ! in_array( $post->post_type, Audiences::types(), true ) || ! current_user_can( 'edit_post', $post->ID ) ) {
-			return;
-		}
-		$before = Audiences::keys( $post->ID );
-		$error  = $before instanceof WP_Error ? $before : null;
-		$reason = __( 'Please try again.', 'intrapress' );
-		if ( is_array( $before ) ) {
-			$known = Audiences::rules( $before );
-			foreach ( Audiences::rules( array_slice( explode( ',', $keys ), 0, 4 ) ) as $rule ) {
-				// One the content has was to be removed.
-				$others  = array_values( array_filter( $known, static fn ( Rule $other ): bool => $other->key() !== $rule->key() ) );
-				$error ??= Rules::check( count( $others ) < count( $known ) ? $others : array( ...$known, $rule ), $before, Capabilities::may_change_audience( $post->ID ) );
-			}
-		}
-		if ( null !== $error ) {
-			$data   = $error->get_error_data();
-			$params = is_array( $data ) && is_array( $data['params'] ?? null ) ? $data['params'] : array();
-			$first  = reset( $params );
-			$reason = is_string( $first ) ? $first : $error->get_error_message();
-		}
-		/* translators: %s: reason, a whole sentence. */
-		wp_admin_notice( esc_html( sprintf( __( 'The audience was not changed. %s', 'intrapress' ), $reason ) ), array( 'type' => 'error' ) );
 	}
 }

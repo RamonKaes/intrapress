@@ -51,21 +51,34 @@ final class Areas {
 	}
 
 	/**
-	 * Returns the areas a content is meant for, as it is in the database now. For whoever asks for a right for all of them at once, such as when it is published or gets another sender.
+	 * Returns the areas a content is meant for. For whoever asks for a right for all of them at once, such as when it is published or gets another sender.
 	 *
 	 * @since 0.1.0
 	 *
-	 * @param int $post_id ID of the content.
+	 * @param int  $post_id   ID of the content.
+	 * @param bool $is_stored Whether to read it past the cache, for a question that comes before a change.
 	 * @return list<Scope>|WP_Error Empty if it has no rule. An error if it has one this version does not know, since nobody can have a right for that.
 	 */
-	public static function of_content( int $post_id ): array|WP_Error {
-		$keys = Audiences::keys( $post_id );
-		if ( $keys instanceof WP_Error ) {
-			return $keys;
-		}
-		$rules = Audiences::rules( $keys );
+	public static function of_content( int $post_id, bool $is_stored = true ): array|WP_Error {
+		$keys = $is_stored ? Audiences::keys( $post_id ) : Term_Store::keys( $post_id, Audiences::TAXONOMY );
 
-		return count( $rules ) === count( $keys ) ? self::of( $rules )
+		return $keys instanceof WP_Error ? $keys : self::of_keys( $keys, Audiences::rules( $keys ) );
+	}
+
+	/**
+	 * Returns the areas a content is meant for once it has other rules.
+	 *
+	 * @since 0.1.0
+	 *
+	 * @param string[] $before Keys of the rules it has. One this version does not know stays, whatever somebody chooses.
+	 * @param Rule[]   $rules  Rules it will have, as far as this version knows them.
+	 * @return list<Scope>|WP_Error As `of_content()`.
+	 *
+	 * @phpstan-param list<string> $before
+	 * @phpstan-param list<Rule> $rules
+	 */
+	public static function of_keys( array $before, array $rules ): array|WP_Error {
+		return count( Audiences::rules( $before ) ) === count( $before ) ? self::of( $rules )
 			: new WP_Error( 'intrapress_audience_unclear', __( 'This content has a rule for its audience that this version does not know.', 'intrapress' ), array( 'status' => 500 ) );
 	}
 

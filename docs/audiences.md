@@ -76,12 +76,15 @@ The hidden taxonomy `intrapress_audience`. A term is a whole rule, and its slug 
 
 - Nothing in WordPress may assign its terms: every capability of the taxonomy is `do_not_allow`. So neither `tax_input`, nor XML-RPC, nor the REST API of
   WordPress gets past the check of the rights.
-- `Audience\Editor` writes, and nothing else does: `set()` replaces all rules of a content, and `change()` adds some and removes others. `SourceGuardTest` holds that whoever calls
-  it hands over the question for the right. It takes the [lock](assignments.md#one-change-at-a-time) of the organization, then reads everything again, checks, and records the
+- `Audience\Editor` writes, and nothing else does: `set()` replaces all rules of a content, `change()` adds some and removes others, `send_as()` changes the sender, and `address()` changes sender and rules in one step.
+  `SourceGuardTest` holds that whoever calls it hands over the question for the right. It takes the [lock](assignments.md#one-change-at-a-time) of the organization, then reads everything again, checks, and records the
   change. So a role that ended while the request waited does not count.
 - The field of the REST API replaces all rules, so of two changes the later one wins, as for the categories of a post. The box of the classic editor sends what was changed in it, and
   what somebody else has chosen or removed meanwhile stays that way.
 - A content has 50 rules at most.
+- One after the other, sender and rules would be asked with what the other was before: a message of human resources to everybody could not become one of Sales to Sales. `address()` takes the rules away that go, then changes the sender, then adds
+  the new rules, so that nobody gets more at any moment. `refusal()` says beforehand what it would refuse, and `withhold()` takes rules away before the new text of a published content is stored.
+  `Audience\Exchange` holds both together while a content is saved, and gives the rules back if it fails, see [news.md](news.md#going-live).
 - The rules have no revisions, as the categories of a post have none. The audit log has their history.
 
 ## The sender
@@ -119,6 +122,7 @@ Who may write in whose name, and to whom, stands in [permissions.md](permissions
 | Rules of a content | Terms of a post, `wp_set_object_terms()` | Checked by the plugin, since the right depends on the term |
 | Field in the block editor | Panel of a taxonomy, saved with the post by the REST API | `PluginDocumentSettingPanel`, since that panel can only choose existing terms |
 | Box in the classic editor | Box of the categories | With `__back_compat_meta_box`, so that the block editor does not show both |
+| Saving it | `save_post` | `Admin\Content_Form` holds the status back until every box has stored what is its own |
 | Refusal of a rule | `rest_pre_insert_{$post_type}`, before anything is saved | – |
 | Cache | `last_changed` of the terms | A second stamp for the assignments, and the moment until which the answer holds |
 | Condition for a query | `posts_where` | `tax_query` would be a leak, see [data-model.md](data-model.md#what-step-11-has-to-keep) |
@@ -166,7 +170,14 @@ department for all locations, whose assignments a Team Lead does not see one by 
 
 ## REST API
 
-A connected content type has the field `audience`, in the context `edit` only: who else gets a content is no business of its readers.
+A connected content type has the field `audience`, in the context `edit` only: who else gets a content is no business of its readers. If it has a sender, there are two more:
+
+| Field | Content |
+| --- | --- |
+| `sender` | [Key](#the-sender) of the area, empty as long as none is chosen. In the context `edit` only, since it has IDs readers cannot look up. It can be changed but not taken away. |
+| `sender_name` | Its name, for everybody who gets the content. Read only. |
+
+`audience` and `sender` in one request are checked and stored together.
 
 ```json
 "audience": [
@@ -204,11 +215,12 @@ Regions are recorded for the same reason: when a location gets or loses one, and
 ### Connecting a content type
 
 1. Name the taxonomies when the type is registered: `'taxonomies' => array( Audiences::TAXONOMY, Senders::TAXONOMY )`, or the first alone if nobody writes in the name of an area. They are there from priority 5 of `init` on.
-2. The field of the REST API, the panel of the block editor and the box of the classic one come by themselves. The type needs `show_in_rest` and, for the panel, `editor`.
-3. Ask for the right to publish with all rules: `Areas::of_content( $post_id )` returns the areas for `Capabilities::PUBLISH_NEWS`, and an error if there is a rule this version does not know. `Audiences::of()` leaves that out.
+2. The fields of the REST API, the panel of the block editor and the box of the classic one come by themselves. The type needs `show_in_rest` and, for the panel, `editor`.
+3. Name with `intrapress_publication` a function that says what else a content needs to go live, see [hooks.md](hooks.md#arguments-of-a-content-type). From then on nothing of the type goes live without a title, a sender, an audience and the right for all
+   of them, see [news.md](news.md#going-live), and `REST\Contents_Controller` as `rest_controller_class` stores everything before that.
 4. Name the module whose rights open the contents, see [visibility.md](visibility.md#connecting-a-content-type).
 5. Do not send anything on `publish_{$type}` or `transition_post_status`: the REST API of WordPress stores the audience after them. `wp_after_insert_post` is late enough.
-6. A content that is published and gets its audience later reaches nobody until then. Whether it may be published without one is a question for the type.
+6. A content of a type without that argument can be published and get its audience later. It reaches nobody until then.
 
 `tests/support/class-notices.php` connects a type that exists in tests only.
 

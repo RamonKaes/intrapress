@@ -151,8 +151,8 @@ final class Ways {
 		}
 
 		return (string) preg_replace(
-			array( '/\d\d:\d\d:\d\d/', '~(?:\b(?!2024)\d{4}/\d\d/\d\d|, (?!2024)\d{4}) (?:at|@) \d+:\d\d(?: [ap]m)?|\d+ [A-Z][a-z]{2} @ \d\d:\d\d~', '/created="[\d :-]+"/', '/(leak\w{10}leak)-2\b/', '/\b' . substr( (string) time(), 0, 6 ) . '\d{4}\b/', '/cb-select-all-\d+/', '/menu-item\[-\d+\]/', '/aria-label=(\\\\?)" \d+\\\\?"/', '/id="_wpnonce" name="_wpnonce" value="\w+"/', '/(wp-[a-z-]+?|modal|block|embed|container|gallery|search__input|elements|query|navigation|tooltip|menu|unique|listbox)-(\d+)(?!\d)/', '/#\?secret=\w+|data-secret=\\\\?"\w+/', '/"(nonce|_wpnonce)":"\w+"/', '/_wpnonce=\w+/' ),
-			array( 'TIME', 'NOW', 'created', '$1', 'NOW', 'cb-select-all-N', 'menu-item[-N]', 'aria-label=N', 'NONCE', '$1-N', 'SECRET', 'NONCE', 'NONCE' ),
+			array( '/\d\d:\d\d:\d\d/', '~(?:\b(?!2024)\d{4}/\d\d/\d\d|, (?!2024)\d{4}) (?:at|@) \d+:\d\d(?: [ap]m)?|\d+ [A-Z][a-z]{2} @ \d\d:\d\d~', '/created="[\d :-]+"/', '/(leak\w{10}leak)-2\b/', '/\b' . substr( (string) time(), 0, 6 ) . '\d{4}\b/', '/cb-select-all-\d+/', '/menu-item\[-\d+\]/', '/value="-\d+"/', '/aria-label=(\\\\?)" \d+\\\\?"/', '/id="_wpnonce" name="_wpnonce" value="\w+"/', '/(wp-[a-z-]+?|modal|block|embed|container|gallery|search__input|elements|query|navigation|tooltip|menu|unique|listbox)-(\d+)(?!\d)/', '/#\?secret=\w+|data-secret=\\\\?"\w+/', '/"(nonce|_wpnonce)":"\w+"/', '/_wpnonce=\w+/' ),
+			array( 'TIME', 'NOW', 'created', '$1', 'NOW', 'cb-select-all-N', 'menu-item[-N]', 'value="-N"', 'aria-label=N', 'NONCE', '$1-N', 'SECRET', 'NONCE', 'NONCE' ),
 			$text
 		);
 	}

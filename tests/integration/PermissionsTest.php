@@ -213,7 +213,7 @@ final class PermissionsTest extends WP_UnitTestCase {
 		foreach ( array( '', ...array_keys( wp_roles()->roles ) ) as $role ) {
 			$people[ "WordPress: $role" ] = self::factory()->user->create( array( 'role' => $role ) );
 		}
-		$this->assertCount( 25, self::capabilities() );
+		$this->assertCount( 28, self::capabilities() );
 		foreach ( $people as $name => $user_id ) {
 			// That one is a right in WordPress.
 			$this->assertSame( user_can( $user_id, 'manage_options' ), user_can( $user_id, Capabilities::BECOME_ADMINISTRATOR ) );
@@ -461,7 +461,7 @@ final class PermissionsTest extends WP_UnitTestCase {
 		$GLOBALS['post'] = get_post( $this->hamburg ); // phpcs:ignore WordPress.WP.GlobalVariablesOverride.Prohibited -- As in a loop.
 		foreach ( self::capabilities() as $capability ) {
 			// These ask whether there is any area, whatever comes with the question.
-			$is_somewhere = in_array( $capability, array( Capabilities::READ_SOME_ASSIGNMENTS, Capabilities::READ_SOME_GRANTS, Capabilities::PUBLISH_SOME_NEWS ), true );
+			$is_somewhere = in_array( $capability, array( Capabilities::READ_SOME_ASSIGNMENTS, Capabilities::READ_SOME_GRANTS, Capabilities::CREATE_SOME_NEWS, Capabilities::EDIT_SOME_NEWS, Capabilities::PUBLISH_SOME_NEWS, Capabilities::DELETE_SOME_NEWS ), true );
 			$this->assertSame( $is_somewhere, user_can( $user_id, $capability, $about ), $capability );
 		}
 		unset( $GLOBALS['post'] );

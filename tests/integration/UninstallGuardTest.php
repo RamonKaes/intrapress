@@ -12,6 +12,7 @@ use IntraPress\Audience\Term_Store;
 use IntraPress\Audit\Retention;
 use IntraPress\Database\Schema;
 use IntraPress\Locations\Post_Type;
+use IntraPress\News\Post_Type as News;
 use IntraPress\Options;
 use IntraPress\Organization\Departments;
 use IntraPress\Organization\Positions;
@@ -97,6 +98,7 @@ final class UninstallGuardTest extends WP_UnitTestCase {
 		// WordPress does not load a plugin that is not active, so nobody has registered these.
 		array_map( 'unregister_taxonomy', array( ...Term_Store::names(), Post_Type::REGION, Departments::NAME, Positions::NAME ) );
 		unregister_post_type( Post_Type::NAME );
+		unregister_post_type( News::NAME );
 		Uninstaller::run();
 		$this->assertSame( array( array(), array(), array(), array(), Table_Audit::NO_CONTENT ), $this->data() );
 	}

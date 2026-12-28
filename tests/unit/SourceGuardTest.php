@@ -116,6 +116,8 @@ final class SourceGuardTest extends TestCase {
 				// The account is gone.
 				'includes/assignments/class-upkeep.php: Permissions_Editor::delete_all_of',
 				'includes/assignments/class-upkeep.php: Editor::delete_all_of',
+				// Gives back what the content had before, if its new audience was not stored.
+				'includes/audience/class-exchange.php: Editor::address',
 				// An intranet without an administrator gets one.
 				'includes/permissions/class-administrators.php: Editor::appoint',
 				'includes/permissions/class-privacy.php: Editor::delete',

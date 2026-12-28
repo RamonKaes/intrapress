@@ -9,6 +9,7 @@ namespace IntraPress\Tests\Support;
 
 use Closure;
 use IntraPress\Audience\Audiences;
+use IntraPress\News\Post_Type;
 use WP;
 use WP_Query;
 
@@ -131,6 +132,15 @@ trait Page_Ways {
 	}
 
 	/**
+	 * Returns the start of the addresses of the type, also if its module is switched off.
+	 *
+	 * @return string
+	 */
+	private function base(): string {
+		return Post_Type::NAME === $this->secret->type ? Post_Type::SLUG : $this->secret->type;
+	}
+
+	/**
 	 * Returns the addresses of the front end.
 	 *
 	 * @return array<string, Closure>
@@ -138,6 +148,7 @@ trait Page_Ways {
 	protected function pages(): array {
 		$type      = $this->secret->type;
 		$words     = $this->secret->words;
+		$base      = $this->base();
 		$addresses = array(
 			'home'                 => '/',
 			'archive'              => "/?post_type=$type",
@@ -165,19 +176,19 @@ trait Page_Ways {
 			'by path'              => "/?pagename={$words['slug']}",
 			'by old slug'          => "/?name={$words['old_slug']}&post_type=$type",
 			'by old slug alone'    => "/?name={$words['old_slug']}",
-			'pretty'               => "/$type/{$words['slug']}/",
-			'pretty, start'        => "/$type/" . substr( $words['slug'], 0, 8 ) . '/',
+			'pretty'               => "/$base/{$words['slug']}/",
+			'pretty, start'        => "/$base/" . substr( $words['slug'], 0, 8 ) . '/',
 			'pretty, no type'      => "/{$words['slug']}/",
-			'pretty, embed'        => "/$type/{$words['slug']}/embed/",
-			'pretty, feed'         => "/$type/{$words['slug']}/feed/",
+			'pretty, embed'        => "/$base/{$words['slug']}/embed/",
+			'pretty, feed'         => "/$base/{$words['slug']}/feed/",
 			'pretty, attachment'   => "/{$words['file_slug']}/",
 			'pretty, with a day'   => "/2024/03/15/{$words['slug']}/",
-			'pretty, wrong day'    => "/2024/03/15/$type/{$words['slug']}/",
-			'pretty, old slug'     => "/$type/{$words['old_slug']}/",
-			'pretty, trackback'    => "/$type/{$words['slug']}/trackback/",
-			'pretty, page 2'       => "/$type/{$words['slug']}/2/",
-			'pretty, file of it'   => "/$type/{$words['slug']}/{$words['file_slug']}/",
-			'pretty, archive'      => "/$type/",
+			'pretty, wrong day'    => "/2024/03/15/$base/{$words['slug']}/",
+			'pretty, old slug'     => "/$base/{$words['old_slug']}/",
+			'pretty, trackback'    => "/$base/{$words['slug']}/trackback/",
+			'pretty, page 2'       => "/$base/{$words['slug']}/2/",
+			'pretty, file of it'   => "/$base/{$words['slug']}/{$words['file_slug']}/",
+			'pretty, archive'      => "/$base/",
 			'pretty, month'        => '/2024/03/',
 			'pretty, author'       => '/author/author/',
 			'pretty, sitemap'      => "/wp-sitemap-posts-$type-1.xml",
@@ -228,7 +239,7 @@ trait Page_Ways {
 			'archives'        => self::block( 'core/archives', array( 'showPostCounts' => true ) ),
 			'calendar'        => self::block( 'core/calendar', array( 'month' => 3, 'year' => 2024 ) ), // phpcs:ignore WordPress.Arrays.ArrayDeclarationSpacing -- A pair.
 			'latest posts'    => self::block( 'core/latest-posts' ),
-			'query'           => self::block( 'core/query', array( 'query' => array( 'postType' => $type, 'perPage' => 1, 'inherit' => false ) ), self::block( 'core/post-template', array(), self::block( 'core/post-title', array( 'isLink' => true ) ) . self::block( 'core/post-content' ) ) . self::block( 'core/query-pagination', array(), self::block( 'core/query-pagination-numbers' ) . self::block( 'core/query-pagination-next' ) ) ), // phpcs:ignore WordPress.Arrays.ArrayDeclarationSpacing -- One line per block.
+			'query'           => self::block( 'core/query', array( 'query' => array( 'postType' => $type, 'perPage' => 3, 'inherit' => false ) ), self::block( 'core/post-template', array(), self::block( 'core/post-title', array( 'isLink' => true ) ) . self::block( 'core/post-content' ) ) . self::block( 'core/query-pagination', array(), self::block( 'core/query-pagination-numbers' ) . self::block( 'core/query-pagination-next' ) ) ), // phpcs:ignore WordPress.Arrays.ArrayDeclarationSpacing -- One line per block.
 			'navigation link' => self::block( 'core/navigation', array(), self::block( 'core/navigation-link', array( 'id' => Secret::CONTENT, 'type' => $type, 'kind' => 'post-type', 'url' => home_url( '/?p=' . Secret::CONTENT ) ) ) ), // phpcs:ignore WordPress.Arrays.ArrayDeclarationSpacing -- One line per block.
 			'link by name'    => self::block( 'core/navigation', array(), implode( '', array_map( fn ( string $name ): string => self::block( $name, array( 'id' => Secret::CONTENT, 'type' => $type, 'kind' => 'post-type', 'label' => $this->secret->words['title'], 'url' => home_url( "/?$type={$this->secret->words['slug']}" ) ) ), array( 'core/navigation-link', 'core/navigation-submenu' ) ) ) ), // phpcs:ignore WordPress.Arrays.ArrayDeclarationSpacing -- One line per block.
 			'navigation'      => self::block( 'core/navigation', array( 'ref' => Secret::CONTENT ) ),
@@ -268,7 +279,7 @@ trait Page_Ways {
 			'number of authors'     => fn (): array => is_wp_version_compatible( '6.8' ) ? count_many_users_posts( array( $this->secret->author ), $type ) : array(),
 			'last changes'          => static fn (): array => array( get_lastpostdate( 'gmt' ), get_lastpostmodified( 'gmt' ), get_lastpostmodified( 'server', $type ), get_lastcommentmodified( 'gmt' ) ),
 			'terms'                 => static fn (): array => array_map( static fn ( mixed $term ): mixed => is_object( $term ) ? array( $term->name, $term->count ) : $term, (array) get_terms( array( 'hide_empty' => false, 'pad_counts' => true ) ) ), // phpcs:ignore WordPress.Arrays.ArrayDeclarationSpacing -- One line.
-			"from address $content" => fn (): array => array_map( 'url_to_postid', array( home_url( '/?p=' . Secret::CONTENT ), home_url( "/?$type={$this->secret->words['slug']}" ), home_url( "/$type/{$this->secret->words['slug']}/" ) ) ),
+			"from address $content" => fn (): array => array_map( 'url_to_postid', array( home_url( '/?p=' . Secret::CONTENT ), home_url( "/?$type={$this->secret->words['slug']}" ), home_url( "/{$this->base()}/{$this->secret->words['slug']}/" ) ) ),
 			'sitemaps'              => static function (): string {
 				$xml = '';
 				foreach ( wp_get_sitemap_providers() as $provider ) {

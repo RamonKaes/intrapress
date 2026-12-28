@@ -326,6 +326,24 @@ So with MySQL the target is met by the newest news and by a single content for e
 
 Not measured: databases older than these two. The integration tests do run on MariaDB 5.5, see [review.md](review.md).
 
+### News
+
+Measured on 2026-12-28 with the same people and contents: 40,000 news, of which 35,000 are published. 2,000 of them are urgent, 40 at the moment, 400 are pinned, and 7,500 have an end. That is far more than an organization has. Each time contains the
+question which items stand in front, 13 ms, which a persistent object cache keeps for a minute.
+
+| Page 1 of the news with the total | In the order of the date: median / 95 % | Urgent and pinned first, without what has ended |
+| --- | --- | --- |
+| An employee | 31.2 / 32.2 ms | 57.4 / 58.1 ms |
+| Somebody who wrote every tenth content | 31.7 / 33.9 ms | 57.9 / 60.3 ms |
+| Somebody in human resources | 43.8 / 44.3 ms | 69.4 / 70.5 ms |
+| The head of the largest division | 61.5 / 64.6 ms | 87.7 / 89.8 ms |
+| An intranet administrator | 45.1 / 47.2 ms | 79.8 / 81.5 ms |
+
+- **What stands in front is looked for first,** and the list is ordered by these IDs. To ask each item in the order took 65 to 305 ms.
+- **The end is asked with `NOT EXISTS`.** That adds 10 ms. The end is compared with a whole minute, so the statement stays the same for a minute and `WP_Query` can keep its result.
+- **A list names the status.** Without it WordPress asks for `post_status = 'publish' OR ( post_author = … AND post_status = 'private' )` as soon as somebody is logged in. No index has type, status, date and author, so the database reads all items: 351 ms for
+  the first page and 854 ms for the newest ten, instead of 16 and 0.1, in WordPress alone and without an audience. The tables above name the status as well.
+
 ## Tables
 
 Each site has its own tables, with its table prefix. Dates are in UTC. A reference to nothing is
@@ -446,6 +464,7 @@ would have made an entry two statements, of which the second can fail.
 | Name | Content |
 | --- | --- |
 | `intrapress_location` | Post type for the locations, with revisions |
+| `intrapress_news` | Post type for the news, with revisions |
 | `intrapress_region` | Taxonomy for the regions, hierarchical |
 | `intrapress_department` | Taxonomy for the departments, hierarchical, without a post type |
 | `intrapress_position` | Taxonomy for the positions, without a post type |
@@ -460,6 +479,14 @@ Fields of a location are post meta. The rules are in [locations.md](locations.md
 | `_intrapress_country` | Code such as `DE` |
 | `_intrapress_time_zone` | Name such as `Europe/Berlin` |
 | `_intrapress_languages` | List of language tags, the main language first |
+
+Fields of a news item are post meta too. The rules are in [news.md](news.md#urgent-pinned-end). There is a row only for what is set.
+
+| Post meta | Content |
+| --- | --- |
+| `_intrapress_urgent` | `1` if it is urgent |
+| `_intrapress_pinned` | `1` if it is pinned |
+| `_intrapress_end` | Moment at which it leaves the lists, in UTC as `2026-12-31 22:59:00`, a whole minute |
 
 A file has one field as well, if the content it was attached to is deleted, see [visibility.md](visibility.md#one-place-decides).
 
@@ -515,6 +542,12 @@ What users choose for a screen or a notice. It holds on all sites of a network, 
 | `metaboxhidden_intrapress_location` | Boxes of the form that are hidden |
 | `meta-box-order_intrapress_location` | Order of the boxes |
 | `screen_layout_intrapress_location` | Columns of the form |
+| `edit_intrapress_news_per_page` | News per page |
+| `manageedit-intrapress_newscolumnshidden` | Columns of the list of news that are hidden |
+| `closedpostboxes_intrapress_news` | Boxes of the form that are closed |
+| `metaboxhidden_intrapress_news` | Boxes of the form that are hidden |
+| `meta-box-order_intrapress_news` | Order of the boxes |
+| `screen_layout_intrapress_news` | Columns of the form |
 | `edit_intrapress_region_per_page` | Regions per page |
 | `manageedit-intrapress_regioncolumnshidden` | Columns of the list of regions that are hidden |
 | `edit_intrapress_department_per_page` | Departments per page |

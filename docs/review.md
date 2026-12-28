@@ -65,7 +65,8 @@ was red without a reason in the code. To repeat an order, take the seed from its
 | Assignments | partly | ✓ | partly | partly | partly | partly | partly | partly | partly | ✓ |
 | Permissions | partly | ✓ | partly | partly | partly | partly | partly | – | ✓ | ✓ |
 | Audiences | partly | ✓ | partly | partly | partly | partly | partly | partly | partly | ✓ |
-| Switches for modules | ✓ | ✓ | ✓ | ✓ | – | ✓ | – | open | partly | ✓ |
+| News | ✓ | partly | partly | partly | partly | partly | partly | partly | partly | ✓ |
+| Switches for modules | ✓ | ✓ | ✓ | ✓ | – | ✓ | – | partly | partly | ✓ |
 | Admin screens | partly | ✓ | partly | partly | partly | partly | partly | partly | partly | ✓ |
 | Actions of `admin-post.php` | – | ✓ | – | partly | – | ✓ | ✓ | – | ✓ | ✓ |
 | Ways to a content | ✓ | partly | partly | partly | partly | partly | partly | partly | partly | ✓ |
@@ -320,8 +321,8 @@ An entry that fits no row is a new row.
     had deleted sites without an administrator only.
   - Core: the counterparts stand in the document. The names of roles, rights, modules and areas in it are held by `PermissionsTest`.
 - **Audiences:** the rules of a content, who belongs to them, the condition for queries, the number of people, the field in both editors; what they do stands in
-  [audiences.md](audiences.md). The route for the number is held by the guard of the REST API as well. As long as there is no content type, the tests connect one of their own,
-  `tests/support/class-notices.php`.
+  [audiences.md](audiences.md). The route for the number is held by the guard of the REST API as well. The tests ask about news, and about a type of their own in
+  `tests/support/class-notices.php`, which needs nothing to go live.
   - Audience: `AudienceFieldTest` holds that readers of a content do not learn who else gets it, and `AudienceMembershipTest` who learns how many people there are: the
     exact number only for those who may see the assignments, tens for authors, nothing for others. `ContentTypeGuardTest` looks for the rules everywhere it looks for other terms.
     `VisibilityTest` holds that no reader gets the keys of the rules, such as `department-12`: `the_taxonomies()` printed them, and lists of terms had all of them. That a content does not reach others is the next entry. Missing: whoever may write to an area learns with many requests how
@@ -354,14 +355,14 @@ An entry that fits no row is a new row.
   - Multisite: the suite runs on a network. Each site has its own rules, and `NetworkTest` asks for the same person and the same IDs on two sites.
   - Core: the counterparts stand in the document. `DataModelGuardTest` and `ContentTypeGuardTest` hold that the taxonomy and the option are documented and go with the uninstall.
 - **Ways to a content:** lists, search, archives, feeds, sitemaps, single pages, numbers, comments, the REST API, `admin-ajax.php`, screens, XML-RPC, menus, blocks, redirects, embeds, exports. What is done on each of them stands in
-  [visibility.md](visibility.md). As long as there is no content type, the tests connect two of their own.
+  [visibility.md](visibility.md). The tests ask about news and about two types of their own.
   - Audience: `LeakTest` asks on every way with the content and on the same site without it, and both answers have to be the same letter by letter. It takes the routes and their parameters, the actions of `admin-ajax.php`, the methods of
     XML-RPC, the blocks, the widgets and the content types from WordPress; a route or a type it does not know is red. The counter-test asks as those who see the content, so that a way that no longer answers is noticed. A second one asks as somebody who sees everything, with the plugin and with WordPress alone, and what differs on purpose is listed in the test. It found that the filter for months left out months. While it was built it found, among others: 401 instead of 404 for an ID
     in seven places, the date of the last comment in the feeds, the number of a term, months and custom fields in filters, a second address for the same method of XML-RPC, the title of a picture in XML-RPC, the slug of a content in the address of the one below it, the ID in **Insert into post**, and the ID of a hidden picture in the media window, the box of the classic editor and an export. That last one came up when it asked as a super admin on every way and looked for IDs on the screens as well. `HiddenContentTest` has what needs a request of its own: mails about comments, trackbacks, embeds, **Empty Trash**, exports, page caches.
     `LeakTest` removed the files together with the content and so did not see that WordPress keeps them open when a content is deleted. The cross-check found that, and `HiddenFilesTest` holds it, together with cropped pictures, the covers of sounds and files that XML-RPC attaches; the leak test has such a file on every way now, the Customizer, and a picture and a video in a text.
     Not seen: response times, headers that only a web server sends, the image editor for a file that is no image and the export of a theme, which end the process, and code with statements of its own. What a plugin cannot prevent is listed in [visibility.md](visibility.md#what-remains).
   - Rights: `VisibilityTest` compares the list, the single content and an answer that is worked out in another way for 26 random people with random roles, areas and assignments and 240 random contents, committees, unknown rules and senders, several senders, drafts and the Trash included, for a type with senders and two without, and holds the table of the
-    document, and compares it all once more with a module switched off. It found that a role in a committee opened own contents of another module as well. Whoever does not see a content cannot edit, publish or delete it. That the rights of a real content type come from the permission core is a question for step 12, so `partly`.
+    document, and compares it all once more with a module switched off. It found that a role in a committee opened own contents of another module as well. Whoever does not see a content cannot edit, publish or delete it. `NewsTest` holds that the rights of news come from the core of the permissions. The random test has the types of its own only, so `partly`.
   - Input: `HiddenContentTest` hands an ID over as a number, as text, with spaces, in lists, as an array and nested, and in each parameter of the screens. Which parameters the actions of `admin-ajax.php` read, and which arguments of the methods of XML-RPC are IDs, it takes from the code of WordPress, so a new one is red. It also holds that -1 stays "no picture", that the name of a template is no ID, and that the ID of its revision is one. The forms of an ID are examples, therefore `partly`.
   - At once: two requests share nothing but the object cache, and what is kept there has the condition or the person in its key. `VisibilityTest` holds that a change of the assignment, the rights, the rules, the author, the status and the content types counts at once in a request that is running, each by itself, and that an assignment ends during it. `NetworkContentsTest` holds that one site does not use what is kept for another. The cross-check on 2026-12-27 ran the tests of the visibility and the leak test for visitors, employees and administrators with a persistent object cache as well, one that keeps everything in files, without a finding. `VisibilityTest` holds that the condition is the same word for word in every request, since what is kept would not be found again otherwise. Missing: two processes, and such a cache in the CI.
   - Volume: measured with 50,000 contents, 5,000 people and 50 locations, see [data-model.md](data-model.md#who-sees-what). `VisibilityTest` holds that the number of queries stays the same with more contents, and that the condition keeps the form with which the database stays in its index. The random test compares comments and files too. The newest ten of the head of a very large division miss the target by 8 ms. MySQL 8.4 is measured by hand; the CI runs the tests on it, without the times.
@@ -371,6 +372,28 @@ An entry that fits no row is a new row.
     administrator of WordPress and as the Intranet Administrator, the dashboard, the link to edit and the export as the former, the editor as the latter; the pages without a login. Missing: a test in a browser; WordPress 6.7, 320 pixels, the menus and the media library by hand.
   - Multisite: the suite and the leak test run on a network as well, the latter also as a super admin for a content of a committee. `NetworkContentsTest` has contents with the same IDs on two sites, and asks from one of them who wrote something on the other. Missing: the search of the network admin.
   - Core: the counterparts stand in the document.
+- **News:** what an item has, how it goes live, and its place in the lists; the rules stand in [news.md](news.md). Its routes, its screens and its fields are held by the guards of the REST API, of the menu and of the content types as well.
+  - Audience: `LeakTest` asks for a hidden item on every way WordPress has, one that would stand in front of all others since it is urgent and pinned. Where the ID is the slug, WordPress repeats the question, and the test
+    leaves out just that. `NewsListsTest` holds that the list in the admin names the audience only to those who may edit the item.
+  - Rights: `NewsTest` and `NewsControllerTest` have a head, an editor, human resources and somebody without a role, for items of their own area, of another one and for everybody, as a draft, live and in the Trash. `NewsFormTest` has quick edit, bulk edit and XML-RPC.
+    That having written an item gives no right is held for each of them. Examples, therefore `partly`.
+  - Input: `RestGuardTest` tries every parameter, `NewsFormTest` the fields of the form. Examples, therefore `partly`.
+  - At once: `NewsControllerTest` has a right that is lost while an item is saved, `NewsFormTest` a plugin that saves once more in between, on three hooks. A new text that was out before its new audience, if the status changed with it, was the
+    main finding of the cross-check on 2026-12-28, together with three others of that kind; both tests hold the order now. A second one the same day tried 352 changes of the status and found no such moment, but
+    four ways in which something else came in between: a colleague who changed the whole audience lost the date and the status, a second attempt of WordPress to store a form let the item out too early, another plugin that saved once more
+    made the reason disappear, and so did a request inside another one. A third one looked for other plugins that save, change the type or the status, or stop the request at the worst moment, and found 15 of them; three needed no other plugin: a template that is gone,
+    a link to a file, and an item that becomes a draft and loses its audience in one step. `NewsSavingTest` holds each of them, with both editors and every change of the status. Missing: two people who publish and change the same item at the same moment. Each of them needs the right for
+    what is stored when their request asks; what the other one stores after that question has been asked with the right of the other one.
+  - Volume: `NewsListsTest` counts the queries of a list with pictures and of the list in the admin with more items. That each picture took two queries more, and that a list without a status read all items, were findings of step 12, see [data-model.md](data-model.md#news).
+    Missing: the time on MySQL.
+  - State: drafts, items that are scheduled, private, out, over and in the Trash, and from each to each other in `NewsSavingTest`; an end that passes while the object cache is full; an item with a sender or a rule of a later version.
+  - Failure: `NewsControllerTest` and `NewsFormTest` hold that a refusal leaves what is out as it was, names the reason and keeps the text. `NewsSavingTest` lets the database refuse the text, the sender, the audience and the place in the lists: the first left an item that was out for nobody, the second one in nobody's name. If the database does not say what stands in front, the list is in the order of the date. Missing: XML-RPC and
+    bulk edit do not name the reason, since WordPress has no place for it there. An autosave with a sender or an audience that is refused is answered by WordPress as if it was stored; nothing is, and the block editor sends neither of them with one.
+  - Display: seen by hand on 2026-12-28 in Chromium with WordPress 7.2: the list with its filter, both editors and the check before publishing, in English and German, the list and the panels at 320 pixels as well, as an administrator, a head and somebody in human resources. The panel
+    with the place in the lists with the keyboard; each field has its label and its help. That WordPress 7.2 hides the reason of a refusal behind **Show details** was seen there. The list and the panels were seen with WordPress 6.7 as well. Missing: a test in a browser, a screen reader, right to left. The pages
+    of the site follow with the third part of step 12.
+  - Multisite: the suite and the leak test run on a network. `NetworkTest` holds that every site makes its addresses again. Missing: news on two sites.
+  - Core: the counterparts stand in the document: `wp_insert_post_data`, `save_post`, post states, the date panel of the block editor.
 - **Switches for modules:** what is closed while a module is off, and what stays, stands in [modules.md](modules.md). `ModulesTest` takes the modules with a switch from the plugin and registers a type of each.
   - Audience: contents, drafts, files, revisions, comments and the files of a deleted content are gone for a member, the author, a head, the intranet administrator, an administrator of WordPress and a super admin, and their
     number is 0. `LeakTest` asks on every way with the module off, as the author and as the intranet administrator, and `VisibilityTest` compares list and single content for random people.
@@ -380,7 +403,7 @@ An entry that fits no row is a new row.
   - Volume: one option, asked for once in a request. It adds no condition while the module is on.
   - State: on again brings back all as it was. A module whose content type does not exist has no switch, and saving the settings then does not switch it off.
   - Failure: there is nothing to refuse. If the options cannot be read, WordPress does not start. Missing: an option that another plugin has taken out of those WordPress loads at once, see the document.
-  - Display: there is no module to switch off yet, so nobody has seen the box; it is one of the Settings API.
+  - Display: a box of the Settings API, seen by hand with news on 2026-12-28 in Chromium. Missing: a test in a browser.
   - Multisite: the suite runs on a network, with a super admin. Each site has its own option. Missing: a test on two sites.
   - Core: a box of the Settings API, as under **Settings > Discussion**.
 - **Actions of `admin-post.php`:** two: a WordPress administrator takes the role of the intranet administrator, and ends the reminder of it.
@@ -433,7 +456,7 @@ An entry that fits no row is a new row.
     Missing: a test in a browser, a screen reader, the other screens with WordPress 6.7.
   - Multisite: the suite runs on a network as well. On 2026-12-26 the settings, the departments and the roles by position were seen as a super admin who is
     not a member of the site, and the role of the administrator was taken there with the keyboard. Missing: the other screens as such a super admin.
-  - Core: `WP_List_Table`, the Settings API, screen options and help tabs. The only script of our own is the panel of the audience in the block editor, and there is
+  - Core: `WP_List_Table`, the Settings API, screen options and help tabs. The only scripts of our own are the two panels in the block editor, for the audience and for the place of news, and there is
     one rule of style: since WordPress 7.2 an opened row on a narrow screen expects a column of boxes, which our lists do not have.
 - **Version numbers:** `PluginTest` compares the header, the constant, `readme.txt` and
   `package.json`.

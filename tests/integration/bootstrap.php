@@ -50,6 +50,7 @@ require_once dirname( __DIR__ ) . '/support/class-departments.php';
 require_once dirname( __DIR__ ) . '/support/class-assignments.php';
 require_once dirname( __DIR__ ) . '/support/class-grants.php';
 require_once dirname( __DIR__ ) . '/support/class-notices.php';
+require_once dirname( __DIR__ ) . '/support/class-news.php';
 require_once dirname( __DIR__ ) . '/support/class-parallel.php';
 require_once dirname( __DIR__ ) . '/support/class-meanwhile.php';
 require_once dirname( __DIR__ ) . '/support/class-leak-audit.php';

@@ -8,11 +8,13 @@
 namespace IntraPress\Tests\Integration;
 
 use IntraPress\Admin\Audience_Box;
+use IntraPress\Admin\Content_Form;
 use IntraPress\Admin\Audience_Choices;
 use IntraPress\Admin\Audience_Panel;
 use IntraPress\Audience\Audiences;
 use IntraPress\Audience\Field;
 use IntraPress\Audience\Rule;
+use IntraPress\Audience\Senders;
 use IntraPress\Locations\Post_Type;
 use IntraPress\Options;
 use IntraPress\Organization\Archive;
@@ -38,6 +40,7 @@ use WP_UnitTestCase;
  * @covers \IntraPress\Admin\Audience_Choices
  * @covers \IntraPress\Admin\Audience_Panel
  * @covers \IntraPress\Admin\Audience_Box
+ * @covers \IntraPress\Admin\Content_Form
  */
 final class AudienceFieldTest extends WP_UnitTestCase {
 
@@ -389,7 +392,9 @@ final class AudienceFieldTest extends WP_UnitTestCase {
 		$wpdb->suppress_errors( $suppress );
 
 		wp_set_current_user( Grants::person( 'head_of_department', Scope::department( Departments::add( 'Sales' ) ), array( 'role' => 'editor' ) ) );
-		$this->assertSame( 403, Field::update( $rules, get_post( $id ) )->get_error_data()['status'], 'The right is asked again under the lock.' );
+		$request = new WP_REST_Request( 'POST', "/wp/v2/notices/$id" );
+		$request->set_param( 'audience', $rules );
+		$this->assertSame( 403, Field::update( $rules, get_post( $id ), 'audience', $request )->get_error_data()['status'], 'The right is asked again under the lock.' );
 		$request = new WP_REST_Request( 'POST', '/intrapress/v1/audience-reach' );
 		$request->set_param( 'audience', $rules );
 		$this->assertSame( 403, ( new Audience_Reach_Controller() )->create_item_permissions_check( $request )->get_error_data()['status'] );
@@ -529,8 +534,66 @@ final class AudienceFieldTest extends WP_UnitTestCase {
 			$this->assertTrue( wp_script_is( $handle, 'registered' ), $handle );
 		}
 		$this->log_in( '' );
-		$load( Notices::TYPE );
-		$this->assertStringContainsString( '"canChoose":false', implode( '', array_filter( (array) wp_scripts()->registered[ Audience_Panel::SCRIPT ]->extra['before'] ) ) );
+		$this->assertSame( array( null, null, true ), array( $this->panel()['all'], $this->panel()['own'], ( $this->panel()['reason'] ?? '' ) === Audience_Choices::nothing() ) );
+
+		global $wpdb;
+		$suppress = $wpdb->suppress_errors();
+		$break    = static fn ( string $query ): string => str_contains( $query, 'intrapress_grants' ) ? 'SELECT NOTHING FROM' : $query;
+		$this->log_in();
+		add_filter( 'query', $break );
+		$this->assertSame( array( null, null, Audiences::unreadable()->get_error_message() ), array( $this->panel()['all'] ?? null, $this->panel()['own'] ?? null, $this->panel()['reason'] ), 'Not known is not nothing.' );
+		remove_filter( 'query', $break );
+		$wpdb->suppress_errors( $suppress );
+	}
+
+	/**
+	 * Returns what the panel of the block editor gets for whoever is logged in.
+	 *
+	 * @return array<string, mixed>
+	 */
+	private function panel(): array {
+		$GLOBALS['wp_scripts'] = null; // phpcs:ignore WordPress.WP.GlobalVariablesOverride.Prohibited -- A fresh list.
+		set_current_screen( Notices::TYPE );
+		Audience_Panel::enqueue();
+		$script = implode( '', array_filter( (array) wp_scripts()->registered[ Audience_Panel::SCRIPT ]->extra['before'] ) );
+
+		return json_decode( substr( $script, strlen( 'window.intrapressAudience = ' ), -1 ), true );
+	}
+
+	public function test_the_block_editor_offers_an_audience_for_each_sender(): void {
+		$hamburg = Locations::add( array(), array( 'post_title' => 'Hamburg' ) );
+		$sales   = Departments::add( 'Sales & more' );
+		Departments::add( 'IT' );
+		$names = static fn ( ?array $choices ): array => array_column( $choices['departments'] ?? array(), 'name' );
+
+		$user = $this->log_in( 'team_lead', Scope::team( $sales, $hamburg ) );
+		$this->assertSame( array( false, array( 'Sales &amp; more' ), "department-$sales-location-$hamburg" ), array( $this->panel()['own']['hasOrganization'], $names( $this->panel()['own'] ), $this->panel()['senders']['only'] ) );
+		$this->assertSame( $this->panel()['all'], $this->panel()['own'], 'Nobody else to write to.' );
+
+		// In the name of human resources they write to everybody, and in that of their team only to it.
+		Grants::add( $user, 'human_resources' );
+		$panel = $this->panel();
+		$this->assertSame( array( 'human_resources' ), $panel['everybody'] );
+		$this->assertSame( array( true, array( 'IT', 'Sales &amp; more' ) ), array( $panel['all']['hasOrganization'], $names( $panel['all'] ) ) );
+		$this->assertSame( array( false, array( 'Sales &amp; more' ) ), array( $panel['own']['hasOrganization'], $names( $panel['own'] ) ) );
+		$this->assertSame(
+			array(
+				array(
+					'value' => 'human_resources',
+					'label' => Senders::name( Scope::human_resources() ),
+				),
+			),
+			$panel['senders']['whole']
+		);
+		$this->assertSame( array( array( $sales ), array(), array( $hamburg ), false, '' ), array( array_column( $panel['senders']['departments'], 'value' ), $panel['senders']['locations'], array_column( $panel['senders']['places'], 'value' ), $panel['senders']['hasAllPlaces'], $panel['senders']['only'] ) );
+
+		$this->log_in( 'human_resources' );
+		$this->assertSame( array( null, 'human_resources' ), array( $this->panel()['own'], $this->panel()['senders']['only'] ), 'In another name they write to nobody.' );
+		$this->assertTrue( $this->panel()['all']['hasOrganization'] );
+
+		$this->log_in( 'editor' );
+		$this->assertSame( $this->panel()['all'], $this->panel()['own'] );
+		$this->assertSame( array( 'organization', 'human_resources' ), array_column( $this->panel()['senders']['whole'], 'value' ) );
 	}
 
 	/**
@@ -558,14 +621,14 @@ final class AudienceFieldTest extends WP_UnitTestCase {
 			'intrapress_audience'       => wp_slash( $sent ),
 			'intrapress_audience_nonce' => wp_create_nonce( "intrapress_audience_$post_id" ),
 		);
-		wp_update_post( array( 'ID' => $post_id ) );
+		wp_update_post( array( 'ID' => $post_id, 'post_ID' => $post_id ) ); // phpcs:ignore WordPress.Arrays.ArrayDeclarationSpacing -- As the form does.
 		$_POST = array();
 		parse_str( (string) wp_parse_url( apply_filters( 'redirect_post_location', 'http://example.org/?message=1', $post_id ), PHP_URL_QUERY ), $query ); // phpcs:ignore WordPress.NamingConventions.PrefixAllGlobals -- A hook of WordPress.
 		$_GET['intrapress_audience_refused'] = $query['intrapress_audience_refused'] ?? null;
 		$GLOBALS['post']                     = get_post( $post_id ); // phpcs:ignore WordPress.WP.GlobalVariablesOverride.Prohibited -- As in the editor.
 		set_current_screen( Notices::TYPE );
 		ob_start();
-		Audience_Box::show_refused();
+		Content_Form::show_refused();
 
 		return trim( wp_strip_all_tags( (string) ob_get_clean() ) );
 	}
@@ -665,7 +728,7 @@ final class AudienceFieldTest extends WP_UnitTestCase {
 		wp_update_post( array( 'ID' => $id, 'post_author' => get_current_user_id() ) ); // phpcs:ignore WordPress.Arrays.ArrayDeclarationSpacing -- A pair.
 		$this->assertStringNotContainsString( 'Reaches', $this->box( $id ), 'How many people an audience has is told only to those who may write to it.' );
 		$this->assertSame(
-			'The audience was not changed. You are not allowed to write to everybody this rule reaches.',
+			'Sender and audience were not changed. You are not allowed to write to everybody this rule reaches.',
 			$this->submit(
 				$id,
 				array(
@@ -676,7 +739,7 @@ final class AudienceFieldTest extends WP_UnitTestCase {
 		);
 		$this->assertSame( array( "departments-$it" ), Notices::keys( $id ), 'Neither is the other one removed.' );
 		$this->assertSame(
-			'The audience was not changed. The department does not exist.',
+			'Sender and audience were not changed. The department does not exist.',
 			( function () use ( $id ): string {
 				$this->log_in();
 
@@ -696,7 +759,7 @@ final class AudienceFieldTest extends WP_UnitTestCase {
 			'kept'  => array( "departments-$sales" ),
 		);
 		$this->assertStringContainsString( 'value="committee-4"', $this->box( $id ), 'They belong to the audience, so they see it.' );
-		$this->assertSame( 'The audience was not changed. You are not allowed to take away a committee from the audience.', $this->submit( $id, $sent ) );
+		$this->assertSame( 'Sender and audience were not changed. You are not allowed to take away a committee from the audience.', $this->submit( $id, $sent ) );
 		$this->assertSame( array( 'committee-4', "departments-$sales" ), Notices::keys( $id ) );
 	}
 
@@ -719,7 +782,7 @@ final class AudienceFieldTest extends WP_UnitTestCase {
 			return str_contains( $query, 'SELECT term.slug FROM' ) && 1 === ++$seen ? 'SELECT NOTHING FROM' : $query;
 		};
 		add_filter( 'query', $break );
-		$this->assertSame( 'The audience was not changed. Please try again.', $this->submit( $id, array( 'organization' => '1' ) ) );
+		$this->assertSame( 'Sender and audience were not changed. Please try again.', $this->submit( $id, array( 'organization' => '1' ) ) );
 		remove_filter( 'query', $break );
 		$this->assertSame( array( $rule ), Notices::keys( $id ) );
 
@@ -739,7 +802,7 @@ final class AudienceFieldTest extends WP_UnitTestCase {
 		$id     = Notices::add();
 		$notice = static function (): string {
 			ob_start();
-			Audience_Box::show_refused();
+			Content_Form::show_refused();
 			return (string) ob_get_clean();
 		};
 		$this->assertNotSame( '', $this->submit( $id, array( 'organization' => '1' ) ) );
@@ -768,7 +831,7 @@ final class AudienceFieldTest extends WP_UnitTestCase {
 		$id = Notices::add();
 		$this->log_in();
 		$_POST = array( 'intrapress_audience' => array( 'organization' => '1' ) );
-		wp_update_post( array( 'ID' => $id ) );
+		wp_update_post( array( 'ID' => $id, 'post_ID' => $id ) ); // phpcs:ignore WordPress.Arrays.ArrayDeclarationSpacing -- As the form does.
 		$this->assertSame( array(), Notices::keys( $id ) );
 		$user_id = Grants::person( 'editor' );
 		wp_set_current_user( $user_id );

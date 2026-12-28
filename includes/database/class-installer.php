@@ -11,6 +11,7 @@ namespace IntraPress\Database;
 use IntraPress\Audit\Log;
 use IntraPress\Options;
 use IntraPress\Permissions\Administrators;
+use IntraPress\Rewrite_Rules;
 use WP_Upgrader;
 
 defined( 'ABSPATH' ) || exit;
@@ -22,7 +23,7 @@ defined( 'ABSPATH' ) || exit;
  * versions, as WordPress compares `db_version` with its own. On a network each site does this for
  * itself, on its first request: no request has to walk through all sites, however many there are.
  *
- * Deactivating the plugin changes no data, so there is nothing to do for it.
+ * Deactivating the plugin changes no data, so there is nothing to do here for it.
  *
  * @since 0.1.0
  */
@@ -101,11 +102,14 @@ final class Installer {
 			if ( Schema::install() && self::appoint_administrators( $version ) ) {
 				update_option( Options::DB_VERSION, Schema::VERSION, true );
 				delete_option( Options::DB_UPGRADE_FAILED );
+				Rewrite_Rules::renew();
 			} else {
 				update_option( Options::DB_UPGRADE_FAILED, time(), false );
 			}
 		} else {
 			Administrators::appoint();
+			// Another plugin or theme can have made the list of the addresses while this one was off.
+			Rewrite_Rules::renew();
 		}
 
 		WP_Upgrader::release_lock( $lock );

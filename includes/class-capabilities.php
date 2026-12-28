@@ -11,6 +11,7 @@ namespace IntraPress;
 use Closure;
 use IntraPress\Assignments\Assignment;
 use IntraPress\Audience\Audiences;
+use IntraPress\Audience\Content_Rights;
 use IntraPress\Audience\Senders;
 use IntraPress\Locations\Post_Type;
 use IntraPress\Organization\Departments;
@@ -258,6 +259,33 @@ final class Capabilities {
 	public const PUBLISH_SOME_NEWS = 'intrapress_publish_some_news';
 
 	/**
+	 * Right to write news in at least one area, or everywhere.
+	 *
+	 * @since 0.1.0
+	 *
+	 * @var string
+	 */
+	public const CREATE_SOME_NEWS = 'intrapress_create_some_news';
+
+	/**
+	 * Right to change news in at least one area, or everywhere. It opens the list, which has what somebody sees. Asked with an item, as `edit_post`, it is the right for this one.
+	 *
+	 * @since 0.1.0
+	 *
+	 * @var string
+	 */
+	public const EDIT_SOME_NEWS = 'intrapress_edit_some_news';
+
+	/**
+	 * Right to delete news in at least one area, or everywhere. Asked with an item, as `delete_post`, it is the right for this one.
+	 *
+	 * @since 0.1.0
+	 *
+	 * @var string
+	 */
+	public const DELETE_SOME_NEWS = 'intrapress_delete_some_news';
+
+	/**
 	 * Right to approve the news of others, with sender and audiences as well.
 	 *
 	 * @since 0.1.0
@@ -307,7 +335,10 @@ final class Capabilities {
 	private const SOMEWHERE = array(
 		self::READ_SOME_ASSIGNMENTS => array( Module::Assignments, Right::Read ),
 		self::READ_SOME_GRANTS      => array( Module::Grants, Right::Read ),
+		self::CREATE_SOME_NEWS      => array( Module::News, Right::Create ),
+		self::EDIT_SOME_NEWS        => array( Module::News, Right::Edit ),
 		self::PUBLISH_SOME_NEWS     => array( Module::News, Right::Publish ),
+		self::DELETE_SOME_NEWS      => array( Module::News, Right::Delete ),
 	);
 
 	/**
@@ -354,9 +385,7 @@ final class Capabilities {
 					return 'manage_options';
 				}
 				if ( is_string( $needed ) && isset( self::SOMEWHERE[ $needed ] ) ) {
-					$areas = Access::areas( $user_id, ...self::SOMEWHERE[ $needed ] );
-
-					return is_array( $areas ) && array() !== $areas ? 'exist' : 'do_not_allow';
+					return self::is_allowed_somewhere( $user_id, self::SOMEWHERE[ $needed ][0], self::SOMEWHERE[ $needed ][1], $cap, $args ) ? 'exist' : 'do_not_allow';
 				}
 				if ( ! is_string( $needed ) || ! isset( self::RIGHTS[ $needed ] ) ) {
 					return $needed;
@@ -366,6 +395,34 @@ final class Capabilities {
 			},
 			$caps
 		);
+	}
+
+	/**
+	 * Tells whether somebody has a right in any area, or for the content the question is about.
+	 *
+	 * WordPress asks for `edit_post` with the ID of a content and turns it into the capability of its type. Without this, whoever may write anywhere could change everything they see.
+	 *
+	 * @since 0.1.0
+	 *
+	 * @param int    $user_id ID of the user.
+	 * @param Module $module  Module.
+	 * @param Right  $right   Right.
+	 * @param string $cap     Capability that was asked for.
+	 * @param array  $args    What was given along with it.
+	 * @return bool
+	 *
+	 * @phpstan-param list<mixed> $args
+	 */
+	private static function is_allowed_somewhere( int $user_id, Module $module, Right $right, string $cap, array $args ): bool {
+		if ( in_array( $cap, self::ABOUT_POSTS, true ) ) {
+			$about = $args[0] ?? null;
+			$post  = self::post( $about instanceof WP_Post ? $about->ID : ( is_numeric( $about ) ? (int) $about : 0 ) );
+
+			return null !== $post && Audiences::module( $post->post_type ) === $module && Content_Rights::may( $user_id, $right, $post );
+		}
+		$areas = Access::areas( $user_id, $module, $right );
+
+		return is_array( $areas ) && array() !== $areas;
 	}
 
 	/**
@@ -471,7 +528,19 @@ final class Capabilities {
 	 * @return Closure(Scope, list<Scope>): bool It gets no areas if nobody has been chosen yet. Then the sender alone counts.
 	 */
 	public static function may_send_as( int $post_id ): Closure {
-		return static fn ( Scope $sender, array $areas ): bool => self::may_write_to( Audiences::module( (string) get_post_type( $post_id ) ), $sender, array() === $areas ? array( $sender ) : $areas );
+		return self::may_write_as( Audiences::module( (string) get_post_type( $post_id ) ) );
+	}
+
+	/**
+	 * Returns the same question for a content that is not stored yet.
+	 *
+	 * @since 0.1.0
+	 *
+	 * @param Module|null $module Module of the content.
+	 * @return Closure(Scope, list<Scope>): bool
+	 */
+	public static function may_write_as( ?Module $module ): Closure {
+		return static fn ( Scope $sender, array $areas ): bool => self::may_write_to( $module, $sender, array() === $areas ? array( $sender ) : $areas );
 	}
 
 	/**
@@ -565,11 +634,23 @@ final class Capabilities {
 	 * @return Scope|null Null if it is something else, such as a region.
 	 */
 	private static function location( int $post_id ): ?Scope {
-		$post = get_post( $post_id );
-		if ( null !== $post && 'revision' === $post->post_type ) {
-			$post = get_post( $post->post_parent );
-		}
+		$post = self::post( $post_id );
 
 		return null !== $post && Post_Type::NAME === $post->post_type ? Scope::location( $post->ID ) : null;
+	}
+
+	/**
+	 * Returns a post, and for a revision the post it belongs to.
+	 *
+	 * @since 0.1.0
+	 *
+	 * @param int $post_id ID of the post.
+	 * @return WP_Post|null
+	 */
+	private static function post( int $post_id ): ?WP_Post {
+		// WordPress takes 0 for the post of the loop.
+		$post = $post_id > 0 ? get_post( $post_id ) : null;
+
+		return null !== $post && 'revision' === $post->post_type ? get_post( $post->post_parent ) : $post;
 	}
 }

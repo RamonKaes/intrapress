@@ -8,6 +8,7 @@
 namespace IntraPress\Tests\Integration;
 
 use IntraPress\Capabilities;
+use IntraPress\News\Field;
 use IntraPress\Options;
 use IntraPress\Tests\Support\Departments;
 use IntraPress\Tests\Support\Leak_Audit;
@@ -89,6 +90,7 @@ final class ContentTypeGuardTest extends WP_UnitTestCase {
 	private function unknown(): array {
 		Locations::restore_fields();
 		Departments::restore_fields();
+		Field::register_all();
 		$document = (string) file_get_contents( dirname( __DIR__, 2 ) . '/docs/data-model.md' );
 		$found    = array();
 		foreach ( array(
@@ -99,7 +101,8 @@ final class ContentTypeGuardTest extends WP_UnitTestCase {
 				if ( ! str_starts_with( $name, 'intrapress_' ) ) {
 					continue;
 				}
-				foreach ( array( $name, ...array_keys( get_registered_meta_keys( $kind, $name ) ) ) as $word ) {
+				// WordPress adds a field of its own to every type whose text can have footnotes.
+				foreach ( array_diff( array( $name, ...array_keys( get_registered_meta_keys( $kind, $name ) ) ), array( 'footnotes' ) ) as $word ) {
 					if ( ! str_contains( $document, "\n| `$word` |" ) ) {
 						$found[] = "$word is not documented";
 					}

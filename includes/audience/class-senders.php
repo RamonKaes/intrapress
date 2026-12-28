@@ -8,6 +8,7 @@
 
 namespace IntraPress\Audience;
 
+use IntraPress\Assignments\Labels;
 use IntraPress\Database\Lookup;
 use IntraPress\Organization\Archive;
 use IntraPress\Organization\Departments;
@@ -123,12 +124,44 @@ final class Senders {
 	 */
 	public static function of( int $post_id, bool $is_stored = false ): Scope|WP_Error|null {
 		$keys = $is_stored ? Term_Store::stored( $post_id, self::TAXONOMY ) : Term_Store::keys( $post_id, self::TAXONOMY );
-		if ( $keys instanceof WP_Error || array() === $keys ) {
-			return $keys instanceof WP_Error ? $keys : null;
+
+		return $keys instanceof WP_Error ? $keys : self::from_keys( $keys );
+	}
+
+	/**
+	 * Returns the sender of a content from the keys it has.
+	 *
+	 * @since 0.1.0
+	 *
+	 * @param string[] $keys Keys.
+	 * @return Scope|WP_Error|null As `of()`.
+	 *
+	 * @phpstan-param list<string> $keys
+	 */
+	public static function from_keys( array $keys ): Scope|WP_Error|null {
+		if ( array() === $keys ) {
+			return null;
 		}
 
 		return ( 1 === count( $keys ) ? self::from_key( $keys[0] ) : null )
 			?? new WP_Error( 'intrapress_sender_unclear', __( 'This content has several senders, or one that this version does not know.', 'intrapress' ), array( 'status' => 500 ) );
+	}
+
+	/**
+	 * Returns the name of a sender, as it stands above a content. Everybody who sees the content reads it, so it has the names of the area and nothing about its rights.
+	 *
+	 * @since 0.1.0
+	 *
+	 * @param Scope|null $sender Area, or null for one this version does not know.
+	 * @return string
+	 */
+	public static function name( ?Scope $sender ): string {
+		return match ( $sender?->type ) {
+			Scope_Type::Location   => Labels::location( $sender->location_id ),
+			Scope_Type::Department => Labels::department( $sender->id ),
+			Scope_Type::Organization => __( 'Organization', 'intrapress' ),
+			default                => Labels::area( $sender ),
+		};
 	}
 
 	/**
@@ -140,13 +173,15 @@ final class Senders {
 	 * @param string[]                                  $before Keys the content has.
 	 * @param Scope[]|WP_Error                          $areas  Areas the content is meant for. An error is told only to whoever may write in the name of the senders.
 	 * @param (callable(Scope, list<Scope>): bool)|null $may    Whether whoever wants it may write in the name of an area to all of these areas, or null for a change by the system.
+	 * @param Scope[]|WP_Error|null                     $after  Areas it is meant for afterwards, if the audience is changed as well. The new sender is asked for these, the old one for those before.
 	 * @return WP_Error|null Null if it is possible.
 	 *
 	 * @phpstan-param list<string> $before
 	 * @phpstan-param list<Scope>|WP_Error $areas
+	 * @phpstan-param list<Scope>|WP_Error|null $after
 	 */
-	public static function check( Scope $sender, array $before, array|WP_Error $areas, ?callable $may ): ?WP_Error {
-		return self::check_right( $sender, $before, $areas, $may ) ?? self::check_type( $sender )
+	public static function check( Scope $sender, array $before, array|WP_Error $areas, ?callable $may, array|WP_Error|null $after = null ): ?WP_Error {
+		return self::check_right( $sender, $before, $areas, $after ?? $areas, $may ) ?? self::check_type( $sender )
 			?? ( $sender->is_in_department() ? self::check_department( $sender->id ) : null )
 			?? ( $sender->location_id > 0 ? self::check_location( $sender->location_id ) : null );
 	}
@@ -159,28 +194,34 @@ final class Senders {
 	 * @param Scope                                     $sender New sender.
 	 * @param string[]                                  $before Keys the content has.
 	 * @param Scope[]|WP_Error                          $areas  Areas the content is meant for.
+	 * @param Scope[]|WP_Error                          $after  Areas it is meant for afterwards.
 	 * @param (callable(Scope, list<Scope>): bool)|null $may    Whether whoever wants it may write in the name of an area to all of these areas.
 	 * @return WP_Error|null
 	 *
 	 * @phpstan-param list<string> $before
 	 * @phpstan-param list<Scope>|WP_Error $areas
+	 * @phpstan-param list<Scope>|WP_Error $after
 	 */
-	private static function check_right( Scope $sender, array $before, array|WP_Error $areas, ?callable $may ): ?WP_Error {
+	private static function check_right( Scope $sender, array $before, array|WP_Error $areas, array|WP_Error $after, ?callable $may ): ?WP_Error {
 		if ( null === $may ) {
 			return null;
 		}
-		$needed = array();
+		$old = array();
 		foreach ( array( ...array_map( array( self::class, 'from_key' ), $before ), $sender ) as $scope ) {
 			if ( null === $scope || ! $may( $scope, array() ) ) {
 				return self::refuse( __( 'You are not allowed to write in the name of this sender.', 'intrapress' ), rest_authorization_required_code() );
 			}
-			$needed[] = $scope;
+			$old[] = $scope;
 		}
 		if ( $areas instanceof WP_Error ) {
 			return $areas;
 		}
-		foreach ( array() === $areas ? array() : $needed as $scope ) {
-			if ( ! $may( $scope, $areas ) ) {
+		if ( $after instanceof WP_Error ) {
+			return $after;
+		}
+		array_pop( $old );
+		foreach ( array( array( $sender, $after ), ...array_map( static fn ( Scope $scope ): array => array( $scope, $areas ), $old ) ) as list( $scope, $reached ) ) {
+			if ( array() !== $reached && ! $may( $scope, $reached ) ) {
 				return self::refuse( __( 'You are not allowed to write to everybody this content is meant for in the name of this sender.', 'intrapress' ), rest_authorization_required_code() );
 			}
 		}

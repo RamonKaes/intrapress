@@ -16,6 +16,7 @@ use IntraPress\Permissions\Access;
 use IntraPress\Permissions\Module;
 use IntraPress\Permissions\Publishing;
 use IntraPress\Permissions\Right;
+use IntraPress\Permissions\Scope;
 use WP_Error;
 
 defined( 'ABSPATH' ) || exit;
@@ -66,11 +67,15 @@ final class Audience_Choices {
 	 *
 	 * @param int         $user_id ID of the author.
 	 * @param Module|null $module  Module of the content.
+	 * @param Scope|null  $sender  Area in whose name the content is written, or null for everybody they can write to in any name.
 	 * @return self|WP_Error
 	 */
-	public static function of( int $user_id, ?Module $module ): self|WP_Error {
+	public static function of( int $user_id, ?Module $module, ?Scope $sender = null ): self|WP_Error {
 		$areas = null === $module ? array() : Access::areas( $user_id, $module, Right::Publish );
-		$own   = $areas instanceof WP_Error || array() === $areas ? $areas : Own_Areas::of( Publishing::audiences( $areas ) );
+		if ( is_array( $areas ) && false === $sender?->type->writes_to_everybody() ) {
+			$areas = array_values( array_filter( $areas, static fn ( Scope $area ): bool => ! $area->type->writes_to_everybody() ) );
+		}
+		$own = $areas instanceof WP_Error || array() === $areas ? $areas : Own_Areas::of( Publishing::audiences( $areas ) );
 		if ( $own instanceof WP_Error ) {
 			return $own;
 		}

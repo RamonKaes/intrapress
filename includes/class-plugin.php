@@ -26,6 +26,7 @@ final class Plugin {
 		Translations::register();
 		Database\Installer::register();
 		Database\Network::register();
+		Rewrite_Rules::register();
 		Capabilities::register();
 		Permissions\Last_Administrator::register();
 		Permissions\Privacy::register();
@@ -46,6 +47,10 @@ final class Plugin {
 		Organization\Hidden_Terms::register();
 		Audience\Term_Store::register();
 		Audience\Field::register();
+		Audience\Authors::register();
+		Audience\Publication::register();
+		News\Post_Type::register();
+		News\Lists::register();
 		Visibility\Queries::register();
 		Visibility\Single::register();
 		Visibility\REST_Requests::register();
@@ -79,6 +84,10 @@ final class Plugin {
 		Admin\Position_Role_Field::register();
 		Admin\Audience_Panel::register();
 		Admin\Audience_Box::register();
+		Admin\Content_Form::register();
+		Admin\Content_List::register();
+		Admin\News_List::register();
+		Admin\News_Form::register();
 		Admin\People_Page::register();
 		Admin\Assignments_Screen::register();
 		Admin\Grants_Screen::register();

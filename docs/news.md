@@ -1,0 +1,130 @@
+# News
+
+A news item is a message with a title and a text. It is written in the name of an area, and meant for certain people. Both are described in [audiences.md](audiences.md), who sees it in [visibility.md](visibility.md), and who may
+publish it in [permissions.md](permissions.md#sender-and-audience). Here stands what news have of their own. The module can be [switched off](modules.md).
+
+## What an item has
+
+| Field | Rules |
+| --- | --- |
+| Title | Required to publish. Lists and links show nothing else. |
+| Text, excerpt, featured image | As for posts |
+| Sender | Required to publish: the area in whose name it is written. Everybody who sees the item sees the sender. |
+| Audience | Required to publish. Only those who may edit the item see it. |
+| Urgent, pinned, end | See below |
+
+There are no comments, categories or tags. WordPress opens comments for any type if a form or a program asks for it, so an item closes them again whenever it is saved.
+
+## Urgent, pinned, end
+
+| Field | Effect |
+| --- | --- |
+| Urgent | It stands in front of all others until its end. Without an end it cannot be published as urgent, or it would stand there for years. If other code stores an urgent item without an end, it does not count as urgent. |
+| Pinned | It stands behind the urgent ones and in front of the rest, until its end or until somebody takes the pin away. An end is not required. |
+| End | A moment, to the minute. From then on the item is in no list any more. Its audience still finds it by search and by its address. |
+
+The end is stored in UTC and entered in the time of the site. An item cannot go live after its end. An end in the past on an item that is out means that it ends now.
+
+## Lists
+
+A list of news has the urgent items first, then the pinned ones, then the rest, each from the newest to the oldest. What has ended is left out. `News\Lists` does this, also for the pages of a list and their number:
+
+| Way | Ended items | Order |
+| --- | --- | --- |
+| Archive `/news/`, also of a month or an author | Left out | Urgent, pinned, date |
+| Block **Query Loop** that shows news only | Left out | The same, unless the block sorts in another way than from the newest |
+| Previous and next item, list of the months | Left out | Date |
+| Search, address of an item, feed readers and programs with the REST API | Shown | As WordPress has it |
+| List in the admin | Shown, with a filter | As WordPress has it |
+
+- **Private items** are not in these lists either, also not for whoever wrote them. They find them in the admin.
+- **This is no protection.** Who sees an item is decided by [the audience](visibility.md) alone, and an item that has ended keeps its audience.
+- An end counts from the beginning of its minute, without a scheduled task. A page that a cache keeps for longer shows the item until the cache is over.
+- A plugin or theme gets the same list with `new WP_Query( array( 'post_type' => 'intrapress_news', 'intrapress_news_list' => true ) )`. The variable cannot be set with an address.
+- If the database does not say which items stand in front, the list is in the order of the date.
+
+The times with 50,000 contents are in [data-model.md](data-model.md#news).
+
+## In the admin
+
+- **The list** names sender, audience and end of each item. Beside the title it says Urgent, Pinned or Ended, whichever counts at the moment: an urgent item that has ended is only called Ended. A filter shows those that have ended or those that have not. Whoever sees an item
+  without being allowed to edit it reads its sender, and in the column of the audience a dash.
+- **The block editor** has the panels **Sender and audience** and **Place in lists**. The audience that is offered follows the sender: in the name of human resources everybody, otherwise the areas somebody may write to. Before publishing, WordPress asks once more, and there stand
+  the sender, the audience and how many people that reaches. If an item is refused, the message says why.
+- **The classic editor** has the same in two boxes. It cannot adapt the audience to the sender, so it offers all that is possible with any of them, and says after saving what did not fit.
+- **Pictures** need the right of WordPress to upload files, which the roles Author, Editor and Administrator have. A head of department whose account is a Subscriber writes news without that button. Files with an audience come with a later version.
+
+## Going live
+
+An item is out when its status is `publish`, `private` or `future`, or one of another plugin. Before that it needs a title, a sender, an audience, and whoever publishes it the right for the sender and everybody it is meant for.
+`Audience\Publication` asks for it on `wp_insert_post_data`, which everything that saves an item with `wp_insert_post()` or `wp_update_post()` goes through. **It asks for what is stored at that moment.** So whoever saves a whole item stores everything as a draft and
+changes the status last. Otherwise other plugins would hear of an item that nobody may see yet, and a request that dies in between would leave it out for the wrong people or without its end.
+
+Two functions of WordPress write into the database without that filter: `wp_publish_post()`, with which Cron lets out what is scheduled, and `set_post_type()`. Code that calls them for somebody asks for `publish_post` first.
+
+| Way | What happens to an item that lacks something |
+| --- | --- |
+| Block editor, REST API | Nothing is stored. The answer names the field, 400, or 403 without the right. |
+| Classic editor | The text is stored as a draft, since a form cannot give it back. The next page says what is missing. |
+| Quick edit | Nothing is stored. The reason stands below the fields. |
+| Bulk edit | It keeps its status. The next page says how many did, and of how many nothing was stored since their type would have changed. |
+| XML-RPC, `wp_insert_post()`, `wp_update_post()` | It keeps its status, a new one is a draft. `Publication::refusal_of()` has the reason. These ways know neither sender nor audience, and publish what has both. |
+| Cron, WP-CLI without `--user` | It is not asked: there is nobody whose right counts. |
+
+**What is out is changed as a whole or not at all.**
+
+- If it stays out as it is, the rules that go are taken away before the new text is stored, and the new ones come after it. In between it reaches fewer people and never the wrong ones. Nobody else changes an audience until then:
+  the [lock](assignments.md#one-change-at-a-time) of the organization is held from the check on.
+- If WordPress cannot store the text after that, the rules come back. If it has stored the text and the new sender or audience fails, the item becomes a draft with those it had: they must not see the new text. If rules were only to be added, nothing was taken away, so it stays out for those it had. Whoever saved it is told. If not even that can be stored,
+  the old rules stay away: the item then reaches fewer people and not the wrong ones. The same happens if another plugin stops the request in between.
+- If its end or its place in the lists cannot be stored, an item that was not out stays a draft. One that was out stays out, and whoever saved it is told to look at it.
+- If it gets another status, such as private instead of published, or another date while it is scheduled, it is a draft until everything is stored. A request that dies in between leaves a draft.
+- Sender, audience and place in the lists are stored right after the text, before anybody asks whether this person may edit the item: with its old audience gone and the new one not there yet, a colleague of the author could not.
+  With the REST API, what other plugins add comes after them. If WordPress refuses one of their fields then, the item has its new text and its new audience, and only that field is missing.
+- If sender or audience are refused, nothing is stored. In the classic editor the text becomes an autosave, which WordPress offers on the next page. Only the custom fields are stored all the same if somebody has switched on their box,
+  since WordPress does that before it asks anybody.
+- It cannot lose its title or its last rule. To take it back there are the draft and the Trash, for whoever may edit or delete it. Making it a draft and taking its audience away can be one step.
+- An item that is scheduled cannot be moved to a moment after its end. WordPress plans by the local date and shows the one in UTC, and code can change one alone, so the later one counts.
+- A private item is seen by nobody it is meant for. So it goes live when it is published, and needs an end that is not over.
+- An item that comes back from the Trash and may not go out is a draft. A site can have WordPress give it its old status.
+
+**The type stays.** Plugins that turn a post into a page can turn neither an item into something else nor something else into an item. As a post it would have no audience, so everybody could read it. If a form or a program asks for it,
+nothing at all is stored: the new text may be meant for few people and would stand in a post for everybody, and what WordPress stores with it, such as categories, would belong to the other type. In the classic editor the text becomes an autosave.
+If a plugin changes the type only while WordPress stores a form, WordPress still stores the featured image that was chosen, and nobody can stop it there.
+
+**The author** says who typed it and gives no right. Nobody chooses another one: WordPress offers only accounts that may write posts, which people who write news need not be, and readers see the sender. The list in the admin names the author. Other code can
+change them for somebody with the right to edit in the whole organization.
+
+**Other plugins can save the item in between,** or change what is about to be stored. That is not taken for the save of the person: only the form of the classic editor hands `post_ID` to WordPress, and the REST API marks its data. If a plugin lets an item out while it is
+held back, it is a draft until everything is stored. Whoever writes such a plugin saves with `wp_update_post()` and names only what changes.
+
+## The address
+
+`/news/` has the list, and an item is at `/news/123/`. **The number is its ID, and the title is not in the address.** WordPress would add `-2` to the second item with the same title, and that tells whoever writes it that there is one they
+do not see. It also keeps titles out of the logs of servers and proxies. Nobody can type another address: neither editor offers it, and what other code sends is replaced.
+
+If the site has a page with the address `/news/`, the list of the news is shown there and the page is not found any more. WordPress does the same with every post type that has an archive. Give that page another address. There are no feeds, since a program that reads one
+has no login.
+
+WordPress keeps the list of all addresses in an option and makes it when it is missing. `Rewrite_Rules` takes it away when the plugin is activated, deactivated or gets new addresses with an update, and when the module is switched on or off. If the plugin is
+activated or deactivated for a whole network, it does so on all sites that have it. A network with more than 10,000 sites is left out, as WordPress leaves it out of such rounds: there an address changes once somebody saves the permalinks of a site.
+
+## Who may do what
+
+WordPress asks two kinds of questions, and `Capabilities` answers both.
+
+- **Without an item,** such as for the menu or the button **Add News Item**: whether somebody has the right in any area.
+- **For one item** (`edit_post`, `publish_post`, `delete_post`): whether they have it for the sender and for everybody it is meant for. `Audience\Content_Rights` says so.
+
+| Item | Edit | Publish | Delete |
+| --- | --- | --- | --- |
+| Draft with a sender and an audience | Right to edit for all of them | Right to publish for all of them | Right to delete for all of them |
+| Published, scheduled or private, also from the Trash | Right to edit and to publish for all of them | The same | Right to delete for all of them |
+| Draft with a sender, for nobody yet | Right for the sender | Right for the sender, but an audience is missing | Right for the sender |
+| Draft without a sender | Whoever wrote it, as long as they may write in any area, and those with the right for the whole organization | The latter, but a sender is missing | As for editing |
+| One with a sender or a rule this version does not know | Nobody | Nobody | Nobody |
+
+- **Having written it gives no right.** Whoever loses their role, or whose item somebody else has extended to another department, reads it still but does not change it: the changed text would reach people they may not write to.
+- **To change what is out needs the right to publish,** since the new text is out at once.
+- An item somebody does not see they cannot change either. A draft that is for nobody yet is seen by whoever wrote it and by those with a right for the whole organization.
+- An item belongs to its area. It stays if the account of whoever wrote it is deleted.

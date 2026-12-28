@@ -147,7 +147,11 @@ final class AuditLogScreenTest extends WP_UnitTestCase {
 
 	public function test_each_role_has_only_its_screens_in_the_menu(): void {
 		$settings = array( Settings_Screen::PAGE => 'manage_options' );
-		$all      = array(
+		$news     = array(
+			'edit.php?post_type=intrapress_news'     => Capabilities::EDIT_SOME_NEWS,
+			'post-new.php?post_type=intrapress_news' => Capabilities::CREATE_SOME_NEWS,
+		);
+		$all      = $news + array(
 			Audit_Log_Screen::PAGE                       => Capabilities::READ_AUDIT_LOG,
 			Assignments_Screen::PAGE                     => Capabilities::READ_SOME_ASSIGNMENTS,
 			Grants_Screen::PAGE                          => Capabilities::READ_SOME_GRANTS,
@@ -166,11 +170,12 @@ final class AuditLogScreenTest extends WP_UnitTestCase {
 		$assigns  = array( Assignments_Screen::PAGE => Capabilities::READ_SOME_ASSIGNMENTS );
 		$expected = array(
 			'administrator'      => $all,
-			'human_resources'    => $assigns,
+			'editor'             => $news,
+			'human_resources'    => $news + $assigns,
 			'auditor'            => array( Audit_Log_Screen::PAGE => Capabilities::READ_AUDIT_LOG ),
-			'team_lead'          => $assigns,
-			'head_of_department' => $assigns + $grants,
-			'head_of_location'   => $grants,
+			'team_lead'          => $news + $assigns,
+			'head_of_department' => $news + $assigns + $grants,
+			'head_of_location'   => $news + $grants,
 		);
 		$areas    = array( Scope::organization(), Scope::location( Locations::add() ), Scope::department( Departments::add( 'Menu' ) ) );
 		foreach ( Roles::all() as $key => $role ) {

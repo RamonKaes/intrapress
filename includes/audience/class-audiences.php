@@ -8,6 +8,7 @@
 
 namespace IntraPress\Audience;
 
+use Closure;
 use IntraPress\Database\DB;
 use IntraPress\Permissions\Module;
 use stdClass;
@@ -130,6 +131,21 @@ final class Audiences {
 		natsort( $keys );
 
 		return array_values( array_filter( array_map( array( Rule::class, 'from_key' ), $keys ) ) );
+	}
+
+	/**
+	 * Returns a function that works out all rules a content has then from those it has at that moment, for `Editor`. It asks for them under its lock.
+	 *
+	 * @since 0.1.0
+	 *
+	 * @param Rule[]   $added Rules it gets.
+	 * @param string[] $gone  Keys of rules that go.
+	 * @return Closure(string[]): list<Rule>
+	 *
+	 * @phpstan-param list<Rule> $added
+	 */
+	public static function chosen( array $added, array $gone ): Closure {
+		return static fn ( array $before ): array => array( ...self::rules( array_diff( array_filter( $before, 'is_string' ), $gone ) ), ...$added );
 	}
 
 	/**

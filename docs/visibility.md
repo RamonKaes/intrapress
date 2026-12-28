@@ -121,6 +121,7 @@ WordPress functions that query are safe as they are. What takes a shortcut is no
 - **A route of its own in the REST API** needs the same question in its `permission_callback`.
 - **Nothing that was made for one person may be kept for all,** as in a transient with the HTML of a list. `WP_Query` keeps its results in the right way.
 - **No search service** can answer for contents: for every query that can find some, also for one that asks for posts and contents together, its answer is thrown away and the database is asked.
+- **A list for readers names the status,** `'post_status' => 'publish'`, as the block Latest Posts does. Otherwise WordPress looks for the private contents of whoever is logged in as well and reads every row for that, see [data-model.md](data-model.md#news).
 - **Queries with `suppress_filters`** are asked with all filters if they can find contents or files, since there is no other way to add the condition. Filters of other plugins then change these as well. Queries for
   posts and pages alone stay as they are.
 - `the_title`, `get_the_excerpt` and the other hooks above are asked at the very end (`PHP_INT_MAX`). Whoever adds a hook with the same number after them can undo what they do.
