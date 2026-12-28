@@ -14,6 +14,7 @@ May this person do this, in this area, on this day, and why? One class answers t
 5. **If the database does not answer, the answer is no,** for everybody.
 6. **There is always an intranet administrator,** see [below](#the-last-administrator).
 7. **Nobody gives more than they may, and nothing to themselves,** see [Granting](#granting).
+8. **Nobody has a right in a module that is switched off,** whatever their roles say, see [modules.md](modules.md).
 
 ## Parts of a permission
 

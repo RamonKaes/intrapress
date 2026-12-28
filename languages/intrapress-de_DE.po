@@ -6,7 +6,7 @@ msgstr ""
 "Language-Team: German\n"
 "Last-Translator: Ramon Kaes\n"
 "MIME-Version: 1.0\n"
-"PO-Revision-Date: 2026-12-28T08:06:21+00:00\n"
+"PO-Revision-Date: 2026-12-28T09:40:13+00:00\n"
 "POT-Creation-Date: 2026-12-22T18:59:36+00:00\n"
 "Plural-Forms: nplurals=2; plural=(n != 1);\n"
 "Project-Id-Version: IntraPress 0.1.0\n"
@@ -1178,6 +1178,9 @@ msgstr "Alle Rollen anzeigen"
 msgid "No roles found."
 msgstr "Keine Rollen gefunden."
 
+msgid "Whether this module is on."
+msgstr "Ob dieses Modul eingeschaltet ist."
+
 msgid "Regions as audience"
 msgstr "Regionen als Zielgruppe"
 
@@ -1193,6 +1196,12 @@ msgstr "Tage, nach denen Einträge des Änderungsprotokolls gelöscht werden."
 msgid "Delete the data together with the plugin"
 msgstr "Daten zusammen mit dem Plugin löschen"
 
+msgid "News"
+msgstr "News"
+
+msgid "Modules"
+msgstr "Module"
+
 msgid "Audiences"
 msgstr "Zielgruppen"
 
@@ -1207,6 +1216,14 @@ msgstr "Löschen des Plugins"
 
 msgid "Data of this site"
 msgstr "Daten dieser Website"
+
+msgid "What you switch off disappears for everybody, also for authors and administrators: contents, their files and comments. Nothing is deleted. When you switch it on again, everything is as before."
+msgstr "Was du ausschaltest, verschwindet für alle, auch für Autoren und Administratoren: Inhalte, ihre Dateien und Kommentare. Gelöscht wird nichts. Schaltest du es wieder ein, ist alles wie vorher."
+
+#. translators: %s: name of a module, such as News.
+#, php-format
+msgid "Use the module \"%s\""
+msgstr "Modul „%s“ verwenden"
 
 msgid "An author can then choose a region, or a department in a region. A location that you put into the region later belongs to it at once."
 msgstr "Wer einen Inhalt schreibt, kann dann eine Region auswählen oder eine Abteilung in einer Region. Ein Standort, den du später in die Region aufnimmst, gehört sofort dazu."
@@ -1847,6 +1864,9 @@ msgstr "Region"
 
 msgid "Parent Region"
 msgstr "Übergeordnete Region"
+
+msgid "Module for news"
+msgstr "Modul für News"
 
 msgid "Delete all data with the plugin"
 msgstr "Alle Daten mit dem Plugin löschen"

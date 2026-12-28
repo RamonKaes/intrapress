@@ -15,7 +15,7 @@ what, and why. The screen is under **Tools > Audit Log**.
 | An administrator of WordPress takes the role of the intranet administrator | One entry of its own, "Role of the intranet administrator taken", with the same values |
 | The role that comes with a position is confirmed, declined or withdrawn, also because the person gets another place or the assignment is deleted | One entry about the person, with role, area and days |
 | Super admin granted or revoked | One entry, in the log of the main site |
-| The period after which entries are deleted, whether deleting the plugin deletes its data, whether regions are used as audience, and the time zone of the site | One entry if the effect changes |
+| The period after which entries are deleted, whether deleting the plugin deletes its data, whether regions are used as audience, which modules are on, and the time zone of the site | One entry if the effect changes |
 | A location is added, becomes active or a draft, goes to the Trash or comes back, or is deleted | One entry with its status |
 | A location gets another time zone, or that of the site | One entry with both. The one about a deleted location does not name it. |
 | Another location becomes the headquarters, or none | One entry for each location that got or lost the mark |

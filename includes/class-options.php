@@ -102,6 +102,15 @@ final class Options {
 	public const AUDIENCE_REGIONS = 'intrapress_audience_regions';
 
 	/**
+	 * Whether the module for news is on: `0` for no, and yes as long as nobody has chosen. See `Permissions\Module::is_on()`.
+	 *
+	 * @since 0.1.0
+	 *
+	 * @var string
+	 */
+	public const MODULE_NEWS = 'intrapress_module_news';
+
+	/**
 	 * Which regions contain which, made by WordPress for every hierarchical taxonomy.
 	 *
 	 * @since 0.1.0
@@ -136,7 +145,7 @@ final class Options {
 	 * @return string[]
 	 */
 	public static function names(): array {
-		return array( self::DB_VERSION, self::DB_UPGRADE_FAILED, self::DB_UPGRADE_LOCK, self::ORGANIZATION_LOCK, self::DELETE_DATA, self::AUDIT_LOG_RETENTION_DAYS, self::AUDIT_LOG_FAILED, self::HEADQUARTERS, self::AUDIENCE_REGIONS, self::REGION_CHILDREN, self::DEPARTMENT_CHILDREN );
+		return array( self::DB_VERSION, self::DB_UPGRADE_FAILED, self::DB_UPGRADE_LOCK, self::ORGANIZATION_LOCK, self::DELETE_DATA, self::AUDIT_LOG_RETENTION_DAYS, self::AUDIT_LOG_FAILED, self::HEADQUARTERS, self::AUDIENCE_REGIONS, self::MODULE_NEWS, self::REGION_CHILDREN, self::DEPARTMENT_CHILDREN );
 	}
 
 	/**

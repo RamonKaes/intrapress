@@ -142,7 +142,7 @@ final class Access {
 		$found        = array();
 		$is_tree_read = true;
 		foreach ( $all as $permission ) {
-			if ( ! $permission->role->allows( $module, $right ) ) {
+			if ( ! self::allows( $permission, $module, $right ) ) {
 				continue;
 			}
 			$path = self::path( $permission->scope, $targets );
@@ -154,6 +154,20 @@ final class Access {
 
 		// Without the tree nobody knows whether something comes from above. What holds without it holds.
 		return array() === $found && ! $is_tree_read ? Inheritance::unreadable() : $found;
+	}
+
+	/**
+	 * Tells whether a permission gives a right, wherever it holds. In a module that is switched off nobody has any.
+	 *
+	 * @since 0.1.0
+	 *
+	 * @param Permission $permission Permission.
+	 * @param Module     $module     Module.
+	 * @param Right      $right      Right.
+	 * @return bool
+	 */
+	private static function allows( Permission $permission, Module $module, Right $right ): bool {
+		return $module->is_on() && $permission->role->allows( $module, $right );
 	}
 
 	/**
@@ -190,7 +204,7 @@ final class Access {
 	public static function with_right( int $user_id, Module $module, Right $right ): array|WP_Error {
 		$all = self::permissions( $user_id );
 
-		return $all instanceof WP_Error ? $all : array_values( array_filter( $all, static fn ( Permission $permission ): bool => $permission->role->allows( $module, $right ) && Scope_Type::Person !== $permission->scope->type ) );
+		return $all instanceof WP_Error ? $all : array_values( array_filter( $all, static fn ( Permission $permission ): bool => self::allows( $permission, $module, $right ) && Scope_Type::Person !== $permission->scope->type ) );
 	}
 
 	/**
@@ -226,7 +240,7 @@ final class Access {
 		$found = array();
 		foreach ( $all as $permission ) {
 			foreach ( Scope_Type::Person === $permission->scope->type ? array() : Right::cases() as $right ) {
-				if ( $permission->role->allows( $module, $right ) ) {
+				if ( self::allows( $permission, $module, $right ) ) {
 					$found[ $right->value ][] = $permission->scope;
 				}
 			}

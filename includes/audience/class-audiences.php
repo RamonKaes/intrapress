@@ -113,6 +113,17 @@ final class Audiences {
 	}
 
 	/**
+	 * Returns those of the content types whose module is switched off. They are among `types()` as well, or their files and comments would belong to nothing and be open to everybody.
+	 *
+	 * @since 0.1.0
+	 *
+	 * @return list<string> Names of post types.
+	 */
+	public static function switched_off(): array {
+		return array_values( array_filter( self::types(), static fn ( string $type ): bool => false === self::module( $type )?->is_on() ) );
+	}
+
+	/**
 	 * Returns the rules of a content. A rule this version does not know is not among them; nobody belongs to it.
 	 *
 	 * @since 0.1.0

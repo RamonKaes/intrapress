@@ -190,6 +190,13 @@ enum Field: string {
 	case Audience_Regions = 'audience_regions';
 
 	/**
+	 * Whether the module for news is on.
+	 *
+	 * @since 0.1.0
+	 */
+	case Module_News = 'module_news';
+
+	/**
 	 * Keys of the rules that say for whom a content is meant, joined by a comma. Empty for nobody. They have numbers and fixed words only.
 	 *
 	 * @since 0.1.0
@@ -211,7 +218,7 @@ enum Field: string {
 			self::Granted_Role => is_string( $value ) ? mb_substr( $value, 0, 191 ) : null,
 			// `WordPress_Changes` limits how many there are in an entry.
 			self::Capabilities, self::Denied_Capabilities => is_string( $value ) && '' !== $value ? $value : null,
-			self::Super_Admin, self::Delete_Data, self::Headquarters, self::Inheritance, self::Main_Task, self::Audience_Regions => is_bool( $value ) ? $value : null,
+			self::Super_Admin, self::Delete_Data, self::Headquarters, self::Inheritance, self::Main_Task, self::Audience_Regions, self::Module_News => is_bool( $value ) ? $value : null,
 			self::Retention_Days, self::Parent_Department, self::Department, self::Location, self::Position, self::Region, self::Parent_Region => is_int( $value ) ? $value : null,
 			self::First_Day, self::Last_Day => '' === $value || Days::is_valid( $value ) ? $value : null,
 			self::Audience => self::rules( $value ),
@@ -261,6 +268,7 @@ enum Field: string {
 			self::Region => __( 'Region', 'intrapress' ),
 			self::Parent_Region => __( 'Parent Region', 'intrapress' ),
 			self::Audience_Regions => __( 'Regions as audience', 'intrapress' ),
+			self::Module_News => __( 'Module for news', 'intrapress' ),
 			self::Audience => __( 'Audience', 'intrapress' ),
 			self::Delete_Data    => __( 'Delete all data with the plugin', 'intrapress' ),
 		};

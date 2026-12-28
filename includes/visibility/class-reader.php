@@ -122,8 +122,9 @@ final class Reader {
 	 */
 	private static function key( int $user_id, ?int $time ): string {
 		$types = array_map( static fn ( string $type ): string => "$type/" . Audiences::module( $type )?->value, Audiences::types() );
+		$off   = implode( ',', Audiences::switched_off() );
 
-		return implode( ':', array( get_current_blog_id(), $time ?? 'now', time(), (int) Regions::is_on(), (int) is_super_admin( $user_id ), (int) Grants::exist(), Grants::stamp(), Assignments::stamp(), Term_Map::stamp(), wp_cache_get_last_changed( 'posts' ), ...$types ) );
+		return implode( ':', array( get_current_blog_id(), $time ?? 'now', time(), (int) Regions::is_on(), $off, (int) is_super_admin( $user_id ), (int) Grants::exist(), Grants::stamp(), Assignments::stamp(), Term_Map::stamp(), wp_cache_get_last_changed( 'posts' ), ...$types ) );
 	}
 
 	/**
@@ -279,6 +280,9 @@ final class Reader {
 		if ( null === $content || ( null !== $mark && $content === $post ) ) {
 			return true;
 		}
+		if ( ! in_array( $content->post_type, self::shown_types(), true ) ) {
+			return false;
+		}
 		$rules = 0 === $this->user_id ? Audiences::unreadable() : Audiences::term_ids( $content->ID );
 		if ( $rules instanceof WP_Error ) {
 			return false;
@@ -303,7 +307,7 @@ final class Reader {
 	 * @return bool
 	 */
 	private function may_open_marked( string $mark, int $uploader ): bool {
-		return $this->user_id > 0 && ( Files::of_uploader( $this->user_id ) === $mark || ( $this->user_id === $uploader && ! str_starts_with( $mark, '#' ) ) || $this->may_open( $mark, array(), false ) );
+		return $this->user_id > 0 && ! in_array( $mark, Audiences::switched_off(), true ) && ( Files::of_uploader( $this->user_id ) === $mark || ( $this->user_id === $uploader && ! str_starts_with( $mark, '#' ) ) || $this->may_open( $mark, array(), false ) );
 	}
 
 	/**
@@ -370,8 +374,13 @@ final class Reader {
 		$wpdb = DB::wpdb();
 		$mark = $wpdb->prepare( "SELECT marked.ID FROM %i AS mark INNER JOIN %i AS marked ON marked.ID = mark.post_id WHERE mark.meta_key = %s AND LOCATE( CONCAT( marked.post_parent, ':' ), mark.meta_value ) <> 1", $wpdb->postmeta, $wpdb->posts, Files::MARK );
 		if ( $this->user_id > 0 ) {
-			$open  = array( Files::of_uploader( $this->user_id ), ...array_filter( Audiences::types(), fn ( string $type ): bool => $this->may_open( $type, array(), false ) ) );
-			$mark .= $wpdb->prepare( " AND ( marked.post_author <> %d OR LOCATE( '#', mark.meta_value ) > 0 )", $this->user_id );
+			$open = array( Files::of_uploader( $this->user_id ), ...array_filter( Audiences::types(), fn ( string $type ): bool => $this->may_open( $type, array(), false ) ) );
+			// Whoever uploaded a file sees it, unless its mark names nobody but them, or a type whose module is switched off.
+			$mark .= $wpdb->prepare( " AND ( marked.post_author <> %d OR LOCATE( '#', mark.meta_value ) > 0", $this->user_id );
+			foreach ( Audiences::switched_off() as $type ) {
+				$mark .= $wpdb->prepare( " OR SUBSTRING_INDEX( mark.meta_value, ':', -1 ) = %s", $type );
+			}
+			$mark .= ' )';
 			// phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared, WordPress.DB.PreparedSQLPlaceholders -- One placeholder for each mark.
 			$mark .= $wpdb->prepare( " AND SUBSTRING_INDEX( mark.meta_value, ':', -1 ) NOT IN ( " . implode( ', ', array_fill( 0, count( $open ), '%s' ) ) . ' )', ...$open );
 		}
@@ -444,7 +453,20 @@ final class Reader {
 			$parts[] = $wpdb->prepare( '%i.ID IN ( SELECT ID FROM %i WHERE ID = 0 )', $posts, $wpdb->posts );
 		}
 
-		return array() === $parts ? '( 1 = 0 )' : '( ' . self::has_type( $posts, Audiences::types() ) . ' AND ( ' . implode( ' OR ', $parts ) . ' ) )';
+		$types = self::shown_types();
+
+		return array() === $parts || array() === $types ? '( 1 = 0 )' : '( ' . self::has_type( $posts, $types ) . ' AND ( ' . implode( ' OR ', $parts ) . ' ) )';
+	}
+
+	/**
+	 * Returns the content types that can be seen at all: those whose module is on.
+	 *
+	 * @since 0.1.0
+	 *
+	 * @return list<string>
+	 */
+	private static function shown_types(): array {
+		return array_values( array_diff( Audiences::types(), Audiences::switched_off() ) );
 	}
 
 	/**

@@ -8,6 +8,7 @@
 namespace IntraPress\Tests\Integration;
 
 use IntraPress\Audience\Audiences;
+use IntraPress\Options;
 use IntraPress\Permissions\Roles;
 use IntraPress\Permissions\Scope;
 use IntraPress\Tests\Support\Assignments;
@@ -256,9 +257,9 @@ final class LeakTest extends WP_UnitTestCase {
 	}
 
 	/**
-	 * Returns who must not see the content, with the rule it has, for each group of ways, and whether contents stand below others.
+	 * Returns who must not see the content, with the rule it has, for each group of ways, whether contents stand below others, and whether the module is switched off.
 	 *
-	 * @return array<string, array{string, string, string, bool}>
+	 * @return array<string, array{string, string, string, bool, bool}>
 	 */
 	public function outsiders(): array {
 		// Whoever may do the most in WordPress and in the intranet, and whoever may do the least, ask on every way.
@@ -277,7 +278,10 @@ final class LeakTest extends WP_UnitTestCase {
 		}
 		$all = array();
 		foreach ( self::GROUPS as $group ) {
-			$all[ "$group: administrator of WordPress, one below another" ] = array( 'administrator of WordPress', '', $group, true );
+			$all[ "$group: administrator of WordPress, one below another" ] = array( 'administrator of WordPress', '', $group, true, false );
+			// Those who see it as long as the module is on.
+			$all[ "$group: author, module off" ]                        = array( 'author', '', $group, false, true );
+			$all[ "$group: administrator of the intranet, module off" ] = array( 'administrator of the intranet', '', $group, false, true );
 		}
 		foreach ( $people as list( $name, $rule, $asks_everywhere ) ) {
 			foreach ( self::GROUPS as $group ) {
@@ -286,7 +290,7 @@ final class LeakTest extends WP_UnitTestCase {
 					continue;
 				}
 				if ( 'visitor' !== $name || ! in_array( $group, array( 'ajax', 'admin' ), true ) ) {
-					$all[ "$group: $name" . ( str_starts_with( $rule, 'committee' ) ? ', committee' : '' ) ] = array( $name, $rule, $group, false );
+					$all[ "$group: $name" . ( str_starts_with( $rule, 'committee' ) ? ', committee' : '' ) ] = array( $name, $rule, $group, false, false );
 				}
 			}
 		}
@@ -303,9 +307,11 @@ final class LeakTest extends WP_UnitTestCase {
 	 * @param string $rule    Rule of the content, or empty for that of a department.
 	 * @param string $group   Group of ways.
 	 * @param bool   $is_tree Whether a content that everybody sees stands below it.
+	 * @param bool   $is_off  Whether the module of the content is switched off.
 	 */
-	public function test_an_outsider_gets_the_same_answers_as_without_the_content( string $name, string $rule, string $group, bool $is_tree ): void {
+	public function test_an_outsider_gets_the_same_answers_as_without_the_content( string $name, string $rule, string $group, bool $is_tree, bool $is_off ): void {
 		$this->is_tree = $is_tree;
+		update_option( Options::MODULE_NEWS, $is_off ? '0' : '1' );
 		$this->prepare( $group );
 		foreach ( Audiences::types() as $type ) {
 			list( $secret, $ways ) = $this->site( $type, $rule );

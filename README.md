@@ -91,7 +91,7 @@ The source is in English, and a German translation (informal "du") comes with th
 | `includes/` | Classes in the namespace `IntraPress` |
 | `assets/` | Scripts for the browser, without a build step |
 | `languages/` | Translations, written by `npm run i18n` |
-| `docs/` | [Data model](docs/data-model.md), [locations](docs/locations.md), [departments](docs/departments.md), [assignments](docs/assignments.md), [permissions](docs/permissions.md), [audiences](docs/audiences.md), [who sees a content](docs/visibility.md), [audit log](docs/audit-log.md), [hooks](docs/hooks.md) and the [review matrix](docs/review.md) |
+| `docs/` | [Data model](docs/data-model.md), [locations](docs/locations.md), [departments](docs/departments.md), [assignments](docs/assignments.md), [permissions](docs/permissions.md), [audiences](docs/audiences.md), [modules](docs/modules.md), [who sees a content](docs/visibility.md), [audit log](docs/audit-log.md), [hooks](docs/hooks.md) and the [review matrix](docs/review.md) |
 | `tests/support/` | Shared code of the guards |
 | `tests/unit/` | Tests without WordPress |
 | `tests/integration/` | Tests with the WordPress test suite |

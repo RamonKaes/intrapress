@@ -65,6 +65,7 @@ was red without a reason in the code. To repeat an order, take the seed from its
 | Assignments | partly | ✓ | partly | partly | partly | partly | partly | partly | partly | ✓ |
 | Permissions | partly | ✓ | partly | partly | partly | partly | partly | – | ✓ | ✓ |
 | Audiences | partly | partly | partly | partly | partly | partly | partly | partly | partly | ✓ |
+| Switches for modules | ✓ | ✓ | ✓ | ✓ | – | ✓ | – | open | partly | ✓ |
 | Admin screens | partly | ✓ | partly | partly | partly | partly | partly | partly | partly | ✓ |
 | Actions of `admin-post.php` | – | ✓ | – | partly | – | ✓ | ✓ | – | ✓ | ✓ |
 | Ways to a content | ✓ | partly | partly | partly | partly | partly | partly | partly | partly | ✓ |
@@ -353,7 +354,7 @@ An entry that fits no row is a new row.
     `LeakTest` removed the files together with the content and so did not see that WordPress keeps them open when a content is deleted. The cross-check found that, and `HiddenFilesTest` holds it, together with cropped pictures, the covers of sounds and files that XML-RPC attaches; the leak test has such a file on every way now, the Customizer, and a picture and a video in a text.
     Not seen: response times, headers that only a web server sends, the image editor for a file that is no image and the export of a theme, which end the process, and code with statements of its own. What a plugin cannot prevent is listed in [visibility.md](visibility.md#what-remains).
   - Rights: `VisibilityTest` compares the list, the single content and an answer that is worked out in another way for 26 random people with random roles, areas and assignments and 160 random contents, committees, unknown rules, drafts and the Trash included, and holds the table of the
-    document. It found that a role in a committee opened own contents of another module as well. Whoever does not see a content cannot edit, publish or delete it. That the rights of a real content type come from the permission core is a question for step 12, so `partly`.
+    document, and compares it all once more with a module switched off. It found that a role in a committee opened own contents of another module as well. Whoever does not see a content cannot edit, publish or delete it. That the rights of a real content type come from the permission core is a question for step 12, so `partly`.
   - Input: `HiddenContentTest` hands an ID over as a number, as text, with spaces, in lists, as an array and nested, and in each parameter of the screens. Which parameters the actions of `admin-ajax.php` read, and which arguments of the methods of XML-RPC are IDs, it takes from the code of WordPress, so a new one is red. It also holds that -1 stays "no picture", that the name of a template is no ID, and that the ID of its revision is one. The forms of an ID are examples, therefore `partly`.
   - At once: two requests share nothing but the object cache, and what is kept there has the condition or the person in its key. `VisibilityTest` holds that a change of the assignment, the rights, the rules, the author, the status and the content types counts at once in a request that is running, each by itself, and that an assignment ends during it. `NetworkContentsTest` holds that one site does not use what is kept for another. The cross-check on 2026-12-27 ran the tests of the visibility and the leak test for visitors, employees and administrators with a persistent object cache as well, one that keeps everything in files, without a finding. `VisibilityTest` holds that the condition is the same word for word in every request, since what is kept would not be found again otherwise. Missing: two processes, and such a cache in the CI.
   - Volume: measured with 50,000 contents, 5,000 people and 50 locations, see [data-model.md](data-model.md#who-sees-what). `VisibilityTest` holds that the number of queries stays the same with more contents, and that the condition keeps the form with which the database stays in its index. The random test compares comments and files too. MySQL 8.4 was measured once by hand; the CI runs the tests on it, without the times.
@@ -363,6 +364,18 @@ An entry that fits no row is a new row.
     administrator of WordPress and as the Intranet Administrator, the dashboard, the link to edit and the export as the former, the editor as the latter; the pages without a login. Missing: a test in a browser; WordPress 6.7, 320 pixels, the menus and the media library by hand.
   - Multisite: the suite and the leak test run on a network as well, the latter also as a super admin for a content of a committee. `NetworkContentsTest` has contents with the same IDs on two sites, and asks from one of them who wrote something on the other. Missing: the search of the network admin.
   - Core: the counterparts stand in the document.
+- **Switches for modules:** what is closed while a module is off, and what stays, stands in [modules.md](modules.md). `ModulesTest` takes the modules with a switch from the plugin and registers a type of each.
+  - Audience: contents, drafts, files, revisions, comments and the files of a deleted content are gone for a member, the author, a head, the intranet administrator, an administrator of WordPress and a super admin, and their
+    number is 0. `LeakTest` asks on every way with the module off, as the author and as the intranet administrator, and `VisibilityTest` compares list and single content for random people.
+  - Rights: nobody has any right in the module, also not "somewhere"; the other modules keep theirs. Whoever may change the settings of the site may switch, an intranet administrator without that may not.
+  - Input: a value that is no choice counts as off, `null` in the REST API as the default, and nothing stored as on.
+  - At once: the switch counts at once in a request that is running, since it is in the key of what is known about a person.
+  - Volume: one option, asked for once in a request. It adds no condition while the module is on.
+  - State: on again brings back all as it was. A module whose content type does not exist has no switch, and saving the settings then does not switch it off.
+  - Failure: there is nothing to refuse. If the options cannot be read, WordPress does not start.
+  - Display: there is no module to switch off yet, so nobody has seen the box; it is one of the Settings API.
+  - Multisite: the suite runs on a network, with a super admin. Each site has its own option. Missing: a test on two sites.
+  - Core: a box of the Settings API, as under **Settings > Discussion**.
 - **Actions of `admin-post.php`:** two: a WordPress administrator takes the role of the intranet administrator, and ends the reminder of it.
   `AdministratorOfferTest` takes them from WordPress, so that a third one is red.
   - Audience, Display: they show nothing and lead to a screen.

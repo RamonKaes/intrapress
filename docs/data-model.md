@@ -469,6 +469,7 @@ Fields of a department are term meta. The rules are in [departments.md](departme
 | `intrapress_audit_log_failed` | Time at which an entry of the audit log could last not be written | No |
 | `intrapress_headquarters` | ID of the location that is the headquarters | Yes |
 | `intrapress_audience_regions` | `1` if a content can be meant for a region; under Settings > IntraPress | Yes |
+| `intrapress_module_news` | `0` if the module for news is switched off; on without a value, off with any other than `1`; under Settings > IntraPress | Yes |
 | `intrapress_region_children` | Regions with the regions in them, which WordPress keeps for every hierarchical taxonomy | Yes |
 | `intrapress_department_children` | The same for the departments | Yes |
 | `intrapress_organization.lock` | Lock of the request that changes assignments, granted roles, roles by position or audiences, moves departments, or deletes a location, region, department, position or intranet administrator; `0` while nobody does | No |

@@ -16,6 +16,7 @@ REST API and wherever else it hands out posts.
 - **A committee is closed.** A content that names one, or a rule this version does not know, is closed to those with a right for the whole organization, to whoever wrote it and to a super admin. It is seen by those who belong
   to that committee or have a right in it. If it has other rules as well, their audience sees it too once it is published, since one rule is enough: "Sales or the works council" is for Sales.
 - **If the database does not answer, nobody sees anything.**
+- **A module that is switched off has no reader,** not even the author or a super admin, see [modules.md](modules.md).
 - **A right to see is no right to change.** Who may edit is decided by the capabilities of the content type. The other way around it is stricter than WordPress: whoever does not see a content cannot
   edit, publish or delete it either, whatever role they have in WordPress.
 
@@ -95,7 +96,7 @@ are found without one, so that WordPress can delete the oldest.
 The type names the taxonomy, see [audiences.md](audiences.md#connecting-a-content-type), and everything above holds for it. In addition:
 
 - `'intrapress_module' => 'news'` in `register_post_type()` says to which module the type belongs, with a value of `Permissions\Module`. The rights of that module open contents to those who have them. Without it only the
-  audience and the author see one.
+  audience and the author see one. It also says with which switch the type goes, see [modules.md](modules.md#adding-a-module). Do not unregister the type because of that.
 - Its capabilities have to come from [permissions.md](permissions.md), as for the locations. What stands here only takes away from them.
 - `has_archive`, `exclude_from_search` and the rest are free. `publicly_queryable` with `false` is no protection and not needed for one.
 - A statement of your own needs the condition: `Reader::of( get_current_user_id() )->where( $wpdb->posts )`. If it finds nothing but contents, name their types as the second argument: the condition is
@@ -157,6 +158,7 @@ API with each parameter that takes an ID, every action of `admin-ajax.php`, ever
 answers have to be the same.** So it finds not only words of the content but also a number, an error or an order that is another one.
 
 - It asks as people who must not see it, from a visitor to an administrator of WordPress, the Intranet Administrator and a super admin for a content of a committee.
+- With the module switched off, those ask who see the content otherwise: its author and the Intranet Administrator, on every way.
 - The counter-test asks as those who see it and finds the title and the text, so that a way that no longer answers is noticed.
 - **Whoever sees everything gets what WordPress alone would say.** The test asks on all ways as the author of the hidden content, takes the hooks of `Visibility` away and asks again. So a number, a list of months or a neighbour that is
   worked out here cannot be another one than that of WordPress. Where it is another one on purpose, `OTHER_ON_PURPOSE` in the test says why: feeds, sitemaps, embeds, the calendar and trackbacks. The rules and the departments are taken out of an export before both are compared.

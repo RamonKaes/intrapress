@@ -144,13 +144,16 @@ final class VisibilityTest extends WP_UnitTestCase {
 	 */
 	private static function should_see( int $user_id, WP_Post $post ): bool {
 		$module = Notices::TYPE === $post->post_type ? Module::News : Module::Assignments;
-		$keys   = Audiences::keys( $post->ID );
-		$rules  = array_map( array( Rule::class, 'from_key' ), $keys );
-		$reads  = static function ( ?Rule $rule, Right $right ) use ( $user_id, $module ): bool {
+		if ( Module::News === $module && '0' === get_option( Options::MODULE_NEWS ) ) {
+			return false;
+		}
+		$keys  = Audiences::keys( $post->ID );
+		$rules = array_map( array( Rule::class, 'from_key' ), $keys );
+		$reads = static function ( ?Rule $rule, Right $right ) use ( $user_id, $module ): bool {
 			$areas = null === $rule ? array() : Areas::of( array( $rule ) );
 			return array() !== $areas && array() === array_filter( $areas, static fn ( Scope $area ): bool => ! Access::may( $user_id, $module, $right, array( $area ) ) );
 		};
-		$is_in  = static fn ( ?Rule $rule ): bool => null !== $rule && Membership::has( $user_id, array( $rule ) );
+		$is_in = static fn ( ?Rule $rule ): bool => null !== $rule && Membership::has( $user_id, array( $rule ) );
 
 		if ( 'publish' === $post->post_status && array() !== array_filter( $rules, $is_in ) ) {
 			return true;
@@ -252,8 +255,13 @@ final class VisibilityTest extends WP_UnitTestCase {
 		$comments    = array_map( static fn ( array $posts ): array => array_map( static fn ( int $id ): int => self::factory()->comment->create( array( 'comment_post_ID' => $id ) ), $posts ), $comments );
 		$commented   = array_map( static fn ( int $id ): int => (int) get_comment( $id )->comment_post_ID, array_merge( ...$comments ) );
 
+		// The last ones find a module switched off, everybody else finds it on.
 		$total = array( 0, 0 );
-		foreach ( array( 0, ...$people ) as $person ) {
+		foreach ( array( 0, ...$people, 'off', ...$people ) as $person ) {
+			if ( 'off' === $person ) {
+				update_option( Options::MODULE_NEWS, '0' );
+				continue;
+			}
 			$expected = array_values( array_filter( $contents, static fn ( int $id ): bool => $person > 0 && self::should_see( $person, get_post( $id ) ) ) );
 			$found    = $this->seen( $person );
 			$wrong    = array_map( static fn ( int $id ): array => array( in_array( $id, $found, true ), Audiences::keys( $id ), get_post_status( $id ), get_post_type( $id ), (int) get_post( $id )->post_author ), array( ...array_diff( $found, $expected ), ...array_diff( $expected, $found ) ) );

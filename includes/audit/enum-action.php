@@ -307,7 +307,7 @@ enum Action: string {
 			self::User_Capabilities_Added, self::User_Capabilities_Removed => array( Field::Capabilities, Field::Denied_Capabilities ),
 			self::Role_Capabilities_Added, self::Role_Capabilities_Removed => array( Field::Role, Field::Capabilities, Field::Denied_Capabilities ),
 			self::Super_Admin_Granted, self::Super_Admin_Revoked => array( Field::Super_Admin ),
-			self::Setting_Changed                                => array( Field::Retention_Days, Field::Delete_Data, Field::Time_Zone, Field::Audience_Regions ),
+			self::Setting_Changed                                => array( Field::Retention_Days, Field::Delete_Data, Field::Time_Zone, Field::Audience_Regions, Field::Module_News ),
 			self::Location_Added, self::Location_Status_Changed, self::Location_Deleted => array( Field::Status ),
 			self::Location_Headquarters_Changed                  => array( Field::Headquarters ),
 			self::Location_Time_Zone_Changed                     => array( Field::Time_Zone ),
