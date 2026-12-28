@@ -75,7 +75,7 @@ final class Content_Blocks {
 		foreach ( self::texts() as $name => $text ) {
 			$type = register_block_type(
 				\IntraPress\PLUGIN_DIR . "/blocks/$name",
-				array( 'render_callback' => static fn ( array $attributes, string $content, WP_Block $block ): string => self::render( $text( $block->context['postId'] ?? 0, (bool) ( $attributes['hasLabel'] ?? true ) ) ) )
+				array( 'render_callback' => static fn ( array $attributes, string $content, WP_Block $block ): string => self::render( $text( $block->context['postId'] ?? 0, (bool) ( $attributes['hasLabel'] ?? true ) ), 'sender' === $name ? $block->context['postId'] ?? 0 : 0 ) )
 			);
 			if ( false !== $type && ! Module::News->is_on() ) {
 				$type->supports = array( 'inserter' => false ) + (array) $type->supports;
@@ -88,10 +88,18 @@ final class Content_Blocks {
 	 *
 	 * @since 0.1.0
 	 *
-	 * @param string $text Text.
+	 * @param string $text      Text.
+	 * @param mixed  $sender_of ID of the item whose sender this is, or 0.
 	 * @return string Empty for an empty text, so that no gap stands there.
 	 */
-	private static function render( string $text ): string {
-		return '' === $text ? '' : sprintf( '<div %1$s>%2$s</div>', get_block_wrapper_attributes(), esc_html( $text ) );
+	private static function render( string $text, mixed $sender_of ): string {
+		if ( '' === $text ) {
+			return '';
+		}
+		if ( is_numeric( $sender_of ) && (int) $sender_of > 0 ) {
+			Theme_Details::note( (int) $sender_of );
+		}
+
+		return sprintf( '<div %1$s>%2$s</div>', get_block_wrapper_attributes(), esc_html( $text ) );
 	}
 }

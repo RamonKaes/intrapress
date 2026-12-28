@@ -82,6 +82,24 @@ Five small blocks stand beside the title of an item, in a Query Loop or in the t
 
 "From" and "For" can be left out in the settings of the block. Sender and audience are areas both, so the page should then say in another way which is which. A block says nothing about an item its reader does not see, also not in the preview of the editor, and an empty one leaves no gap.
 
+## Pages
+
+**Every item says who sends it, whatever the theme.** Themes show the account that wrote an item, but a head or an editor writes in the name of an area.
+
+- **Block themes** get two templates, **News Item** and **News Archive**, with the header and the footer of the theme. They can be changed in the Site Editor. If the theme brings `single-intrapress_news` or `archive-intrapress_news` itself, that one is used.
+- **Everywhere else** the sender is added above the text or the excerpt, together with the mark for urgent items, the audience and the end: in every classic theme, and in a template of a block theme from which the block for the sender was taken out. It has the class `intrapress-news-details` and no styles.
+- It is added once. A sender in a list beside the item does not count, since it belongs to another place. If a theme shows the sender only below the text and in a pattern or a template part, it stands there twice.
+- **Not covered:** a theme that shows only titles in its lists, such as many block themes on the page with search results, shows them there without a sender. The page of the item has it.
+
+**Shortcode.** `[intrapress_news]` shows the same lists in the classic editor and in page builders:
+
+| Attribute | Meaning |
+| --- | --- |
+| `section` | `urgent`, `organization`, `own_area` or `channel`, as above. Without it the list has all news. With an unknown one there is no list. |
+| `channel` | ID of the channel, for that section |
+| `number` | How many items, up to 100. Without it 5, and 3 urgent ones. |
+| `heading` | Heading of the list. With `heading=""` there is none, and the titles are headings of the second level in its place. |
+
 ## Channels
 
 A site can sort its news into channels, such as "Staff Magazine" and "IT Notices". **They are off at first,** and an intranet that has few news needs none. Whoever may change the settings switches them on under **Settings > IntraPress**.

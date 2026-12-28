@@ -261,9 +261,13 @@ trait Page_Ways {
 			$inner = array( 'intrapress/news-urgent', 'core/post-title', 'core/post-content', 'intrapress/sender', 'intrapress/audience', 'intrapress/news-end', 'intrapress/news-channels' );
 			$block = self::block( 'core/query', array( 'query' => $query ), self::block( 'core/post-template', array(), implode( '', array_map( array( self::class, 'block' ), $inner ) ) ) . self::block( 'core/query-pagination', array(), self::block( 'core/query-pagination-numbers' ) ) );
 
-			$parts[ "section $section->value" ] = static function () use ( $block ): string {
+			$parts[ "section $section->value" ]   = static function () use ( $block ): string {
 				Sections::forget();
 				return apply_filters( 'the_content', $block );
+			};
+			$parts[ "shortcode $section->value" ] = static function () use ( $section ): string {
+				Sections::forget();
+				return apply_filters( 'the_content', "[intrapress_news section='$section->value' channel='" . implode( get_terms( array( 'taxonomy' => Channels::NAME, 'hide_empty' => false, 'fields' => 'ids' ) ) ) . "']" ); // phpcs:ignore WordPress.Arrays.ArrayDeclarationSpacing -- One line.
 			};
 		}
 

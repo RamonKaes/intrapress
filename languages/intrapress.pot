@@ -8,7 +8,7 @@ msgstr ""
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "MIME-Version: 1.0\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
-"POT-Creation-Date: 2026-12-28T18:10:58+00:00\n"
+"POT-Creation-Date: 2026-12-28T18:22:01+00:00\n"
 "Project-Id-Version: IntraPress 0.1.0\n"
 "Report-Msgid-Bugs-To: https://wordpress.org/support/plugin/intrapress\n"
 "X-Domain: intrapress\n"
@@ -2217,6 +2217,21 @@ msgstr ""
 msgid "Scheduled task"
 msgstr ""
 
+msgid "News Item"
+msgstr ""
+
+msgid "Shows a single news item with its sender and its audience."
+msgstr ""
+
+msgid "News Archive"
+msgstr ""
+
+msgid "Shows all news the reader may see that have not ended."
+msgstr ""
+
+msgid "There is no news at the moment."
+msgstr ""
+
 #. translators: %s: name of the area in whose name a news item is written, such as "Sales, Hamburg".
 #, js-format,php-format
 msgid "From: %s"
@@ -2250,25 +2265,25 @@ msgstr ""
 msgid "News that is meant for the whole organization."
 msgstr ""
 
-msgid "There is no news for everybody at the moment."
-msgstr ""
-
 msgid "News for the Own Area"
 msgstr ""
 
 msgid "News that is meant for the department, the location or the position of the reader, and not for everybody."
 msgstr ""
 
-msgid "News for Your Area"
-msgstr ""
-
-msgid "There is no news for your area at the moment."
-msgstr ""
-
 msgid "News of a Channel"
 msgstr ""
 
 msgid "News of a channel that you choose in the settings of the block, with those of the channels below it."
+msgstr ""
+
+msgid "There is no news for everybody at the moment."
+msgstr ""
+
+msgid "News for Your Area"
+msgstr ""
+
+msgid "There is no news for your area at the moment."
 msgstr ""
 
 msgid "Channel"

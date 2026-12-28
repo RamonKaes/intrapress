@@ -66,32 +66,12 @@ final class Variations {
 	 * @return array<string, mixed>
 	 */
 	private static function of( Section $section ): array {
-		list( $title, $description, $icon, $heading, $nothing ) = match ( $section ) {
-			Section::Urgent       => array( __( 'Urgent News', 'intrapress' ), __( 'What is urgent for the reader now. If there is nothing, the whole block with its heading is absent. Lists of news below it leave out what it shows.', 'intrapress' ), 'warning', __( 'Urgent', 'intrapress' ), '' ),
-			Section::Organization => array( __( 'News for Everybody', 'intrapress' ), __( 'News that is meant for the whole organization.', 'intrapress' ), 'megaphone', __( 'News for Everybody', 'intrapress' ), __( 'There is no news for everybody at the moment.', 'intrapress' ) ),
-			Section::Own_Area     => array( __( 'News for the Own Area', 'intrapress' ), __( 'News that is meant for the department, the location or the position of the reader, and not for everybody.', 'intrapress' ), 'groups', __( 'News for Your Area', 'intrapress' ), __( 'There is no news for your area at the moment.', 'intrapress' ) ),
-			Section::Channel      => array( __( 'News of a Channel', 'intrapress' ), __( 'News of a channel that you choose in the settings of the block, with those of the channels below it.', 'intrapress' ), 'category', __( 'Channel', 'intrapress' ), __( 'There is no news in this channel at the moment.', 'intrapress' ) ),
+		list( $title, $description, $icon ) = match ( $section ) {
+			Section::Urgent       => array( __( 'Urgent News', 'intrapress' ), __( 'What is urgent for the reader now. If there is nothing, the whole block with its heading is absent. Lists of news below it leave out what it shows.', 'intrapress' ), 'warning' ),
+			Section::Organization => array( __( 'News for Everybody', 'intrapress' ), __( 'News that is meant for the whole organization.', 'intrapress' ), 'megaphone' ),
+			Section::Own_Area     => array( __( 'News for the Own Area', 'intrapress' ), __( 'News that is meant for the department, the location or the position of the reader, and not for everybody.', 'intrapress' ), 'groups' ),
+			Section::Channel      => array( __( 'News of a Channel', 'intrapress' ), __( 'News of a channel that you choose in the settings of the block, with those of the channels below it.', 'intrapress' ), 'category' ),
 		};
-		$item  = array(
-			Section::Urgent === $section ? null : array( 'intrapress/news-urgent' ),
-			array(
-				'core/post-title',
-				array(
-					'level'  => 3,
-					'isLink' => true,
-				),
-			),
-			array( 'intrapress/sender' ),
-			array( 'core/post-date' ),
-			array( 'core/post-excerpt' ),
-		);
-		$inner = array(
-			array( 'core/heading', array( 'content' => $heading ) ),
-			array( 'core/post-template', array(), array_values( array_filter( $item ) ) ),
-		);
-		if ( '' !== $nothing ) {
-			$inner[] = array( 'core/query-no-results', array(), array( array( 'core/paragraph', array( 'content' => $nothing ) ) ) );
-		}
 		$name = 'intrapress/news-' . str_replace( '_', '-', $section->value );
 
 		return array(
@@ -106,22 +86,71 @@ final class Variations {
 			'allowedControls' => array( 'postCount', 'offset', 'pages' ),
 			'attributes'      => array(
 				'namespace' => $name,
-				'query'     => array(
-					'perPage'           => Section::Urgent === $section ? 3 : 5,
-					'pages'             => 0,
-					'offset'            => 0,
-					'postType'          => Post_Type::NAME,
-					'order'             => 'desc',
-					'orderBy'           => 'date',
-					'author'            => '',
-					'search'            => '',
-					'exclude'           => array(),
-					'sticky'            => '',
-					'inherit'           => false,
-					Sections::PARAMETER => $section->value,
-				),
+				'query'     => self::query( $section ),
 			),
-			'innerBlocks'     => $inner,
+			'innerBlocks'     => self::blocks( $section ),
 		);
+	}
+
+	/**
+	 * Returns the attribute `query` of a list.
+	 *
+	 * @since 0.1.0
+	 *
+	 * @param Section|null $section Section, or null for all news.
+	 * @return array<string, mixed>
+	 */
+	public static function query( ?Section $section ): array {
+		return array(
+			'perPage'  => Section::Urgent === $section ? 3 : 5,
+			'pages'    => 0,
+			'offset'   => 0,
+			'postType' => Post_Type::NAME,
+			'order'    => 'desc',
+			'orderBy'  => 'date',
+			'author'   => '',
+			'search'   => '',
+			'exclude'  => array(),
+			'sticky'   => '',
+			'inherit'  => false,
+		) + ( null === $section ? array() : array( Sections::PARAMETER => $section->value ) );
+	}
+
+	/**
+	 * Returns the blocks in a list: a heading, the items and a sentence for the case that there are none. An urgent list has no such sentence, since it is absent then.
+	 *
+	 * @since 0.1.0
+	 *
+	 * @param Section|null $section Section, or null for all news.
+	 * @param string|null  $heading Heading in place of the usual one, or empty for none. The titles stand one level below it.
+	 * @return list<array{0: string, 1?: array<string, mixed>, 2?: list<mixed>}>
+	 */
+	public static function blocks( ?Section $section, ?string $heading = null ): array {
+		list( $usual, $nothing ) = match ( $section ) {
+			Section::Urgent       => array( __( 'Urgent', 'intrapress' ), '' ),
+			Section::Organization => array( __( 'News for Everybody', 'intrapress' ), __( 'There is no news for everybody at the moment.', 'intrapress' ) ),
+			Section::Own_Area     => array( __( 'News for Your Area', 'intrapress' ), __( 'There is no news for your area at the moment.', 'intrapress' ) ),
+			Section::Channel      => array( __( 'Channel', 'intrapress' ), __( 'There is no news in this channel at the moment.', 'intrapress' ) ),
+			null                  => array( __( 'News', 'intrapress' ), __( 'There is no news at the moment.', 'intrapress' ) ),
+		};
+		$heading ??= $usual;
+		$title     = array(
+			'level'  => '' === $heading ? 2 : 3,
+			'isLink' => true,
+		);
+		$item      = array( array( 'core/post-title', $title ), array( 'intrapress/sender' ), array( 'core/post-date' ), array( 'core/post-excerpt' ) );
+		if ( Section::Urgent !== $section || '' === $heading ) {
+			// Otherwise the heading says it.
+			array_unshift( $item, array( 'intrapress/news-urgent' ) );
+		}
+		$blocks = array( array( 'core/post-template', array(), $item ) );
+		if ( '' !== $heading ) {
+			array_unshift( $blocks, array( 'core/heading', array( 'content' => $heading ) ) );
+		}
+		if ( '' !== $nothing ) {
+			$blocks[] = array( 'core/query-no-results', array(), array( array( 'core/paragraph', array( 'content' => $nothing ) ) ) );
+		}
+
+		return $blocks;
 	}
 }

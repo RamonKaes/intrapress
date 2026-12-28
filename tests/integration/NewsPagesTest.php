@@ -1,0 +1,280 @@
+<?php
+/**
+ * Tests of the pages with news in block themes, in classic themes and with the shortcode.
+ *
+ * @package IntraPress
+ */
+
+namespace IntraPress\Tests\Integration;
+
+use IntraPress\Blocks\Templates;
+use IntraPress\News\Channels;
+use IntraPress\News\Details;
+use IntraPress\News\Post_Type;
+use IntraPress\News\Sections;
+use IntraPress\Options;
+use IntraPress\Tests\Support\Assignments;
+use IntraPress\Tests\Support\Departments;
+use IntraPress\Tests\Support\News;
+use IntraPress\Tests\Support\Notices;
+use WP_Block_Templates_Registry;
+use WP_UnitTestCase;
+
+/**
+ * Holds that every item says who sends it, whatever the theme, and says it once.
+ *
+ * @covers \IntraPress\Blocks\Markup
+ * @covers \IntraPress\Blocks\Shortcode
+ * @covers \IntraPress\Blocks\Templates
+ * @covers \IntraPress\Blocks\Theme_Details
+ */
+final class NewsPagesTest extends WP_UnitTestCase {
+
+	/**
+	 * ID of the department.
+	 *
+	 * @var int
+	 */
+	private int $department;
+
+	/**
+	 * ID of an item for the department.
+	 *
+	 * @var int
+	 */
+	private int $item;
+
+	public function set_up(): void {
+		parent::set_up();
+		Sections::forget();
+		$this->department = Departments::add( 'Sales' );
+		$this->item       = News::add( "department-$this->department", array( "department-$this->department" ), array( 'post_title' => 'New office', 'post_content' => 'We move in May.' ), new Details( true, false, '2199-12-31 12:00:00' ) ); // phpcs:ignore WordPress.Arrays.ArrayDeclarationSpacing -- One item.
+		wp_set_current_user( self::factory()->user->create() );
+		Assignments::add( get_current_user_id(), array( 'department' => $this->department ) );
+		$this->use_theme( 'default' );
+	}
+
+	public function tear_down(): void {
+		$this->use_theme( 'default' );
+		parent::tear_down();
+		wp_cache_flush();
+		Post_Type::register_type();
+		unset( $GLOBALS['_wp_current_template_content'], $GLOBALS['_wp_current_template_id'] );
+		Sections::forget();
+	}
+
+	/**
+	 * Changes the theme and registers the templates as the next request does it.
+	 *
+	 * @param string $name Name of the theme.
+	 */
+	private function use_theme( string $name ): void {
+		switch_theme( $name );
+		remove_theme_support( 'block-templates' );
+		wp_enable_block_templates();
+		foreach ( array_keys( WP_Block_Templates_Registry::get_instance()->get_all_registered() ) as $template ) {
+			if ( str_starts_with( $template, 'intrapress//' ) ) {
+				unregister_block_template( $template );
+			}
+		}
+		Templates::add();
+	}
+
+	/**
+	 * Returns what a classic theme shows on a page.
+	 *
+	 * @param string   $url  Address.
+	 * @param callable $show Function of WordPress that shows an item.
+	 * @return string
+	 */
+	private function classic( string $url, callable $show ): string {
+		$this->go_to( $url );
+		ob_start();
+		while ( have_posts() ) {
+			the_post();
+			$show();
+		}
+
+		return (string) ob_get_clean();
+	}
+
+	/**
+	 * Returns what a block theme shows on a page.
+	 *
+	 * @param string      $url      Address.
+	 * @param string      $kind     Kind of page, `single` or `archive`.
+	 * @param string|null $template Blocks of a template to use, or null for the one WordPress chooses.
+	 * @return string
+	 */
+	private function page( string $url, string $kind, ?string $template = null ): string {
+		$this->go_to( $url );
+		'single' === $kind ? get_single_template() : get_post_type_archive_template();
+		if ( null !== $template ) {
+			$GLOBALS['_wp_current_template_content'] = $template; // phpcs:ignore WordPress.WP.GlobalVariablesOverride.Prohibited -- As if the theme had it.
+		}
+
+		return get_the_block_template_html();
+	}
+
+	/**
+	 * Returns the address of the item.
+	 *
+	 * @return string
+	 */
+	private function url(): string {
+		return home_url( "/?p=$this->item&post_type=" . Post_Type::NAME );
+	}
+
+	public function test_a_classic_theme_shows_the_details_above_the_text(): void {
+		$channel = self::factory()->term->create( array( 'taxonomy' => Channels::NAME, 'name' => 'Staff [gallery] Magazine' ) ); // phpcs:ignore WordPress.Arrays.ArrayDeclarationSpacing -- One channel.
+		wp_set_object_terms( $this->item, array( $channel ), Channels::NAME );
+		update_option( 'date_format', 'Y-m-d' );
+		update_option( 'time_format', 'H:i' );
+		$details = '<p class="intrapress-news-details"><strong class="intrapress-news-urgent">Urgent</strong><br><span class="intrapress-news-sender">From: Sales</span><br><span class="intrapress-news-audience">For: Sales without sub-departments</span><br><span class="intrapress-news-end">Current until 2199-12-31, 12:00</span>';
+		$this->assertSame( "$details<br><span class=\"intrapress-news-channels\">Staff [gallery] Magazine</span></p>\n<p>We move in May.</p>", trim( $this->classic( $this->url(), 'the_content' ) ) );
+
+		// In a list with whole texts, with excerpts WordPress makes, and with those somebody wrote.
+		$list = home_url( '/?post_type=' . Post_Type::NAME );
+		$this->assertSame( "$details</p>\n<p>We move in May.</p>", trim( $this->classic( $list, 'the_content' ) ) );
+		$this->assertSame( "$details</p>\n<p>We move in May.</p>", trim( $this->classic( $list, 'the_excerpt' ) ) );
+		wp_update_post( array( 'ID' => $this->item, 'post_excerpt' => 'In May' ) ); // phpcs:ignore WordPress.Arrays.ArrayDeclarationSpacing -- One item.
+		$this->assertSame( "$details</p>\n<p>In May</p>", trim( $this->classic( $list, 'the_excerpt' ) ) );
+	}
+
+	public function test_html_in_a_name_stays_text(): void {
+		global $wpdb;
+		$wpdb->update( $wpdb->terms, array( 'name' => 'R&D <script>alert( 1 )</script>' ), array( 'term_id' => $this->department ) );
+		clean_term_cache( $this->department );
+		$this->assertStringContainsString( 'From: R&amp;D &lt;script&gt;alert( 1 )&lt;/script&gt;</span>', $this->classic( $this->url(), 'the_content' ) );
+	}
+
+	public function test_nothing_else_gets_the_details(): void {
+		$post = self::factory()->post->create( array( 'post_content' => 'A post' ) );
+		$this->assertSame( '<p>A post</p>', trim( $this->classic( home_url( "/?p=$post" ), 'the_content' ) ) );
+
+		// Another module says itself what stands there.
+		Notices::register();
+		$notice = self::factory()->post->create( array( 'post_type' => Notices::TYPE, 'post_content' => 'A notice' ) ); // phpcs:ignore WordPress.Arrays.ArrayDeclarationSpacing -- One content.
+		Notices::force( $notice, 'organization' );
+		$this->assertSame( '<p>A notice</p>', trim( $this->classic( home_url( "/?p=$notice&post_type=" . Notices::TYPE ), 'the_content' ) ) );
+		Notices::unregister();
+
+		// Outside of the page: the REST API has fields for them, and a program that takes the text would have them twice.
+		$this->go_to( $this->url() );
+		$GLOBALS['post'] = get_post( $this->item ); // phpcs:ignore WordPress.WP.GlobalVariablesOverride.Prohibited -- As the REST API does it.
+		$this->assertSame( '<p>Text</p>', trim( apply_filters( 'the_content', 'Text' ) ) );
+
+		// Somebody who does not see the item gets no word of it, if a plugin shows it anyway.
+		$this->go_to( $this->url() );
+		the_post();
+		$this->assertStringContainsString( 'From: Sales', apply_filters( 'the_content', 'Text' ) );
+		wp_set_current_user( self::factory()->user->create() );
+		$this->assertSame( '<p>Text</p>', trim( apply_filters( 'the_content', 'Text' ) ) );
+	}
+
+	public function test_a_block_theme_gets_a_template_for_an_item_and_for_the_archive(): void {
+		$this->assertSame( array(), get_block_templates( array( 'slug__in' => array( 'single-intrapress_news', 'archive-intrapress_news' ) ) ), 'A classic theme has none.' );
+		$this->use_theme( 'twentytwentyfive' );
+
+		$html = $this->page( $this->url(), 'single' );
+		$this->assertSame( 'twentytwentyfive//single-intrapress_news', $GLOBALS['_wp_current_template_id'] );
+		foreach ( array( '<h1 ', '<main ', '<header ', '<footer ', '>Urgent<', 'From: Sales', 'For: Sales without sub-departments', 'Current until', 'We move in May.' ) as $part ) {
+			$this->assertSame( 1, substr_count( $html, $part ), $part );
+		}
+		$this->assertStringNotContainsString( 'intrapress-news-details', $html );
+
+		$html = $this->page( home_url( '/?post_type=' . Post_Type::NAME ), 'archive' );
+		$this->assertSame( 'twentytwentyfive//archive-intrapress_news', $GLOBALS['_wp_current_template_id'] );
+		foreach ( array( '<h1 ', '<main ', '>Urgent<', 'From: Sales', 'We move in May.' ) as $part ) {
+			$this->assertSame( 1, substr_count( $html, $part ), $part );
+		}
+		$this->assertMatchesRegularExpression( '~<h1 [^>]*>News</h1>~', $html );
+		$this->assertStringNotContainsString( 'There is no news at the moment.', $html );
+		$this->assertStringNotContainsString( 'intrapress-news-details', $html );
+
+		wp_set_current_user( self::factory()->user->create() );
+		$html = $this->page( home_url( '/?post_type=' . Post_Type::NAME ), 'archive' );
+		$this->assertStringContainsString( 'There is no news at the moment.', $html );
+		$this->assertStringNotContainsString( 'Sales', $html );
+	}
+
+	/**
+	 * Whoever changes a template can take the block out, and a theme can bring a template of its own.
+	 */
+	public function test_a_template_without_the_sender_gets_it_above_the_text(): void {
+		$this->use_theme( 'twentytwentyfive' );
+		$query = '<!-- wp:query {"query":{"postType":"intrapress_news","inherit":false}} --><!-- wp:post-template --><!-- wp:post-title /--><!-- wp:intrapress/sender /--><!-- /wp:post-template --><!-- /wp:query -->';
+		$text  = '<!-- wp:post-content /-->';
+		$block = '<!-- wp:intrapress/sender /-->';
+
+		$cases = array(
+			'none'                              => array( $text, 1, 1 ),
+			'in a list beside it'               => array( $query . $text, 1, 2 ),
+			'in a list below it'                => array( $text . $query, 1, 2 ),
+			'above it'                          => array( $block . $text, 0, 1 ),
+			'below it'                          => array( $text . $block, 0, 1 ),
+			'below it in a group'               => array( "$text<!-- wp:group --><div>$block</div><!-- /wp:group -->", 0, 1 ),
+			'above it and in a list in between' => array( $block . $query . $text, 0, 2 ),
+		);
+		foreach ( $cases as $name => list( $template, $added, $all ) ) {
+			$html = $this->page( $this->url(), 'single', $template );
+			$this->assertSame( $added, substr_count( $html, 'intrapress-news-details' ), $name );
+			$this->assertSame( $all, substr_count( $html, 'From: Sales' ), $name );
+		}
+
+		// A list with whole texts says it for each item.
+		$list = '<!-- wp:query {"query":{"inherit":true}} --><!-- wp:post-template -->' . $text . '<!-- /wp:post-template --><!-- /wp:query -->';
+		News::add( "department-$this->department", array( "department-$this->department" ) );
+		foreach ( array( $list, str_replace( $text, $block . $text, $list ) ) as $template ) {
+			$html = $this->page( home_url( '/?post_type=' . Post_Type::NAME ), 'archive', $template );
+			$this->assertSame( 2, substr_count( $html, 'From: Sales' ) );
+		}
+	}
+
+	public function test_while_the_module_is_off_there_is_no_template(): void {
+		update_option( Options::MODULE_NEWS, '0' );
+		$this->use_theme( 'twentytwentyfive' );
+		$this->assertFalse( WP_Block_Templates_Registry::get_instance()->is_registered( 'intrapress//single-intrapress_news' ) );
+		$this->assertSame( '', do_shortcode( '[intrapress_news]' ) );
+		update_option( Options::MODULE_NEWS, '1' );
+	}
+
+	/**
+	 * Returns the titles in a list.
+	 *
+	 * @param string $shortcode Shortcode.
+	 * @param int    $level     Level of the headings.
+	 * @return string[]
+	 */
+	private function titles( string $shortcode, int $level = 3 ): array {
+		Sections::forget();
+		preg_match_all( "~<h$level class=\"wp-block-post-title\"><a [^>]*>(.*?)</a></h$level>~", do_shortcode( $shortcode ), $found );
+
+		return $found[1];
+	}
+
+	public function test_the_shortcode_shows_the_same_lists(): void {
+		$channel = self::factory()->term->create( array( 'taxonomy' => Channels::NAME ) );
+		$all     = News::add( post: array( 'post_title' => 'For all' ) );
+		wp_set_object_terms( $all, array( $channel ), Channels::NAME );
+		$this->assertSame( array( 'New office', 'For all' ), $this->titles( '[intrapress_news]' ) );
+		$this->assertSame( array( 'New office' ), $this->titles( '[intrapress_news number="1"]' ) );
+		$this->assertSame( array( 'New office' ), $this->titles( '[intrapress_news section="urgent"]' ) );
+		$this->assertSame( array( 'New office' ), $this->titles( '[intrapress_news section="own_area"]' ) );
+		$this->assertSame( array( 'For all' ), $this->titles( '[intrapress_news section="organization"]' ) );
+		$this->assertSame( array( 'For all' ), $this->titles( "[intrapress_news section='channel' channel='$channel']" ) );
+
+		// What is not known is empty, and never all news.
+		$this->assertSame( array(), $this->titles( '[intrapress_news section="channel"]' ) );
+		$this->assertSame( '', do_shortcode( '[intrapress_news section="else"]' ) );
+
+		// The titles stand below the heading, or in its place.
+		$html = do_shortcode( '[intrapress_news section="own_area" heading="For <b>us</b> & you"]' );
+		$this->assertStringContainsString( '<h2 class="wp-block-heading">For &lt;b&gt;us&lt;/b&gt; &amp; you</h2>', $html );
+		$this->assertStringContainsString( 'From: Sales', $html );
+		$this->assertSame( array( 'New office' ), $this->titles( '[intrapress_news section="own_area" heading=""]', 2 ) );
+		$this->assertStringNotContainsString( 'wp-block-heading', do_shortcode( '[intrapress_news heading=""]' ) );
+		$this->assertStringNotContainsString( '>Urgent<', str_replace( '<h2 class="wp-block-heading">Urgent</h2>', '', do_shortcode( '[intrapress_news section="urgent"]' ) ), 'The heading says it.' );
+		$this->assertStringContainsString( '>Urgent<', do_shortcode( '[intrapress_news section="urgent" heading=""]' ) );
+	}
+}

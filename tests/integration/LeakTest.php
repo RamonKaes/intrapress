@@ -413,7 +413,7 @@ final class LeakTest extends WP_UnitTestCase {
 			'title and link'       => array( 'title', 'excerpt', 'slug', 'file_name' ),
 		);
 		// Urgent, in a channel, and for the department of the member. The others see it for another reason.
-		$own     = $is_news ? array_fill_keys( array( 'section urgent', 'section own_area', 'section channel' ), array( 'title', 'text' ) ) : array();
+		$own     = $is_news ? array_fill_keys( array( 'section urgent', 'section own_area', 'section channel', 'shortcode urgent', 'shortcode own_area', 'shortcode channel' ), array( 'title' ) ) : array();
 		$section = $is_news ? array_fill_keys( array( "GET $route of the section urgent", "GET $route of the section channel" ), array( 'title', 'text' ) ) : array();
 		$drafts  = array( 'queries' => array( 'draft_title', 'draft_text' ) );
 		// WordPress offers a type to other programs only if it says so, and news do not.

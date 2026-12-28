@@ -54,6 +54,9 @@ final class Plugin {
 		News\Sections::register();
 		Blocks\Content_Blocks::register();
 		Blocks\Variations::register();
+		Blocks\Templates::register();
+		Blocks\Theme_Details::register();
+		Blocks\Shortcode::register();
 		Visibility\Queries::register();
 		Visibility\Single::register();
 		Visibility\REST_Requests::register();

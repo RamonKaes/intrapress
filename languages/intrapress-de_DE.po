@@ -6,7 +6,7 @@ msgstr ""
 "Language-Team: German\n"
 "Last-Translator: Ramon Kaes\n"
 "MIME-Version: 1.0\n"
-"PO-Revision-Date: 2026-12-28T18:11:00+00:00\n"
+"PO-Revision-Date: 2026-12-28T18:22:02+00:00\n"
 "POT-Creation-Date: 2026-12-22T18:59:36+00:00\n"
 "Plural-Forms: nplurals=2; plural=(n != 1);\n"
 "Project-Id-Version: IntraPress 0.1.0\n"
@@ -2217,6 +2217,21 @@ msgstr "WP-CLI"
 msgid "Scheduled task"
 msgstr "Geplante Aufgabe"
 
+msgid "News Item"
+msgstr "News-Beitrag"
+
+msgid "Shows a single news item with its sender and its audience."
+msgstr "Zeigt eine einzelne News mit Absender und Zielgruppe."
+
+msgid "News Archive"
+msgstr "News-Archiv"
+
+msgid "Shows all news the reader may see that have not ended."
+msgstr "Zeigt alle News, die der Leser sehen darf und die nicht abgelaufen sind."
+
+msgid "There is no news at the moment."
+msgstr "Zurzeit gibt es keine News."
+
 #. translators: %s: name of the area in whose name a news item is written, such as "Sales, Hamburg".
 #, js-format,php-format
 msgid "From: %s"
@@ -2250,26 +2265,26 @@ msgstr "News für alle"
 msgid "News that is meant for the whole organization."
 msgstr "News, die für die ganze Organisation bestimmt sind."
 
-msgid "There is no news for everybody at the moment."
-msgstr "Zurzeit gibt es keine News für alle."
-
 msgid "News for the Own Area"
 msgstr "News für den eigenen Bereich"
 
 msgid "News that is meant for the department, the location or the position of the reader, and not for everybody."
 msgstr "News, die für die Abteilung, den Standort oder die Position des Lesers bestimmt sind und nicht für alle."
 
-msgid "News for Your Area"
-msgstr "News für deinen Bereich"
-
-msgid "There is no news for your area at the moment."
-msgstr "Zurzeit gibt es keine News für deinen Bereich."
-
 msgid "News of a Channel"
 msgstr "News eines Kanals"
 
 msgid "News of a channel that you choose in the settings of the block, with those of the channels below it."
 msgstr "News eines Kanals, den du in den Einstellungen des Blocks wählst, mit denen der Kanäle darunter."
+
+msgid "There is no news for everybody at the moment."
+msgstr "Zurzeit gibt es keine News für alle."
+
+msgid "News for Your Area"
+msgstr "News für deinen Bereich"
+
+msgid "There is no news for your area at the moment."
+msgstr "Zurzeit gibt es keine News für deinen Bereich."
 
 msgid "Channel"
 msgstr "Kanal"
