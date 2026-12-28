@@ -11,6 +11,7 @@ use IntraPress\Audience\Areas;
 use IntraPress\Audience\Audiences;
 use IntraPress\Audience\Editor;
 use IntraPress\Audience\Rule;
+use IntraPress\Audience\Senders;
 use IntraPress\Audience\Term_Store;
 use IntraPress\Audience\Rule_Type;
 use IntraPress\Capabilities;
@@ -326,15 +327,75 @@ final class AudienceRulesTest extends WP_UnitTestCase {
 		$this->assertSame( $keys, $has() );
 	}
 
-	public function test_an_unknown_rule_stays_until_somebody_saves_another_audience(): void {
+	public function test_an_unknown_rule_stays_whatever_somebody_saves(): void {
 		$id = Notices::add( array( Rule::organization() ) );
 		Notices::force( $id, 'project-group-4' );
 		$this->assertSame( array( 'organization' ), array_map( static fn ( Rule $rule ): string => $rule->key(), Audiences::of( $id ) ) );
 		$this->assertSame( array( 'organization', 'project-group-4' ), Notices::keys( $id ) );
 		Log_Data::clear();
+		$sales = Rule::place( Departments::add( 'Sales' ) );
+		$may   = static fn (): bool => true;
+		$this->assertEquals( array( $sales ), Editor::set( $id, array( $sales ), $may ), 'Without it the content would be open to those with a right for the whole organization.' );
+		$this->assertSame( array( $sales->key(), 'project-group-4' ), Notices::keys( $id ) );
+		Editor::change( $id, array( Rule::organization() ), array( $sales->key() ), $may );
+		$this->assertSame( array( 'organization', 'project-group-4' ), Notices::keys( $id ) );
+		Editor::change( $id, array(), array( 'organization', 'project-group-4' ), $may );
+		$this->assertSame( array( 'project-group-4' ), Notices::keys( $id ) );
 		Editor::set( $id, array( Rule::organization() ) );
-		$this->assertSame( array( 'organization' ), Notices::keys( $id ) );
-		$this->assertSame( array( 'audience_changed 0 {"audience":"organization, project-group-4"}>{"audience":"organization"}' ), Log_Data::lines() );
+		$this->assertSame( array( 'organization' ), Notices::keys( $id ), 'The plugin itself can.' );
+		$this->assertSame( array_fill( 0, 4, 'audience_changed 0 >' ), array_values( array_filter( Log_Data::lines(), static fn ( string $line ): bool => str_starts_with( $line, 'audience' ) ) ), 'It could be about a protected area, so the log does not name it.' );
+	}
+
+	/**
+	 * A content for Sales and a committee is closed to those with a right for the whole organization. Without the committee it is not.
+	 */
+	public function test_a_committee_is_taken_away_only_with_a_right_there(): void {
+		$sales = Rule::place( Departments::add( 'Sales' ) );
+		$id    = Notices::add( array( $sales ) );
+		Notices::force( $id, 'committee-4' );
+		$asked = array();
+		$may   = static function ( array $areas ) use ( &$asked ): bool {
+			$asked[] = wp_json_encode( $areas );
+			return false;
+		};
+		foreach ( array( Editor::set( $id, array( $sales ), $may ), Editor::change( $id, array(), array( 'committee-4' ), $may ) ) as $result ) {
+			$this->assertSame( 'You are not allowed to take away a committee from the audience.', $result->get_error_message() );
+			$this->assertSame( rest_authorization_required_code(), $result->get_error_data()['status'] );
+		}
+		$this->assertSame( array_fill( 0, 2, wp_json_encode( array( Scope::committee( 4 ) ) ) ), $asked );
+		$this->assertSame( array( 'committee-4', $sales->key() ), Notices::keys( $id ) );
+		Editor::change( $id, array(), array( $sales->key() ), $may );
+		$this->assertSame( array( 'committee-4' ), Notices::keys( $id ), 'Any other rule goes without a question.' );
+		Editor::change( $id, array( $sales ), array( 'committee-4' ), static fn (): bool => true );
+		$this->assertSame( array( $sales->key() ), Notices::keys( $id ) );
+	}
+
+	/**
+	 * WordPress keeps that a post has no terms if the database gives no answer. The editor would show "Nobody yet", and replace what is there.
+	 */
+	public function test_an_empty_list_of_wordpress_is_not_believed(): void {
+		$wpdb = $GLOBALS['wpdb'];
+		$id   = Notices::send_as( Notices::add( array( Rule::organization() ) ), 'organization' );
+		$none = Notices::add();
+		foreach ( array( $id, $none ) as $post_id ) {
+			foreach ( Term_Store::names() as $taxonomy ) {
+				wp_cache_set( $post_id, array(), $taxonomy . '_relationships' );
+			}
+		}
+		$this->assertEquals( array( Rule::organization() ), Audiences::of( $id ) );
+		$this->assertEquals( Scope::organization(), Senders::of( $id ) );
+		$this->assertSame( array( array(), null ), array( Audiences::of( $none ), Senders::of( $none ) ) );
+		$before = $wpdb->num_queries;
+		$this->assertSame( array(), Audiences::of( $none ) );
+		$this->assertSame( $before, $wpdb->num_queries, 'It is checked once.' );
+		$break = static fn ( string $query ): string => str_contains( $query, 'relation.object_id' ) ? 'SELECT NOTHING FROM' : $query;
+		wp_cache_flush();
+		wp_cache_set( $id, array(), Audiences::TAXONOMY . '_relationships' );
+		$suppress = $wpdb->suppress_errors();
+		add_filter( 'query', $break );
+		$this->assertInstanceOf( WP_Error::class, Audiences::of( $id ) );
+		remove_filter( 'query', $break );
+		$wpdb->suppress_errors( $suppress );
 	}
 
 	public function test_a_rule_whose_key_another_plugin_changes_is_not_stored(): void {

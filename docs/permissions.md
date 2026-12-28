@@ -133,7 +133,7 @@ The second value says what it is about:
 
 | Value | Area |
 | --- | --- |
-| None | The whole organization. A list or a menu item without an object is for those who may see all of it. |
+| None | The whole organization. A list or a menu item without an object is for those who may see all of it. To publish or approve news it is nobody's right, see [Sender and audience](#sender-and-audience). |
 | ID of a location or department, also through `edit_post`, `edit_term` and the like | That one |
 | ID of a person, with a right for assignments or grants | All of that person, so only the organization or the person themselves. An object of WordPress with the same ID is something else. |
 | `Assignment` | Its place, or the person: one of both is enough |
@@ -192,7 +192,7 @@ current_user_can( Capabilities::PUBLISH_NEWS, $sender, $audiences );
 
 - **Whoever writes in the name of an area reaches the people of that area.** The location Hamburg writes to Hamburg, and to Sales only if the author has the right there too.
 - **Human resources and committees write to everybody, in their own name only.** That is what they are for, and everybody sees in whose name it is. It gives them no right for what others write.
-- Without an audience nothing can be published.
+- Without an audience nothing can be published, and without a sender neither.
 - The rule stands in `Publishing::parts()` only. Which kinds of areas write to everybody says `Scope_Type::writes_to_everybody()`.
 
 **Human resources is an area of its own**, `human_resources`. It has no people and cannot be granted: the area comes with the role, which is granted for the whole organization, and the rights for news

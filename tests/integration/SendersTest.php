@@ -15,6 +15,7 @@ use IntraPress\Audience\Rule_Type;
 use IntraPress\Audience\Sender_Terms;
 use IntraPress\Audience\Senders;
 use IntraPress\Audience\Term_Store;
+use IntraPress\Capabilities;
 use IntraPress\Database\Term_Map;
 use IntraPress\Locations\Deletion;
 use IntraPress\Organization\Archive;
@@ -171,8 +172,9 @@ final class SendersTest extends WP_UnitTestCase {
 		$it    = Departments::add( 'IT' );
 		$id    = Notices::add();
 		$asked = array();
-		$may   = static function ( Scope $sender ) use ( &$asked, $sales ): bool {
+		$may   = function ( Scope $sender, array $areas ) use ( &$asked, $sales ): bool {
 			$asked[] = Senders::key( $sender );
+			$this->assertSame( array(), $areas );
 			return "department-$sales" === Senders::key( $sender );
 		};
 		$this->assertEquals( Scope::department( $sales ), Editor::send_as( $id, Scope::department( $sales ), $may ) );
@@ -188,6 +190,49 @@ final class SendersTest extends WP_UnitTestCase {
 		$this->assertInstanceOf( WP_Error::class, Editor::send_as( $id, Scope::department( $sales ), static fn (): bool => true ), 'Nobody has a right for one this version does not know.' );
 		// A department that is not there gets the same answer as one without a right.
 		$this->assertSame( $error->get_error_message(), Editor::send_as( $id, Scope::department( 987654321 ), $may )->get_error_message() );
+	}
+
+	/**
+	 * Whoever may write to everybody in one name could give the content another one afterwards that may not.
+	 */
+	public function test_another_sender_needs_the_right_for_the_whole_audience(): void {
+		$sales  = Departments::add( 'Sales' );
+		$person = Grants::person( 'human_resources' );
+		Grants::add( $person, 'editor', Scope::department( $sales ) );
+		wp_set_current_user( $person );
+		$reason = static function ( string $before, array $rules, Scope $sender ): string {
+			$id = Notices::send_as( Notices::add(), $before );
+			foreach ( $rules as $rule ) {
+				Notices::force( $id, $rule );
+			}
+			$answer = Editor::send_as( $id, $sender, Capabilities::may_send_as( $id ) );
+			return $answer instanceof WP_Error ? $answer->get_error_message() : '';
+		};
+		$here   = Scope::department( $sales );
+		$hr     = Scope::human_resources();
+		$name   = 'You are not allowed to write in the name of this sender.';
+		$reach  = 'You are not allowed to write to everybody this content is meant for in the name of this sender.';
+		$rule   = "departments-$sales";
+		foreach ( array(
+			'human resources to Sales, for everybody'  => array( $reach, 'human_resources', array( 'organization' ), $here ),
+			'... for Sales and everybody'              => array( $reach, 'human_resources', array( $rule, 'organization' ), $here ),
+			'... for Sales'                            => array( '', 'human_resources', array( $rule ), $here ),
+			'... for nobody yet'                       => array( '', 'human_resources', array(), $here ),
+			'Sales to human resources, for everybody'  => array( $reach, "department-$sales", array( 'organization' ), $hr ),
+			'... for Sales, and then for more'         => array( '', "department-$sales", array( $rule ), $hr ),
+			'the first one, for everybody'             => array( $reach, '', array( 'organization' ), $here ),
+			'the first one, for everybody, their name' => array( '', '', array( 'organization' ), $hr ),
+			'the organization'                         => array( $name, '', array( $rule ), Scope::organization() ),
+			'taken from the organization'              => array( $name, 'organization', array( $rule ), $here ),
+			'for a committee'                          => array( $reach, '', array( 'committee-4' ), $hr ),
+			'for something of a later version'         => array( 'This content has a rule for its audience that this version does not know.', '', array( $rule, 'project-4' ), $here ),
+		) as $case => $values ) {
+			$expected = array_shift( $values );
+			$this->assertSame( $expected, $reason( ...$values ), $case );
+		}
+		$id = Notices::add( array( $rule ) );
+		wp_set_current_user( Grants::person() );
+		$this->assertSame( $name, Editor::send_as( $id, $here, Capabilities::may_send_as( $id ) )->get_error_message() );
 	}
 
 	public function test_what_is_a_sender_is_not_deleted(): void {

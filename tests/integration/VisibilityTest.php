@@ -196,7 +196,7 @@ final class VisibilityTest extends WP_UnitTestCase {
 		$is_opened = static fn ( ?Rule $rule ): bool => $is_in( $rule ) || array() !== array_filter( $rights, static fn ( Right $right ): bool => $reads( $rule, $right ) );
 		$is_hidden = static fn ( ?Scope $sender ): bool => null === $sender || Scope_Type::Committee === $sender->type;
 
-		return $user_id === (int) $post->post_author && array() === array_filter( $senders, $is_hidden ) && array() === array_filter( $rules, static fn ( ?Rule $rule ): bool => $is_closed( $rule ) && ! $is_opened( $rule ) );
+		return $user_id === (int) $post->post_author && ( 'publish' === $post->post_status || array() === array_filter( $senders, $is_hidden ) ) && array() === array_filter( $rules, static fn ( ?Rule $rule ): bool => $is_closed( $rule ) && ! $is_opened( $rule ) );
 	}
 
 	/**
@@ -360,7 +360,7 @@ final class VisibilityTest extends WP_UnitTestCase {
 			'no rule, draft by human resources'     => array( array(), 'draft', array( 'author', 'hr', ...$everyone ), 'human_resources' ),
 			'no rule, draft by Sales'               => array( array(), 'draft', array( 'author', ...$everyone ), "department-$sales" ),
 			'a committee, draft by human resources' => array( array( 'committee-4' ), 'draft', array(), 'human_resources' ),
-			'everybody, published by a committee'   => array( array( 'organization' ), 'publish', array( 'member', 'chair', ...$everyone ), 'committee-4' ),
+			'everybody, published by a committee'   => array( array( 'organization' ), 'publish', array( 'member', 'author', 'chair', ...$everyone ), 'committee-4' ),
 			'everybody, draft by a committee'       => array( array( 'organization' ), 'draft', array( 'chair' ), 'committee-4' ),
 			'another committee, by a committee'     => array( array( 'committee-5' ), 'publish', array(), 'committee-4' ),
 			'Sales, draft by a later version'       => array( array( "departments-$sales" ), 'draft', array(), 'future-7' ),

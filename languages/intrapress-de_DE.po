@@ -6,7 +6,7 @@ msgstr ""
 "Language-Team: German\n"
 "Last-Translator: Ramon Kaes\n"
 "MIME-Version: 1.0\n"
-"PO-Revision-Date: 2026-12-28T10:02:39+00:00\n"
+"PO-Revision-Date: 2026-12-28T11:15:34+00:00\n"
 "POT-Creation-Date: 2026-12-22T18:59:36+00:00\n"
 "Plural-Forms: nplurals=2; plural=(n != 1);\n"
 "Project-Id-Version: IntraPress 0.1.0\n"
@@ -1559,6 +1559,9 @@ msgstr "seit %s"
 msgid "%1$s to %2$s"
 msgstr "%1$s bis %2$s"
 
+msgid "This content has a rule for its audience that this version does not know."
+msgstr "Dieser Inhalt hat eine Regel für seine Zielgruppe, die diese Version nicht kennt."
+
 msgid "The audience could not be read. The log of the server says why."
 msgstr "Die Zielgruppe konnte nicht gelesen werden. Warum, steht im Protokoll des Servers."
 
@@ -1650,6 +1653,9 @@ msgstr "%s ohne Unterabteilungen"
 msgid "An audience can have %s rules at most."
 msgstr "Eine Zielgruppe kann höchstens %s Regeln haben."
 
+msgid "You are not allowed to take away a committee from the audience."
+msgstr "Du darfst kein Gremium aus der Zielgruppe entfernen."
+
 msgid "You are not allowed to write to everybody this rule reaches."
 msgstr "Du darfst nicht an alle schreiben, die diese Regel erreicht."
 
@@ -1681,6 +1687,9 @@ msgstr "Dieser Inhalt hat mehrere Absender oder einen, den diese Version nicht k
 
 msgid "You are not allowed to write in the name of this sender."
 msgstr "Du darfst nicht im Namen dieses Absenders schreiben."
+
+msgid "You are not allowed to write to everybody this content is meant for in the name of this sender."
+msgstr "Du darfst im Namen dieses Absenders nicht an alle schreiben, für die dieser Inhalt bestimmt ist."
 
 msgid "A person cannot be the sender. Choose the area in whose name you write."
 msgstr "Eine Person kann nicht der Absender sein. Wähle den Bereich aus, in dessen Namen du schreibst."

@@ -149,6 +149,14 @@ final class Term_Store {
 	public static function keys( int $post_id, string $taxonomy ): array|WP_Error {
 		// WordPress loads the terms of all posts of a list at once.
 		$terms = get_object_term_cache( $post_id, $taxonomy );
+		if ( array() === $terms ) {
+			// It keeps the same if the database did not answer, see `term_ids()`.
+			$ids = self::term_ids( $post_id, $taxonomy );
+			if ( $ids instanceof WP_Error ) {
+				return $ids;
+			}
+			$terms = array() === $ids ? array() : false;
+		}
 
 		return is_array( $terms ) ? array_values( array_map( static fn ( mixed $term ): string => $term instanceof WP_Term ? $term->slug : '', $terms ) ) : self::stored( $post_id, $taxonomy );
 	}

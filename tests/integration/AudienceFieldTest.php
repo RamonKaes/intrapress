@@ -685,6 +685,21 @@ final class AudienceFieldTest extends WP_UnitTestCase {
 		);
 	}
 
+	public function test_the_box_says_that_a_committee_stays(): void {
+		$sales  = Departments::add( 'Sales' );
+		$member = $this->log_in();
+		Assignments::add( $member, array( 'department' => $sales ) );
+		$id = Notices::add( array( "departments-$sales" ), array( 'post_status' => 'publish' ) );
+		Notices::force( $id, 'committee-4' );
+		$sent = array(
+			'shown' => array( 'committee-4', "departments-$sales" ),
+			'kept'  => array( "departments-$sales" ),
+		);
+		$this->assertStringContainsString( 'value="committee-4"', $this->box( $id ), 'They belong to the audience, so they see it.' );
+		$this->assertSame( 'The audience was not changed. You are not allowed to take away a committee from the audience.', $this->submit( $id, $sent ) );
+		$this->assertSame( array( 'committee-4', "departments-$sales" ), Notices::keys( $id ) );
+	}
+
 	/**
 	 * Saving the title is no change of the audience, and neither is an answer the database did not give.
 	 */

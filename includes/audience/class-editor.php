@@ -21,15 +21,17 @@ defined( 'ABSPATH' ) || exit;
  *
  * It decides about no rights; whoever calls it has to, as with `wp_set_object_terms()`. That is not enough though if somebody acts: a department can get
  * other sub-departments between the check and the change, and the right depends on them. So everything that acts for somebody hands over the question, `$may`, and it
- * is asked while nobody else can change the organization. `Capabilities::may_change_audience()` is that question for whoever is logged in and an audience. Whether they may edit the
+ * is asked while nobody else can change the organization. `Capabilities::may_change_audience()` is that question for whoever is logged in and an audience, and `Capabilities::may_send_as()` for a sender. Whether they may edit the
  * content is asked by the caller alone.
+ *
+ * Whoever acts for somebody removes no rule this version does not know. The content is closed because of it, and would be open without it.
  *
  * @since 0.1.0
  */
 final class Editor {
 
 	/**
-	 * Replaces the rules of a content.
+	 * Replaces the rules of a content that this version knows.
 	 *
 	 * @since 0.1.0
 	 *
@@ -96,9 +98,10 @@ final class Editor {
 	 *
 	 * @since 0.1.0
 	 *
-	 * @param int                          $post_id ID of the content.
-	 * @param Scope                        $sender Area in whose name it is written then.
-	 * @param (callable(Scope): bool)|null $may     Whether whoever wants it may write in the name of an area, or null for a change by the system. It is asked for the sender the content had as well.
+	 * @param int                                       $post_id ID of the content.
+	 * @param Scope                                     $sender Area in whose name it is written then.
+	 * @param (callable(Scope, list<Scope>): bool)|null $may     Whether whoever wants it may write in the name of an area to all of these areas, or null for a change by the system. It is asked for the sender the content had as well,
+	 *                                                           and gets the areas the content is meant for, or none.
 	 * @return Scope|WP_Error Sender as it is stored.
 	 */
 	public static function send_as( int $post_id, Scope $sender, ?callable $may = null ): Scope|WP_Error {
@@ -138,10 +141,10 @@ final class Editor {
 	 *
 	 * @since 0.1.0
 	 *
-	 * @param int                          $post_id ID of the content.
-	 * @param string[]                     $before Keys it has.
-	 * @param Scope                        $sender New sender.
-	 * @param (callable(Scope): bool)|null $may     Whether whoever wants it may write in the name of an area.
+	 * @param int                                       $post_id ID of the content.
+	 * @param string[]                                  $before Keys it has.
+	 * @param Scope                                     $sender New sender.
+	 * @param (callable(Scope, list<Scope>): bool)|null $may     Whether whoever wants it may write in the name of an area to all of these areas.
 	 * @return Scope|WP_Error
 	 *
 	 * @phpstan-param list<string> $before
@@ -151,7 +154,8 @@ final class Editor {
 		if ( array( $key ) === $before ) {
 			return $sender;
 		}
-		$error = Senders::check( $sender, $before, $may );
+		$areas = null === $may ? array() : Areas::of_content( $post_id );
+		$error = $areas instanceof WP_Error ? $areas : Senders::check( $sender, $before, $areas, $may );
 		if ( null !== $error ) {
 			return $error;
 		}
@@ -196,7 +200,8 @@ final class Editor {
 			return $error;
 		}
 
-		$keys = array_map( 'strval', array_keys( $wanted ) );
+		$unknown = null === $may ? array() : array_filter( $before, static fn ( string $key ): bool => null === Rule::from_key( $key ) );
+		$keys    = array( ...array_map( 'strval', array_keys( $wanted ) ), ...array_values( $unknown ) );
 		// First what goes: if the request dies in between, the content reaches fewer people and not more.
 		$gone = array_values( array_diff( $before, $keys ) );
 		if ( array() !== $gone ) {

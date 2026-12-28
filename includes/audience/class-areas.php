@@ -51,6 +51,25 @@ final class Areas {
 	}
 
 	/**
+	 * Returns the areas a content is meant for, as it is in the database now. For whoever asks for a right for all of them at once, such as when it is published or gets another sender.
+	 *
+	 * @since 0.1.0
+	 *
+	 * @param int $post_id ID of the content.
+	 * @return list<Scope>|WP_Error Empty if it has no rule. An error if it has one this version does not know, since nobody can have a right for that.
+	 */
+	public static function of_content( int $post_id ): array|WP_Error {
+		$keys = Audiences::keys( $post_id );
+		if ( $keys instanceof WP_Error ) {
+			return $keys;
+		}
+		$rules = Audiences::rules( $keys );
+
+		return count( $rules ) === count( $keys ) ? self::of( $rules )
+			: new WP_Error( 'intrapress_audience_unclear', __( 'This content has a rule for its audience that this version does not know.', 'intrapress' ), array( 'status' => 500 ) );
+	}
+
+	/**
 	 * Returns the areas of a rule.
 	 *
 	 * @since 0.1.0

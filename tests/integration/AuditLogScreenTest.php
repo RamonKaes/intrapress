@@ -16,6 +16,7 @@ use IntraPress\Admin\Site_Health;
 use IntraPress\Assignments\Editor;
 use IntraPress\Assignments\Labels;
 use IntraPress\Audience\Editor as Audience_Editor;
+use IntraPress\Audience\Rule;
 use IntraPress\Audit\Retention;
 use IntraPress\Capabilities;
 use IntraPress\Locations\Post_Type;
@@ -440,7 +441,6 @@ final class AuditLogScreenTest extends WP_UnitTestCase {
 		);
 		wp_set_object_terms( $hamburg, array( $north ), Post_Type::REGION );
 		$notice = Notices::add( array( "departments-$sales-location-$hamburg", "department-$sales-region-$north" ), array( 'post_title' => 'Closing of the plant' ) );
-		Notices::force( $notice, 'project-4' );
 		Audience_Editor::set( $notice, array() );
 
 		$hide   = static fn ( array $caps, string $cap ): array => 'edit_post' === $cap ? array( 'do_not_allow' ) : $caps;
@@ -452,7 +452,7 @@ final class AuditLogScreenTest extends WP_UnitTestCase {
 		$this->assertSame( 'Region: North', $about[2] );
 		$this->assertSame( 'Region: North', substr( $change[3], -13 ) );
 		$this->assertSame( 'Audience: Sales without sub-departments, North or Sales with sub-departments, Hamburg &lt;i&gt; (before: Nobody)', explode( ' | ', $change[4] )[1] );
-		$this->assertStringContainsString( '(before: Sales without sub-departments, North or Sales with sub-departments, Hamburg &lt;i&gt; or project-4)', $change[5] );
+		$this->assertStringContainsString( '(before: Sales without sub-departments, North or Sales with sub-departments, Hamburg &lt;i&gt;)', $change[5] );
 		$this->assertSame( "Content (ID $notice)", $about[4], 'Whoever may not edit it does not read its title here.' );
 		$this->assertStringNotContainsString( 'Closing', $html );
 
@@ -471,6 +471,35 @@ final class AuditLogScreenTest extends WP_UnitTestCase {
 		$deny = static fn ( array $caps, string $cap ): array => Capabilities::READ_POSITIONS === $cap ? array( 'do_not_allow' ) : $caps;
 		add_filter( 'map_meta_cap', $deny, 20, 2 );
 		$this->assertStringContainsString( "Audience: department-$sales-region-$north, departments-$sales-location-$hamburg (before: Nobody)", $this->cells( $this->show(), 'change' )[1] );
+	}
+
+	/**
+	 * Only one side of it is about a protected area, or could be. The other one would tell of it.
+	 */
+	public function test_nothing_is_told_about_a_content_for_a_committee_or_by_one(): void {
+		Notices::register();
+		foreach ( array( 'committee-4', 'project-4' ) as $key ) {
+			$for = Notices::add( array( 'organization' ) );
+			Notices::force( $for, $key );
+			$by = Notices::send_as( Notices::add(), $key );
+			Log_Data::clear();
+			Audience_Editor::send_as( $for, Scope::human_resources() );
+			Audience_Editor::set( $for, array() );
+			Audience_Editor::set( $by, array( Rule::organization() ) );
+			Audience_Editor::send_as( $by, Scope::human_resources() );
+			$this->assertSame( array( 'sender_changed 0 >', 'audience_changed 0 >', 'audience_changed 0 >', 'sender_changed 0 >' ), Log_Data::lines(), $key );
+			$this->assertCount( 4, array_filter( $this->cells( $this->show(), 'change' ), static fn ( string $change ): bool => str_contains( $change, 'Not recorded, because this is a protected area.' ) ) );
+		}
+		// An entry of a later version can name a rule this one does not know.
+		Log_Data::add(
+			array(
+				'action'      => 'audience_changed',
+				'object_type' => 'content',
+				'object_id'   => $by,
+				'new_values'  => '{"audience":"project-4"}',
+			)
+		);
+		$this->assertStringContainsString( 'Audience: project-4', implode( $this->cells( $this->show(), 'change' ) ) );
 	}
 
 	public function test_a_sender_is_shown_with_its_name_to_those_who_may_see_it(): void {
@@ -515,8 +544,8 @@ final class AuditLogScreenTest extends WP_UnitTestCase {
 					)
 				);
 				$region = self::factory()->term->create( array( 'taxonomy' => Post_Type::REGION ) );
-				Notices::add( array( 'departments-' . Departments::add( "Below $id", Departments::add( "Above $id" ) ) . '-location-' . Locations::add() . '-position-' . Departments::add_position( "Task $id" ) ) );
-				Notices::add( array( "region-$region" ) );
+				Notices::send_as( Notices::add( array( 'departments-' . Departments::add( "Below $id", Departments::add( "Above $id" ) ) . '-location-' . Locations::add() . '-position-' . Departments::add_position( "Task $id" ) ) ), 'organization' );
+				Notices::send_as( Notices::add( array( "region-$region" ) ), 'organization' );
 			}
 		};
 

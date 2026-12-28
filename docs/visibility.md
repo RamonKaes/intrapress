@@ -8,7 +8,7 @@ REST API and wherever else it hands out posts.
 | Because | Which contents |
 | --- | --- |
 | They belong to the audience | Published ones |
-| They wrote it | In every status |
+| They wrote it | In every status. Not if it is closed, see below |
 | They have a right for contents of this kind in every area the audience names | Published ones |
 | They have it in the area of the [sender](audiences.md#the-sender) as well | In every status |
 | They have it in the area of the sender, and that one [writes to everybody](permissions.md#sender-and-audience), such as human resources | In every status, whoever it is for |
@@ -19,7 +19,7 @@ REST API and wherever else it hands out posts.
 - **No rule means nobody.** Such a content is seen by its author and by those with a right for the whole organization, who have to be able to finish it. The same holds for a draft without a sender.
 - **A committee is closed.** A content that names one, or a rule this version does not know, is closed to those with a right for the whole organization, to whoever wrote it and to a super admin. It is seen by those who belong
   to that committee or have a right in it. If it has other rules as well, their audience sees it too once it is published, since one rule is enough: "Sales or the works council" is for Sales.
-- **What a committee has not published is closed as well,** whoever it will be for: only those with a right in that committee see it. Once it is out, its audience does.
+- **What a committee has not published is closed as well,** whoever it will be for: only those with a right in that committee see it. Once it is out, its audience does, and so does whoever wrote it.
 - **If the database does not answer, nobody sees anything.**
 - **A module that is switched off has no reader,** not even the author or a super admin, see [modules.md](modules.md).
 - **A right to see is no right to change.** Who may edit is decided by the capabilities of the content type. The other way around it is stricter than WordPress: whoever does not see a content cannot

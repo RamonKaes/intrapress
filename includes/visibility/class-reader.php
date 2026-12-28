@@ -189,7 +189,7 @@ final class Reader {
 				}
 				array_push( $opened, ...array_intersect( $closed, $within ) );
 			}
-			$own = $has_own ? new Open_Set( Rule_Set::all_but( self::without( $closed, $opened ) ), Rule_Set::all_but( $closed_senders, Senders::TAXONOMY ), true ) : null;
+			$own = $has_own ? new Open_Set( Rule_Set::all_but( self::without( $closed, $opened ) ), Rule_Set::all_but( $closed_senders, Senders::TAXONOMY ) ) : null;
 			foreach ( $kinds as $has_sender => $names ) {
 				$groups[] = array(
 					'types'      => $names,

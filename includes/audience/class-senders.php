@@ -132,19 +132,21 @@ final class Senders {
 	}
 
 	/**
-	 * Checks a sender before it is stored: the right for it and for the one the content had, then whether it exists and is offered for new contents. In this order, so that nobody learns what there is where they have no right.
+	 * Checks a sender before it is stored: the right for it and for the one the content had, each with everybody the content is meant for, then whether it exists and is offered for new contents. In this order, so that nobody learns what there is where they have no right.
 	 *
 	 * @since 0.1.0
 	 *
-	 * @param Scope                        $sender Sender.
-	 * @param string[]                     $before Keys the content has.
-	 * @param (callable(Scope): bool)|null $may    Whether whoever wants it may write in the name of an area, or null for a change by the system.
+	 * @param Scope                                     $sender Sender.
+	 * @param string[]                                  $before Keys the content has.
+	 * @param Scope[]                                   $areas  Areas the content is meant for.
+	 * @param (callable(Scope, list<Scope>): bool)|null $may    Whether whoever wants it may write in the name of an area to all of these areas, or null for a change by the system.
 	 * @return WP_Error|null Null if it is possible.
 	 *
 	 * @phpstan-param list<string> $before
+	 * @phpstan-param list<Scope> $areas
 	 */
-	public static function check( Scope $sender, array $before, ?callable $may ): ?WP_Error {
-		return self::check_right( $sender, $before, $may ) ?? self::check_type( $sender )
+	public static function check( Scope $sender, array $before, array $areas, ?callable $may ): ?WP_Error {
+		return self::check_right( $sender, $before, $areas, $may ) ?? self::check_type( $sender )
 			?? ( $sender->is_in_department() ? self::check_department( $sender->id ) : null )
 			?? ( $sender->location_id > 0 ? self::check_location( $sender->location_id ) : null );
 	}
@@ -154,20 +156,25 @@ final class Senders {
 	 *
 	 * @since 0.1.0
 	 *
-	 * @param Scope                        $sender New sender.
-	 * @param string[]                     $before Keys the content has.
-	 * @param (callable(Scope): bool)|null $may    Whether whoever wants it may write in the name of an area.
+	 * @param Scope                                     $sender New sender.
+	 * @param string[]                                  $before Keys the content has.
+	 * @param Scope[]                                   $areas  Areas the content is meant for.
+	 * @param (callable(Scope, list<Scope>): bool)|null $may    Whether whoever wants it may write in the name of an area to all of these areas.
 	 * @return WP_Error|null
 	 *
 	 * @phpstan-param list<string> $before
+	 * @phpstan-param list<Scope> $areas
 	 */
-	private static function check_right( Scope $sender, array $before, ?callable $may ): ?WP_Error {
+	private static function check_right( Scope $sender, array $before, array $areas, ?callable $may ): ?WP_Error {
 		if ( null === $may ) {
 			return null;
 		}
 		foreach ( array( ...array_map( array( self::class, 'from_key' ), $before ), $sender ) as $needed ) {
-			if ( null === $needed || ! $may( $needed ) ) {
+			if ( null === $needed || ! $may( $needed, array() ) ) {
 				return self::refuse( __( 'You are not allowed to write in the name of this sender.', 'intrapress' ), rest_authorization_required_code() );
+			}
+			if ( array() !== $areas && ! $may( $needed, $areas ) ) {
+				return self::refuse( __( 'You are not allowed to write to everybody this content is meant for in the name of this sender.', 'intrapress' ), rest_authorization_required_code() );
 			}
 		}
 

@@ -8,7 +8,7 @@ msgstr ""
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "MIME-Version: 1.0\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
-"POT-Creation-Date: 2026-12-28T10:02:38+00:00\n"
+"POT-Creation-Date: 2026-12-28T11:15:33+00:00\n"
 "Project-Id-Version: IntraPress 0.1.0\n"
 "Report-Msgid-Bugs-To: https://wordpress.org/support/plugin/intrapress\n"
 "X-Domain: intrapress\n"
@@ -1559,6 +1559,9 @@ msgstr ""
 msgid "%1$s to %2$s"
 msgstr ""
 
+msgid "This content has a rule for its audience that this version does not know."
+msgstr ""
+
 msgid "The audience could not be read. The log of the server says why."
 msgstr ""
 
@@ -1650,6 +1653,9 @@ msgstr ""
 msgid "An audience can have %s rules at most."
 msgstr ""
 
+msgid "You are not allowed to take away a committee from the audience."
+msgstr ""
+
 msgid "You are not allowed to write to everybody this rule reaches."
 msgstr ""
 
@@ -1680,6 +1686,9 @@ msgid "This content has several senders, or one that this version does not know.
 msgstr ""
 
 msgid "You are not allowed to write in the name of this sender."
+msgstr ""
+
+msgid "You are not allowed to write to everybody this content is meant for in the name of this sender."
 msgstr ""
 
 msgid "A person cannot be the sender. Choose the area in whose name you write."

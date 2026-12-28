@@ -48,7 +48,7 @@ after.
 - **What happens in protected areas,** such as those of committees. The log says that something
   changed, for whom and who did it, but not what. This is decided once for each kind of object, in
   `Object_Type::is_protected()`, and `Log::record()` drops the values whatever it is given. Of the granted roles only those
-  in a committee are protected, so whoever records one says so. The same holds for a content that is meant for a committee.
+  in a committee are protected, so whoever records one says so. The same holds for a content that is meant for a committee or written by one, and for one with a rule or a sender this version does not know, since that could be about one.
 - Name, address and the other fields of a location, and the names of regions. They change nobody's rights, and name and address are free
   text. Who changed them is in the revisions of the location. The log shows its name of today. The time zone is recorded, because the days of
   roles and assignments begin and end by it, and their own entries do not show that. It says nothing about each of the people there.

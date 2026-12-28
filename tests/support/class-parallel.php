@@ -10,6 +10,7 @@ namespace IntraPress\Tests\Support;
 use IntraPress\Audience\Audiences;
 use IntraPress\Audience\Senders;
 use IntraPress\Audience\Editor as Audience_Editor;
+use IntraPress\Capabilities;
 use IntraPress\Database\Lock;
 use IntraPress\Permissions\Editor;
 use IntraPress\Permissions\Scope;
@@ -141,12 +142,14 @@ final class Parallel {
 	 *
 	 * @param int      $post_id ID of the content, of the type `Notices::TYPE`.
 	 * @param string[] $keys    Keys of the rules.
+	 * @param int      $user_id ID of whoever does it and needs the right, or 0 for the system.
 	 * @return mixed Rules, or the error.
 	 */
-	public static function choose_audience( int $post_id, array $keys ): mixed {
+	public static function choose_audience( int $post_id, array $keys, int $user_id = 0 ): mixed {
 		Notices::register();
+		wp_set_current_user( $user_id );
 
-		return Audience_Editor::set( $post_id, Audiences::rules( $keys ) );
+		return Audience_Editor::set( $post_id, Audiences::rules( $keys ), $user_id > 0 ? Capabilities::may_change_audience( $post_id ) : null );
 	}
 
 	/**
@@ -154,12 +157,14 @@ final class Parallel {
 	 *
 	 * @param int    $post_id ID of the content, of the type `Notices::TYPE`.
 	 * @param string $key     Key of the sender.
+	 * @param int    $user_id ID of whoever does it and needs the right, or 0 for the system.
 	 * @return mixed Sender, or the error.
 	 */
-	public static function choose_sender( int $post_id, string $key ): mixed {
+	public static function choose_sender( int $post_id, string $key, int $user_id = 0 ): mixed {
 		Notices::register();
+		wp_set_current_user( $user_id );
 
-		return Audience_Editor::send_as( $post_id, Senders::from_key( $key ) );
+		return Audience_Editor::send_as( $post_id, Senders::from_key( $key ), $user_id > 0 ? Capabilities::may_send_as( $post_id ) : null );
 	}
 
 	/**

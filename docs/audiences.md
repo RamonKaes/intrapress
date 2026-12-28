@@ -66,7 +66,7 @@ A content never reaches more people because something is gone.
 | A region is deleted that no rule names | The regions below it move up, as in WordPress. Its own locations leave the regions above it with that, so these reach fewer people. |
 | The option for regions is switched off | See above. |
 | The database is changed by hand, and a rule names something that is gone | It reaches nobody, or whoever is still assigned to what is gone. |
-| A rule comes from a later version, such as one for a project group | It reaches nobody. It stays stored until somebody saves another audience for the content. |
+| A rule comes from a later version, such as one for a project group | It reaches nobody, and the content is closed to those with a right for the whole organization. It stays, whatever somebody chooses beside it, since nobody can say whom it protects. |
 | A content is imported from another site | It has no audience: the IDs in the rules are those of the other site. |
 
 ## Storage
@@ -97,14 +97,17 @@ A content is written in the name of an area, and everybody who reads it can see 
 | A department at one location | `department-12-location-3` |
 | A committee, from step 13 on | `committee-9` |
 
-- A content has one. If other code gave it several, a right is needed for each of them. One this version does not know is nobody's.
+- A content has one. If other code gave it several, a right is needed for each of them to see it before it is published and to choose another sender, and its audience cannot be changed until it has one again. One this version does not know is
+  nobody's.
 - It is a term of the hidden taxonomy `intrapress_sender`, since the condition for a list needs it, and lists load the terms of all contents at once. `Audience\Editor::send_as()` writes it, under the lock, and
-  asks for the right for the old and the new sender.
+  asks for the right for the old and the new sender, each with everybody the content is meant for already. Otherwise whoever may write to everybody in the name of human resources could give the content another name afterwards.
+  `Capabilities::may_send_as()` is that question. Whether somebody may edit the content is asked by the caller, also for the first sender of a content.
 - An archived department and a location that is not active cannot be chosen any more. Contents that have them keep them.
 - A department or location is not deleted while a content is written in its name, also one in the Trash.
-- What is not published is seen only by whoever wrote it and by those with a right for the sender, see [visibility.md](visibility.md).
+- What is not published is seen only by whoever wrote it and by those with a right for the sender. Unless that one writes to everybody, they need it for the whole audience too, see [visibility.md](visibility.md).
 - A key that is not one of these is closed, as that of a committee, so that an older version opens nothing it does not understand. The patterns for the known ones stand in `Senders::OPEN_KEYS` and `Rule::OPEN_KEYS`, and the
-  database asks them as well: whoever adds a kind of key adds it there, unless it is protected.
+  database asks them as well: whoever adds a kind of key adds it there, unless it is protected. A key with capital letters or a line break at its end is open for the database and closed for PHP. The plugin writes no such key, and it cannot be
+  about a committee either.
 - **Whatever hides one of the two taxonomies hides both.** `Audience\Term_Store::names()` is the list. Menus, lists of terms, counts, export, import and uninstall ask it.
 
 Who may write in whose name, and to whom, stands in [permissions.md](permissions.md#sender-and-audience).
@@ -137,6 +140,7 @@ is asked for in its own name.
 | A department in a region | The department at all locations, for the same reason |
 
 - **Only new rules are checked.** Whoever edits a content may keep a rule somebody else has chosen, and may remove it, but cannot add it back.
+- **A committee is taken away only with a right there,** and a rule this version does not know by nobody. Such a rule closes the content, and without it the content would be open to those with a right for the whole organization.
 - What is refused says which rule and why. Whether something exists is told only to those who have the right for it.
 - A content type that publishes has to ask for **all** rules at that moment, see [below](#connecting-a-content-type).
 

@@ -143,6 +143,7 @@ An entry that fits no row is a new row.
     `RolesByPositionTest` those of each decision about a role by position, `AdministratorOfferTest` that of somebody who takes the role of the
     administrator.
     That fifty capabilities with long names in another script did not fit into the column, so that the entry was lost, was a finding of step 8.
+    `AuditLogScreenTest` holds that the entries about a content for a committee or by one say nothing of its rules and its sender, whichever of the two is changed.
     `TimeZoneLogTest` has each change of the time zone of a location and of the site, by which roles begin and end; that it had no entry was
     one of the cross-check of step 9.
     Missing: a guard that finds a change of rights without an entry. The only two ways to change them are the editors of the
@@ -328,6 +329,8 @@ An entry that fits no row is a new row.
   - Rights: `AudienceRulesTest` has each kind of rule for each role that may write, in the own area and in another one, sub-departments behind a switched off inheritance included, and that
     neither `tax_input`, XML-RPC, bulk edit nor the form of the classic editor writes an audience, and that the Trash and a restored revision keep it. WordPress gives nobody a right for the taxonomy. `AudienceStructureTest` holds who may change a region that contents use. `SourceGuardTest` finds a caller of the
     editor that does not hand over the question. `PermissionsTest` has each role with each kind of sender and of audience, compared with a table of its own, and that the question depends on the sender the content has when it is asked.
+    `AudienceRulesTest` and `AudienceFieldTest` hold that nobody takes a committee away without a right there. `SendersTest` holds that another sender needs the right for everybody the content is meant for: whoever may write in the name of human resources
+    could reach everybody and then change the name, a finding of the reading before the first pull request of step 12.
   - Input: `AudienceFieldTest` has wrong types, unknown kinds, parts that do not belong to the kind, and negative and huge numbers, `AudienceRulesTest` keys that are nearly right. Examples, therefore
     `partly`.
   - At once: `ParallelTest` starts processes: a department, position, location or region that is deleted in the moment in which a content gets it as audience, and six audiences that are
@@ -335,16 +338,16 @@ An entry that fits no row is a new row.
     counted, a finding of the cross-check. `AudienceFieldTest` holds that the box of the classic editor leaves alone what somebody else adds or removes in the meantime. While it waited for the lock, it had brought back
     a rule that somebody else had just removed, a finding as well. Missing: in the block editor the later of two changes wins, as for the categories; WordPress warns that somebody else has the content open.
   - The sender: `SendersTest` holds its keys, what is refused, the question for the old and the new one, the log, and that nothing is deleted that is one; `ParallelTest` a department and a location that are deleted in the moment in which a content
-    gets them as sender. Which senders lie within an area, `SendersTest` asks for each kind of area and each team of a department, and it compares 600 random keys to see that the database closes the same ones as the plugin, with every
+    gets them as sender, and a sender and an audience that do not go together, chosen by two requests at once. Which senders lie within an area, `SendersTest` asks for each kind of area and each team of a department, and it compares 600 random keys to see that the database closes the same ones as the plugin, with every
     database the CI has. That WordPress neither shows nor writes one is held for each taxonomy of `Term_Store::names()` by `VisibilityTest`, `AudienceRulesTest` and `HiddenContentTest`, and `LeakTest` has a sender on the hidden content.
     `SourceGuardTest` finds code that changes one without the question for the right.
   - Volume: measured with 50,000 contents and 80,000 rules, see [data-model.md](data-model.md#audiences). `AudienceMembershipTest` holds that the number of queries stays the same with more rules and contents,
     `AuditLogScreenTest` the same for entries with audiences. Missing: a list for many people at once, such as for notifications.
   - State: `AudienceMembershipTest` has assignments that begin and end, by the time zone of the location, moved departments, a region that gets and loses locations, and the option switched off;
-    `AudienceStructureTest` that nothing a content is meant for can be deleted, contents in the Trash included, and WordPress merging terms. `AudienceRulesTest` has rules of a later version and an import from another
+    `AudienceStructureTest` that nothing a content is meant for can be deleted, contents in the Trash included, and WordPress merging terms. `AudienceRulesTest` has rules of a later version, which stay whatever is chosen beside them, and an import from another
     site.
   - Failure: if the database does not answer, nobody belongs to an audience, no content is found, nothing is deleted and the field shows no empty audience. What is not known is an error and never a refusal or an empty
-    list, and it is not kept for the next request. A refused rule keeps the REST API from saving the content at all. Missing: the box of the classic editor saves the content all the same, since WordPress knows no refusal there; the old audience stays, and the page says so.
+    list, and it is not kept for the next request. That WordPress keeps an empty list of terms after an error does not show the editor an empty audience, which it did. A refused rule keeps the REST API from saving the content at all. Missing: the box of the classic editor saves the content all the same, since WordPress knows no refusal there; the old audience stays, and the page says so.
   - Display: tried by hand on 2026-12-26 in Chromium, in English and German, with 1,280 and 320 pixels: the panel, the box and the settings with WordPress 7.2 and 6.7. With 7.2 also the
     panel with the keyboard, and as a head of a department and of a location. The cross-check went through the panel and the box again with the keyboard alone at 320 pixels: the order, the focus after a rule is added or removed, and what is spoken. Names with `&` come from the REST API as WordPress stores them, and the panel decodes them, which no
     test holds. The plugin has no styles of its own for them. Missing: a test in a browser, and a screen reader.
@@ -376,7 +379,7 @@ An entry that fits no row is a new row.
   - At once: the switch counts at once in a request that is running, since it is in the key of what is known about a person.
   - Volume: one option, asked for once in a request. It adds no condition while the module is on.
   - State: on again brings back all as it was. A module whose content type does not exist has no switch, and saving the settings then does not switch it off.
-  - Failure: there is nothing to refuse. If the options cannot be read, WordPress does not start.
+  - Failure: there is nothing to refuse. If the options cannot be read, WordPress does not start. Missing: an option that another plugin has taken out of those WordPress loads at once, see the document.
   - Display: there is no module to switch off yet, so nobody has seen the box; it is one of the Settings API.
   - Multisite: the suite runs on a network, with a super admin. Each site has its own option. Missing: a test on two sites.
   - Core: a box of the Settings API, as under **Settings > Discussion**.

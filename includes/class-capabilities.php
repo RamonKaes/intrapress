@@ -463,6 +463,18 @@ final class Capabilities {
 	}
 
 	/**
+	 * Returns the question whether whoever is logged in may write in the name of an area to everybody a content is meant for, for a change of its sender.
+	 *
+	 * @since 0.1.0
+	 *
+	 * @param int $post_id ID of the content.
+	 * @return Closure(Scope, list<Scope>): bool It gets no areas if nobody has been chosen yet. Then the sender alone counts.
+	 */
+	public static function may_send_as( int $post_id ): Closure {
+		return static fn ( Scope $sender, array $areas ): bool => self::may_write_to( Audiences::module( (string) get_post_type( $post_id ) ), $sender, array() === $areas ? array( $sender ) : $areas );
+	}
+
+	/**
 	 * Tells whether whoever is logged in may write to areas.
 	 *
 	 * @since 0.1.0

@@ -10,9 +10,9 @@ namespace IntraPress\Audit;
 
 use IntraPress\Audience\Audiences;
 use IntraPress\Audience\Rule;
-use IntraPress\Audience\Rule_Type;
 use IntraPress\Audience\Senders;
-use IntraPress\Permissions\Scope;
+use IntraPress\Audience\Term_Store;
+use WP_Error;
 
 defined( 'ABSPATH' ) || exit;
 
@@ -27,7 +27,7 @@ defined( 'ABSPATH' ) || exit;
 final class Audience_Changes {
 
 	/**
-	 * Records a change. About a content for a committee the log says that something changed, but not what.
+	 * Records a change. About a content for a committee or by one the log says that something changed, but not what. The same holds for a rule or a sender this version does not know, since it could be about one.
 	 *
 	 * @since 0.1.0
 	 *
@@ -36,12 +36,12 @@ final class Audience_Changes {
 	 * @param string[] $after   Keys of the rules after.
 	 */
 	public static function changed( int $post_id, array $before, array $after ): void {
-		$types = array_column( Audiences::rules( array( ...$before, ...$after ) ), 'type' );
-		Log::record( Action::Audience_Changed, $post_id, self::values( Field::Audience, $before ), self::values( Field::Audience, $after ), 0, in_array( Rule_Type::Committee, $types, true ) );
+		$is_closed = self::is_closed( array( ...$before, ...$after ), Term_Store::stored( $post_id, Senders::TAXONOMY ) );
+		Log::record( Action::Audience_Changed, $post_id, self::values( Field::Audience, $before ), self::values( Field::Audience, $after ), 0, $is_closed );
 	}
 
 	/**
-	 * Records another sender. About a committee the log says that something changed, but not what.
+	 * Records another sender, in the same way.
 	 *
 	 * @since 0.1.0
 	 *
@@ -50,8 +50,22 @@ final class Audience_Changes {
 	 * @param string[] $after   Keys of the sender after.
 	 */
 	public static function sender_changed( int $post_id, array $before, array $after ): void {
-		$senders = array_filter( array_map( array( Senders::class, 'from_key' ), array( ...$before, ...$after ) ) );
-		Log::record( Action::Sender_Changed, $post_id, self::values( Field::Sender, $before ), self::values( Field::Sender, $after ), 0, array() !== array_filter( $senders, static fn ( Scope $sender ): bool => $sender->type->is_protected() ) );
+		$is_closed = self::is_closed( Audiences::keys( $post_id ), array( ...$before, ...$after ) );
+		Log::record( Action::Sender_Changed, $post_id, self::values( Field::Sender, $before ), self::values( Field::Sender, $after ), 0, $is_closed );
+	}
+
+	/**
+	 * Tells whether a content is closed because of a rule or a sender, or could be.
+	 *
+	 * @since 0.1.0
+	 *
+	 * @param string[]|WP_Error $rules   Keys of rules.
+	 * @param string[]|WP_Error $senders Keys of senders.
+	 * @return bool
+	 */
+	private static function is_closed( array|WP_Error $rules, array|WP_Error $senders ): bool {
+		return $rules instanceof WP_Error || $senders instanceof WP_Error
+			|| array() !== array_filter( $rules, array( Rule::class, 'is_closed' ) ) || array() !== array_filter( $senders, array( Senders::class, 'is_closed' ) );
 	}
 
 	/**

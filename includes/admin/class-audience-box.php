@@ -47,7 +47,7 @@ final class Audience_Box {
 	private const REFUSED = 'intrapress_audience_refused';
 
 	/**
-	 * Keys of the rules refused in this request, by the ID of the content.
+	 * Keys of the rules that were not added or not removed in this request, by the ID of the content.
 	 *
 	 * @since 0.1.0
 	 *
@@ -225,7 +225,9 @@ final class Audience_Box {
 		}
 		$result = Editor::change( $post_id, $added, $gone, Capabilities::may_change_audience( $post_id ) );
 		if ( $result instanceof WP_Error ) {
-			self::$refused[ $post_id ] = array_map( static fn ( Rule $rule ): string => $rule->key(), $added );
+			// Of the rules that go only these can be refused.
+			$closed                    = Audiences::rules( array_filter( $gone, array( Rule::class, 'is_closed' ) ) );
+			self::$refused[ $post_id ] = array_map( static fn ( Rule $rule ): string => $rule->key(), array( ...$closed, ...$added ) );
 		}
 	}
 
@@ -311,8 +313,10 @@ final class Audience_Box {
 		$reason = __( 'Please try again.', 'intrapress' );
 		if ( is_array( $before ) ) {
 			$known = Audiences::rules( $before );
-			foreach ( Audiences::rules( array_slice( array_diff( explode( ',', $keys ), $before ), 0, 3 ) ) as $rule ) {
-				$error ??= Rules::check( array( ...$known, $rule ), $before, Capabilities::may_change_audience( $post->ID ) );
+			foreach ( Audiences::rules( array_slice( explode( ',', $keys ), 0, 4 ) ) as $rule ) {
+				// One the content has was to be removed.
+				$others  = array_values( array_filter( $known, static fn ( Rule $other ): bool => $other->key() !== $rule->key() ) );
+				$error ??= Rules::check( count( $others ) < count( $known ) ? $others : array( ...$known, $rule ), $before, Capabilities::may_change_audience( $post->ID ) );
 			}
 		}
 		if ( null !== $error ) {
