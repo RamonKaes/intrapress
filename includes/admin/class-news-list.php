@@ -102,12 +102,12 @@ final class News_List {
 	 *
 	 * @since 0.1.0
 	 *
-	 * @param mixed   $states States; another plugin may have made something else of them.
-	 * @param WP_Post $post   Post.
+	 * @param mixed        $states States; another plugin may have made something else of them.
+	 * @param WP_Post|null $post   Post. Older versions of WordPress ask for menu items as well, also for one whose content is gone.
 	 * @return mixed
 	 */
-	public static function states( mixed $states, WP_Post $post ): mixed {
-		if ( Post_Type::NAME !== $post->post_type || ! is_array( $states ) ) {
+	public static function states( mixed $states, ?WP_Post $post ): mixed {
+		if ( null === $post || Post_Type::NAME !== $post->post_type || ! is_array( $states ) ) {
 			return $states;
 		}
 		$details = Details::of( $post->ID );

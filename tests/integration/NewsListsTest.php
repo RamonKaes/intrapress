@@ -349,6 +349,13 @@ final class NewsListsTest extends WP_UnitTestCase {
 		}
 	}
 
+	/**
+	 * WordPress 6.7 asks so for a menu item whose content is gone, and the page with the menu stopped there.
+	 */
+	public function test_a_content_that_is_gone_has_no_state(): void {
+		$this->assertSame( array(), apply_filters( 'display_post_states', array(), null ) ); // phpcs:ignore WordPress.NamingConventions.PrefixAllGlobals.NonPrefixedHooknameFound -- Of WordPress.
+	}
+
 	public function test_the_end_is_shown_in_the_time_zone_of_the_site(): void {
 		wp_set_current_user( Grants::administrator() );
 		update_option( 'timezone_string', 'Europe/Berlin' );
