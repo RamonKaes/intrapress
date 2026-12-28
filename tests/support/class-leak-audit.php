@@ -336,7 +336,8 @@ final class Leak_Audit {
 				'taxonomy' => $this->terms,
 				'postType' => $this->posts,
 			) as $attribute => $types ) {
-				foreach ( isset( $block->attributes[ $attribute ] ) ? array_unique( $types ) : array() as $type ) {
+				// Without a name WordPress may take that for all of them.
+				foreach ( isset( $block->attributes[ $attribute ] ) ? array( ...array_unique( $types ), '', null, array() ) : array() as $type ) {
 					$blocks[ $name ][] = $this->block(
 						$name,
 						array(
@@ -348,17 +349,18 @@ final class Leak_Audit {
 				}
 			}
 		}
-		foreach ( array_unique( $this->terms ) as $type ) {
-			$query = array(
-				'taxonomy'  => $type,
-				'hideEmpty' => false,
-				'perPage'   => 100,
-				'inherit'   => false,
-				'order'     => 'asc',
-				'orderBy'   => 'name',
-				'include'   => array(),
-			);
-
+		$query = array(
+			'hideEmpty' => false,
+			'perPage'   => 100,
+			'inherit'   => false,
+			'order'     => 'asc',
+			'orderBy'   => 'name',
+			'include'   => array(),
+		);
+		$asked = array_map( static fn ( mixed $type ): array => array( 'taxonomy' => $type ) + $query, array( ...array_unique( $this->terms ), '', null, false, 0 ) );
+		// No name at all, a page of a term that is none, and a list of IDs, with which WordPress takes no name for one as well.
+		array_push( $asked, $query, array( 'inherit' => true ) + $query, array( 'taxonomy' => array(), 'include' => array_keys( $this->terms ) ) + $query, array( 'include' => array_keys( $this->terms ) ) + $query ); // phpcs:ignore WordPress.Arrays.ArrayDeclarationSpacing -- One query per item.
+		foreach ( $asked as $query ) {
 			$blocks['core/terms-query'][] = $this->block( 'core/terms-query', array( 'termQuery' => $query ), $this->block( 'core/term-template', array(), $this->block( 'core/term-name' ) . $this->block( 'core/term-description' ) ) );
 		}
 		foreach ( array_unique( $this->posts ) as $type ) {

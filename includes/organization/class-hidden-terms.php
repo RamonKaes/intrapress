@@ -35,7 +35,7 @@ final class Hidden_Terms {
 	}
 
 	/**
-	 * Leaves out a block that names a taxonomy of the plugin.
+	 * Leaves out a block that names a taxonomy of the plugin, or asks for the terms of all of them.
 	 *
 	 * @since 0.1.0
 	 *
@@ -48,7 +48,10 @@ final class Hidden_Terms {
 		if ( ! is_array( $attributes ) ) {
 			return $html;
 		}
-		$is_hidden = false;
+		// The block Terms Query hands its value on as it is, and without a name WordPress takes all taxonomies, ours included. The editor always writes one.
+		$terms     = $attributes['termQuery'] ?? null;
+		$taxonomy  = is_array( $terms ) ? $terms['taxonomy'] ?? '' : '';
+		$is_hidden = null !== $terms && ( ! is_string( $taxonomy ) || '' === $taxonomy );
 		array_walk_recursive(
 			$attributes,
 			static function ( mixed $value ) use ( &$is_hidden ): void {

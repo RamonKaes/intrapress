@@ -268,7 +268,7 @@ final class DepartmentsTest extends WP_UnitTestCase {
 		self::factory()->category->create( array( 'name' => 'Public News' ) );
 		$this->assertStringContainsString( 'Public News', do_blocks( '<!-- wp:categories {"taxonomy":"category","showEmpty":true} /-->' ) );
 		$this->assertSame( 'x', Hidden_Terms::hide( 'x', array( 'attrs' => array( 'taxonomy' => 'intrapress_not_there' ) ) ) );
-		foreach ( array( null, array(), array( 'attrs' => null ) ) as $block ) {
+		foreach ( array( null, array(), array( 'attrs' => null ), array( 'attrs' => array( 'termQuery' => array( 'taxonomy' => 'category' ) ) ) ) as $block ) {
 			$this->assertNull( Hidden_Terms::hide( null, $block ) );
 		}
 	}

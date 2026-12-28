@@ -171,6 +171,7 @@ final class ChannelsTest extends WP_UnitTestCase {
 			'tag cloud'  => "<!-- wp:tag-cloud {\"taxonomy\":\"$name\"} /-->",
 			'categories' => "<!-- wp:categories {\"taxonomy\":\"$name\",\"showEmpty\":true} /-->",
 			'terms'      => "<!-- wp:terms-query {\"termQuery\":{\"taxonomy\":\"$name\",\"perPage\":9,\"hideEmpty\":false}} --><!-- wp:term-template --><!-- wp:term-name /--><!-- /wp:term-template --><!-- /wp:terms-query -->",
+			'all terms'  => '<!-- wp:terms-query {"termQuery":{"taxonomy":null,"perPage":9,"order":"asc","orderBy":"name","hideEmpty":false}} --><!-- wp:term-template --><!-- wp:term-name /--><!-- /wp:term-template --><!-- /wp:terms-query -->',
 			'of an item' => "<!-- wp:post-terms {\"term\":\"$name\"} /-->",
 			'link'       => "<!-- wp:navigation --><!-- wp:navigation-link {\"label\":\"Channel\",\"kind\":\"taxonomy\",\"type\":\"$name\",\"id\":$this->channel} /--><!-- /wp:navigation -->",
 		);
