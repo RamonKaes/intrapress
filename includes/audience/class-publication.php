@@ -59,6 +59,15 @@ final class Publication {
 	private static array $refused = array();
 
 	/**
+	 * Contents that keep their old title in this request, since they are out and would have none, by their ID.
+	 *
+	 * @since 0.1.0
+	 *
+	 * @var array<int, true>
+	 */
+	private static array $kept_title = array();
+
+	/**
 	 * Registers the hook. It comes last, so that nobody changes the status after it was checked.
 	 *
 	 * @since 0.1.0
@@ -211,10 +220,11 @@ final class Publication {
 		$was     = $old->post_status ?? 'new';
 		$new     = is_string( $data['post_status'] ?? null ) ? $data['post_status'] : '';
 		$title   = is_string( $data['post_title'] ?? null ) ? wp_unslash( $data['post_title'] ) : '';
-		unset( self::$refused[ $id ] );
+		unset( self::$refused[ $id ], self::$kept_title[ $id ] );
 		if ( $was === $new ) {
 			if ( null !== $old && self::is_out( $new ) && ! self::is_title( $title ) && self::is_title( $old->post_title ) ) {
-				$data['post_title'] = wp_slash( $old->post_title );
+				$data['post_title']      = wp_slash( $old->post_title );
+				self::$kept_title[ $id ] = true;
 			}
 
 			return $data;
@@ -306,6 +316,30 @@ final class Publication {
 	 */
 	public static function refusal_of( int $post_id ): ?WP_Error {
 		return self::$refused[ $post_id ] ?? null;
+	}
+
+	/**
+	 * Tells whether a content keeps its old title in this request, since it is out and somebody wanted to take it away.
+	 *
+	 * @since 0.1.0
+	 *
+	 * @param int $post_id ID of the content.
+	 * @return bool
+	 */
+	public static function has_kept_title( int $post_id ): bool {
+		return isset( self::$kept_title[ $post_id ] );
+	}
+
+	/**
+	 * Says why whoever is logged in may not let a content out as it is stored.
+	 *
+	 * @since 0.1.0
+	 *
+	 * @param WP_Post $post Content.
+	 * @return WP_Error|null Null if they may.
+	 */
+	public static function obstacle( WP_Post $post ): ?WP_Error {
+		return self::check( $post, $post->post_type, $post->post_title, $post->post_status, 'publish', $post->post_date_gmt );
 	}
 
 	/**

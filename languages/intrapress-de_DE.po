@@ -6,7 +6,7 @@ msgstr ""
 "Language-Team: German\n"
 "Last-Translator: Ramon Kaes\n"
 "MIME-Version: 1.0\n"
-"PO-Revision-Date: 2026-12-28T13:16:04+00:00\n"
+"PO-Revision-Date: 2026-12-28T13:30:52+00:00\n"
 "POT-Creation-Date: 2026-12-22T18:59:36+00:00\n"
 "Plural-Forms: nplurals=2; plural=(n != 1);\n"
 "Project-Id-Version: IntraPress 0.1.0\n"
@@ -372,11 +372,40 @@ msgstr "Navigation der Zuordnungsliste"
 msgid "Assignments list"
 msgstr "Zuordnungsliste"
 
+msgid "Sender and audience"
+msgstr "Absender und Zielgruppe"
+
 msgid "Audience"
 msgstr "Zielgruppe"
 
 msgid "Add the whole organization"
 msgstr "Ganze Organisation hinzufügen"
+
+#. translators: %s: name of the area in whose name a content is written.
+#, php-format
+msgid "Written in the name of: %s"
+msgstr "Geschrieben im Namen von: %s"
+
+msgid "Nobody"
+msgstr "Niemand"
+
+msgid "Departments"
+msgstr "Abteilungen"
+
+msgid "All departments at a location"
+msgstr "Alle Abteilungen an einem Standort"
+
+msgid "Sender"
+msgstr "Absender"
+
+msgid "Written in the name of"
+msgstr "Geschrieben im Namen von"
+
+msgid "Location of the department"
+msgstr "Standort der Abteilung"
+
+msgid "Everybody who gets it reads this name above it."
+msgstr "Alle, die es bekommen, lesen diesen Namen darüber."
 
 msgid "Nobody yet. A content reaches only those you choose here."
 msgstr "Noch niemand. Ein Inhalt erreicht nur, wen du hier auswählst."
@@ -410,14 +439,6 @@ msgstr "Beliebige Position"
 
 msgid "Save to add more of them."
 msgstr "Speichere, um weitere hinzuzufügen."
-
-msgid "Please try again."
-msgstr "Bitte versuche es noch einmal."
-
-#. translators: %s: reason, a whole sentence.
-#, php-format
-msgid "The audience was not changed. %s"
-msgstr "Die Zielgruppe wurde nicht geändert. %s"
 
 msgid "You cannot add anybody, since you may not write to any area."
 msgstr "Du kannst niemanden hinzufügen, weil du an keinen Bereich schreiben darfst."
@@ -592,8 +613,37 @@ msgstr "%s (Papierkorb)"
 msgid "%s (Archived)"
 msgstr "%s (archiviert)"
 
-msgid "Departments"
-msgstr "Abteilungen"
+msgid "It is published, so nothing else was changed either: the new text would have reached the wrong people. What you have written is kept as an autosave."
+msgstr "Es ist veröffentlicht, deshalb wurde auch sonst nichts geändert: Der neue Text hätte die falschen Menschen erreicht. Was du geschrieben hast, ist als automatische Speicherung erhalten."
+
+msgid "What is published needs a title. The old one was kept."
+msgstr "Was veröffentlicht ist, braucht einen Titel. Der alte wurde behalten."
+
+msgid "Please try again."
+msgstr "Bitte versuche es noch einmal."
+
+#, php-format
+msgid "Sender and audience were not changed. %s"
+msgstr "Absender und Zielgruppe wurden nicht geändert. %s"
+
+#, php-format
+msgid "The audience was not changed. %s"
+msgstr "Die Zielgruppe wurde nicht geändert. %s"
+
+#. translators: %s: reason, a whole sentence.
+#, php-format
+msgid "It was not published. %s"
+msgstr "Es wurde nicht veröffentlicht. %s"
+
+msgid "What is published needs a title."
+msgstr "Was veröffentlicht ist, braucht einen Titel."
+
+#. translators: %s: number of contents.
+#, php-format
+msgid "%s kept its status. Open it to see what is missing before it can be published."
+msgid_plural "%s kept their status. Open them to see what is missing before they can be published."
+msgstr[0] "%s behält seinen Status. Öffne ihn, um zu sehen, was zum Veröffentlichen fehlt."
+msgstr[1] "%s behalten ihren Status. Öffne sie, um zu sehen, was zum Veröffentlichen fehlt."
 
 msgid "All locations, also future ones"
 msgstr "Alle Standorte, auch künftige"
@@ -993,6 +1043,87 @@ msgstr "Ein Standort, dem Personen zugeordnet sind oder waren, lässt sich nicht
 
 msgid "Documentation on locations"
 msgstr "Dokumentation zu Standorten (englisch)"
+
+msgid "Place in lists"
+msgstr "Platz in Listen"
+
+msgid "Stands in front of all others until its end."
+msgstr "Steht bis zu seinem Ende vor allen anderen."
+
+msgid "Stands in front of those that are not pinned."
+msgstr "Steht vor denen, die nicht angeheftet sind."
+
+msgid "Without an end it does not count as urgent."
+msgstr "Ohne Ende gilt er nicht als dringend."
+
+#. translators: %s: time zone of the site, such as "Europe/Berlin" or "+02:00".
+#, php-format
+msgid "Then it leaves all lists. Those it is meant for still find it by search and link. Time zone: %s."
+msgstr "Dann verlässt er alle Listen. Diejenigen, für die er bestimmt ist, finden ihn weiter über die Suche und den Link. Zeitzone: %s."
+
+msgid "View news item"
+msgstr "News-Beitrag ansehen"
+
+msgid "Preview news item"
+msgstr "Vorschau des News-Beitrags"
+
+#. translators: 1: date, 2: time.
+#, php-format
+msgid "News item scheduled for %1$s, %2$s."
+msgstr "News-Beitrag geplant für den %1$s, %2$s."
+
+msgid "News item updated."
+msgstr "News-Beitrag aktualisiert."
+
+msgid "News item restored to an earlier revision."
+msgstr "News-Beitrag auf eine frühere Revision zurückgesetzt."
+
+msgid "News item published."
+msgstr "News-Beitrag veröffentlicht."
+
+msgid "News item saved."
+msgstr "News-Beitrag gespeichert."
+
+msgid "News item submitted for review."
+msgstr "News-Beitrag zur Freigabe vorgelegt."
+
+msgid "News item saved as a draft."
+msgstr "News-Beitrag als Entwurf gespeichert."
+
+#. translators: %s: number of news items.
+#, php-format
+msgid "%s news item updated."
+msgid_plural "%s news items updated."
+msgstr[0] "%s News-Beitrag aktualisiert."
+msgstr[1] "%s News-Beiträge aktualisiert."
+
+#. translators: %s: number of news items.
+#, php-format
+msgid "%s news item not updated, somebody is editing it."
+msgid_plural "%s news items not updated, somebody is editing them."
+msgstr[0] "%s News-Beitrag nicht aktualisiert, weil ihn gerade jemand bearbeitet."
+msgstr[1] "%s News-Beiträge nicht aktualisiert, weil sie gerade jemand bearbeitet."
+
+#. translators: %s: number of news items.
+#, php-format
+msgid "%s news item permanently deleted."
+msgid_plural "%s news items permanently deleted."
+msgstr[0] "%s News-Beitrag endgültig gelöscht."
+msgstr[1] "%s News-Beiträge endgültig gelöscht."
+
+#. translators: %s: number of news items.
+#, php-format
+msgid "%s news item moved to the Trash."
+msgid_plural "%s news items moved to the Trash."
+msgstr[0] "%s News-Beitrag in den Papierkorb verschoben."
+msgstr[1] "%s News-Beiträge in den Papierkorb verschoben."
+
+#. translators: %s: number of news items.
+#, php-format
+msgid "%s news item restored from the Trash."
+msgid_plural "%s news items restored from the Trash."
+msgstr[0] "%s News-Beitrag aus dem Papierkorb wiederhergestellt."
+msgstr[1] "%s News-Beiträge aus dem Papierkorb wiederhergestellt."
 
 #. translators: %d: user ID.
 #, php-format
@@ -1941,9 +2072,6 @@ msgstr "Übergeordnete Region"
 msgid "Module for news"
 msgstr "Modul für News"
 
-msgid "Sender"
-msgstr "Absender"
-
 msgid "Delete all data with the plugin"
 msgstr "Alle Daten mit dem Plugin löschen"
 
@@ -1954,9 +2082,6 @@ msgstr "Papierkorb"
 #, php-format
 msgid "ID %d"
 msgstr "ID %d"
-
-msgid "Nobody"
-msgstr "Niemand"
 
 msgid "Same as the site"
 msgstr "Wie die Website"
@@ -2242,9 +2367,6 @@ msgstr "Navigation der News-Liste"
 msgid "News list"
 msgstr "Liste der News"
 
-msgid "News item published."
-msgstr "News-Beitrag veröffentlicht."
-
 msgid "News item published privately."
 msgstr "News-Beitrag privat veröffentlicht."
 
@@ -2256,9 +2378,6 @@ msgstr "News-Beitrag in den Papierkorb verschoben."
 
 msgid "News item scheduled."
 msgstr "News-Beitrag geplant."
-
-msgid "News item updated."
-msgstr "News-Beitrag aktualisiert."
 
 msgctxt "navigation link block title"
 msgid "News Item Link"
@@ -2860,13 +2979,13 @@ msgid "It could not be found out whether the location is in use, so it was not d
 msgstr "Es ließ sich nicht feststellen, ob der Standort in Benutzung ist, deshalb wurde er nicht gelöscht."
 
 msgid "Whether the news item stands in front of all others until its end. It needs an end then."
-msgstr "Ob die Nachricht bis zu ihrem Ende vor allen anderen steht. Sie braucht dann ein Ende."
+msgstr "Ob der News-Beitrag bis zu seinem Ende vor allen anderen steht. Er braucht dann ein Ende."
 
 msgid "Whether the news item stands in front of those that are not pinned."
-msgstr "Ob die Nachricht vor denen steht, die nicht angeheftet sind."
+msgstr "Ob der News-Beitrag vor denen steht, die nicht angeheftet sind."
 
 msgid "The moment at which the news item leaves all lists, in the time zone of the site. Empty for none."
-msgstr "Der Zeitpunkt, zu dem die Nachricht alle Listen verlässt, in der Zeitzone der Website. Leer für keinen."
+msgstr "Der Zeitpunkt, zu dem der News-Beitrag alle Listen verlässt, in der Zeitzone der Website. Leer für keinen."
 
 msgid "The same moment in UTC."
 msgstr "Derselbe Zeitpunkt in UTC."
@@ -2875,7 +2994,7 @@ msgid "The end is no date with a time."
 msgstr "Das Ende ist kein Datum mit Uhrzeit."
 
 msgid "Not everything about the news item could be stored. Please look at what it has now."
-msgstr "Nicht alles an der Nachricht konnte gespeichert werden. Bitte sieh nach, was sie jetzt hat."
+msgstr "Nicht alles am News-Beitrag konnte gespeichert werden. Bitte sieh nach, was er jetzt hat."
 
 msgid "Unique identifier for the role of a person."
 msgstr "Eindeutige Kennung der Rolle einer Person."

@@ -8,6 +8,7 @@
 namespace IntraPress\Tests\Integration;
 
 use IntraPress\Admin\Audience_Box;
+use IntraPress\Admin\Content_Form;
 use IntraPress\Admin\Audience_Choices;
 use IntraPress\Admin\Audience_Panel;
 use IntraPress\Audience\Audiences;
@@ -38,6 +39,7 @@ use WP_UnitTestCase;
  * @covers \IntraPress\Admin\Audience_Choices
  * @covers \IntraPress\Admin\Audience_Panel
  * @covers \IntraPress\Admin\Audience_Box
+ * @covers \IntraPress\Admin\Content_Form
  */
 final class AudienceFieldTest extends WP_UnitTestCase {
 
@@ -567,7 +569,7 @@ final class AudienceFieldTest extends WP_UnitTestCase {
 		$GLOBALS['post']                     = get_post( $post_id ); // phpcs:ignore WordPress.WP.GlobalVariablesOverride.Prohibited -- As in the editor.
 		set_current_screen( Notices::TYPE );
 		ob_start();
-		Audience_Box::show_refused();
+		Content_Form::show_refused();
 
 		return trim( wp_strip_all_tags( (string) ob_get_clean() ) );
 	}
@@ -667,7 +669,7 @@ final class AudienceFieldTest extends WP_UnitTestCase {
 		wp_update_post( array( 'ID' => $id, 'post_author' => get_current_user_id() ) ); // phpcs:ignore WordPress.Arrays.ArrayDeclarationSpacing -- A pair.
 		$this->assertStringNotContainsString( 'Reaches', $this->box( $id ), 'How many people an audience has is told only to those who may write to it.' );
 		$this->assertSame(
-			'The audience was not changed. You are not allowed to write to everybody this rule reaches.',
+			'Sender and audience were not changed. You are not allowed to write to everybody this rule reaches.',
 			$this->submit(
 				$id,
 				array(
@@ -678,7 +680,7 @@ final class AudienceFieldTest extends WP_UnitTestCase {
 		);
 		$this->assertSame( array( "departments-$it" ), Notices::keys( $id ), 'Neither is the other one removed.' );
 		$this->assertSame(
-			'The audience was not changed. The department does not exist.',
+			'Sender and audience were not changed. The department does not exist.',
 			( function () use ( $id ): string {
 				$this->log_in();
 
@@ -698,7 +700,7 @@ final class AudienceFieldTest extends WP_UnitTestCase {
 			'kept'  => array( "departments-$sales" ),
 		);
 		$this->assertStringContainsString( 'value="committee-4"', $this->box( $id ), 'They belong to the audience, so they see it.' );
-		$this->assertSame( 'The audience was not changed. You are not allowed to take away a committee from the audience.', $this->submit( $id, $sent ) );
+		$this->assertSame( 'Sender and audience were not changed. You are not allowed to take away a committee from the audience.', $this->submit( $id, $sent ) );
 		$this->assertSame( array( 'committee-4', "departments-$sales" ), Notices::keys( $id ) );
 	}
 
@@ -721,7 +723,7 @@ final class AudienceFieldTest extends WP_UnitTestCase {
 			return str_contains( $query, 'SELECT term.slug FROM' ) && 1 === ++$seen ? 'SELECT NOTHING FROM' : $query;
 		};
 		add_filter( 'query', $break );
-		$this->assertSame( 'The audience was not changed. Please try again.', $this->submit( $id, array( 'organization' => '1' ) ) );
+		$this->assertSame( 'Sender and audience were not changed. Please try again.', $this->submit( $id, array( 'organization' => '1' ) ) );
 		remove_filter( 'query', $break );
 		$this->assertSame( array( $rule ), Notices::keys( $id ) );
 
@@ -741,7 +743,7 @@ final class AudienceFieldTest extends WP_UnitTestCase {
 		$id     = Notices::add();
 		$notice = static function (): string {
 			ob_start();
-			Audience_Box::show_refused();
+			Content_Form::show_refused();
 			return (string) ob_get_clean();
 		};
 		$this->assertNotSame( '', $this->submit( $id, array( 'organization' => '1' ) ) );

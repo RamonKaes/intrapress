@@ -83,6 +83,9 @@ final class Plugin {
 		Admin\Position_Role_Field::register();
 		Admin\Audience_Panel::register();
 		Admin\Audience_Box::register();
+		Admin\Content_Form::register();
+		Admin\Content_List::register();
+		Admin\News_Form::register();
 		Admin\People_Page::register();
 		Admin\Assignments_Screen::register();
 		Admin\Grants_Screen::register();

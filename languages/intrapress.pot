@@ -8,7 +8,7 @@ msgstr ""
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "MIME-Version: 1.0\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
-"POT-Creation-Date: 2026-12-28T13:16:04+00:00\n"
+"POT-Creation-Date: 2026-12-28T13:30:51+00:00\n"
 "Project-Id-Version: IntraPress 0.1.0\n"
 "Report-Msgid-Bugs-To: https://wordpress.org/support/plugin/intrapress\n"
 "X-Domain: intrapress\n"
@@ -372,10 +372,39 @@ msgstr ""
 msgid "Assignments list"
 msgstr ""
 
+msgid "Sender and audience"
+msgstr ""
+
 msgid "Audience"
 msgstr ""
 
 msgid "Add the whole organization"
+msgstr ""
+
+#. translators: %s: name of the area in whose name a content is written.
+#, php-format
+msgid "Written in the name of: %s"
+msgstr ""
+
+msgid "Nobody"
+msgstr ""
+
+msgid "Departments"
+msgstr ""
+
+msgid "All departments at a location"
+msgstr ""
+
+msgid "Sender"
+msgstr ""
+
+msgid "Written in the name of"
+msgstr ""
+
+msgid "Location of the department"
+msgstr ""
+
+msgid "Everybody who gets it reads this name above it."
 msgstr ""
 
 msgid "Nobody yet. A content reaches only those you choose here."
@@ -409,14 +438,6 @@ msgid "Any position"
 msgstr ""
 
 msgid "Save to add more of them."
-msgstr ""
-
-msgid "Please try again."
-msgstr ""
-
-#. translators: %s: reason, a whole sentence.
-#, php-format
-msgid "The audience was not changed. %s"
 msgstr ""
 
 msgid "You cannot add anybody, since you may not write to any area."
@@ -592,8 +613,37 @@ msgstr ""
 msgid "%s (Archived)"
 msgstr ""
 
-msgid "Departments"
+msgid "It is published, so nothing else was changed either: the new text would have reached the wrong people. What you have written is kept as an autosave."
 msgstr ""
+
+msgid "What is published needs a title. The old one was kept."
+msgstr ""
+
+msgid "Please try again."
+msgstr ""
+
+#, php-format
+msgid "Sender and audience were not changed. %s"
+msgstr ""
+
+#, php-format
+msgid "The audience was not changed. %s"
+msgstr ""
+
+#. translators: %s: reason, a whole sentence.
+#, php-format
+msgid "It was not published. %s"
+msgstr ""
+
+msgid "What is published needs a title."
+msgstr ""
+
+#. translators: %s: number of contents.
+#, php-format
+msgid "%s kept its status. Open it to see what is missing before it can be published."
+msgid_plural "%s kept their status. Open them to see what is missing before they can be published."
+msgstr[0] ""
+msgstr[1] ""
 
 msgid "All locations, also future ones"
 msgstr ""
@@ -993,6 +1043,87 @@ msgstr ""
 
 msgid "Documentation on locations"
 msgstr ""
+
+msgid "Place in lists"
+msgstr ""
+
+msgid "Stands in front of all others until its end."
+msgstr ""
+
+msgid "Stands in front of those that are not pinned."
+msgstr ""
+
+msgid "Without an end it does not count as urgent."
+msgstr ""
+
+#. translators: %s: time zone of the site, such as "Europe/Berlin" or "+02:00".
+#, php-format
+msgid "Then it leaves all lists. Those it is meant for still find it by search and link. Time zone: %s."
+msgstr ""
+
+msgid "View news item"
+msgstr ""
+
+msgid "Preview news item"
+msgstr ""
+
+#. translators: 1: date, 2: time.
+#, php-format
+msgid "News item scheduled for %1$s, %2$s."
+msgstr ""
+
+msgid "News item updated."
+msgstr ""
+
+msgid "News item restored to an earlier revision."
+msgstr ""
+
+msgid "News item published."
+msgstr ""
+
+msgid "News item saved."
+msgstr ""
+
+msgid "News item submitted for review."
+msgstr ""
+
+msgid "News item saved as a draft."
+msgstr ""
+
+#. translators: %s: number of news items.
+#, php-format
+msgid "%s news item updated."
+msgid_plural "%s news items updated."
+msgstr[0] ""
+msgstr[1] ""
+
+#. translators: %s: number of news items.
+#, php-format
+msgid "%s news item not updated, somebody is editing it."
+msgid_plural "%s news items not updated, somebody is editing them."
+msgstr[0] ""
+msgstr[1] ""
+
+#. translators: %s: number of news items.
+#, php-format
+msgid "%s news item permanently deleted."
+msgid_plural "%s news items permanently deleted."
+msgstr[0] ""
+msgstr[1] ""
+
+#. translators: %s: number of news items.
+#, php-format
+msgid "%s news item moved to the Trash."
+msgid_plural "%s news items moved to the Trash."
+msgstr[0] ""
+msgstr[1] ""
+
+#. translators: %s: number of news items.
+#, php-format
+msgid "%s news item restored from the Trash."
+msgid_plural "%s news items restored from the Trash."
+msgstr[0] ""
+msgstr[1] ""
 
 #. translators: %d: user ID.
 #, php-format
@@ -1941,9 +2072,6 @@ msgstr ""
 msgid "Module for news"
 msgstr ""
 
-msgid "Sender"
-msgstr ""
-
 msgid "Delete all data with the plugin"
 msgstr ""
 
@@ -1953,9 +2081,6 @@ msgstr ""
 #. translators: %d: ID of a department, location, region or position.
 #, php-format
 msgid "ID %d"
-msgstr ""
-
-msgid "Nobody"
 msgstr ""
 
 msgid "Same as the site"
@@ -2242,9 +2367,6 @@ msgstr ""
 msgid "News list"
 msgstr ""
 
-msgid "News item published."
-msgstr ""
-
 msgid "News item published privately."
 msgstr ""
 
@@ -2255,9 +2377,6 @@ msgid "News item moved to the Trash."
 msgstr ""
 
 msgid "News item scheduled."
-msgstr ""
-
-msgid "News item updated."
 msgstr ""
 
 msgctxt "navigation link block title"

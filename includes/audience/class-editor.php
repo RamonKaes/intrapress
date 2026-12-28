@@ -8,6 +8,7 @@
 
 namespace IntraPress\Audience;
 
+use Closure;
 use IntraPress\Audit\Audience_Changes;
 use IntraPress\Audit\Log;
 use IntraPress\Database\Lock;
@@ -63,7 +64,7 @@ final class Editor {
 	 * @phpstan-return list<Rule>|WP_Error
 	 */
 	public static function change( int $post_id, array $added, array $gone, ?callable $may = null ): array|WP_Error {
-		return self::locked( $post_id, static fn ( array $before ): array => array( ...Audiences::rules( array_diff( $before, $gone ) ), ...$added ), $may );
+		return self::locked( $post_id, Audiences::chosen( $added, $gone ), $may );
 	}
 
 	/**
@@ -110,13 +111,13 @@ final class Editor {
 	 *
 	 * @param int                                       $post_id ID of the content.
 	 * @param Scope|null                                $sender  Area in whose name it is written then, or null to leave that as it is.
-	 * @param Rule[]|null                               $rules   All rules it has then, or null to leave them as they are.
+	 * @param Rule[]|Closure|null                       $rules   All rules it has then, `Audiences::chosen()`, or null to leave them as they are.
 	 * @param (callable(Scope, list<Scope>): bool)|null $may     Whether whoever wants it may write in the name of an area to all of these areas, or null for a change by the system. As for `send_as()`.
 	 * @return WP_Error|null Null if both are stored.
 	 *
-	 * @phpstan-param list<Rule>|null $rules
+	 * @phpstan-param list<Rule>|(Closure(string[]): list<Rule>)|null $rules
 	 */
-	public static function address( int $post_id, ?Scope $sender, ?array $rules, ?callable $may = null ): ?WP_Error {
+	public static function address( int $post_id, ?Scope $sender, array|Closure|null $rules, ?callable $may = null ): ?WP_Error {
 		$type = get_post_type( $post_id );
 		if ( null !== $rules && ! in_array( $type, Audiences::types(), true ) ) {
 			return self::unknown_audience();
@@ -129,6 +130,7 @@ final class Editor {
 		}
 		try {
 			$before  = Audiences::keys( $post_id );
+			$rules   = self::resolve( $rules, $before );
 			$senders = Term_Store::stored( $post_id, Senders::TAXONOMY );
 			$error   = self::check( $senders, $before, $sender, $rules, $may );
 			if ( null !== $error || $senders instanceof WP_Error ) {
@@ -154,16 +156,33 @@ final class Editor {
 	 *
 	 * @param int                                       $post_id ID of the content, or 0 for a new one.
 	 * @param Scope|null                                $sender  Area in whose name it is written then, or null to leave that as it is.
-	 * @param Rule[]|null                               $rules   All rules it has then, or null to leave them as they are.
+	 * @param Rule[]|Closure|null                       $rules   As for `address()`.
 	 * @param (callable(Scope, list<Scope>): bool)|null $may     As for `address()`.
 	 * @return WP_Error|null
 	 *
-	 * @phpstan-param list<Rule>|null $rules
+	 * @phpstan-param list<Rule>|(Closure(string[]): list<Rule>)|null $rules
 	 */
-	public static function refusal( int $post_id, ?Scope $sender, ?array $rules, ?callable $may ): ?WP_Error {
+	public static function refusal( int $post_id, ?Scope $sender, array|Closure|null $rules, ?callable $may ): ?WP_Error {
 		$before = $post_id > 0 ? Audiences::keys( $post_id ) : array();
+		$rules  = self::resolve( $rules, $before );
+		$error  = self::check( $post_id > 0 ? Term_Store::stored( $post_id, Senders::TAXONOMY ) : array(), $before, $sender, $rules, $may );
 
-		return self::check( $post_id > 0 ? Term_Store::stored( $post_id, Senders::TAXONOMY ) : array(), $before, $sender, $rules, $may );
+		return $error ?? ( null === $may || null === $rules || $before instanceof WP_Error ? null : self::refuse_none( $post_id, $before, $rules ) );
+	}
+
+	/**
+	 * Works out the rules a content has then.
+	 *
+	 * @since 0.1.0
+	 *
+	 * @param Rule[]|Closure|null $rules  As for `address()`.
+	 * @param string[]|WP_Error   $before Keys of the rules it has, or why they are not known. Then nothing is stored.
+	 * @return list<Rule>|null
+	 *
+	 * @phpstan-param list<Rule>|(Closure(string[]): list<Rule>)|null $rules
+	 */
+	private static function resolve( array|Closure|null $rules, array|WP_Error $before ): ?array {
+		return $rules instanceof Closure ? $rules( $before instanceof WP_Error ? array() : $before ) : $rules;
 	}
 
 	/**

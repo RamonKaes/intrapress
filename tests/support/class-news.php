@@ -49,7 +49,9 @@ final class News {
 		if ( 'trash' === $post['post_status'] ) {
 			wp_trash_post( $post_id );
 		} elseif ( 'draft' !== $post['post_status'] ) {
-			wp_update_post( array( 'ID' => $post_id, 'post_status' => $post['post_status'] ) ); // phpcs:ignore WordPress.Arrays.ArrayDeclarationSpacing -- One step.
+			// WordPress forgets the date of a draft unless it is said that somebody has chosen it.
+			$date = array_intersect_key( $post, array_flip( array( 'post_date', 'post_date_gmt' ) ) );
+			wp_update_post( array( 'ID' => $post_id, 'post_status' => $post['post_status'], 'edit_date' => array() !== $date ) + $date ); // phpcs:ignore WordPress.Arrays.ArrayDeclarationSpacing -- One step.
 		}
 		wp_set_current_user( $user_id );
 		foreach ( $results as $result ) {
