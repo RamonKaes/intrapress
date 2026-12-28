@@ -195,7 +195,7 @@ enum Department_Field: string {
 	private function description(): string {
 		return match ( $this ) {
 			self::Locations   => __( 'IDs of the locations the department exists at. Only 0 for all locations, also future ones; an empty list as long as it is not known.', 'intrapress' ),
-			self::Inheritance => __( 'Whether rights and content of the department also hold for its sub-departments.', 'intrapress' ),
+			self::Inheritance => __( 'Whether rights and content of the department also hold for its sub-departments. If not, those of the departments above it do not reach them either.', 'intrapress' ),
 		};
 	}
 

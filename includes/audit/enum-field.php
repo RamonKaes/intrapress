@@ -9,6 +9,7 @@
 namespace IntraPress\Audit;
 
 use IntraPress\Assignments\Days;
+use IntraPress\Locations\Time_Zones;
 use IntraPress\Permissions\Roles;
 use IntraPress\Permissions\Scope_Type;
 
@@ -66,6 +67,13 @@ enum Field: string {
 	 * @since 0.1.0
 	 */
 	case Headquarters = 'headquarters';
+
+	/**
+	 * Time zone of a location or of the site, as WordPress stores it: a name or an offset. Empty for a location that has that of the site.
+	 *
+	 * @since 0.1.0
+	 */
+	case Time_Zone = 'time_zone';
 
 	/**
 	 * ID of the department another one belongs to, 0 for none.
@@ -169,6 +177,7 @@ enum Field: string {
 			self::Super_Admin, self::Delete_Data, self::Headquarters, self::Inheritance, self::Main_Task => is_bool( $value ) ? $value : null,
 			self::Retention_Days, self::Parent_Department, self::Department, self::Location, self::Position => is_int( $value ) ? $value : null,
 			self::First_Day, self::Last_Day => '' === $value || Days::is_valid( $value ) ? $value : null,
+			self::Time_Zone => is_string( $value ) && ( '' === $value || Time_Zones::is_valid( $value ) || 1 === preg_match( '/^[+-]\d\d:\d\d$/D', $value ) ) ? $value : null,
 		};
 	}
 
@@ -186,6 +195,7 @@ enum Field: string {
 			self::Retention_Days => __( 'Days to keep entries of the audit log', 'intrapress' ),
 			self::Status         => __( 'Status', 'intrapress' ),
 			self::Headquarters => __( 'Headquarters', 'intrapress' ),
+			self::Time_Zone => __( 'Time zone', 'intrapress' ),
 			self::Parent_Department => __( 'Parent Department', 'intrapress' ),
 			self::Inheritance => __( 'Inheritance', 'intrapress' ),
 			self::Department => __( 'Department', 'intrapress' ),
@@ -241,6 +251,9 @@ enum Field: string {
 		}
 		if ( in_array( $this, array( self::First_Day, self::Last_Day ), true ) ) {
 			return '' === $value ? __( 'Open', 'intrapress' ) : Days::text( (string) $value );
+		}
+		if ( self::Time_Zone === $this ) {
+			return '' === $value ? __( 'Same as the site', 'intrapress' ) : Time_Zones::text( (string) $value );
 		}
 		if ( is_bool( $value ) ) {
 			return $value ? __( 'Yes', 'intrapress' ) : __( 'No', 'intrapress' );

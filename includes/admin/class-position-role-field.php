@@ -65,7 +65,7 @@ final class Position_Role_Field {
 	 */
 	public static function show( WP_Term $term ): void {
 		echo '<tr class="form-field"><th scope="row"><label for="' . esc_attr( self::NAME ) . '">' . esc_html__( 'Role', 'intrapress' ) . '</label></th><td>';
-		self::show_choice( $term->term_id, (string) Position_Role::of( $term->term_id )?->key, __( 'Whoever is assigned in this position gets this role for the place of the assignment, once somebody who may grant it has confirmed it. If you choose another role, everybody in this position loses the old one at once and has to be confirmed again.', 'intrapress' ) );
+		self::show_choice( $term->term_id, (string) Position_Role::of( $term->term_id )?->key, __( 'Whoever is assigned in this position gets this role for the place of the assignment, once somebody who may grant it has confirmed it. If you choose another role, everybody in this position loses the old one at once, and the new one has to be confirmed for each of them. If you choose the old one again later, what was confirmed for it counts again.', 'intrapress' ) );
 		echo '</td></tr>';
 	}
 

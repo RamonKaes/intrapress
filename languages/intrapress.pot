@@ -8,7 +8,7 @@ msgstr ""
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "MIME-Version: 1.0\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
-"POT-Creation-Date: 2026-12-26T13:39:29+00:00\n"
+"POT-Creation-Date: 2026-12-26T14:17:59+00:00\n"
 "Project-Id-Version: IntraPress 0.1.0\n"
 "Report-Msgid-Bugs-To: https://wordpress.org/support/plugin/intrapress\n"
 "X-Domain: intrapress\n"
@@ -553,7 +553,7 @@ msgstr ""
 msgid "Rights and content also hold for sub-departments"
 msgstr ""
 
-msgid "Whoever leads the department then leads its sub-departments as well, and what is meant for it reaches them too."
+msgid "Whoever leads the department then leads its sub-departments as well, and what is meant for it reaches them too. If you switch it off, nothing reaches them from here, also not from the departments above this one. This department itself still gets what comes from above."
 msgstr ""
 
 #. translators: %s: reason, a whole sentence.
@@ -611,6 +611,9 @@ msgstr ""
 msgid "With inheritance, rights and content of a department also hold for its sub-departments. Switch it off for a department whose sub-departments work on their own."
 msgstr ""
 
+msgid "Then nothing reaches the sub-departments from there, also not what comes from the departments above. The department itself still gets that, and so do its local teams."
+msgstr ""
+
 msgid "So moving a department can change who may do what in it. The audit log records moves and switched inheritance."
 msgstr ""
 
@@ -652,7 +655,7 @@ msgstr ""
 msgid "Grant Role"
 msgstr ""
 
-msgid "The role holds in the area you choose, with its sub-departments and local teams."
+msgid "The role holds in the area you choose, with its local teams and its sub-departments. It does not reach below a department whose inheritance is switched off."
 msgstr ""
 
 msgid "Delete Role"
@@ -962,10 +965,19 @@ msgstr ""
 msgid "Whoever is assigned in this position gets this role for the place of the assignment, once somebody who may grant it has confirmed it."
 msgstr ""
 
-msgid "Whoever is assigned in this position gets this role for the place of the assignment, once somebody who may grant it has confirmed it. If you choose another role, everybody in this position loses the old one at once and has to be confirmed again."
+msgid "Whoever is assigned in this position gets this role for the place of the assignment, once somebody who may grant it has confirmed it. If you choose another role, everybody in this position loses the old one at once, and the new one has to be confirmed for each of them. If you choose the old one again later, what was confirmed for it counts again."
 msgstr ""
 
 msgid "No role"
+msgstr ""
+
+msgid "Somebody else has to confirm your own role."
+msgstr ""
+
+msgid "It lasts longer than your own role, so you cannot confirm it."
+msgstr ""
+
+msgid "You may not grant this role."
 msgstr ""
 
 msgid "Confirm"
@@ -1048,7 +1060,7 @@ msgstr ""
 msgid "When a Role Waits Again"
 msgstr ""
 
-msgid "A confirmation is for this person, this place and this position. After a transfer the role waits again, and also if the position gets another role."
+msgid "A confirmation is for this person, this place and this position. After a transfer the role waits again, and also if the position gets another role. If the position gets the old role back, what was confirmed for it counts again."
 msgstr ""
 
 msgid "If an assignment is extended, the days that were confirmed stay confirmed, and the new ones wait."
@@ -1530,6 +1542,9 @@ msgstr ""
 msgid "Headquarters changed"
 msgstr ""
 
+msgid "Time zone of a location changed"
+msgstr ""
+
 msgid "Location deleted"
 msgstr ""
 
@@ -1596,6 +1611,9 @@ msgstr ""
 msgid "Super Admin"
 msgstr ""
 
+msgid "Time zone"
+msgstr ""
+
 msgid "Parent Department"
 msgstr ""
 
@@ -1614,6 +1632,9 @@ msgstr ""
 #. translators: %d: ID of a department, location or position.
 #, php-format
 msgid "ID %d"
+msgstr ""
+
+msgid "Same as the site"
 msgstr ""
 
 msgid "No"
@@ -1799,9 +1820,6 @@ msgstr ""
 msgid "Country"
 msgstr ""
 
-msgid "Time zone"
-msgstr ""
-
 msgid "Languages"
 msgstr ""
 
@@ -1969,7 +1987,7 @@ msgstr ""
 msgid "IDs of the locations the department exists at. Only 0 for all locations, also future ones; an empty list as long as it is not known."
 msgstr ""
 
-msgid "Whether rights and content of the department also hold for its sub-departments."
+msgid "Whether rights and content of the department also hold for its sub-departments. If not, those of the departments above it do not reach them either."
 msgstr ""
 
 msgid "One of the locations does not exist."

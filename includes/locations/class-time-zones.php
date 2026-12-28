@@ -57,8 +57,18 @@ final class Time_Zones {
 	 * @return string
 	 */
 	public static function name( DateTimeZone $zone ): string {
-		$name = $zone->getName();
+		return self::text( $zone->getName() );
+	}
 
+	/**
+	 * Returns the stored name of a time zone for people, also of one that PHP no longer knows.
+	 *
+	 * @since 0.1.0
+	 *
+	 * @param string $name Name or offset.
+	 * @return string
+	 */
+	public static function text( string $name ): string {
 		return 1 === preg_match( '/^[+-]/', $name ) ? "UTC$name" : str_replace( '_', ' ', $name );
 	}
 

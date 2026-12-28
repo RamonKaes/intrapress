@@ -310,10 +310,22 @@ abstract class People_List_Table extends WP_List_Table {
 			$parts[] = sprintf( __( 'Search results for: %s', 'intrapress' ), $this->asked_text( 's' ) );
 		}
 		if ( 0 !== $this->user_id() ) {
-			$parts[] = $this->of_person( self::name( $this->user_id(), array() !== $this->items ) );
+			$is_listed = array() !== $this->items || 0 < array_sum( $this->counts );
+			$parts[]   = $this->of_person( self::name( $this->user_id(), $is_listed || ( $this->has_everybody() && is_user_member_of_blog( $this->user_id() ) ) ) );
 		}
 
 		return implode( wp_get_list_item_separator(), $parts );
+	}
+
+	/**
+	 * Tells whether the list has everybody. Otherwise it does not tell the name of somebody who is not in it.
+	 *
+	 * @since 0.1.0
+	 *
+	 * @return bool
+	 */
+	protected function has_everybody(): bool {
+		return true;
 	}
 
 	/**
@@ -321,13 +333,13 @@ abstract class People_List_Table extends WP_List_Table {
 	 *
 	 * @since 0.1.0
 	 *
-	 * @param int  $user_id     ID.
-	 * @param bool $is_assigned Whether they have an assignment on this site. The name of others is told only if they are its members.
+	 * @param int  $user_id ID.
+	 * @param bool $is_told Whether the user may learn it.
 	 * @return string
 	 */
-	public static function name( int $user_id, bool $is_assigned = true ): string {
+	public static function name( int $user_id, bool $is_told = true ): string {
 		$user = get_userdata( $user_id );
-		if ( $user instanceof WP_User && ( $is_assigned || is_user_member_of_blog( $user_id ) ) ) {
+		if ( $user instanceof WP_User && $is_told ) {
 			return $user->display_name;
 		}
 

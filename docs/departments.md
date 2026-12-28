@@ -13,7 +13,7 @@ Only the name is required.
 | Parent | `parent` | Another department, not the department itself and none below it |
 | Description | `description` | A note for those who manage departments |
 | Locations | `meta.locations` | List of IDs, see below |
-| Inheritance | `meta.inheritance` | Whether rights also hold for its sub-departments; on by default. What a chain of several levels does stands in [permissions.md](permissions.md#inheritance). Step 10 applies it to audiences. Who changes it needs the right to move departments. |
+| Inheritance | `meta.inheritance` | Whether rights also hold for its sub-departments; on by default. Switched off, those of the departments above end here as well. What a chain of several levels does stands in [permissions.md](permissions.md#inheritance). Step 10 applies it to audiences. Who changes it needs the right to move departments. |
 
 ### Positions
 

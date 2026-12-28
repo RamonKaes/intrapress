@@ -49,7 +49,7 @@ enum Action: string {
 	case Super_Admin_Revoked = 'super_admin_revoked';
 
 	/**
-	 * A setting of the plugin was changed.
+	 * A setting of the plugin was changed, or the time zone of the site.
 	 *
 	 * @since 0.1.0
 	 */
@@ -75,6 +75,13 @@ enum Action: string {
 	 * @since 0.1.0
 	 */
 	case Location_Headquarters_Changed = 'location_headquarters_changed';
+
+	/**
+	 * A location got another time zone, by which roles begin and end there.
+	 *
+	 * @since 0.1.0
+	 */
+	case Location_Time_Zone_Changed = 'location_time_zone_changed';
 
 	/**
 	 * A location was deleted for good.
@@ -235,7 +242,7 @@ enum Action: string {
 			self::User_Role_Added, self::User_Role_Removed, self::User_Capabilities_Added, self::User_Capabilities_Removed, self::Super_Admin_Granted, self::Super_Admin_Revoked => Object_Type::User,
 			self::Role_Capabilities_Added, self::Role_Capabilities_Removed => Object_Type::Role,
 			self::Setting_Changed => Object_Type::Setting,
-			self::Location_Added, self::Location_Status_Changed, self::Location_Headquarters_Changed, self::Location_Deleted => Object_Type::Location,
+			self::Location_Added, self::Location_Status_Changed, self::Location_Headquarters_Changed, self::Location_Time_Zone_Changed, self::Location_Deleted => Object_Type::Location,
 			self::Department_Added, self::Department_Changed, self::Department_Deleted => Object_Type::Department,
 			self::Position_Added, self::Position_Changed, self::Position_Deleted => Object_Type::Position,
 			self::Assignment_Added, self::Assignment_Changed, self::Assignment_Deleted, self::Position_Role_Confirmed, self::Position_Role_Declined, self::Position_Role_Withdrawn => Object_Type::Assignment,
@@ -256,9 +263,10 @@ enum Action: string {
 			self::User_Capabilities_Added, self::User_Capabilities_Removed => array( Field::Capabilities, Field::Denied_Capabilities ),
 			self::Role_Capabilities_Added, self::Role_Capabilities_Removed => array( Field::Role, Field::Capabilities, Field::Denied_Capabilities ),
 			self::Super_Admin_Granted, self::Super_Admin_Revoked => array( Field::Super_Admin ),
-			self::Setting_Changed                                => array( Field::Retention_Days, Field::Delete_Data ),
+			self::Setting_Changed                                => array( Field::Retention_Days, Field::Delete_Data, Field::Time_Zone ),
 			self::Location_Added, self::Location_Status_Changed, self::Location_Deleted => array( Field::Status ),
 			self::Location_Headquarters_Changed                  => array( Field::Headquarters ),
+			self::Location_Time_Zone_Changed                     => array( Field::Time_Zone ),
 			self::Department_Added, self::Department_Changed, self::Department_Deleted => array( Field::Parent_Department, Field::Inheritance ),
 			// Its name is free text. It gets its role after it was added, which is a change.
 			self::Position_Added => array(),
@@ -285,6 +293,7 @@ enum Action: string {
 			self::Location_Added      => __( 'Location added', 'intrapress' ),
 			self::Location_Status_Changed => __( 'Status of a location changed', 'intrapress' ),
 			self::Location_Headquarters_Changed => __( 'Headquarters changed', 'intrapress' ),
+			self::Location_Time_Zone_Changed => __( 'Time zone of a location changed', 'intrapress' ),
 			self::Location_Deleted    => __( 'Location deleted', 'intrapress' ),
 			self::Department_Added => __( 'Department added', 'intrapress' ),
 			self::Department_Changed => __( 'Department changed', 'intrapress' ),

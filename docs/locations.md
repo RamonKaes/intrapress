@@ -56,7 +56,7 @@ be in several. A region gives nobody rights, and deleting one keeps its location
 | --- | --- | --- |
 | Renamed | None for its people: everything refers to the ID. | A renamed term |
 | Trash | Not for the headquarters. It is no longer offered where a location is chosen. Assignments stay as they are. | Posts |
-| Another time zone | The first and the last days of its assignments stay, and hold by the new time zone, see [assignments.md](assignments.md#days-and-time-zones). | – |
+| Another time zone | The first and the last days of its assignments and roles stay, and hold by the new time zone, see [assignments.md](assignments.md#days-and-time-zones). The audit log says who changed it. | – |
 | Restored | It has the status it had before. | `wp_untrash_post_set_previous_status()`, as for attachments |
 | Deleted for good | Not for the headquarters, and only if nobody is or was assigned to it or has or had a role for it, and no department exists there. Otherwise nobody could say any more who worked where, and who was allowed to do what. A department can be taken off the location first. | – |
 | The account of whoever added it is deleted | None: a location has no author. On a network WordPress would delete it together with the account otherwise. The audit log knows who added it. | `delete_with_user` |

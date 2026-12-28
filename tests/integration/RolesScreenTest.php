@@ -443,6 +443,48 @@ final class RolesScreenTest extends WP_UnitTestCase {
 		$this->assertStringNotContainsString( 'Ann', $html );
 		$this->assertStringContainsString( 'name="intrapress_grant[person]"', $html );
 		$this->assertSame( $html, $this->open( 'grants', array( 'user' => '999999' ) + $add ) );
+
+		// The lists as well: somebody without a role in the own area is nobody there.
+		$bea = Grants::person( 'editor', Scope::department( $this->service ), array( 'display_name' => 'Bea' ) );
+		$this->lead( $bea, array( 'department' => $this->service ) );
+		$this->lead( $this->ann );
+		Grants::add( $this->ann, 'editor', Scope::department( $this->field ) );
+		foreach ( array( 'grants', 'position-roles' ) as $page ) {
+			$html = $this->open( $page, array( 'user' => (string) $bea ) );
+			$this->assertStringNotContainsString( 'Bea', $html, $page );
+			$this->assertStringContainsString( "Roles of: Unknown person (ID $bea)", $html );
+			// WordPress counts the boxes in the head of all tables.
+			$same = static fn ( string $html, int $id ): string => (string) preg_replace( array( '/cb-select-all-\d+/', "/(user=|\"user\" value=\"|ID )$id\b/" ), array( '', '$1' ), $html );
+			$this->assertSame( $same( $html, $bea ), $same( $this->open( $page, array( 'user' => '999999' ) ), 999999 ), 'The answer is that for somebody who does not exist.' );
+			$this->assertStringContainsString( 'Roles of: Ann &amp; Archer', $this->open( $page, array( 'user' => (string) $this->ann ) ) );
+			$status = 'grants' === $page ? 'ended' : 'declined';
+			$html   = $this->open(
+				$page,
+				array(
+					'user'   => (string) $this->ann,
+					'status' => $status,
+				)
+			);
+			$this->assertCount( 0, $this->people( $html ) );
+			$this->assertStringContainsString( 'Roles of: Ann &amp; Archer', $html, 'The links above the list count what she has.' );
+		}
+		wp_set_current_user( Grants::administrator() );
+		$this->assertStringContainsString( 'Roles of: Cem', $this->open( 'grants', array( 'user' => (string) Grants::person( '', null, array( 'display_name' => 'Cem' ) ) ) ), 'Whoever may read all roles learns that somebody has none.' );
+	}
+
+	/**
+	 * Only a network has people who are no members of a site.
+	 *
+	 * @group ms-required
+	 */
+	public function test_the_name_of_somebody_from_another_site_is_told_to_nobody(): void {
+		$stranger = Grants::person( '', null, array( 'display_name' => 'Sten Stranger' ) );
+		remove_user_from_blog( $stranger, get_current_blog_id() );
+		foreach ( array( 'grants', 'position-roles' ) as $page ) {
+			$html = $this->open( $page, array( 'user' => (string) $stranger ) );
+			$this->assertStringContainsString( "Roles of: Unknown person (ID $stranger)", $html );
+			$this->assertStringNotContainsString( 'Sten', $html );
+		}
 	}
 
 	/**
@@ -583,6 +625,27 @@ final class RolesScreenTest extends WP_UnitTestCase {
 		$this->assertSame( 'waiting', $this->role( $role->assignment )->status()->value );
 	}
 
+	public function test_the_list_says_why_somebody_cannot_confirm(): void {
+		$this->lead( $this->ann );
+		wp_set_current_user( $this->head );
+		$why = array( 'Somebody else has to confirm your own role.', 'It lasts longer than your own role, so you cannot confirm it.', 'You may not grant this role.' );
+		$say = fn (): array => array_values( array_filter( $why, fn ( string $text ): bool => str_contains( $this->open( 'position-roles' ), $text ) ) );
+		$this->assertSame( array(), $say(), 'It can be confirmed.' );
+
+		$own = $this->lead( $this->head );
+		$this->assertSame( array( $why[0] ), $say() );
+		\IntraPress\Assignments\Editor::delete( $own->assignment->id );
+		$head = Reader::read( $this->head )[0];
+		$this->assertInstanceOf( Grant::class, Editor::change( $head->id, $head->first_day, ( (int) gmdate( 'Y' ) + 1 ) . '-12-31' ) );
+		$this->assertSame( array( $why[1] ), $say() );
+
+		$location = Grants::person( 'head_of_location', Scope::location( $this->hamburg ) );
+		wp_set_current_user( $location );
+		$this->assertSame( array( $why[2] ), $say() );
+		wp_set_current_user( Grants::administrator() );
+		$this->assertSame( array(), $say() );
+	}
+
 	public function test_several_roles_are_decided_at_once(): void {
 		$own    = $this->lead( $this->head );
 		$roles  = array_map( fn ( int $user_id ): Role_By_Position => $this->lead( $user_id ), self::factory()->user->create_many( 3 ) );
@@ -606,8 +669,8 @@ final class RolesScreenTest extends WP_UnitTestCase {
 				)
 			);
 		};
-		$answer = $decide( 'confirm', array( $box( $roles[0] ), $box( $roles[1] ), $box( $own ), $box( $theirs ), "{$roles[2]->assignment->id}-old", (string) $roles[2]->assignment->id, 'x', array( 'x' ) ) );
-		$this->assertStringContainsString( 'confirmed=2&skipped=6', $answer );
+		$answer = $decide( 'confirm', array( $box( $roles[0] ), $box( $roles[1] ), $box( $own ), $box( $theirs ), "{$roles[2]->assignment->id}-old", (string) $roles[2]->assignment->id, "{$roles[2]->assignment->id}-", 'x', array( 'x' ) ) );
+		$this->assertStringContainsString( 'confirmed=2&skipped=7', $answer );
 		$statuses = fn (): array => array_map( fn ( Role_By_Position $role ): string => $this->role( $role->assignment )->status()->value, array( ...$roles, $own, $theirs ) );
 		$this->assertSame( array( 'confirmed', 'confirmed', 'waiting', 'waiting', 'waiting' ), $statuses() );
 		$html     = $this->open(

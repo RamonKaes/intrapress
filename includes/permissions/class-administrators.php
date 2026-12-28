@@ -116,14 +116,15 @@ final class Administrators {
 	}
 
 	/**
-	 * Tells whether whoever is logged in can take the role: they manage the site in WordPress and are not administrator of the intranet yet.
+	 * Tells whether whoever is logged in can take the role: they manage the site in WordPress, are a member of it, and are not administrator
+	 * of the intranet yet. A super admin of a network can manage a site without being a member.
 	 *
 	 * @since 0.1.0
 	 *
 	 * @return bool False also if the database does not answer.
 	 */
 	public static function can_take(): bool {
-		if ( ! current_user_can( Capabilities::BECOME_ADMINISTRATOR ) || ! Grants::exist() ) {
+		if ( ! current_user_can( Capabilities::BECOME_ADMINISTRATOR ) || ! is_user_member_of_blog() || ! Grants::exist() ) {
 			return false;
 		}
 		$own = Grants::of( get_current_user_id() );
