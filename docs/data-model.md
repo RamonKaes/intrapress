@@ -137,6 +137,8 @@ soon, and one in a hundred works at all locations.
 | First 20 people by name, with the total: the six together | 11.7 / 12.8 ms | 20,485 |
 | The list of assignments: a page of all by name | 19.9 / 21.3 ms | 48,843 |
 | The list of assignments: a division | 3.9 / 4.8 ms | 4,021 |
+| How many roles by position wait: an intranet administrator | 9.0 / 9.4 ms | 14,078 |
+| How many roles by position wait: the head of a division | 4.5 / 5.0 ms | 1,886 |
 
 | Work | Median / 95 % |
 | --- | --- |
@@ -144,7 +146,10 @@ soon, and one in a hundred works at all locations.
 | Check the moments of all assignments, once a day | 140 / 186 ms |
 | Work out all moments again after the site got another time zone, measured twice | 341 and 1,132 ms |
 
-The units of a question are asked one by one and joined with `UNION`, so each uses its own key. For the last row, days that
+The last two questions are the number in the menu, so they are asked with every page of the admin for those who may grant. A role waits for one assignment in twenty. A key on `position_id` was measured as well and
+made no difference, so there is none.
+
+The units of a question are asked one by one and joined with `UNION`, so each uses its own key. For the last row of the work, days that
 follow each other and are wrong in the same way are changed with one statement. One statement per day took 12 seconds.
 
 ### Granted roles
@@ -215,6 +220,14 @@ Who works where, and when. The main location of a person is an assignment withou
 | `last_day` | Last day, which still counts, or `NULL` for open |
 | `starts_at` | First moment, worked out from the first day |
 | `ends_at` | Moment from which it no longer holds, worked out from the last day, or `NULL` for open |
+| `role` | Role somebody has decided about, which came with the position; empty if nobody has |
+| `role_first_day` | First day for which it was confirmed, or `NULL` for none |
+| `role_last_day` | Last day for which it was confirmed, or `NULL` for open |
+| `role_declined` | 1 if the days that are not confirmed were declined |
+| `role_decided_by` | Who decided, ID of the WordPress user, or 0. It stays after that account is deleted. |
+
+The last five are the decision about the role that comes with the position, see [permissions.md](permissions.md#roles-by-position). They stand in this table and not in
+that of the grants, so that place and decision are written in one statement. They are from version 5 of the tables.
 
 The days are what somebody entered, the moments are what a query compares, as `post_date` and `post_date_gmt` of `wp_posts`.
 Which moment a day begins depends on the time zone of the location, so if that changes, the moments are worked out
@@ -325,6 +338,7 @@ Fields of a department are term meta. The rules are in [departments.md](departme
 | `_intrapress_locations` | List of IDs of locations; only 0 for all, empty as long as it is not stated |
 | `_intrapress_inheritance` | `1` or empty; without a value it is on |
 | `_intrapress_archived` | `1` if a department or position is archived; empty or missing if not |
+| `_intrapress_role` | Key of the role that comes with a position; empty or missing for none |
 
 ## Options
 
@@ -339,12 +353,12 @@ Fields of a department are term meta. The rules are in [departments.md](departme
 | `intrapress_headquarters` | ID of the location that is the headquarters | Yes |
 | `intrapress_region_children` | Regions with the regions in them, which WordPress keeps for every hierarchical taxonomy | Yes |
 | `intrapress_department_children` | The same for the departments | Yes |
-| `intrapress_organization.lock` | Lock of the request that changes assignments or granted roles, moves departments, or deletes a location, department, position or intranet administrator; `0` while nobody does | No |
+| `intrapress_organization.lock` | Lock of the request that changes assignments, granted roles or roles by position, moves departments, or deletes a location, department, position or intranet administrator; `0` while nobody does | No |
 | `intrapress_site_` | On a network, with the site ID behind it: network option of the main network that notes a site with tables | No |
 
 ## User meta
 
-What users choose for a screen. It holds on all sites of a network, as WordPress stores it.
+What users choose for a screen or a notice. It holds on all sites of a network, as WordPress stores it.
 
 | Key | Content |
 | --- | --- |
@@ -352,6 +366,11 @@ What users choose for a screen. It holds on all sites of a network, as WordPress
 | `managetools_page_intrapress-audit-logcolumnshidden` | Columns of the audit log that are hidden; WordPress makes the name from the ID of the screen |
 | `intrapress_assignments_per_page` | Assignments per page |
 | `manageintrapress_location_page_intrapress-assignmentscolumnshidden` | Columns of the list of assignments that are hidden |
+| `intrapress_grants_per_page` | Granted roles per page |
+| `manageintrapress_location_page_intrapress-grantscolumnshidden` | Columns of the list of granted roles that are hidden |
+| `intrapress_position_roles_per_page` | Roles by position per page |
+| `manageintrapress_location_page_intrapress-position-rolescolumnshidden` | Columns of the list of roles by position that are hidden |
+| `intrapress_no_administrator_reminder` | `1` if somebody does not want to be reminded that they are not intranet administrator |
 | `edit_intrapress_location_per_page` | Locations per page |
 | `manageedit-intrapress_locationcolumnshidden` | Columns of the list of locations that are hidden |
 | `closedpostboxes_intrapress_location` | Boxes of the form that are closed |

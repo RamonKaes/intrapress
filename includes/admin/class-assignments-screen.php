@@ -8,9 +8,20 @@
 
 namespace IntraPress\Admin;
 
+use IntraPress\Assignments\Assignment;
+use IntraPress\Assignments\Assignments;
+use IntraPress\Assignments\Labels;
+use IntraPress\Assignments\Status;
 use IntraPress\Capabilities;
 use IntraPress\Locations\Post_Type;
+use IntraPress\Permissions\Access;
+use IntraPress\Permissions\Module;
+use IntraPress\Permissions\Right;
+use IntraPress\Permissions\Role_By_Position;
+use IntraPress\Permissions\Role_Status;
+use IntraPress\Permissions\Scope_Type;
 use IntraPress\User_Options;
+use WP_Error;
 use WP_Screen;
 
 defined( 'ABSPATH' ) || exit;
@@ -58,24 +69,7 @@ final class Assignments_Screen {
 	 */
 	public static function register(): void {
 		add_action( 'admin_menu', array( self::class, 'add_page' ) );
-		add_action( 'admin_enqueue_scripts', array( self::class, 'add_style' ) );
 		add_filter( 'set_screen_option_' . User_Options::ASSIGNMENTS_PER_PAGE, array( Audit_Log_Screen::class, 'check_per_page' ), 10, 3 );
-	}
-
-	/**
-	 * Gives the second column of our lists a line of its own if a row is opened on a narrow screen.
-	 *
-	 * Since WordPress 7.2 the first two cells of a row share a line there, because in its own lists they are a box and the
-	 * name. Our lists of assignments and of the audit log have no boxes.
-	 *
-	 * @since 0.1.0
-	 *
-	 * @param string $page Page.
-	 */
-	public static function add_style( string $page ): void {
-		if ( in_array( $page, array( 'profile.php', 'user-edit.php', 'tools_page_' . Audit_Log_Screen::PAGE, Post_Type::NAME . '_page_' . self::PAGE ), true ) ) {
-			wp_add_inline_style( 'list-tables', '@media screen and (max-width: 782px) { .intrapress-assignments tr td:nth-child(2), .intrapress-audit-log-entries tr td:nth-child(2) { flex: 0 1 100%; } }' );
-		}
 	}
 
 	/**
@@ -87,13 +81,7 @@ final class Assignments_Screen {
 	 * @return string
 	 */
 	public static function url( array $parameters = array() ): string {
-		return add_query_arg(
-			array(
-				'post_type' => Post_Type::NAME,
-				'page'      => self::PAGE,
-			) + $parameters,
-			admin_url( 'edit.php' )
-		);
+		return People_Page::url( self::PAGE, $parameters );
 	}
 
 	/**
@@ -102,7 +90,9 @@ final class Assignments_Screen {
 	 * @since 0.1.0
 	 */
 	public static function add_page(): void {
-		$hook = add_submenu_page( 'edit.php?post_type=' . Post_Type::NAME, __( 'Assignments', 'intrapress' ), __( 'Assignments', 'intrapress' ), Capabilities::READ_ASSIGNMENTS, self::PAGE, array( self::class, 'render' ) );
+		// Whoever assigns people in some areas only needs the forms, and gets the page without the list.
+		$right = current_user_can( Capabilities::READ_ASSIGNMENTS ) ? Capabilities::READ_ASSIGNMENTS : Capabilities::EDIT_SOME_ASSIGNMENTS;
+		$hook  = add_submenu_page( 'edit.php?post_type=' . Post_Type::NAME, __( 'Assignments', 'intrapress' ), __( 'Assignments', 'intrapress' ), $right, self::PAGE, array( self::class, 'render' ) );
 		if ( false !== $hook ) {
 			add_action( "load-$hook", array( self::class, 'load' ) );
 		}
@@ -132,19 +122,11 @@ final class Assignments_Screen {
 			return;
 		}
 
-		// The form of a list sends these along; without them the address can be shared and bookmarked.
-		// phpcs:ignore WordPress.Security.NonceVerification.Recommended -- Nothing is changed.
-		if ( isset( $_GET['_wp_http_referer'] ) ) {
-			wp_safe_redirect( remove_query_arg( array( '_wp_http_referer', '_wpnonce' ) ) );
-			exit;
+		// The list is about the whole organization.
+		if ( ! current_user_can( Capabilities::READ_ASSIGNMENTS ) ) {
+			return;
 		}
-		add_screen_option(
-			'per_page',
-			array(
-				'default' => 20,
-				'option'  => User_Options::ASSIGNMENTS_PER_PAGE,
-			)
-		);
+		People_Page::prepare( User_Options::ASSIGNMENTS_PER_PAGE );
 		self::$table = new Assignments_List_Table();
 		self::$table->prepare_items();
 	}
@@ -158,14 +140,50 @@ final class Assignments_Screen {
 	 */
 	private static function message(): string {
 		// phpcs:ignore WordPress.Security.NonceVerification.Recommended, WordPress.Security.ValidatedSanitizedInput -- Only compared.
-		return match ( $_GET['message'] ?? '' ) {
+		$done = match ( $_GET['message'] ?? '' ) {
 			'add'      => __( 'Assignment added.', 'intrapress' ),
 			'edit'     => __( 'Assignment corrected.', 'intrapress' ),
-			'transfer' => __( 'Person transferred. The list has the old assignment and the new one.', 'intrapress' ),
+			'transfer' => null === self::$table ? __( 'Person transferred.', 'intrapress' ) : __( 'Person transferred. The list has the old assignment and the new one.', 'intrapress' ),
 			'end'      => __( 'Last day set.', 'intrapress' ),
 			'delete'   => __( 'Assignment deleted.', 'intrapress' ),
 			default    => '',
 		};
+		$changed = '' === $done ? null : self::changed();
+		$role    = null === $changed ? null : Role_By_Position::of( $changed );
+		if ( ! $role instanceof Role_By_Position || Status::Ended === $role->assignment->status( time() ) ) {
+			return $done;
+		}
+
+		// Whoever assigns has to know that the work with the role is not done, or that it is.
+		/* translators: %s: name of a role. */
+		$text = __( 'The role %s that comes with the position holds once somebody who may grant it has confirmed it.', 'intrapress' );
+		if ( Role_Status::Confirmed === $role->status() ) {
+			/* translators: %s: name of a role. */
+			$text = __( 'The role %s that comes with the position is confirmed.', 'intrapress' );
+		} elseif ( null !== $role->confirmed() ) {
+			/* translators: %s: name of a role. */
+			$text = __( 'The role %s that comes with the position holds only on the days that were confirmed.', 'intrapress' );
+		} elseif ( Role_Status::Declined === $role->status() ) {
+			/* translators: %s: name of a role. */
+			$text = __( 'The role %s that comes with the position was declined. The person is assigned without it.', 'intrapress' );
+		}
+
+		return $done . ' ' . sprintf( $text, $role->role->label() );
+	}
+
+	/**
+	 * Returns the assignment that was changed last, if the user may see it.
+	 *
+	 * @since 0.1.0
+	 *
+	 * @return Assignment|null
+	 */
+	private static function changed(): ?Assignment {
+		// phpcs:ignore WordPress.Security.NonceVerification.Recommended, WordPress.Security.ValidatedSanitizedInput -- Only read as a number.
+		$id    = (int) filter_var( $_GET['id'] ?? 0, FILTER_VALIDATE_INT, array( 'options' => array( 'min_range' => 1 ) ) );
+		$found = 0 === $id ? null : Assignments::get( $id );
+
+		return $found instanceof Assignment && current_user_can( Capabilities::READ_ASSIGNMENTS, $found ) ? $found : null;
 	}
 
 	/**
@@ -180,48 +198,62 @@ final class Assignments_Screen {
 			return;
 		}
 		if ( null === self::$table ) {
+			self::render_without_list();
+
 			return;
 		}
 
-		echo '<div class="wrap"><h1 class="wp-heading-inline">' . esc_html( get_admin_page_title() ) . '</h1>';
+		$buttons = array();
 		$user_id = self::$table->user_id();
 		if ( current_user_can( Capabilities::EDIT_ASSIGNMENTS, $user_id ) ) {
-			$person = array( 'do' => 'add' ) + ( 0 === $user_id ? array() : array( 'user' => $user_id ) );
-			printf(
-				' <a href="%1$s" class="page-title-action">%2$s</a> <a href="%3$s" class="page-title-action">%4$s</a>',
-				esc_url( self::url( $person ) ),
-				esc_html__( 'Add Assignment', 'intrapress' ),
-				esc_url( self::url( $person + array( 'kind' => 'main_location' ) ) ),
-				esc_html__( 'Add Main Location', 'intrapress' )
+			$person  = array( 'do' => 'add' ) + ( 0 === $user_id ? array() : array( 'user' => $user_id ) );
+			$buttons = array(
+				__( 'Add Assignment', 'intrapress' )    => self::url( $person ),
+				__( 'Add Main Location', 'intrapress' ) => self::url( $person + array( 'kind' => 'main_location' ) ),
 			);
 		}
-		$subtitle = self::$table->subtitle();
-		if ( '' !== $subtitle ) {
-			echo '<span class="subtitle">' . esc_html( $subtitle ) . '</span>';
-		}
-		echo '<hr class="wp-header-end" />';
+		People_Page::begin( self::$table, $buttons, self::message() );
+		People_Page::show( self::$table, self::PAGE );
+	}
 
-		$message = self::message();
-		if ( '' !== $message ) {
-			wp_admin_notice(
-				esc_html( $message ),
+	/**
+	 * Shows the page for somebody who assigns people in some areas only: what they can do there, and what they have changed last.
+	 *
+	 * @since 0.1.0
+	 */
+	private static function render_without_list(): void {
+		$areas = Access::areas( get_current_user_id(), Module::Assignments, Right::Edit );
+		if ( $areas instanceof WP_Error || array() === $areas ) {
+			return;
+		}
+		$buttons = array( __( 'Add Assignment', 'intrapress' ) => self::url( array( 'do' => 'add' ) ) );
+		if ( in_array( Scope_Type::Location, array_column( $areas, 'type' ), true ) ) {
+			$buttons[ __( 'Add Main Location', 'intrapress' ) ] = self::url(
 				array(
-					'type'        => 'success',
-					'dismissible' => true,
+					'do'   => 'add',
+					'kind' => 'main_location',
 				)
 			);
 		}
-		$error = self::$table->error();
-		if ( '' !== $error ) {
-			wp_admin_notice( esc_html( $error ), array( 'type' => 'error' ) );
-		}
+		People_Page::begin( null, $buttons, self::message() );
+		People_Page::say_areas(
+			$areas,
+			/* translators: %s: area, such as "Sales, Hamburg". */
+			__( 'You can assign people in your area: %s.', 'intrapress' ),
+			__( 'You can assign people in your areas.', 'intrapress' )
+		);
+		echo '<p>' . esc_html__( 'The list of all assignments is only for those who may see the whole organization.', 'intrapress' ) . '</p>';
 
-		self::$table->views();
-		// Who may see no other entry of the menu gets here through `admin.php?page=`, which WordPress does not know together with a post type.
-		echo '<form method="get" action="' . esc_url( admin_url( 'edit.php' ) ) . '"><input type="hidden" name="post_type" value="' . esc_attr( Post_Type::NAME ) . '" /><input type="hidden" name="page" value="' . esc_attr( self::PAGE ) . '" />';
-		self::$table->search_box( __( 'Search People', 'intrapress' ), 'intrapress-assignments' );
-		self::$table->display();
-		echo '</form></div>';
+		$changed = self::changed();
+		if ( null !== $changed ) {
+			Labels::prime( array( $changed ) );
+			echo '<h2>' . esc_html__( 'Last change', 'intrapress' ) . '</h2><p><strong>' . esc_html( People_List_Table::name( $changed->user_id ) ) . '</strong><br />' . esc_html( Labels::text( $changed ) . wp_get_list_item_separator() . $changed->period() ) . '</p>';
+			$links = Assignments_List_Table::links( $changed );
+			if ( array() !== $links ) {
+				echo '<p>' . implode( ' | ', $links ) . '</p>'; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- links() escapes them.
+			}
+		}
+		echo '</div>';
 	}
 
 	/**
@@ -266,11 +298,18 @@ final class Assignments_Screen {
 				'content' => '<p>' . esc_html__( 'Whoever has a task has exactly one main task. If none is marked, it is the one that began first. If you mark another one, the mark moves.', 'intrapress' ) . '</p>',
 			)
 		);
-		$screen->set_help_sidebar(
-			'<p><strong>' . esc_html__( 'For more information:', 'intrapress' ) . '</strong></p>'
-			. '<p><a href="https://github.com/RamonKaes/intrapress/blob/main/docs/assignments.md">' . esc_html__( 'Documentation on assignments', 'intrapress' ) . '</a></p>'
+		$screen->add_help_tab(
+			array(
+				'id'      => 'roles',
+				'title'   => __( 'Roles', 'intrapress' ),
+				'content' => '<p>' . esc_html__( 'A role can come with a position. The assignment holds at once, the role as soon as somebody who may grant it has confirmed it. If you may do so yourself, saving the form confirms it.', 'intrapress' ) . '</p>'
+					. '<p>' . esc_html__( 'After a transfer the role waits again. If the assignment ends, the role ends as well.', 'intrapress' ) . '</p>',
+			)
 		);
-		$screen->set_screen_reader_content(
+		People_Page::add_help(
+			$screen,
+			'assignments.md',
+			__( 'Documentation on assignments', 'intrapress' ),
 			array(
 				'heading_views'      => __( 'Filter assignments by status', 'intrapress' ),
 				'heading_pagination' => __( 'Assignments list navigation', 'intrapress' ),

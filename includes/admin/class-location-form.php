@@ -163,13 +163,40 @@ final class Location_Form {
 		self::show_choices( 'country', self::FORM . '-country', __( '&mdash; Select &mdash;', 'intrapress' ), Countries::all(), Field::Country->text( $post->ID ), Field::Country->of( $post->ID ) );
 		echo '</td></tr>';
 
+		self::show_time_zone( $post->ID );
+		self::show_languages( Field::Languages->of( $post->ID ) );
+		if ( current_user_can( Capabilities::CHOOSE_HEADQUARTERS ) ) {
+			self::show_headquarters( $post->ID );
+		}
+		echo '</table>';
+	}
+
+	/**
+	 * Shows the time zone: a list to choose from, or its name for those who may not change it.
+	 *
+	 * @since 0.1.0
+	 *
+	 * @param int $post_id ID of the location.
+	 */
+	private static function show_time_zone( int $post_id ): void {
+		$zone = Field::Time_Zone->of( $post_id );
+		/* translators: %s: name of the time zone, such as Europe/Berlin. */
+		$none = sprintf( __( 'Same as the site (%s)', 'intrapress' ), Time_Zones::name( wp_timezone() ) );
+		if ( ! Field::Time_Zone->is_open_to( get_current_user_id() ) ) {
+			printf(
+				'<tr><th scope="row">%1$s</th><td>%2$s<p class="description">%3$s</p></td></tr>',
+				esc_html( Field::Time_Zone->label() ),
+				esc_html( '' === $zone ? $none : $zone ),
+				esc_html__( 'Only intranet administrators change it, since it decides when roles and assignments at this location begin and end.', 'intrapress' )
+			);
+
+			return;
+		}
 		self::show_label( Field::Time_Zone );
-		$zone = Field::Time_Zone->of( $post->ID );
 		printf(
 			'<select name="%1$s[time_zone]" id="%1$s-time_zone" aria-describedby="%1$s-time_zone-description"><option value="">%2$s</option>%3$s</select><p class="description" id="%1$s-time_zone-description">%4$s</p></td></tr>',
 			esc_attr( self::FORM ),
-			/* translators: %s: name of the time zone, such as Europe/Berlin. */
-			esc_html( sprintf( __( 'Same as the site (%s)', 'intrapress' ), Time_Zones::name( wp_timezone() ) ) ),
+			esc_html( $none ),
 			wp_kses(
 				Time_Zones::options( $zone ),
 				array(
@@ -184,14 +211,8 @@ final class Location_Form {
 					),
 				)
 			),
-			esc_html__( 'Choose a city in the same time zone. Times of this location are shown in it.', 'intrapress' )
+			esc_html__( 'Choose a city in the same time zone. Roles and assignments at this location begin and end by it.', 'intrapress' )
 		);
-
-		self::show_languages( Field::Languages->of( $post->ID ) );
-		if ( current_user_can( Capabilities::CHOOSE_HEADQUARTERS ) ) {
-			self::show_headquarters( $post->ID );
-		}
-		echo '</table>';
 	}
 
 	/**
@@ -312,7 +333,12 @@ final class Location_Form {
 				continue;
 			}
 			$value = $field->normalize( $values[ $field->value ] );
-			if ( null === $value ) {
+			if ( ! $field->is_open_to( get_current_user_id() ) ) {
+				// The form does not have it. Whoever opened it when they still had the right hears that nothing came of it.
+				if ( $value !== $field->of( $post_id ) ) {
+					self::$refused[] = 'right';
+				}
+			} elseif ( null === $value ) {
 				self::$refused[] = $field->value;
 			} else {
 				update_post_meta( $post_id, $field->key(), wp_slash( $value ) );
@@ -364,6 +390,7 @@ final class Location_Form {
 			$text = match ( $name ) {
 				'name'     => __( 'A location needs a name. It stays a draft until it has one.', 'intrapress' ),
 				'new_name' => __( 'A location needs a name. The old one was kept.', 'intrapress' ),
+				'right'    => __( 'Only intranet administrators change the time zone. The old value was kept.', 'intrapress' ),
 				/* translators: %s: reason, a whole sentence. */
 				default    => null === Field::tryFrom( $name ) ? '' : sprintf( __( '%s The old value was kept.', 'intrapress' ), Field::from( $name )->refusal() ),
 			};

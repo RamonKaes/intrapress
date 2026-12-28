@@ -11,6 +11,7 @@ use IntraPress\Database\Schema;
 use IntraPress\Organization\Archive;
 use IntraPress\Organization\Department_Field;
 use IntraPress\Organization\Departments as Type;
+use IntraPress\Organization\Position_Role;
 use IntraPress\Organization\Positions;
 
 /**
@@ -28,6 +29,7 @@ final class Departments {
 			}
 			Archive::register( Type::NAME );
 			Archive::register( Positions::NAME );
+			Position_Role::register();
 		}
 	}
 
@@ -53,12 +55,17 @@ final class Departments {
 	 * Adds a position.
 	 *
 	 * @param string $name Name.
+	 * @param string $role Key of the role that comes with it, or empty for none.
 	 * @return int ID.
 	 */
-	public static function add_position( string $name = 'Team Lead' ): int {
+	public static function add_position( string $name = 'Team Lead', string $role = '' ): int {
 		self::restore_fields();
+		$term_id = wp_insert_term( $name, Positions::NAME )['term_id'];
+		if ( '' !== $role ) {
+			update_term_meta( $term_id, Position_Role::KEY, $role );
+		}
 
-		return wp_insert_term( $name, Positions::NAME )['term_id'];
+		return $term_id;
 	}
 
 	/**

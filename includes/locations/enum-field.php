@@ -8,6 +8,8 @@
 
 namespace IntraPress\Locations;
 
+use IntraPress\Capabilities;
+
 defined( 'ABSPATH' ) || exit;
 
 /**
@@ -101,7 +103,7 @@ enum Field: string {
 				'single'            => true,
 				'default'           => $this->none(),
 				'sanitize_callback' => fn ( mixed $value ): string|array => $this->normalize( $value ) ?? $this->none(),
-				'auth_callback'     => static fn ( bool $allowed, string $key, int $post_id, int $user_id ): bool => user_can( $user_id, 'edit_post', $post_id ),
+				'auth_callback'     => fn ( bool $allowed, string $key, int $post_id, int $user_id ): bool => user_can( $user_id, 'edit_post', $post_id ) && $this->is_open_to( $user_id ),
 				'revisions_enabled' => true,
 				'show_in_rest'      => array(
 					'name'   => $this->value,
@@ -109,6 +111,21 @@ enum Field: string {
 				),
 			)
 		);
+	}
+
+	/**
+	 * Tells whether somebody who may edit a location may change this field as well.
+	 *
+	 * The time zone says when a day begins there, and with it when each role and each assignment begins and ends. So it is about the whole
+	 * organization, as the status is, and needs the same right.
+	 *
+	 * @since 0.1.0
+	 *
+	 * @param int $user_id ID of the user.
+	 * @return bool
+	 */
+	public function is_open_to( int $user_id ): bool {
+		return self::Time_Zone !== $this || user_can( $user_id, Capabilities::CREATE_LOCATIONS );
 	}
 
 	/**

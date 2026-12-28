@@ -266,7 +266,7 @@ final class DepartmentsScreenTest extends WP_UnitTestCase {
 	public function test_help_columns_and_the_names_of_the_options_are_there(): void {
 		foreach ( array(
 			Type::NAME      => array( 3, array( 'cb', 'name', 'description', 'intrapress_department_locations', 'intrapress_department_inheritance', 'intrapress_archived' ) ),
-			Positions::NAME => array( 2, array( 'cb', 'name', 'description', 'intrapress_archived' ) ),
+			Positions::NAME => array( 2, array( 'cb', 'name', 'description', 'intrapress_position_role', 'intrapress_archived' ) ),
 		) as $taxonomy => list( $tabs, $columns ) ) {
 			$this->show_list( $taxonomy );
 			$screen = get_current_screen();

@@ -8,7 +8,10 @@
 
 namespace IntraPress\Permissions;
 
+use IntraPress\Assignments\Assignments;
 use IntraPress\Database\Lookup;
+use IntraPress\Database\Term_Map;
+use IntraPress\Organization\Inheritance;
 use WP_Error;
 
 defined( 'ABSPATH' ) || exit;
@@ -43,9 +46,12 @@ final class Access {
 		if ( $grants instanceof WP_Error ) {
 			return $grants;
 		}
-
-		$found = array();
 		$time  = $time ?? time();
+		$found = self::by_position( $user_id, $time );
+		if ( $found instanceof WP_Error ) {
+			return $found;
+		}
+
 		foreach ( $grants as $grant ) {
 			$role = Roles::get( $grant->role );
 			if ( null !== $role && null !== $grant->scope && $role->fits( $grant->scope ) && $grant->holds_at( $time ) ) {
@@ -64,6 +70,35 @@ final class Access {
 		$all = Roles::get( Roles::ADMINISTRATOR );
 		if ( null !== $all && is_multisite() && is_super_admin( $user_id ) ) {
 			$found[] = new Permission( $all, Scope::organization(), Source::Super_Admin );
+		}
+
+		return $found;
+	}
+
+	/**
+	 * Returns the permissions that come with the positions of a person, as far as somebody has confirmed them.
+	 *
+	 * @since 0.1.0
+	 *
+	 * @param int $user_id ID of the person.
+	 * @param int $time    Unix time.
+	 * @return list<Permission>|WP_Error
+	 */
+	private static function by_position( int $user_id, int $time ): array|WP_Error {
+		$assignments = Assignments::current( $user_id, $time );
+		if ( $assignments instanceof WP_Error ) {
+			return $assignments;
+		}
+		$found = array();
+		foreach ( $assignments as $assignment ) {
+			$role = Role_By_Position::of( $assignment );
+			if ( $role instanceof WP_Error ) {
+				return $role;
+			}
+			$grant = $role?->confirmed();
+			if ( null !== $role && null !== $grant && $grant->holds_at( $time ) ) {
+				$found[] = new Permission( $role->role, $role->scope, Source::Position, $grant, $assignment );
+			}
 		}
 
 		return $found;
@@ -104,7 +139,21 @@ final class Access {
 			return $all;
 		}
 
-		return array_values( array_filter( $all, static fn ( Permission $permission ): bool => $permission->role->allows( $module, $right ) && self::reaches( $permission->scope, $targets ) ) );
+		$found        = array();
+		$is_tree_read = true;
+		foreach ( $all as $permission ) {
+			if ( ! $permission->role->allows( $module, $right ) ) {
+				continue;
+			}
+			$path = self::path( $permission->scope, $targets );
+			if ( is_array( $path ) ) {
+				$found[] = $permission->with_path( $path );
+			}
+			$is_tree_read = $is_tree_read && false !== $path;
+		}
+
+		// Without the tree nobody knows whether something comes from above. What holds without it holds.
+		return array() === $found && ! $is_tree_read ? Inheritance::unreadable() : $found;
 	}
 
 	/**
@@ -128,7 +177,127 @@ final class Access {
 	}
 
 	/**
-	 * Tells whether an area reaches one of the targets.
+	 * Returns the permissions that give somebody a right now, wherever that is, for a query that has to find what they may see or do. What belongs to them
+	 * as a person is not among them.
+	 *
+	 * @since 0.1.0
+	 *
+	 * @param int    $user_id ID of the person.
+	 * @param Module $module  Module.
+	 * @param Right  $right   Right.
+	 * @return list<Permission>|WP_Error
+	 */
+	public static function with_right( int $user_id, Module $module, Right $right ): array|WP_Error {
+		$all = self::permissions( $user_id );
+
+		return $all instanceof WP_Error ? $all : array_values( array_filter( $all, static fn ( Permission $permission ): bool => $permission->role->allows( $module, $right ) && Scope_Type::Person !== $permission->scope->type ) );
+	}
+
+	/**
+	 * Returns the areas in which somebody has a right now.
+	 *
+	 * @since 0.1.0
+	 *
+	 * @param int    $user_id ID of the person.
+	 * @param Module $module  Module.
+	 * @param Right  $right   Right.
+	 * @return list<Scope>|WP_Error
+	 */
+	public static function areas( int $user_id, Module $module, Right $right ): array|WP_Error {
+		$found = self::with_right( $user_id, $module, $right );
+
+		return $found instanceof WP_Error ? $found : array_column( $found, 'scope' );
+	}
+
+	/**
+	 * Tells whether somebody may see a role somebody has: in the area it is for, or because it is their own.
+	 *
+	 * Unlike with an assignment the right for the person is not enough. It would tell of a role in a protected area, or in one this version does not know.
+	 *
+	 * @since 0.1.0
+	 *
+	 * @param int   $user_id ID of whoever wants to see it.
+	 * @param Grant $grant   Grant, also one that describes a role by position.
+	 * @return bool
+	 */
+	public static function may_read( int $user_id, Grant $grant ): bool {
+		$target = $user_id === $grant->user_id ? Scope::person( $user_id ) : $grant->scope;
+
+		return null !== $target && self::may( $user_id, Module::Grants, Right::Read, array( $target ) );
+	}
+
+	/**
+	 * Tells whether somebody may give a role to somebody else, or give it for more days.
+	 *
+	 * One permission has to be enough for all of it: the role, the area and the time. Nobody gives themselves anything.
+	 *
+	 * @since 0.1.0
+	 *
+	 * @param int   $user_id ID of whoever wants to give it.
+	 * @param Grant $grant   Grant as it will be, also one that describes a role by position.
+	 * @return bool
+	 */
+	public static function may_give( int $user_id, Grant $grant ): bool {
+		return $user_id !== $grant->user_id && array() !== array_filter( self::granting( $user_id, Right::Edit, $grant ), static fn ( Permission $permission ): bool => $permission->outlasts( $grant ) );
+	}
+
+	/**
+	 * Tells whether somebody may take a role away. For how long it was given and by whom does not matter, and they may give up their own.
+	 *
+	 * @since 0.1.0
+	 *
+	 * @param int   $user_id ID of whoever wants to take it away.
+	 * @param Grant $grant   Grant as it is, also one that describes a role by position.
+	 * @return bool
+	 */
+	public static function may_withdraw( int $user_id, Grant $grant ): bool {
+		return array() !== self::granting( $user_id, Right::Delete, $grant );
+	}
+
+	/**
+	 * Returns the permissions that let somebody decide about a role in an area.
+	 *
+	 * @since 0.1.0
+	 *
+	 * @param int   $user_id ID of the person.
+	 * @param Right $right   Right to give or to take away.
+	 * @param Grant $grant   Grant.
+	 * @return list<Permission> None as well if the database did not answer.
+	 */
+	private static function granting( int $user_id, Right $right, Grant $grant ): array {
+		$reasons = null === $grant->scope ? array() : self::reasons( $user_id, Module::Grants, $right, array( $grant->scope ) );
+
+		return $reasons instanceof WP_Error ? array() : array_values( array_filter( $reasons, static fn ( Permission $permission ): bool => in_array( $grant->role, $permission->role->grants, true ) ) );
+	}
+
+	/**
+	 * Says so if the rights of a person cannot be read, for whoever has to give a reason for a refusal.
+	 *
+	 * @since 0.1.0
+	 *
+	 * @param int $user_id ID of the person.
+	 * @return WP_Error|null Null if the database answers.
+	 */
+	public static function unreadable( int $user_id ): ?WP_Error {
+		$all = self::permissions( $user_id );
+
+		return $all instanceof WP_Error ? $all : ( null === Inheritance::above( 0 ) ? Inheritance::unreadable() : null );
+	}
+
+	/**
+	 * Makes the next question read everything again on which rights depend. A change that waited for the lock asks this way: what WordPress has read
+	 * before can be out of date.
+	 *
+	 * @since 0.1.0
+	 */
+	public static function forget(): void {
+		Grants::forget();
+		Assignments::forget();
+		Term_Map::forget();
+	}
+
+	/**
+	 * Returns the way from an area to the first target it reaches.
 	 *
 	 * What a department hands down to its sub-departments has its place here: a target in a department is then also one in the departments
 	 * above it, as far as their inheritance goes.
@@ -137,17 +306,32 @@ final class Access {
 	 *
 	 * @param Scope   $scope   Area of a permission.
 	 * @param Scope[] $targets Targets.
-	 * @return bool
+	 * @return list<int>|false|null IDs of the departments on the way down, empty if the area reaches the target by itself. Null if it reaches
+	 *                              none, and false if the tree could not be read.
 	 *
 	 * @phpstan-param list<Scope> $targets
 	 */
-	private static function reaches( Scope $scope, array $targets ): bool {
+	private static function path( Scope $scope, array $targets ): array|false|null {
 		foreach ( $targets as $target ) {
 			if ( $scope->covers( $target ) ) {
-				return true;
+				return array();
+			}
+		}
+		foreach ( $scope->is_in_department() ? $targets : array() as $target ) {
+			if ( ! $target->is_in_department() ) {
+				continue;
+			}
+			$above = Inheritance::above( $target->id );
+			if ( null === $above ) {
+				return false;
+			}
+			foreach ( $above as $index => $department_id ) {
+				if ( $scope->covers( $target->in_department( $department_id ) ) ) {
+					return array( ...array_reverse( array_slice( $above, 0, $index + 1 ) ), $target->id );
+				}
 			}
 		}
 
-		return false;
+		return null;
 	}
 }

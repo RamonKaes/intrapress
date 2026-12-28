@@ -52,8 +52,7 @@ final class Unreadable_Rights {
 		if ( rest_authorization_required_code() !== ( is_array( $data ) ? $data['status'] ?? 0 : 0 ) ) {
 			return $response;
 		}
-		$rights = Access::permissions( get_current_user_id() );
 
-		return $rights instanceof WP_Error ? $rights : $response;
+		return Access::unreadable( get_current_user_id() ) ?? $response;
 	}
 }

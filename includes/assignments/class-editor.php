@@ -9,10 +9,16 @@
 namespace IntraPress\Assignments;
 
 use IntraPress\Audit\Assignment_Changes;
+use IntraPress\Audit\Role_Decisions;
 use IntraPress\Database\DB;
 use IntraPress\Database\Lock;
 use IntraPress\Database\Schema;
-use IntraPress\Permissions\Grants;
+use IntraPress\Permissions\Access;
+use IntraPress\Permissions\Editor as Permissions_Editor;
+use IntraPress\Permissions\Grant;
+use IntraPress\Permissions\Right;
+use IntraPress\Permissions\Role_By_Position;
+use IntraPress\Permissions\Role_Status;
 use WP_Error;
 
 defined( 'ABSPATH' ) || exit;
@@ -27,6 +33,9 @@ defined( 'ABSPATH' ) || exit;
  * nothing about the place it has now. So everything that acts for somebody hands over the question, `$may`, and it is asked while
  * nobody else can change anything. It gets an assignment as it was or as it will be, or the ID of a person for what is about all of their tasks.
  *
+ * If the position comes with a role, `$may` also gets that role as a `Grant`. Whoever may give it has confirmed it with the change. For everybody else, and
+ * for a change by the system, it waits. `Capabilities::may_assign()` is that question for whoever is logged in.
+ *
  * @since 0.1.0
  */
 final class Editor {
@@ -36,8 +45,8 @@ final class Editor {
 	 *
 	 * @since 0.1.0
 	 *
-	 * @param array<mixed>                          $values Values by field, see `Assignment::values()`.
-	 * @param (callable(Assignment|int): bool)|null $may    Whether whoever wants it has the right, or null for a change by the system.
+	 * @param array<mixed>                                $values Values by field, see `Assignment::values()`.
+	 * @param (callable(Assignment|Grant|int): bool)|null $may    Whether whoever wants it has the right, or null for a change by the system.
 	 * @return Assignment|WP_Error
 	 */
 	public static function add( array $values, ?callable $may = null ): Assignment|WP_Error {
@@ -58,12 +67,13 @@ final class Editor {
 				if ( null !== $error ) {
 					return $error;
 				}
-				$new = self::insert( $values );
+				$new = self::insert( self::decide( $new, null, $may ) );
 				if ( $new instanceof WP_Error ) {
 					return $new;
 				}
 				self::move_mark( $new, $others, $may );
 				Assignment_Changes::added( $new );
+				Role_Decisions::changed( null, $new );
 
 				return $new;
 			}
@@ -75,10 +85,10 @@ final class Editor {
 	 *
 	 * @since 0.1.0
 	 *
-	 * @param int                                   $id     ID.
-	 * @param array<mixed>                          $values Values to change, by field.
-	 * @param string                                $state  What `Assignment::state()` said when somebody began to edit, or an empty text for any.
-	 * @param (callable(Assignment|int): bool)|null $may    Whether whoever wants it has the right, or null for a change by the system.
+	 * @param int                                         $id     ID.
+	 * @param array<mixed>                                $values Values to change, by field.
+	 * @param string                                      $state  What `Assignment::state()` said when somebody began to edit, or an empty text for any.
+	 * @param (callable(Assignment|Grant|int): bool)|null $may    Whether whoever wants it has the right, or null for a change by the system.
 	 * @return Assignment|WP_Error
 	 */
 	public static function change( int $id, array $values, string $state = '', ?callable $may = null ): Assignment|WP_Error {
@@ -99,11 +109,13 @@ final class Editor {
 				if ( null !== $error ) {
 					return $error;
 				}
+				$after = self::decide( $after, $before, $may );
 				if ( ! self::update( $after ) ) {
 					return self::not_written();
 				}
 				self::move_mark( $after, $others, $may );
 				Assignment_Changes::changed( $before, $after );
+				Role_Decisions::changed( $before, $after );
 
 				return $after;
 			}
@@ -115,10 +127,10 @@ final class Editor {
 	 *
 	 * @since 0.1.0
 	 *
-	 * @param int                                   $id     ID of the old assignment.
-	 * @param array<mixed>                          $values Values of the new one by field. What is missing stays as in the old one; the end is open.
-	 * @param string                                $state  What `Assignment::state()` said when somebody began to edit, or an empty text for any.
-	 * @param (callable(Assignment|int): bool)|null $may    Whether whoever wants it has the right, or null for a change by the system.
+	 * @param int                                         $id     ID of the old assignment.
+	 * @param array<mixed>                                $values Values of the new one by field. What is missing stays as in the old one; the end is open.
+	 * @param string                                      $state  What `Assignment::state()` said when somebody began to edit, or an empty text for any.
+	 * @param (callable(Assignment|Grant|int): bool)|null $may    Whether whoever wants it has the right, or null for a change by the system.
 	 * @return Assignment|WP_Error The new assignment.
 	 */
 	public static function transfer( int $id, array $values, string $state = '', ?callable $may = null ): Assignment|WP_Error {
@@ -142,12 +154,13 @@ final class Editor {
 
 				$day   = Days::shift( $new->first_day, -1 );
 				$ended = Assignment::make( array( 'last_day' => null === $before->last_day ? $day : min( $day, $before->last_day ) ) + $before->values(), $id );
+				$ended = $ended->with_decision( Decision::after( $before, $ended ) );
 				$error = Rules::check( $new, null, array( ...$others, $ended ) );
 				if ( null !== $error ) {
 					return $error;
 				}
 
-				$new = self::insert( $values );
+				$new = self::insert( self::decide( $new, null, $may ) );
 				if ( $new instanceof WP_Error ) {
 					return $new;
 				}
@@ -159,6 +172,7 @@ final class Editor {
 				self::move_mark( $new, $others, $may );
 				Assignment_Changes::changed( $before, $ended );
 				Assignment_Changes::added( $new );
+				Role_Decisions::changed( null, $new );
 
 				return $new;
 			}
@@ -193,9 +207,9 @@ final class Editor {
 	 *
 	 * @since 0.1.0
 	 *
-	 * @param int                                   $id    ID.
-	 * @param string                                $state What `Assignment::state()` said when somebody began, or an empty text for any.
-	 * @param (callable(Assignment|int): bool)|null $may   Whether whoever wants it has the right, or null for a change by the system.
+	 * @param int                                         $id    ID.
+	 * @param string                                      $state What `Assignment::state()` said when somebody began, or an empty text for any.
+	 * @param (callable(Assignment|Grant|int): bool)|null $may   Whether whoever wants it has the right, or null for a change by the system.
 	 * @return Assignment|WP_Error The deleted assignment.
 	 */
 	public static function delete( int $id, string $state = '', ?callable $may = null ): Assignment|WP_Error {
@@ -208,6 +222,7 @@ final class Editor {
 				if ( ! self::remove( $id ) ) {
 					return self::not_written();
 				}
+				Role_Decisions::changed( $found[0], null );
 				Assignment_Changes::deleted( $found[0] );
 
 				return $found[0];
@@ -234,6 +249,7 @@ final class Editor {
 					if ( ! self::remove( $assignment->id ) ) {
 						return self::not_written();
 					}
+					Role_Decisions::changed( $assignment, null );
 					Assignment_Changes::deleted( $assignment );
 				}
 
@@ -242,6 +258,171 @@ final class Editor {
 		);
 
 		return $result instanceof WP_Error ? $result : null;
+	}
+
+	/**
+	 * Confirms the role that comes with the position of an assignment, for all of its days.
+	 *
+	 * @since 0.1.0
+	 *
+	 * @param int                                 $id    ID of the assignment.
+	 * @param string                              $state What `Role_By_Position::state()` said when somebody began, or an empty text for any.
+	 * @param (callable(Grant, Right): bool)|null $may   Whether whoever wants it may give the role, or null for a change by the system.
+	 * @return Assignment|WP_Error
+	 */
+	public static function confirm( int $id, string $state = '', ?callable $may = null ): Assignment|WP_Error {
+		return self::settle(
+			$id,
+			$state,
+			Right::Edit,
+			$may,
+			static fn ( Role_By_Position $role ): Decision|WP_Error => Role_Status::Confirmed === $role->status() ? self::is_settled( __( 'This role is confirmed already.', 'intrapress' ) ) : self::confirmation( $role )
+		);
+	}
+
+	/**
+	 * Declines what waits of the role that comes with the position of an assignment. Days that were confirmed before stay.
+	 *
+	 * @since 0.1.0
+	 *
+	 * @param int                                 $id    ID of the assignment.
+	 * @param string                              $state What `Role_By_Position::state()` said when somebody began, or an empty text for any.
+	 * @param (callable(Grant, Right): bool)|null $may   Whether whoever wants it may take the role away, or null for a change by the system.
+	 * @return Assignment|WP_Error
+	 */
+	public static function decline( int $id, string $state = '', ?callable $may = null ): Assignment|WP_Error {
+		return self::settle(
+			$id,
+			$state,
+			Right::Delete,
+			$may,
+			static function ( Role_By_Position $role ): Decision|WP_Error {
+				if ( Role_Status::Waiting !== $role->status() ) {
+					return self::is_settled( __( 'Nothing of this role is waiting for a decision.', 'intrapress' ) );
+				}
+				$confirmed = $role->confirmed();
+
+				return new Decision( $role->role->key, $confirmed?->first_day, $confirmed?->last_day, true, get_current_user_id() );
+			}
+		);
+	}
+
+	/**
+	 * Takes the role away that comes with the position of an assignment. The assignment stays.
+	 *
+	 * @since 0.1.0
+	 *
+	 * @param int                                 $id    ID of the assignment.
+	 * @param string                              $state What `Role_By_Position::state()` said when somebody began, or an empty text for any.
+	 * @param (callable(Grant, Right): bool)|null $may   Whether whoever wants it may take the role away, or null for a change by the system.
+	 * @return Assignment|WP_Error
+	 */
+	public static function withdraw( int $id, string $state = '', ?callable $may = null ): Assignment|WP_Error {
+		return self::settle(
+			$id,
+			$state,
+			Right::Delete,
+			$may,
+			static fn ( Role_By_Position $role ): Decision|WP_Error => null === $role->confirmed() ? self::is_settled( __( 'The person does not have this role.', 'intrapress' ) ) : new Decision( $role->role->key, null, null, true, get_current_user_id() )
+		);
+	}
+
+	/**
+	 * Decides about the role of an assignment.
+	 *
+	 * @since 0.1.0
+	 *
+	 * @param int                                             $id     ID of the assignment.
+	 * @param string                                          $state  State it has to have, or an empty text for any.
+	 * @param Right                                           $right  Right that is needed for the role on all days of the assignment.
+	 * @param (callable(Grant, Right): bool)|null             $may    Whether somebody has it.
+	 * @param callable(Role_By_Position): (Decision|WP_Error) $decide Makes the decision.
+	 * @return Assignment|WP_Error
+	 */
+	private static function settle( int $id, string $state, Right $right, ?callable $may, callable $decide ): Assignment|WP_Error {
+		return self::locked(
+			static function () use ( $id, $state, $right, $may, $decide ): Assignment|WP_Error {
+				$before = Assignments::get( $id );
+				$role   = $before instanceof Assignment ? Role_By_Position::of( $before ) : $before;
+				if ( null === $before || null === $role ) {
+					return new WP_Error( 'intrapress_role_missing', __( 'There is no role to decide about any more.', 'intrapress' ), array( 'status' => 404 ) );
+				}
+				if ( ! $before instanceof Assignment || ! $role instanceof Role_By_Position ) {
+					return $before instanceof WP_Error ? $before : Role_By_Position::unreadable();
+				}
+				// Before its state, which would tell somebody without the right that it was changed.
+				if ( null !== $may && ! $may( $role->wanted(), $right ) ) {
+					return Permissions_Editor::forbidden( $role->wanted(), $right );
+				}
+				if ( '' !== $state && $role->state() !== $state ) {
+					return new WP_Error( 'intrapress_assignment_changed', __( 'Somebody has changed this assignment or the role of the position in the meantime, so nothing was changed.', 'intrapress' ), array( 'status' => 409 ) );
+				}
+				$decision = Status::Ended === $before->status( time() ) ? self::is_settled( __( 'This assignment is over, so there is nothing to decide about any more.', 'intrapress' ) ) : $decide( $role );
+				if ( $decision instanceof WP_Error ) {
+					return $decision;
+				}
+				$after = $before->with_decision( $decision );
+				if ( ! self::update( $after ) ) {
+					return self::not_written();
+				}
+				Role_Decisions::changed( $before, $after );
+
+				return $after;
+			}
+		);
+	}
+
+	/**
+	 * Returns the confirmation of a role by whoever is logged in, for all days of the assignment.
+	 *
+	 * @since 0.1.0
+	 *
+	 * @param Role_By_Position $role Role.
+	 * @return Decision
+	 */
+	private static function confirmation( Role_By_Position $role ): Decision {
+		return new Decision( $role->role->key, $role->assignment->first_day, $role->assignment->last_day, false, get_current_user_id() );
+	}
+
+	/**
+	 * Returns the refusal if there is nothing to decide.
+	 *
+	 * @since 0.1.0
+	 *
+	 * @param string $reason Reason, a whole sentence.
+	 * @return WP_Error
+	 */
+	private static function is_settled( string $reason ): WP_Error {
+		return new WP_Error( 'intrapress_role_settled', $reason, array( 'status' => 409 ) );
+	}
+
+	/**
+	 * Says what becomes of the role of the position when an assignment is added or changed.
+	 *
+	 * What was confirmed stays as far as `Decision::after()` lets it. Whoever may give the role confirms it with a new place or position, and with
+	 * new days if it was confirmed for all days before. A role that waits or was declined needs a decision of its own.
+	 *
+	 * @since 0.1.0
+	 *
+	 * @param Assignment                                  $assignment Assignment as it will be.
+	 * @param Assignment|null                             $before     Assignment before, or null for a new one.
+	 * @param (callable(Assignment|Grant|int): bool)|null $may        Whether somebody has the right for it.
+	 * @return Assignment The same with its decision.
+	 */
+	private static function decide( Assignment $assignment, ?Assignment $before, ?callable $may ): Assignment {
+		$is_new = null === $before || ! $assignment->is_same_work( $before );
+		if ( null !== $before ) {
+			$assignment = $assignment->with_decision( Decision::after( $before, $assignment ) );
+		}
+		$role = Role_By_Position::of( $assignment );
+		// If the positions cannot be read, the role waits.
+		if ( null === $may || ! $role instanceof Role_By_Position || Role_Status::Confirmed === $role->status() ) {
+			return $assignment;
+		}
+		$old          = null === $before ? null : Role_By_Position::of( $before );
+		$is_confirmed = $old instanceof Role_By_Position && Role_Status::Confirmed === $old->status();
+
+		return ( $is_new || $is_confirmed ) && $may( $role->wanted() ) ? $assignment->with_decision( self::confirmation( $role ) ) : $assignment;
 	}
 
 	/**
@@ -259,7 +440,7 @@ final class Editor {
 			return Lock::refusal();
 		}
 		// A role that was withdrawn while this request waited must not count, and WordPress keeps what it has read before.
-		Grants::forget();
+		Access::forget();
 		try {
 			return $change();
 		} finally {
@@ -275,9 +456,9 @@ final class Editor {
 	 *
 	 * @since 0.1.0
 	 *
-	 * @param (callable(Assignment|int): bool)|null $may        Whether somebody has the right for it.
-	 * @param Assignment                            $assignment Assignment as it will be.
-	 * @param bool                                  $was_marked Whether it was marked as the main task before. The mark is about all tasks of the person.
+	 * @param (callable(Assignment|Grant|int): bool)|null $may        Whether somebody has the right for it.
+	 * @param Assignment                                  $assignment Assignment as it will be.
+	 * @param bool                                        $was_marked Whether it was marked as the main task before. The mark is about all tasks of the person.
 	 * @return WP_Error|null
 	 */
 	private static function refuse( ?callable $may, Assignment $assignment, bool $was_marked ): ?WP_Error {
@@ -304,9 +485,9 @@ final class Editor {
 	 *
 	 * @since 0.1.0
 	 *
-	 * @param int                                   $id    ID.
-	 * @param string                                $state State it has to have, or an empty text for any.
-	 * @param (callable(Assignment|int): bool)|null $may   Whether somebody has the right for it.
+	 * @param int                                         $id    ID.
+	 * @param string                                      $state State it has to have, or an empty text for any.
+	 * @param (callable(Assignment|Grant|int): bool)|null $may   Whether somebody has the right for it.
 	 * @return array{Assignment, list<Assignment>}|WP_Error
 	 */
 	private static function find( int $id, string $state, ?callable $may ): array|WP_Error {
@@ -337,9 +518,9 @@ final class Editor {
 	 *
 	 * @since 0.1.0
 	 *
-	 * @param Assignment                            $assignment Assignment that was stored.
-	 * @param Assignment[]                          $others     All other assignments of the person.
-	 * @param (callable(Assignment|int): bool)|null $may        Whether somebody has the right for one.
+	 * @param Assignment                                  $assignment Assignment that was stored.
+	 * @param Assignment[]                                $others     All other assignments of the person.
+	 * @param (callable(Assignment|Grant|int): bool)|null $may        Whether somebody has the right for one.
 	 *
 	 * @phpstan-param list<Assignment> $others
 	 */
@@ -352,7 +533,7 @@ final class Editor {
 			if ( ! $other->is_primary || ! $other->holds_at( $now ) || ( null !== $may && ! $may( $other ) ) ) {
 				continue;
 			}
-			$without = Assignment::make( array( 'main_task' => false ) + $other->values(), $other->id );
+			$without = Assignment::make( array( 'main_task' => false ) + $other->values(), $other->id )->with_decision( $other->decision );
 			if ( self::update( $without ) ) {
 				Assignment_Changes::changed( $other, $without );
 			}
@@ -364,15 +545,15 @@ final class Editor {
 	 *
 	 * @since 0.1.0
 	 *
-	 * @param array{user: int, department: int, location: int, position: int, main_task: bool, first_day: string, last_day: string} $values Values.
-	 * @return Assignment|WP_Error
+	 * @param Assignment $assignment Assignment without an ID.
+	 * @return Assignment|WP_Error The same with its ID.
 	 */
-	private static function insert( array $values ): Assignment|WP_Error {
+	private static function insert( Assignment $assignment ): Assignment|WP_Error {
 		$wpdb = DB::wpdb();
 		// phpcs:ignore WordPress.DB.DirectDatabaseQuery -- A table of the plugin.
-		$added = $wpdb->insert( Schema::table( 'assignments' ), Assignment::make( $values )->to_row() );
+		$added = $wpdb->insert( Schema::table( 'assignments' ), $assignment->to_row() );
 
-		return 1 === $added ? Assignment::make( $values, $wpdb->insert_id ) : self::not_written();
+		return 1 === $added ? $assignment->with_id( $wpdb->insert_id ) : self::not_written();
 	}
 
 	/**

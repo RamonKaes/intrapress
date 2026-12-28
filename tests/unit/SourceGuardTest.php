@@ -94,31 +94,53 @@ final class SourceGuardTest extends TestCase {
 	}
 
 	/**
-	 * That the new place of an assignment was not asked for was a gap of step 6.
+	 * That the new place of an assignment was not asked for was a gap of step 6. The same holds for roles: whoever grants without the question
+	 * gives rights to anybody.
 	 */
-	public function test_screens_and_routes_have_the_editor_ask_for_the_right(): void {
-		$seen  = 0;
+	public function test_everybody_but_the_system_has_the_editors_ask_for_the_right(): void {
+		$seen  = array();
 		$found = $this->breaches(
 			static function ( string $source, string $path ) use ( &$seen ): array {
-				if ( 1 !== preg_match( '#^includes/(admin|rest)/#', $path ) ) {
-					return array();
+				if ( 1 === preg_match( '#^includes/(admin|rest)/#', $path ) ) {
+					$seen = array_merge( $seen, array_filter( Source_Audit::editors( $source ), static fn ( string $name ): bool => '\\' !== $name[0], ARRAY_FILTER_USE_KEY ) );
 				}
-				$seen += (int) preg_match( '/^use IntraPress\\\\Assignments\\\\Editor;/m', $source );
-				return Source_Audit::changes_without_right( $source );
+				return array_map( static fn ( string $breach ): string => (string) preg_replace( '/, line \d+$/', '', $breach ), Source_Audit::changes_without_right( $source ) );
 			}
 		);
-		$this->assertSame( array(), $found );
-		$this->assertGreaterThan( 1, $seen, 'The form and the route.' );
+		$this->assertSame(
+			array(
+				// Only makes the refusal.
+				'includes/assignments/class-editor.php: Permissions_Editor::forbidden',
+				// WordPress asks for the right to erase personal data.
+				'includes/assignments/class-privacy.php: Editor::delete',
+				// The account is gone.
+				'includes/assignments/class-upkeep.php: Permissions_Editor::delete_all_of',
+				'includes/assignments/class-upkeep.php: Editor::delete_all_of',
+				// An intranet without an administrator gets one.
+				'includes/permissions/class-administrators.php: Editor::appoint',
+				'includes/permissions/class-privacy.php: Editor::delete',
+			),
+			$found,
+			'What is new here is for the system only, or a gap.'
+		);
+		$this->assertNotEmpty( $seen );
 	}
 
 	public function test_the_guard_sees_a_change_without_the_right(): void {
 		$use = "<?php\nuse IntraPress\\Assignments\\Editor;\n";
 		$this->assertSame(
-			array( 'Editor::add, line 3', 'Editor::change, line 4', 'Editor::transfer, line 5', 'Editor::delete, line 6', 'Editor::delete_all_of, line 7' ),
-			Source_Audit::changes_without_right( $use . "Editor::add( \$values );\nEditor::change( 1, array( 'a' => f( 1, 2 ), 'b' => 2 ), '' );\nEditor::transfer( 1, \$values, '', null );\nEditor::delete( 1, '' );\nEditor::delete_all_of( 1 );" )
+			array( 'Editor::add, line 3', 'Editor::change, line 4', 'Editor::transfer, line 5', 'Editor::delete, line 6', 'Editor::delete_all_of, line 7', 'Editor::confirm, line 8' ),
+			Source_Audit::changes_without_right( $use . "Editor::add( \$values );\nEditor::change( 1, array( 'a' => f( 1, 2 ), 'b' => 2 ), '' );\nEditor::transfer( 1, \$values, '', null );\nEditor::delete( 1, '' );\nEditor::delete_all_of( 1 );\nEditor::confirm( 1, '' );" )
 		);
 		$this->assertSame( array(), Source_Audit::changes_without_right( $use . "Editor::add( \$values, \$may );\nEditor::delete( 1, '', self::may( 'x' ) );\nOther::add( 1 );\nadd( 1 );" ) );
-		$this->assertSame( array(), Source_Audit::changes_without_right( "<?php\nuse IntraPress\\Permissions\\Editor;\nEditor::delete( 1 );" ) );
+
+		$grants = "Editor::add( 1, 'editor', \$scope, '2027-01-01', '' );\nEditor::change( 1, '', '', '', null );\nEditor::appoint( 1, '' );\nEditor::delete( 1, '', \$may );";
+		$first  = array( 'Editor::add, line 3', 'Editor::change, line 4', 'Editor::appoint, line 5' );
+		$this->assertSame( $first, Source_Audit::changes_without_right( "<?php\nuse IntraPress\\Permissions\\Editor;\n$grants" ) );
+		$this->assertSame( $first, Source_Audit::changes_without_right( "<?php\nnamespace IntraPress\\Permissions;\n$grants" ), 'Without a use.' );
+		$this->assertSame( array( 'Granting::delete, line 3' ), Source_Audit::changes_without_right( "<?php\nuse IntraPress\\Permissions\\Editor as Granting;\nGranting::delete( 1 );" ) );
+		$this->assertSame( array( '\\IntraPress\\Permissions\\Editor::delete, line 2' ), Source_Audit::changes_without_right( "<?php\n\\IntraPress\\Permissions\\Editor::delete( 1 );" ) );
+		$this->assertSame( array(), Source_Audit::changes_without_right( "<?php\nuse IntraPress\\Admin\\Editor;\nEditor::delete( 1 );" ) );
 	}
 
 	public function test_every_declaration_says_since_when(): void {

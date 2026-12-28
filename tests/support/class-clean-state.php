@@ -12,10 +12,11 @@ use PHPUnit\Runner\AfterTestHook;
 
 /**
  * Brings back what a request keeps in its memory. After each test the suite of WordPress takes back what was written to the database, but
- * neither of these two, and then the next test fails or not, depending on the random order:
+ * none of these, and then the next test fails or not, depending on the random order:
  *
  * - The lock is held until the end of a request if WordPress stops before a change, such as for a name that exists.
  * - `WP_Roles` keeps roles that are no longer stored. Without the object, `WP_User_Query` fails for a capability on a network.
+ * - The address in `$_SERVER` stays, and the list of a screen looks for a page with that name if there are permalinks.
  */
 final class Clean_State implements AfterTestHook {
 
@@ -30,5 +31,6 @@ final class Clean_State implements AfterTestHook {
 		wp_cache_flush();
 		unset( $GLOBALS['wp_roles'] );
 		wp_roles();
+		tests_reset__SERVER();
 	}
 }

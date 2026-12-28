@@ -32,6 +32,28 @@ final class Source_Audit {
 	private const OUTGOING = '/^(wp_(safe_)?remote_(get|post|head|request)|download_url|curl_(multi_)?init|fsockopen|pfsockopen|stream_socket_client|wp_remote_fopen|wp_http|wp_oembed_get|fetch_feed)$/';
 
 	/**
+	 * Classes that change assignments and roles, with the place of the question whether somebody has the right among the arguments of their
+	 * methods. A method that is not here has none, and is only for the system.
+	 */
+	private const EDITORS = array(
+		'IntraPress\\Assignments\\Editor' => array(
+			'add'      => 1,
+			'change'   => 3,
+			'transfer' => 3,
+			'delete'   => 2,
+			'confirm'  => 2,
+			'decline'  => 2,
+			'withdraw' => 2,
+		),
+		'IntraPress\\Permissions\\Editor' => array(
+			'add'    => 5,
+			'take'   => 0,
+			'change' => 4,
+			'delete' => 2,
+		),
+	);
+
+	/**
 	 * Returns the PHP files that are part of the plugin.
 	 *
 	 * @return array<string, string> Path from the root of the plugin to the source.
@@ -272,31 +294,47 @@ final class Source_Audit {
 	}
 
 	/**
-	 * Finds changes of assignments that do not hand on the question whether whoever is logged in has the right. The editor asks it for the
-	 * old and the new place while nobody else can change the assignment; a check before that is about a place that can be another one by then.
+	 * Returns the editors a source uses.
 	 *
-	 * It does not see whether the question that is handed on is the right one, nor an editor under another name.
+	 * @param string $source PHP source.
+	 * @return array<string, string> Name in the source to the name of the class.
+	 */
+	public static function editors( string $source ): array {
+		preg_match_all( '/^use (IntraPress\\\\\w+\\\\Editor)(?: as (\w+))?;/m', $source, $uses, PREG_SET_ORDER );
+		$editors = array();
+		foreach ( array_keys( self::EDITORS ) as $class ) {
+			$editors[ "\\$class" ] = $class;
+		}
+		foreach ( $uses as $use ) {
+			$editors[ $use[2] ?? 'Editor' ] = $use[1];
+		}
+		// A class of the same namespace needs no `use`.
+		if ( ! isset( $editors['Editor'] ) && 1 === preg_match( '/^namespace (IntraPress\\\\\w+);/m', $source, $namespace ) && isset( self::EDITORS[ "$namespace[1]\\Editor" ] ) ) {
+			$editors['Editor'] = "$namespace[1]\\Editor";
+		}
+
+		// Others have an editor as well.
+		return array_intersect( $editors, array_keys( self::EDITORS ) );
+	}
+
+	/**
+	 * Finds changes of assignments and roles that do not hand on the question whether whoever is logged in has the right. The editor asks it
+	 * for the old and the new state while nobody else can change them; a check before that is about a state that can be another one by then.
 	 *
-	 * @param string $source PHP source of a screen or a route.
+	 * It does not see whether the question that is handed on is the right one, nor a class in braces after `use`.
+	 *
+	 * @param string $source PHP source.
 	 * @return string[]
 	 */
 	public static function changes_without_right( string $source ): array {
-		if ( 1 !== preg_match( '/^use IntraPress\\\\Assignments\\\\Editor;/m', $source ) ) {
-			return array();
-		}
-		// Position of the question among the arguments.
-		$positions = array(
-			'add'      => 1,
-			'change'   => 3,
-			'transfer' => 3,
-			'delete'   => 2,
-		);
-		$found     = array();
-		foreach ( self::calls( $source, 'Editor' ) as $call ) {
-			$at       = $positions[ $call['name'] ] ?? null;
-			$question = null === $at ? array() : $call['arguments'][ $at ] ?? array();
-			if ( array() === $question || 'null' === strtolower( $question[0]->text ) ) {
-				$found[] = "Editor::{$call['name']}, line {$call['line']}";
+		$found = array();
+		foreach ( self::editors( $source ) as $name => $editor ) {
+			foreach ( self::calls( $source, $name ) as $call ) {
+				$at       = self::EDITORS[ $editor ][ $call['name'] ] ?? null;
+				$question = null === $at ? array() : $call['arguments'][ $at ] ?? array();
+				if ( array() === $question || 'null' === strtolower( $question[0]->text ) ) {
+					$found[] = "$name::{$call['name']}, line {$call['line']}";
+				}
 			}
 		}
 

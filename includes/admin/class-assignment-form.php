@@ -15,8 +15,10 @@ use IntraPress\Assignments\Editor;
 use IntraPress\Assignments\Labels;
 use IntraPress\Assignments\Rules;
 use IntraPress\Capabilities;
+use IntraPress\Permissions\Access;
+use IntraPress\Permissions\Module;
+use IntraPress\Permissions\Right;
 use WP_Error;
-use WP_User;
 
 defined( 'ABSPATH' ) || exit;
 
@@ -31,6 +33,8 @@ defined( 'ABSPATH' ) || exit;
  */
 final class Assignment_Form {
 
+	use Form_Rows;
+
 	/**
 	 * Name of the fields.
 	 *
@@ -39,24 +43,6 @@ final class Assignment_Form {
 	 * @var string
 	 */
 	private const NAME = 'intrapress_assignment';
-
-	/**
-	 * What went wrong.
-	 *
-	 * @since 0.1.0
-	 *
-	 * @var ?WP_Error
-	 */
-	private ?WP_Error $error = null;
-
-	/**
-	 * What is in the fields.
-	 *
-	 * @since 0.1.0
-	 *
-	 * @var array<string, string>
-	 */
-	private array $values;
 
 	/**
 	 * Sets up a form.
@@ -119,12 +105,23 @@ final class Assignment_Form {
 		// phpcs:enable
 
 		if ( 'add' === $does ) {
-			self::require_right( Capabilities::EDIT_ASSIGNMENTS, (int) $user_id );
-			if ( false !== $user_id && ! is_user_member_of_blog( $user_id ) ) {
+			$user_id = (int) $user_id;
+			$areas   = Access::areas( get_current_user_id(), Module::Assignments, Right::Edit );
+			$own     = $areas instanceof WP_Error ? $areas : Own_Areas::of( $areas );
+			if ( $own instanceof WP_Error ) {
+				self::stop( $own->get_error_message(), 500 );
+			}
+			// A main location is for the whole location.
+			if ( array() === $areas || ( $is_main && ! $own->has_all_departments ) ) {
+				self::stop( self::refusal(), 403 );
+			}
+			// The name of a person is told only to those who may change all of their assignments. Others enter whom they know.
+			$user_id = current_user_can( Capabilities::EDIT_ASSIGNMENTS, $user_id ) ? $user_id : 0;
+			if ( 0 !== $user_id && ! is_user_member_of_blog( $user_id ) ) {
 				self::stop( __( 'There is no such person on this site.', 'intrapress' ), 404 );
 			}
 
-			return new self( $does, null, (int) $user_id, $is_main );
+			return new self( $does, null, $user_id, $is_main );
 		}
 
 		$right = 'delete' === $does ? Capabilities::DELETE_ASSIGNMENTS : Capabilities::EDIT_ASSIGNMENTS;
@@ -149,27 +146,19 @@ final class Assignment_Form {
 	 */
 	private static function require_right( string $right, Assignment|int $about ): void {
 		if ( ! current_user_can( $right, $about ) ) {
-			self::stop( __( 'Sorry, you are not allowed to do that.', 'intrapress' ), 403 );
+			self::stop( self::refusal(), 403 );
 		}
 	}
 
 	/**
-	 * Ends the request with a reason.
+	 * Returns the reason for somebody without the right.
 	 *
 	 * @since 0.1.0
 	 *
-	 * @param string $reason Reason.
-	 * @param int    $status Status.
+	 * @return string
 	 */
-	private static function stop( string $reason, int $status ): never {
-		wp_die(
-			esc_html( $reason ),
-			'',
-			array(
-				'response'  => (int) $status,
-				'back_link' => true,
-			)
-		);
+	private static function refusal(): string {
+		return __( 'Sorry, you are not allowed to do that.', 'intrapress' );
 	}
 
 	/**
@@ -191,15 +180,10 @@ final class Assignment_Form {
 	 * @return string Address to go to, or an empty text if the form has to be shown.
 	 */
 	public function save(): string {
-		// phpcs:ignore WordPress.Security.NonceVerification.Missing -- Checked in the next step.
-		if ( ! isset( $_POST[ self::NAME ] ) ) {
+		$sent = self::sent( $this->nonce() );
+		if ( null === $sent ) {
 			return '';
 		}
-		check_admin_referer( $this->nonce() );
-
-		// phpcs:ignore WordPress.Security.ValidatedSanitizedInput -- Rules::values() lets nothing through but numbers and days, and the rest is compared.
-		$sent  = wp_unslash( $_POST[ self::NAME ] );
-		$sent  = array_map( array( self::class, 'clean' ), is_array( $sent ) ? $sent : array() );
 		$state = $sent['state'] ?? 'x';
 		// A browser sends nothing for an empty box.
 		$this->values = array_intersect_key( $sent, $this->values ) + array( 'main_task' => '' ) + $this->values;
@@ -214,27 +198,14 @@ final class Assignment_Form {
 			return '';
 		}
 
+		$is_listed = current_user_can( Capabilities::READ_ASSIGNMENTS );
+
 		return Assignments_Screen::url(
-			array(
-				'user'    => $result->user_id,
+			( $is_listed ? array( 'user' => $result->user_id ) : array() ) + array(
 				'message' => $this->does,
+				'id'      => $result->id,
 			)
 		);
-	}
-
-	/**
-	 * Cleans a value of the form. What is no text, or text that WordPress throws away because it is not UTF-8, must not count as
-	 * left empty: an empty last day means an open end.
-	 *
-	 * @since 0.1.0
-	 *
-	 * @param mixed $value Value.
-	 * @return string
-	 */
-	private static function clean( mixed $value ): string {
-		$text = is_string( $value ) ? sanitize_text_field( $value ) : '';
-
-		return '' === $text && ( ! is_string( $value ) || '' !== trim( $value ) ) ? 'x' : $text;
 	}
 
 	/**
@@ -248,7 +219,7 @@ final class Assignment_Form {
 	private function write( string $state ): Assignment|WP_Error {
 		$id    = $this->assignment->id ?? 0;
 		$right = 'delete' === $this->does ? Capabilities::DELETE_ASSIGNMENTS : Capabilities::EDIT_ASSIGNMENTS;
-		$may   = static fn ( Assignment|int $about ): bool => current_user_can( $right, $about );
+		$may   = Capabilities::may_assign( $right );
 		if ( 'delete' === $this->does ) {
 			return Editor::delete( $id, $state, $may );
 		}
@@ -265,8 +236,10 @@ final class Assignment_Form {
 			$values += array(
 				'department' => $this->values['department'],
 				'position'   => $this->values['position'],
-				'main_task'  => '1' === $this->values['main_task'],
 			);
+			if ( $this->may_mark() ) {
+				$values['main_task'] = '1' === $this->values['main_task'];
+			}
 			if ( in_array( $values['department'], array( '', '0' ), true ) ) {
 				return Rules::refuse( 'department', __( 'Choose a department.', 'intrapress' ) );
 			}
@@ -285,6 +258,18 @@ final class Assignment_Form {
 	}
 
 	/**
+	 * Tells whether the user may say what the main task is. That is about all tasks of the person, so an area is not enough. The mark stays as it
+	 * is then, and the form does not have it.
+	 *
+	 * @since 0.1.0
+	 *
+	 * @return bool
+	 */
+	private function may_mark(): bool {
+		return current_user_can( Capabilities::EDIT_ASSIGNMENTS, $this->user_id );
+	}
+
+	/**
 	 * Finds the person that was entered, by username or email address, as WordPress does to add a user to a site.
 	 *
 	 * @since 0.1.0
@@ -295,13 +280,8 @@ final class Assignment_Form {
 		if ( 0 !== $this->user_id ) {
 			return $this->user_id;
 		}
-		$name = $this->values['person'];
-		$user = is_email( $name ) ? get_user_by( 'email', $name ) : get_user_by( 'login', $name );
-		if ( ! $user instanceof WP_User || ! is_user_member_of_blog( $user->ID ) ) {
-			return Rules::refuse( 'person', __( 'There is no person with this username or email address on this site.', 'intrapress' ) );
-		}
 
-		return current_user_can( Capabilities::EDIT_ASSIGNMENTS, $user->ID ) ? $user->ID : Rules::refuse( 'person', __( 'Sorry, you are not allowed to assign this person.', 'intrapress' ), 403 );
+		return self::find_person( $this->values['person'] ) ?? Rules::refuse( 'person', self::no_person() );
 	}
 
 	/**
@@ -388,15 +368,8 @@ final class Assignment_Form {
 		}
 		echo '<p>' . esc_html( $this->explanation() ) . '</p>';
 
-		echo '<form method="post">';
-		wp_nonce_field( $this->nonce() );
-		printf( '<input type="hidden" name="%1$s[state]" value="%2$s" />', esc_attr( self::NAME ), esc_attr( null === $this->assignment ? '' : $this->assignment->state() ) );
-		echo '<table class="form-table" role="presentation">';
-		if ( 0 === $this->user_id ) {
-			$this->show_field( 'person', __( 'Person', 'intrapress' ), sprintf( '<input type="text" class="regular-text" autocapitalize="none" autocorrect="off" value="%s" ', esc_attr( $this->values['person'] ) ), __( 'Username or email address.', 'intrapress' ), true );
-		} else {
-			self::show_text( __( 'Person', 'intrapress' ), Assignments_List_Table::name( $this->user_id ) );
-		}
+		self::open( $this->nonce(), null === $this->assignment ? '' : $this->assignment->state() );
+		$this->show_person( $this->user_id );
 		if ( null !== $this->assignment ) {
 			self::show_text( 'transfer' === $this->does ? __( 'So far', 'intrapress' ) : __( 'Assignment', 'intrapress' ), Labels::text( $this->assignment ) . wp_get_list_item_separator() . $this->assignment->period() );
 		}
@@ -407,10 +380,8 @@ final class Assignment_Form {
 		if ( 'delete' !== $this->does ) {
 			$this->show_field( 'last_day', __( 'Last day', 'intrapress' ), $this->day( 'last_day' ), 'end' === $this->does ? __( 'This day still counts.', 'intrapress' ) : __( 'This day still counts. Leave it empty if the end is open.', 'intrapress' ), 'end' === $this->does );
 		}
-		echo '</table><p class="submit">';
-		submit_button( $button, 'primary', 'submit', false );
-		printf( ' <a href="%1$s" class="button">%2$s</a>', esc_url( Assignments_Screen::url( 0 === $this->user_id ? array() : array( 'user' => $this->user_id ) ) ), esc_html__( 'Cancel', 'intrapress' ) );
-		echo '</p></form></div>';
+		self::close( $button, Assignments_Screen::url( 0 === $this->user_id ? array() : array( 'user' => $this->user_id ) ) );
+		echo '</div>';
 	}
 
 	/**
@@ -419,77 +390,29 @@ final class Assignment_Form {
 	 * @since 0.1.0
 	 */
 	private function show_place(): void {
-		$id     = fn ( string $name ): ?int => is_numeric( $this->values[ $name ] ) ? (int) $this->values[ $name ] : null;
-		$choose = Assignment_Choices::option( '', __( '— Select —', 'intrapress' ), '' );
+		$areas = Access::areas( get_current_user_id(), Module::Assignments, Right::Edit );
+		$own   = $areas instanceof WP_Error ? $areas : Own_Areas::of( $areas );
+		if ( $own instanceof WP_Error ) {
+			wp_admin_notice( esc_html( $own->get_error_message() ), array( 'type' => 'error' ) );
+
+			return;
+		}
+		$choose = Choices::option( '', __( '— Select —', 'intrapress' ), null );
 		if ( ! $this->is_main_location ) {
-			$this->show_field( 'department', __( 'Department', 'intrapress' ), '<select>' . $choose . Assignment_Choices::departments( $id( 'department' ), false ) . '</select>', '', true );
+			$this->show_field( 'department', __( 'Department', 'intrapress' ), '<select>' . $choose . Choices::departments( $this->number( 'department' ), false, $own->departments ) . '</select>', '', true );
 		}
 		$this->show_field(
 			'location',
 			__( 'Location', 'intrapress' ),
-			'<select>' . $choose . ( $this->is_main_location ? '' : Assignment_Choices::option( 0, __( 'All locations', 'intrapress' ), $id( 'location' ) ) ) . Assignment_Choices::locations( $id( 'location' ), false ) . '</select>',
-			$this->is_main_location ? '' : __( 'All locations is for somebody who works for the department wherever it is.', 'intrapress' ),
+			'<select>' . $choose . ( $this->is_main_location || ! $own->has_all_locations ? '' : Choices::option( 0, __( 'All locations', 'intrapress' ), $this->number( 'location' ) ) ) . Choices::locations( $this->number( 'location' ), false, $own->locations ) . '</select>',
+			$this->is_main_location || ! $own->has_all_locations ? '' : __( 'All locations is for somebody who works for the department wherever it is.', 'intrapress' ),
 			true
 		);
 		if ( ! $this->is_main_location ) {
-			$this->show_field( 'position', __( 'Position', 'intrapress' ), '<select>' . Assignment_Choices::option( 0, __( 'None', 'intrapress' ), $id( 'position' ) ?? 0 ) . Assignment_Choices::positions( $id( 'position' ), false ) . '</select>' );
+			$this->show_field( 'position', __( 'Position', 'intrapress' ), '<select>' . Choices::option( 0, __( 'None', 'intrapress' ), $this->number( 'position' ) ?? 0 ) . Choices::positions( $this->number( 'position' ), false ) . '</select>', __( 'If a role comes with the position, it holds once somebody who may grant it has confirmed it. If you may do so yourself, it is confirmed when you save.', 'intrapress' ) );
+		}
+		if ( ! $this->is_main_location && $this->may_mark() ) {
 			$this->show_field( 'main_task', __( 'Main task', 'intrapress' ), sprintf( '<input type="checkbox" value="1"%s ', checked( $this->values['main_task'], '1', false ) ), __( 'If another one is marked at the same time, the mark moves here. If none is, the one that began first is the main task.', 'intrapress' ) );
 		}
-	}
-
-	/**
-	 * Returns a field for a day.
-	 *
-	 * @since 0.1.0
-	 *
-	 * @param string $name Name of the field.
-	 * @return string
-	 */
-	private function day( string $name ): string {
-		return sprintf( '<input type="date" min="%1$s" max="%2$s" value="%3$s" ', esc_attr( Days::FIRST ), esc_attr( Days::LAST ), esc_attr( $this->values[ $name ] ) );
-	}
-
-	/**
-	 * Shows a row that can only be read.
-	 *
-	 * @since 0.1.0
-	 *
-	 * @param string $label Label.
-	 * @param string $text  Text.
-	 */
-	private static function show_text( string $label, string $text ): void {
-		echo '<tr><th scope="row">' . esc_html( $label ) . '</th><td>' . esc_html( $text ) . '</td></tr>';
-	}
-
-	/**
-	 * Shows a row with a field, its description, and the reason if its value was refused.
-	 *
-	 * @since 0.1.0
-	 *
-	 * @param string $name        Name of the field.
-	 * @param string $label       Label.
-	 * @param string $control     Start of an `<input>`, or a whole `<select>`, already escaped. The attributes that connect it are added here.
-	 * @param string $description Description.
-	 * @param bool   $is_required Whether it has to be filled in.
-	 */
-	private function show_field( string $name, string $label, string $control, string $description = '', bool $is_required = false ): void {
-		$id     = self::NAME . "-$name";
-		$data   = $this->error?->get_error_data();
-		$params = is_array( $data ) && is_array( $data['params'] ?? null ) ? $data['params'] : array();
-		$reason = is_string( $params[ $name ] ?? null ) ? $params[ $name ] : '';
-		$texts  = array_filter( array( '' === $reason ? '' : "$id-error", '' === $description ? '' : "$id-description" ) );
-
-		$attributes = sprintf( ' name="%1$s[%2$s]" id="%3$s"', esc_attr( self::NAME ), esc_attr( $name ), esc_attr( $id ) )
-			. ( array() === $texts ? '' : ' aria-describedby="' . esc_attr( implode( ' ', $texts ) ) . '"' )
-			. ( '' === $reason ? '' : ' aria-invalid="true"' )
-			. ( $is_required ? ' required' : '' );
-		$control    = str_starts_with( $control, '<select>' ) ? '<select' . $attributes . substr( $control, strlen( '<select' ) ) : $control . $attributes . ' />';
-
-		echo '<tr><th scope="row"><label for="' . esc_attr( $id ) . '">' . esc_html( $label );
-		echo $is_required ? ' <span class="description">' . esc_html__( '(required)', 'intrapress' ) . '</span>' : '';
-		echo '</label></th><td>' . $control; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- See the parameter.
-		echo '' === $reason ? '' : '<p class="error-message" id="' . esc_attr( "$id-error" ) . '"><strong>' . esc_html( $reason ) . '</strong></p>';
-		echo '' === $description ? '' : '<p class="description" id="' . esc_attr( "$id-description" ) . '">' . esc_html( $description ) . '</p>';
-		echo '</td></tr>';
 	}
 }

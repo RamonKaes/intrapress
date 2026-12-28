@@ -107,6 +107,16 @@ final class Locations_Controller extends Posts_Controller {
 			}
 		}
 
+		$zone = Field::Time_Zone;
+		if ( is_array( $values ) && array_key_exists( $zone->value, $values ) && ! $zone->is_open_to( get_current_user_id() ) ) {
+			if ( $zone->normalize( $values[ $zone->value ] ?? '' ) !== $zone->of( isset( $post->ID ) && is_numeric( $post->ID ) ? (int) $post->ID : 0 ) ) {
+				return new WP_Error( 'rest_cannot_update', __( 'Sorry, you are not allowed to change the time zone of a location.', 'intrapress' ), array( 'status' => rest_authorization_required_code() ) );
+			}
+			// Whoever changes something else sends it back as it was. WordPress would refuse that if there is none.
+			unset( $values[ $zone->value ] );
+			$request->set_param( 'meta', $values );
+		}
+
 		// WordPress asks only for the right to publish, and not to withdraw what is published.
 		$status = $request['status'];
 		if ( is_string( $status ) && isset( $post->ID ) && is_numeric( $post->ID ) && get_post_status( (int) $post->ID ) !== $status && ! current_user_can( Capabilities::CREATE_LOCATIONS ) ) {

@@ -147,9 +147,32 @@ final class Scope {
 	}
 
 	/**
+	 * Tells whether it is a department or its team at one location, so that inheritance is a question.
+	 *
+	 * @since 0.1.0
+	 *
+	 * @return bool
+	 */
+	public function is_in_department(): bool {
+		return in_array( $this->type, array( Scope_Type::Department, Scope_Type::Team ), true );
+	}
+
+	/**
+	 * Returns the same area of another department.
+	 *
+	 * @since 0.1.0
+	 *
+	 * @param int $department_id ID of the other department.
+	 * @return self
+	 */
+	public function in_department( int $department_id ): self {
+		return new self( $this->type, $department_id, $this->location_id );
+	}
+
+	/**
 	 * Tells whether another area is this one or a part of it.
 	 *
-	 * Departments below another one are not a part of it here, since that depends on the tree and its inheritance, see `Access::reaches()`.
+	 * Departments below another one are not a part of it here, since that depends on the tree and its inheritance, see `Access::path()`.
 	 *
 	 * @since 0.1.0
 	 *

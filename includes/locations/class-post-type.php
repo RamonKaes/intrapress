@@ -57,6 +57,9 @@ final class Post_Type {
 		add_filter( 'wp_insert_post_data', array( self::class, 'keep_status' ), 10, 2 );
 		add_filter( 'wp_insert_post_data', array( self::class, 'require_name' ), 10, 2 );
 		add_filter( 'wp_insert_post_data', array( self::class, 'remove_author' ) );
+		foreach ( array( 'add', 'update', 'delete' ) as $change ) {
+			add_filter( "{$change}_post_metadata", array( self::class, 'keep_time_zone' ), 10, 3 );
+		}
 		add_filter( 'wp_untrash_post_status', array( self::class, 'restore_status' ), 10, 3 );
 	}
 
@@ -247,6 +250,28 @@ final class Post_Type {
 		}
 
 		return $data;
+	}
+
+	/**
+	 * Keeps the time zone of a location if somebody may edit it, but not change that field, see `Field::is_open_to()`.
+	 *
+	 * The forms of WordPress and XML-RPC ask for the right to a post meta. Whoever restores an earlier revision is not asked, and gets its
+	 * time zone back along with the rest.
+	 *
+	 * @since 0.1.0
+	 *
+	 * @param mixed $check     Null to go on, anything else to stop.
+	 * @param mixed $object_id ID of the post.
+	 * @param mixed $key       Key of the post meta.
+	 * @return mixed
+	 */
+	public static function keep_time_zone( mixed $check, mixed $object_id, mixed $key ): mixed {
+		if ( null !== $check || Field::Time_Zone->key() !== $key || ! is_numeric( $object_id ) || ! is_user_logged_in() ) {
+			return $check;
+		}
+
+		// A revision is the record of what was, and gets the time zone with everything else.
+		return self::NAME !== get_post_type( (int) $object_id ) || Field::Time_Zone->is_open_to( get_current_user_id() ) ? $check : false;
 	}
 
 	/**

@@ -32,7 +32,7 @@ use WPDieException;
  * @covers \IntraPress\Admin\Assignments_Screen
  * @covers \IntraPress\Admin\Assignments_List_Table
  * @covers \IntraPress\Admin\Assignment_Form
- * @covers \IntraPress\Admin\Assignment_Choices
+ * @covers \IntraPress\Admin\Choices
  * @covers \IntraPress\Admin\User_Assignments
  */
 final class AssignmentsScreenTest extends WP_UnitTestCase {
@@ -529,6 +529,8 @@ final class AssignmentsScreenTest extends WP_UnitTestCase {
 
 	public function test_a_database_that_does_not_answer_is_said(): void {
 		Assignments::add( $this->ann, array( 'department' => $this->sales ) );
+		// Whoever looks has one as well. Their own are read with their rights, before the database stops to answer.
+		Assignments::add( get_current_user_id(), array( 'department' => $this->sales ) );
 		$suppress = $GLOBALS['wpdb']->suppress_errors();
 		wp_cache_flush();
 		$this->assertTrue( current_user_can( Capabilities::READ_ASSIGNMENTS ), 'From now on it is in the cache.' );
@@ -542,12 +544,23 @@ final class AssignmentsScreenTest extends WP_UnitTestCase {
 		}
 	}
 
+	/**
+	 * No role of ours reads all assignments without changing them, but another plugin can take the right.
+	 */
+	public function test_who_may_only_read_gets_no_button(): void {
+		$this->assertStringContainsString( 'Add Main Location', $this->show() );
+		add_filter( 'map_meta_cap', static fn ( array $needed, string $asked ): array => Capabilities::EDIT_ASSIGNMENTS === $asked ? array( 'do_not_allow' ) : $needed, 99, 2 );
+		$html = $this->show();
+		$this->assertStringContainsString( 'wp-list-table', $html );
+		$this->assertStringNotContainsString( 'do=add', $html );
+	}
+
 	public function test_help_and_the_names_of_the_options_are_there(): void {
 		$this->show( array( 'do' => 'add' ) );
 		$this->assertSame( 'Add Assignment', $GLOBALS['title'], 'What the tab of the browser says.' );
 		$this->show();
 		$screen = get_current_screen();
-		$this->assertCount( 4, $screen->get_help_tabs() );
+		$this->assertCount( 5, $screen->get_help_tabs() );
 		$this->assertStringContainsString( 'assignments.md', $screen->get_help_sidebar() );
 		$this->assertSame( User_Options::ASSIGNMENTS_PER_PAGE, $screen->get_option( 'per_page', 'option' ) );
 		$this->assertContains( "manage{$screen->id}columnshidden", User_Options::names(), 'The name the uninstall removes.' );
@@ -613,6 +626,231 @@ final class AssignmentsScreenTest extends WP_UnitTestCase {
 
 		$this->assertStringContainsString( 'intrapress-assignments', $this->send( $edit, $this->fields( array( 'state' => $it->state() ) + array( 'last_day' => '2030-12-31' ) ) ) );
 		$this->assertContains( "$this->sales at $this->hamburg as 0: 2020-01-01 to 2030-12-31", Assignments::of( $this->ann ) );
+	}
+
+	/**
+	 * Returns the names a list of the form offers.
+	 *
+	 * @param string $field Field.
+	 * @param string $html  HTML.
+	 * @return string[]
+	 */
+	private function offered( string $field, string $html ): array {
+		$this->assertSame( 1, preg_match( "/<select[^>]* id=\"intrapress_assignment-$field\".*?<\/select>/s", $html, $select ), $field );
+		preg_match_all( '/<option value="[^"]+"[^>]*>([^<]*)/', $select[0], $options );
+
+		return array_map( static fn ( string $name ): string => trim( html_entity_decode( $name ), " \u{00A0}" ), $options[1] );
+	}
+
+	/**
+	 * A Team Lead has no list before step 11. They assign people in their team, and get to what they have done.
+	 */
+	public function test_a_team_lead_assigns_people_in_their_team(): void {
+		$field   = Departments::add( 'Field Sales', $this->sales );
+		$service = Departments::add( 'Service' );
+		Locations::add( array(), array( 'post_title' => 'Munich' ) );
+		$elsewhere = Assignments::add( $this->ann, array( 'department' => $service ) );
+		$lead      = Grants::person( 'team_lead', Scope::team( $this->sales, $this->hamburg ) );
+		wp_set_current_user( $lead );
+
+		$html = $this->show();
+		$this->assertStringContainsString( 'You can assign people in your area: Sales, Hamburg.', $html );
+		$this->assertStringContainsString( 'Add Assignment', $html );
+		$this->assertStringNotContainsString( 'Add Main Location', $html );
+		$this->assertStringNotContainsString( '<table', $html );
+		$this->assertStringNotContainsString( 'Ann', $html );
+		foreach ( array( 'user', 'id', 's', 'department' ) as $name ) {
+			$this->assertSame( $html, $this->show( array( $name => (string) ( 'id' === $name ? $elsewhere->id : $this->ann ) ) ), 'Nothing of somebody they may not see.' );
+		}
+
+		$form = $this->show( array( 'do' => 'add' ) );
+		$this->assertSame( array( 'Sales', 'Field Sales' ), $this->offered( 'department', $form ) );
+		$this->assertSame( array( 'Hamburg' ), $this->offered( 'location', $form ) );
+		$this->assertStringNotContainsString( 'Service', $form );
+		$this->assertStringContainsString( 'name="intrapress_assignment[person]"', $form );
+		foreach ( array( (string) $this->ann, '999999' ) as $user ) {
+			$this->assertSame(
+				$form,
+				$this->show(
+					array(
+						'do'   => 'add',
+						'user' => $user,
+					)
+				),
+				'The name behind a number is told only to those who may change all of their assignments.'
+			);
+		}
+		$this->assertStringContainsString(
+			'not allowed',
+			$this->refusal(
+				array(
+					'do'   => 'add',
+					'kind' => 'main_location',
+				)
+			)
+		);
+
+		foreach ( array(
+			array( 'department' => (string) $service ),
+			array( 'location' => '0' ),
+			array( 'department' => '0' ),
+		) as $values ) {
+			$this->assertStringContainsString( 'notice-error', $this->send( array( 'do' => 'add' ), $this->fields( $values + array( 'person' => 'ann' ) ) ) );
+		}
+		$this->assertCount( 1, Assignments::of( $this->ann ) );
+
+		$address = $this->send( array( 'do' => 'add' ), $this->fields( array( 'person' => 'ann' ) + array( 'department' => (string) $field ) ) );
+		$this->assertStringNotContainsString( 'user=', $address );
+		$this->assertContains( "$field at $this->hamburg as 0: 2020-01-01 to open", Assignments::of( $this->ann ) );
+		wp_parse_str( (string) wp_parse_url( $address, PHP_URL_QUERY ), $query );
+		$html = $this->show( $query );
+		$this->assertStringContainsString( 'Assignment added.', $html );
+		$this->assertStringContainsString( 'Ann &amp; Archer', $html );
+		$this->assertStringContainsString( 'Field Sales (Sales), Hamburg, since January 1, 2020', $html );
+		preg_match_all( '/do=(\w+)&#038;id=(\d+)/', $html, $links );
+		$this->assertSame( array( 'transfer', 'end', 'edit' ), $links[1], 'No right to delete.' );
+		$this->assertSame( array( $query['id'] ), array_values( array_unique( $links[2] ) ) );
+
+		// It is the main task because it is the only one now. That is not theirs to say, so the form does not ask, and saves all the same.
+		$ben  = self::factory()->user->create( array( 'user_login' => 'ben' ) );
+		$only = Assignments::add(
+			$ben,
+			array(
+				'department' => $this->sales,
+				'location'   => $this->hamburg,
+			)
+		);
+		foreach ( array( 'edit', 'transfer' ) as $do ) {
+			$form = array(
+				'do' => $do,
+				'id' => $only->id,
+			);
+			$this->assertStringNotContainsString( 'main_task', $this->show( $form ) );
+			$address = $this->send( $form, array( 'state' => $only->state() ) + $this->fields( 'edit' === $do ? array( 'first_day' => '2020-02-01' ) : array( 'first_day' => '2021-01-01' ) + array( 'department' => (string) $field ) ) );
+			$this->assertStringContainsString( "message=$do", $address );
+			wp_parse_str( (string) wp_parse_url( $address, PHP_URL_QUERY ), $done );
+			$this->assertStringContainsString( 'edit' === $do ? 'Assignment corrected.' : '<p>Person transferred.</p>', $this->show( $done ), 'They have no list that has both.' );
+			$only = \IntraPress\Assignments\Assignments::get( $only->id );
+		}
+		$this->assertSame( array( "$this->sales at $this->hamburg as 0: 2020-02-01 to 2020-12-31", "$field at $this->hamburg as 0: 2021-01-01 to open" ), Assignments::of( $ben ) );
+
+		$last = array(
+			'do' => 'end',
+			'id' => (int) $query['id'],
+		);
+		$this->assertStringContainsString(
+			'message=end',
+			$this->send(
+				$last,
+				array(
+					'state'    => \IntraPress\Assignments\Assignments::get( $last['id'] )->state(),
+					'last_day' => '2030-12-31',
+				)
+			)
+		);
+		$this->assertContains( "$field at $this->hamburg as 0: 2020-01-01 to 2030-12-31", Assignments::of( $this->ann ) );
+	}
+
+	/**
+	 * Somebody of Human Resources moves the person out of the team while the form of the Team Lead is open.
+	 */
+	public function test_a_form_tells_nothing_of_a_place_they_may_not_see(): void {
+		$service = Departments::add( 'Service' );
+		$it      = Assignments::add(
+			$this->ann,
+			array(
+				'department' => $this->sales,
+				'location'   => $this->hamburg,
+			)
+		);
+		$lead    = Grants::person( 'team_lead', Scope::team( $this->sales, $this->hamburg ) );
+		wp_set_current_user( $lead );
+		$query = array(
+			'do' => 'end',
+			'id' => $it->id,
+		);
+		$form  = array(
+			'state'    => $it->state(),
+			'last_day' => '2030-12-31',
+		);
+		add_action(
+			'check_admin_referer',
+			static function () use ( $it, $service ): void {
+				Editor::change( $it->id, array( 'department' => $service ) );
+			}
+		);
+		$html = $this->send( $query, $form );
+		$this->assertStringContainsString( 'notice-error', $html );
+		$this->assertStringNotContainsString( 'Service', $html );
+		$this->assertSame( array( "$service at $this->hamburg as 0: 2020-01-01 to open" ), Assignments::of( $this->ann ) );
+	}
+
+	/**
+	 * The same, but the place stays theirs: then they are told what it is now.
+	 */
+	public function test_a_form_tells_what_changed_in_the_own_team(): void {
+		$it = Assignments::add(
+			$this->ann,
+			array(
+				'department' => $this->sales,
+				'location'   => $this->hamburg,
+			)
+		);
+		wp_set_current_user( Grants::person( 'team_lead', Scope::team( $this->sales, $this->hamburg ) ) );
+		$form = array(
+			'state'    => $it->state(),
+			'last_day' => '2030-12-31',
+		);
+		Editor::change( $it->id, array( 'last_day' => '2029-12-31' ) );
+		$html = $this->send(
+			array(
+				'do' => 'end',
+				'id' => $it->id,
+			),
+			$form
+		);
+		$this->assertStringContainsString( 'Somebody has changed this assignment in the meantime', $html );
+		$this->assertStringContainsString( 'December 31, 2029', $html );
+	}
+
+	public function test_whoever_assigns_hears_what_becomes_of_the_role(): void {
+		$position = Departments::add_position( 'Team Lead', 'team_lead' );
+		$fields   = $this->fields(
+			array(
+				'person'   => 'ann',
+				'position' => (string) $position,
+			)
+		);
+		$html     = $this->show( array( 'do' => 'add' ) );
+		$this->assertContains( 'Team Lead (role: Team Lead)', $this->offered( 'position', $html ) );
+		$says = function ( string $address ): string {
+			wp_parse_str( (string) wp_parse_url( $address, PHP_URL_QUERY ), $query );
+
+			return $this->show( $query );
+		};
+		wp_set_current_user( Grants::person( 'human_resources' ) );
+		$html = $says( $this->send( array( 'do' => 'add' ), $fields ) );
+		$this->assertStringContainsString( 'Assignment added. The role Team Lead that comes with the position holds once somebody who may grant it has confirmed it.', $html );
+		$this->assertStringContainsString( 'Role Team Lead: Waiting', $html );
+
+		wp_set_current_user( Grants::person( 'head_of_department', Scope::department( $this->sales ) ) );
+		$address = $this->send( array( 'do' => 'add' ), array( 'person' => get_userdata( 1 )->user_login ) + $fields );
+		$html    = $says( $address );
+		$this->assertStringContainsString( 'Assignment added. The role Team Lead that comes with the position is confirmed.', $html );
+
+		wp_parse_str( (string) wp_parse_url( $address, PHP_URL_QUERY ), $query );
+		$id = (int) $query['id'];
+		wp_set_current_user( Grants::person( 'human_resources' ) );
+		\IntraPress\Assignments\Editor::change( $id, array( 'last_day' => '2030-12-31' ) );
+		\IntraPress\Assignments\Editor::change( $id, array( 'last_day' => '2031-12-31' ) );
+		$after = array(
+			'message' => 'edit',
+			'id'      => $id,
+		);
+		$this->assertStringContainsString( 'Assignment corrected. The role Team Lead that comes with the position holds only on the days that were confirmed.', $this->show( $after ) );
+		\IntraPress\Assignments\Editor::withdraw( $id );
+		\IntraPress\Assignments\Editor::decline( $id );
+		$this->assertStringContainsString( 'Assignment corrected. The role Team Lead that comes with the position was declined. The person is assigned without it.', $this->show( $after ) );
 	}
 
 	/**

@@ -46,6 +46,13 @@ enum Module: string {
 	case Assignments = 'assignments';
 
 	/**
+	 * Roles of people in the intranet, granted or by position.
+	 *
+	 * @since 0.1.0
+	 */
+	case Grants = 'grants';
+
+	/**
 	 * Audit log.
 	 *
 	 * @since 0.1.0

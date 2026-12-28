@@ -138,7 +138,7 @@ enum Field: string {
 	case Denied_Capabilities = 'denied_capabilities';
 
 	/**
-	 * Role in the intranet.
+	 * Role in the intranet, empty for a position that comes with none.
 	 *
 	 * @since 0.1.0
 	 */
@@ -162,7 +162,8 @@ enum Field: string {
 	public function normalize( mixed $value ): string|int|bool|null {
 		return match ( $this ) {
 			// WordPress does not limit the names of roles, but nothing longer than the key of a meta is one. A status of a post has at most 20 characters.
-			self::Role, self::Status, self::Granted_Role, self::Scope => is_string( $value ) && '' !== $value ? mb_substr( $value, 0, 191 ) : null,
+			self::Role, self::Status, self::Scope => is_string( $value ) && '' !== $value ? mb_substr( $value, 0, 191 ) : null,
+			self::Granted_Role => is_string( $value ) ? mb_substr( $value, 0, 191 ) : null,
 			// `WordPress_Changes` limits how many there are in an entry.
 			self::Capabilities, self::Denied_Capabilities => is_string( $value ) && '' !== $value ? $value : null,
 			self::Super_Admin, self::Delete_Data, self::Headquarters, self::Inheritance, self::Main_Task => is_bool( $value ) ? $value : null,
@@ -217,7 +218,7 @@ enum Field: string {
 			return translate_user_role( is_string( $name ) ? $name : (string) $value );
 		}
 		if ( self::Granted_Role === $this ) {
-			return Roles::label( (string) $value );
+			return '' === $value ? __( 'None', 'intrapress' ) : Roles::label( (string) $value );
 		}
 		if ( self::Scope === $this ) {
 			return Scope_Type::tryFrom( (string) $value )?->label() ?? (string) $value;

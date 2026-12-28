@@ -16,7 +16,7 @@ defined( 'ABSPATH' ) || exit;
 /**
  * Registers positions, such as team lead, as a taxonomy. Like departments it belongs to no post type.
  *
- * A position says what somebody is in one department at one location. By itself it gives nobody rights.
+ * A position says what somebody is in one department at one location. It can come with a role, which holds once it was confirmed.
  *
  * @since 0.1.0
  */
@@ -72,6 +72,7 @@ final class Positions {
 			)
 		);
 		Archive::register( self::NAME );
+		Position_Role::register();
 	}
 
 	/**

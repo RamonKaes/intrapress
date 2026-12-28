@@ -25,14 +25,17 @@ final class Role {
 	 * @param string       $key    Key, which is stored with a grant and never changes.
 	 * @param Scope_Type[] $scopes Kinds of areas it can be granted for.
 	 * @param array        $rights Rights by the key of the module.
+	 * @param string[]     $grants Keys of the roles that whoever has this one may grant in its area. It needs the right to edit grants as well.
 	 *
 	 * @phpstan-param list<Scope_Type>           $scopes
 	 * @phpstan-param array<string, list<Right>> $rights
+	 * @phpstan-param list<string>               $grants
 	 */
 	public function __construct(
 		public readonly string $key,
 		public readonly array $scopes,
 		public readonly array $rights,
+		public readonly array $grants = array(),
 	) {}
 
 	/**
@@ -56,6 +59,39 @@ final class Role {
 	 */
 	public function fits( Scope $scope ): bool {
 		return in_array( $scope->type, $this->scopes, true );
+	}
+
+	/**
+	 * Returns the area in which the role holds if it comes with a position in a department.
+	 *
+	 * It is the place of the assignment, or its location for a role that is only for locations.
+	 *
+	 * @since 0.1.0
+	 *
+	 * @param int $department_id ID of the department.
+	 * @param int $location_id   ID of the location, or 0 for all.
+	 * @return Scope|null Null if the role has no area there.
+	 */
+	public function area_at( int $department_id, int $location_id ): ?Scope {
+		$place = Scope::of_place( $department_id, $location_id );
+		if ( $department_id > 0 && $this->fits( $place ) ) {
+			return $place;
+		}
+		$location = Scope::location( $location_id );
+
+		return $department_id > 0 && $location_id > 0 && $this->fits( $location ) ? $location : null;
+	}
+
+	/**
+	 * Tells whether the role can come with a position. Those for the whole organization or a committee cannot: no assignment says that somebody
+	 * works there.
+	 *
+	 * @since 0.1.0
+	 *
+	 * @return bool
+	 */
+	public function fits_positions(): bool {
+		return null !== $this->area_at( 1, 1 );
 	}
 
 	/**

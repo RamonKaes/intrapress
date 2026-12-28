@@ -9,6 +9,8 @@ namespace IntraPress\Tests\Integration;
 
 use IntraPress\Admin\Assignments_Screen;
 use IntraPress\Admin\Audit_Log_Screen;
+use IntraPress\Admin\Grants_Screen;
+use IntraPress\Admin\Position_Roles_Screen;
 use IntraPress\Admin\Settings_Screen;
 use IntraPress\Admin\Site_Health;
 use IntraPress\Assignments\Editor;
@@ -143,6 +145,8 @@ final class AuditLogScreenTest extends WP_UnitTestCase {
 		$all      = array(
 			Audit_Log_Screen::PAGE                       => Capabilities::READ_AUDIT_LOG,
 			Assignments_Screen::PAGE                     => Capabilities::READ_ASSIGNMENTS,
+			Grants_Screen::PAGE                          => Capabilities::READ_SOME_GRANTS,
+			Position_Roles_Screen::PAGE                  => Capabilities::READ_SOME_GRANTS,
 			'edit.php?post_type=intrapress_location'     => Capabilities::EDIT_LOCATIONS,
 			'post-new.php?post_type=intrapress_location' => Capabilities::CREATE_LOCATIONS,
 			'edit-tags.php?taxonomy=intrapress_region&amp;post_type=intrapress_location' => Capabilities::MANAGE_REGIONS,
@@ -154,10 +158,15 @@ final class AuditLogScreenTest extends WP_UnitTestCase {
 			$this->assertEquals( 'administrator' === $role ? $settings : array(), $this->screens(), "Role of WordPress: $role" );
 		}
 		// The others work on single objects, or in a list that comes with step 11.
+		$grants   = array_fill_keys( array( Grants_Screen::PAGE, Position_Roles_Screen::PAGE ), Capabilities::READ_SOME_GRANTS );
+		$assigns  = array( Assignments_Screen::PAGE => Capabilities::EDIT_SOME_ASSIGNMENTS );
 		$expected = array(
-			'administrator'   => $all,
-			'human_resources' => array( Assignments_Screen::PAGE => Capabilities::READ_ASSIGNMENTS ),
-			'auditor'         => array( Audit_Log_Screen::PAGE => Capabilities::READ_AUDIT_LOG ),
+			'administrator'      => $all,
+			'human_resources'    => array( Assignments_Screen::PAGE => Capabilities::READ_ASSIGNMENTS ),
+			'auditor'            => array( Audit_Log_Screen::PAGE => Capabilities::READ_AUDIT_LOG ),
+			'team_lead'          => $assigns,
+			'head_of_department' => $assigns + $grants,
+			'head_of_location'   => $grants,
 		);
 		$areas    = array( Scope::organization(), Scope::location( Locations::add() ), Scope::department( Departments::add( 'Menu' ) ) );
 		foreach ( Roles::all() as $key => $role ) {

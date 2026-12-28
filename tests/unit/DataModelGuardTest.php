@@ -14,6 +14,7 @@ use IntraPress\Options;
 use IntraPress\Organization\Archive;
 use IntraPress\Organization\Department_Field;
 use IntraPress\Organization\Departments;
+use IntraPress\Organization\Position_Role;
 use IntraPress\Organization\Positions;
 use IntraPress\User_Options;
 use PHPUnit\Framework\TestCase;
@@ -66,7 +67,7 @@ final class DataModelGuardTest extends TestCase {
 	public function test_every_table_and_option_is_documented(): void {
 		$document = (string) file_get_contents( dirname( __DIR__, 2 ) . '/docs/data-model.md' );
 
-		$this->assertSame( array(), $this->differences( $document, Schema::definitions( '', '' ), array_merge( Options::names(), array( Options::SITE_PREFIX, Archive::KEY ), User_Options::names(), array( Post_Type::NAME, Post_Type::REGION, Departments::NAME, Positions::NAME ), array_map( static fn ( Field|Department_Field $field ): string => $field->key(), array( ...Field::cases(), ...Department_Field::cases() ) ) ) ) );
+		$this->assertSame( array(), $this->differences( $document, Schema::definitions( '', '' ), array_merge( Options::names(), array( Options::SITE_PREFIX, Archive::KEY, Position_Role::KEY ), User_Options::names(), array( Post_Type::NAME, Post_Type::REGION, Departments::NAME, Positions::NAME ), array_map( static fn ( Field|Department_Field $field ): string => $field->key(), array( ...Field::cases(), ...Department_Field::cases() ) ) ) ) );
 	}
 
 	public function test_the_guard_sees_what_the_document_lacks(): void {

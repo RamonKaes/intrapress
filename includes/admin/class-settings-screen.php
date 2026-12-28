@@ -45,6 +45,17 @@ final class Settings_Screen {
 	}
 
 	/**
+	 * Returns the address of the screen.
+	 *
+	 * @since 0.1.0
+	 *
+	 * @return string
+	 */
+	public static function url(): string {
+		return add_query_arg( 'page', self::PAGE, admin_url( 'options-general.php' ) );
+	}
+
+	/**
 	 * Registers the settings.
 	 *
 	 * @since 0.1.0
@@ -155,7 +166,7 @@ final class Settings_Screen {
 			esc_html__( 'Delete all data when the plugin is deleted', 'intrapress' )
 		);
 		$texts = array(
-			__( 'This deletes all locations, regions, departments, positions and assignments, the audit log and these settings. It cannot be undone.', 'intrapress' ),
+			__( 'This deletes all locations, regions, departments, positions, assignments and granted roles, the audit log and these settings. It cannot be undone.', 'intrapress' ),
 			__( 'Without it everything stays in the database, and installing the plugin again brings it back. Deactivating the plugin never deletes anything.', 'intrapress' ),
 		);
 		if ( is_multisite() ) {
@@ -240,6 +251,8 @@ final class Settings_Screen {
 		settings_fields( self::PAGE );
 		do_settings_sections( self::PAGE );
 		submit_button();
-		echo '</form></div>';
+		echo '</form>';
+		Administrator_Offer::show();
+		echo '</div>';
 	}
 }

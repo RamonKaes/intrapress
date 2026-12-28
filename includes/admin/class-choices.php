@@ -1,6 +1,6 @@
 <?php
 /**
- * Lists to choose from in the forms of the assignments.
+ * Lists to choose from in forms and filters.
  *
  * @package IntraPress
  * @since 0.1.0
@@ -13,7 +13,10 @@ use IntraPress\Locations\Headquarters;
 use IntraPress\Locations\Post_Type;
 use IntraPress\Organization\Archive;
 use IntraPress\Organization\Departments;
+use IntraPress\Organization\Position_Role;
 use IntraPress\Organization\Positions;
+use IntraPress\Permissions\Role;
+use IntraPress\Permissions\Scope_Type;
 use WP_Post;
 use WP_Term;
 
@@ -23,11 +26,11 @@ defined( 'ABSPATH' ) || exit;
  * Returns departments, locations and positions as options of a list, escaped.
  *
  * For a new assignment only what is active can be chosen, and what is chosen already. The filters of the list offer everything,
- * since the history is searched as well.
+ * since the history is searched as well. Whoever may only do something in some areas chooses from what these have, see `Own_Areas`.
  *
  * @since 0.1.0
  */
-final class Assignment_Choices {
+final class Choices {
 
 	/**
 	 * Returns an option.
@@ -36,7 +39,7 @@ final class Assignment_Choices {
 	 *
 	 * @param int|string      $value       Value.
 	 * @param string          $text        Text.
-	 * @param int|string|null $chosen      Chosen value.
+	 * @param int|string|null $chosen      Chosen value, or null for none: then the first option is the one a browser shows.
 	 * @param bool            $is_disabled Whether it can only be read.
 	 * @return string
 	 */
@@ -49,14 +52,22 @@ final class Assignment_Choices {
 	 *
 	 * @since 0.1.0
 	 *
-	 * @param int|null $chosen Chosen department.
-	 * @param bool     $is_all Whether archived ones can be chosen as well.
+	 * @param int|null   $chosen Chosen department.
+	 * @param bool       $is_all Whether archived ones can be chosen as well.
+	 * @param int[]|null $only   IDs of those that are offered, or null for all.
 	 * @return string
 	 */
-	public static function departments( ?int $chosen, bool $is_all ): string {
-		$children = array();
+	public static function departments( ?int $chosen, bool $is_all, ?array $only = null ): string {
+		$terms = array();
 		foreach ( self::terms( Departments::NAME ) as $term ) {
-			$children[ $term->parent ][] = $term;
+			if ( null === $only || in_array( $term->term_id, $only, true ) ) {
+				$terms[ $term->term_id ] = $term;
+			}
+		}
+		$children = array();
+		foreach ( $terms as $term ) {
+			// One whose parent is not offered is at the top.
+			$children[ isset( $terms[ $term->parent ] ) ? $term->parent : 0 ][] = $term;
 		}
 
 		return self::branch( $children, 0, 0, $chosen, $is_all );
@@ -91,7 +102,7 @@ final class Assignment_Choices {
 	}
 
 	/**
-	 * Returns the positions.
+	 * Returns the positions. One that comes with a role says so.
 	 *
 	 * @since 0.1.0
 	 *
@@ -104,7 +115,10 @@ final class Assignment_Choices {
 		foreach ( self::terms( Positions::NAME ) as $term ) {
 			$is_archived = Archive::has( $term->term_id );
 			if ( $is_all || ! $is_archived || $chosen === $term->term_id ) {
-				$html .= self::option( $term->term_id, self::with_state( $term->name, $is_archived ), $chosen );
+				$role = Position_Role::of( $term->term_id );
+				$name = self::with_state( $term->name, $is_archived );
+				/* translators: 1: name of a position, 2: name of a role. */
+				$html .= self::option( $term->term_id, null === $role ? $name : sprintf( __( '%1$s (role: %2$s)', 'intrapress' ), $name, $role->label() ), $chosen );
 			}
 		}
 
@@ -116,11 +130,12 @@ final class Assignment_Choices {
 	 *
 	 * @since 0.1.0
 	 *
-	 * @param int|null $chosen Chosen location.
-	 * @param bool     $is_all Whether drafts and those in the Trash can be chosen as well.
+	 * @param int|null   $chosen Chosen location.
+	 * @param bool       $is_all Whether drafts and those in the Trash can be chosen as well.
+	 * @param int[]|null $only   IDs of those that are offered, or null for all.
 	 * @return string
 	 */
-	public static function locations( ?int $chosen, bool $is_all ): string {
+	public static function locations( ?int $chosen, bool $is_all, ?array $only = null ): string {
 		$locations = get_posts(
 			array(
 				'post_type'              => Post_Type::NAME,
@@ -134,9 +149,41 @@ final class Assignment_Choices {
 		);
 		$html      = '';
 		foreach ( Headquarters::first( $locations ) as $location ) {
-			if ( $is_all || 'publish' === $location->post_status || $chosen === $location->ID ) {
+			if ( ( null === $only || in_array( $location->ID, $only, true ) ) && ( $is_all || 'publish' === $location->post_status || $chosen === $location->ID ) ) {
 				$html .= self::option( $location->ID, self::location( $location ), $chosen );
 			}
+		}
+
+		return $html;
+	}
+
+	/**
+	 * Returns roles, each with the kind of area it is for unless that can be any.
+	 *
+	 * @since 0.1.0
+	 *
+	 * @param Role[]      $roles  Roles.
+	 * @param string|null $chosen Key of the chosen role.
+	 * @return string
+	 */
+	public static function roles( array $roles, ?string $chosen ): string {
+		$html = '';
+		foreach ( $roles as $role ) {
+			$text  = $role->label();
+			$html .= self::option(
+				$role->key,
+				match ( true ) {
+					count( $role->scopes ) > 2                           => $text,
+					/* translators: %s: name of a role. */
+					in_array( Scope_Type::Organization, $role->scopes, true ) => sprintf( __( '%s (whole organization)', 'intrapress' ), $text ),
+					/* translators: %s: name of a role. */
+					in_array( Scope_Type::Department, $role->scopes, true ) => sprintf( __( '%s (department)', 'intrapress' ), $text ),
+					/* translators: %s: name of a role. */
+					in_array( Scope_Type::Location, $role->scopes, true ) => sprintf( __( '%s (location)', 'intrapress' ), $text ),
+					default                                              => $text,
+				},
+				$chosen
+			);
 		}
 
 		return $html;

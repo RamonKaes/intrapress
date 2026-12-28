@@ -16,7 +16,7 @@ use IntraPress\Organization\Term_Deletion;
 defined( 'ABSPATH' ) || exit;
 
 /**
- * Adapts the screens of WordPress for terms to positions, which have a name and a description only.
+ * Adapts the screens of WordPress for terms to positions, which have a name, a description and possibly a role.
  *
  * @since 0.1.0
  */
@@ -108,7 +108,7 @@ final class Positions_Screen {
 				'id'      => 'overview',
 				'title'   => __( 'Overview', 'intrapress' ),
 				'content' => '<p>' . esc_html__( 'A position says what somebody is in a department at a location, such as Team Lead. The same person can be Team Lead in Hamburg and Deputy in Munich. Only administrators see this list.', 'intrapress' ) . '</p>'
-					. '<p>' . esc_html__( 'A position by itself gives nobody rights.', 'intrapress' ) . '</p>',
+					. '<p>' . esc_html__( 'A position can come with a role. It gives nobody rights by itself: somebody who may grant the role has to confirm it for each person, under Roles by Position.', 'intrapress' ) . '</p>',
 			)
 		);
 		$screen->add_help_tab(

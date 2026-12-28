@@ -196,6 +196,16 @@ final class Table_Audit {
 	}
 
 	/**
+	 * Breaks every statement that reads the departments or positions for the rights, as filter of `query`.
+	 *
+	 * @param string $query Statement.
+	 * @return string
+	 */
+	public static function break_terms( string $query ): string {
+		return str_contains( $query, 'field.meta_value AS value' ) ? 'SELECT NOTHING FROM' : $query;
+	}
+
+	/**
 	 * Breaks every statement that reads a table of the plugin, as filter of `query`.
 	 *
 	 * @param string $query Statement.
