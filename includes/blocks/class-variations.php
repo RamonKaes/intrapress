@@ -128,10 +128,10 @@ final class Variations {
 	public static function blocks( ?Section $section, ?string $heading = null ): array {
 		list( $usual, $nothing ) = match ( $section ) {
 			Section::Urgent       => array( __( 'Urgent', 'intrapress' ), '' ),
-			Section::Organization => array( __( 'News for Everybody', 'intrapress' ), __( 'There is no news for everybody at the moment.', 'intrapress' ) ),
-			Section::Own_Area     => array( __( 'News for Your Area', 'intrapress' ), __( 'There is no news for your area at the moment.', 'intrapress' ) ),
-			Section::Channel      => array( __( 'Channel', 'intrapress' ), __( 'There is no news in this channel at the moment.', 'intrapress' ) ),
-			null                  => array( __( 'News', 'intrapress' ), __( 'There is no news at the moment.', 'intrapress' ) ),
+			Section::Organization => array( __( 'News for Everybody', 'intrapress' ), __( 'There is nothing new for everybody at the moment.', 'intrapress' ) ),
+			Section::Own_Area     => array( __( 'News for Your Area', 'intrapress' ), __( 'There is nothing new for your area at the moment.', 'intrapress' ) ),
+			Section::Channel      => array( __( 'News', 'intrapress' ), __( 'There is nothing new in this channel at the moment.', 'intrapress' ) ),
+			null                  => array( __( 'News', 'intrapress' ), __( 'There is nothing new at the moment.', 'intrapress' ) ),
 		};
 		$heading ??= $usual;
 		$title     = array(

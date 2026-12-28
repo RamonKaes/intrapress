@@ -8,7 +8,7 @@
 
 namespace IntraPress\Blocks;
 
-use IntraPress\News\Post_Type;
+use IntraPress\News\Channels;
 use IntraPress\News\Section;
 use IntraPress\News\Sections;
 
@@ -62,7 +62,7 @@ final class Shortcode {
 	 *
 	 * @since 0.1.0
 	 *
-	 * @param mixed $attributes Attributes: `section`, empty for all news; `channel`, the ID of one for that section; `number` of items; `heading`, empty for none.
+	 * @param mixed $attributes Attributes: `section`, empty for all news; `channel`, the ID of one for that section; `number` of items; `heading`, empty for none. Without a heading of its own a channel has its name.
 	 * @return string
 	 */
 	public static function render( mixed $attributes ): string {
@@ -87,10 +87,12 @@ final class Shortcode {
 		if ( $number > 0 ) {
 			$query['perPage'] = min( self::MOST, $number );
 		}
-		if ( Section::Channel === $section ) {
-			$query['channels'] = array( 'terms' => is_numeric( $asked['channel'] ) ? array( (int) $asked['channel'] ) : array() );
-		}
 		$heading = is_string( $asked['heading'] ) ? $asked['heading'] : null;
+		if ( Section::Channel === $section ) {
+			$channel           = is_numeric( $asked['channel'] ) ? (int) $asked['channel'] : 0;
+			$query['channels'] = array( 'terms' => array( $channel ) );
+			$heading         ??= Channels::name( $channel );
+		}
 
 		return do_blocks( Markup::of( array( array( 'core/query', array( 'query' => $query ), Variations::blocks( $section, $heading ) ) ) ) );
 	}

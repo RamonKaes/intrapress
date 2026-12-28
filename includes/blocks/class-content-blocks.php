@@ -75,7 +75,7 @@ final class Content_Blocks {
 		foreach ( self::texts() as $name => $text ) {
 			$type = register_block_type(
 				\IntraPress\PLUGIN_DIR . "/blocks/$name",
-				array( 'render_callback' => static fn ( array $attributes, string $content, WP_Block $block ): string => self::render( $text( $block->context['postId'] ?? 0, (bool) ( $attributes['hasLabel'] ?? true ) ), 'sender' === $name ? $block->context['postId'] ?? 0 : 0 ) )
+				array( 'render_callback' => static fn ( array $attributes, string $content, WP_Block $block ): string => self::render( $text( $block->context['postId'] ?? 0, (bool) ( $attributes['hasLabel'] ?? true ) ), 'sender' === $name ? $block->context['postId'] ?? 0 : 0, 'news-urgent' === $name ) )
 			);
 			if ( false !== $type && ! Module::News->is_on() ) {
 				$type->supports = array( 'inserter' => false ) + (array) $type->supports;
@@ -90,9 +90,10 @@ final class Content_Blocks {
 	 *
 	 * @param string $text      Text.
 	 * @param mixed  $sender_of ID of the item whose sender this is, or 0.
+	 * @param bool   $is_strong Whether it is more important than the rest. Themes without styles for it show it in bold.
 	 * @return string Empty for an empty text, so that no gap stands there.
 	 */
-	private static function render( string $text, mixed $sender_of ): string {
+	private static function render( string $text, mixed $sender_of, bool $is_strong ): string {
 		if ( '' === $text ) {
 			return '';
 		}
@@ -100,6 +101,6 @@ final class Content_Blocks {
 			Theme_Details::note( (int) $sender_of );
 		}
 
-		return sprintf( '<div %1$s>%2$s</div>', get_block_wrapper_attributes(), esc_html( $text ) );
+		return sprintf( $is_strong ? '<div %1$s><strong>%2$s</strong></div>' : '<div %1$s>%2$s</div>', get_block_wrapper_attributes(), esc_html( $text ) );
 	}
 }

@@ -86,7 +86,7 @@
 					} )
 				)
 			),
-			el( 'div', useBlockProps(), shown )
+			el( 'div', useBlockProps(), text && 'intrapress/news-urgent' === name ? el( 'strong', null, shown ) : shown )
 		);
 	}
 

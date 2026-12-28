@@ -98,7 +98,7 @@ Five small blocks stand beside the title of an item, in a Query Loop or in the t
 | `section` | `urgent`, `organization`, `own_area` or `channel`, as above. Without it the list has all news. With an unknown one there is no list. |
 | `channel` | ID of the channel, for that section |
 | `number` | How many items, up to 100. Without it 5, and 3 urgent ones. |
-| `heading` | Heading of the list. With `heading=""` there is none, and the titles are headings of the second level in its place. |
+| `heading` | Heading of the list. A channel has its name as the heading if there is none. With `heading=""` there is none, and the titles are headings of the second level in its place. |
 
 ## Channels
 

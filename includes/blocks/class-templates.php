@@ -88,7 +88,7 @@ final class Templates {
 	 * @return string
 	 */
 	private static function item(): string {
-		return '<!-- wp:intrapress/news-urgent {"style":{"typography":{"fontWeight":"700"}}} /-->
+		return '<!-- wp:intrapress/news-urgent /-->
 
 <!-- wp:post-title {"level":1} /-->
 
@@ -121,7 +121,7 @@ final class Templates {
 
 <!-- wp:query {"query":{"perPage":10,"pages":0,"offset":0,"postType":"' . Post_Type::NAME . '","order":"desc","orderBy":"date","author":"","search":"","exclude":[],"sticky":"","inherit":true}} -->
 <div class="wp-block-query"><!-- wp:post-template -->
-<!-- wp:intrapress/news-urgent {"style":{"typography":{"fontWeight":"700"}}} /-->
+<!-- wp:intrapress/news-urgent /-->
 
 <!-- wp:post-title {"isLink":true} /-->
 
@@ -144,7 +144,7 @@ final class Templates {
 
 <!-- wp:query-no-results -->
 <!-- wp:paragraph -->
-<p>' . esc_html__( 'There is no news at the moment.', 'intrapress' ) . '</p>
+<p>' . esc_html__( 'There is nothing new at the moment.', 'intrapress' ) . '</p>
 <!-- /wp:paragraph -->
 <!-- /wp:query-no-results --></div>
 <!-- /wp:query -->';

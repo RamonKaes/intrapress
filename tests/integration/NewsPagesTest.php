@@ -178,7 +178,7 @@ final class NewsPagesTest extends WP_UnitTestCase {
 
 		$html = $this->page( $this->url(), 'single' );
 		$this->assertSame( 'twentytwentyfive//single-intrapress_news', $GLOBALS['_wp_current_template_id'] );
-		foreach ( array( '<h1 ', '<main ', '<header ', '<footer ', '>Urgent<', 'From: Sales', 'For: Sales without sub-departments', 'Current until', 'We move in May.' ) as $part ) {
+		foreach ( array( '<h1 ', '<main ', '<header ', '<footer ', '<strong>Urgent</strong>', 'From: Sales', 'For: Sales without sub-departments', 'Current until', 'We move in May.' ) as $part ) {
 			$this->assertSame( 1, substr_count( $html, $part ), $part );
 		}
 		$this->assertStringNotContainsString( 'intrapress-news-details', $html );
@@ -189,12 +189,12 @@ final class NewsPagesTest extends WP_UnitTestCase {
 			$this->assertSame( 1, substr_count( $html, $part ), $part );
 		}
 		$this->assertMatchesRegularExpression( '~<h1 [^>]*>News</h1>~', $html );
-		$this->assertStringNotContainsString( 'There is no news at the moment.', $html );
+		$this->assertStringNotContainsString( 'There is nothing new at the moment.', $html );
 		$this->assertStringNotContainsString( 'intrapress-news-details', $html );
 
 		wp_set_current_user( self::factory()->user->create() );
 		$html = $this->page( home_url( '/?post_type=' . Post_Type::NAME ), 'archive' );
-		$this->assertStringContainsString( 'There is no news at the moment.', $html );
+		$this->assertStringContainsString( 'There is nothing new at the moment.', $html );
 		$this->assertStringNotContainsString( 'Sales', $html );
 	}
 
@@ -254,7 +254,7 @@ final class NewsPagesTest extends WP_UnitTestCase {
 	}
 
 	public function test_the_shortcode_shows_the_same_lists(): void {
-		$channel = self::factory()->term->create( array( 'taxonomy' => Channels::NAME ) );
+		$channel = self::factory()->term->create( array( 'taxonomy' => Channels::NAME, 'name' => 'Magazine' ) ); // phpcs:ignore WordPress.Arrays.ArrayDeclarationSpacing -- One channel.
 		$all     = News::add( post: array( 'post_title' => 'For all' ) );
 		wp_set_object_terms( $all, array( $channel ), Channels::NAME );
 		$this->assertSame( array( 'New office', 'For all' ), $this->titles( '[intrapress_news]' ) );
@@ -263,6 +263,13 @@ final class NewsPagesTest extends WP_UnitTestCase {
 		$this->assertSame( array( 'New office' ), $this->titles( '[intrapress_news section="own_area"]' ) );
 		$this->assertSame( array( 'For all' ), $this->titles( '[intrapress_news section="organization"]' ) );
 		$this->assertSame( array( 'For all' ), $this->titles( "[intrapress_news section='channel' channel='$channel']" ) );
+
+		$list = "[intrapress_news section='channel' channel='$channel']";
+		$this->assertStringContainsString( '<h2 class="wp-block-heading">Magazine</h2>', do_shortcode( $list ) );
+		$reader = get_current_user_id();
+		wp_set_current_user( 0 );
+		$this->assertStringNotContainsString( 'Magazine', do_shortcode( $list ), 'A visitor gets no name.' );
+		wp_set_current_user( $reader );
 
 		// What is not known is empty, and never all news.
 		$this->assertSame( array(), $this->titles( '[intrapress_news section="channel"]' ) );

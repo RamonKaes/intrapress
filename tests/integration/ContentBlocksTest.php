@@ -283,7 +283,7 @@ final class ContentBlocksTest extends WP_UnitTestCase {
 			preg_match_all( '~<h3 class="wp-block-post-title"><a [^>]*>(.*?)</a></h3>~', $html, $titles );
 			$this->assertSame( $expected[ $name ], $titles[1], $name );
 			$this->assertStringContainsString( (string) $variation['innerBlocks'][0][1]['content'], $html );
-			$this->assertSame( array() === $titles[1], str_contains( $html, 'There is no news in this channel at the moment.' ) );
+			$this->assertSame( array() === $titles[1], str_contains( $html, 'There is nothing new in this channel at the moment.' ) );
 		}
 		$this->assertGreaterThan( 0, $urgent );
 	}
