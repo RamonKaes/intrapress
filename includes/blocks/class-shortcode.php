@@ -40,6 +40,15 @@ final class Shortcode {
 	private const MOST = 100;
 
 	/**
+	 * Number of the list. Without one WordPress takes the page number of any other list without a number from the address, and with a usual one that of the list in the text that has it.
+	 *
+	 * @since 0.1.0
+	 *
+	 * @var int
+	 */
+	private const LIST_ID = 2147483647;
+
+	/**
 	 * Registers the hooks.
 	 *
 	 * @since 0.1.0
@@ -94,6 +103,12 @@ final class Shortcode {
 			$heading         ??= Channels::name( $channel );
 		}
 
-		return do_blocks( Markup::of( array( array( 'core/query', array( 'query' => $query ), Variations::blocks( $section, $heading ) ) ) ) );
+		$attributes = array(
+			'queryId' => self::LIST_ID,
+			'query'   => $query,
+		);
+
+		// Not with do_blocks(), which would keep WordPress from making paragraphs of the next text on the page.
+		return implode( '', array_map( 'render_block', parse_blocks( Markup::of( array( array( 'core/query', $attributes, Variations::blocks( $section, $heading ) ) ) ) ) ) );
 	}
 }

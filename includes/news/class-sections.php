@@ -59,11 +59,11 @@ final class Sections {
 	private const CHANNELS = 'intrapress_news_channels';
 
 	/**
-	 * Items that a block with urgent news has shown on this page.
+	 * Items that a block with urgent news has shown on this page, by site and reader: a process can make a page with a list of another site, or the same list for several people.
 	 *
 	 * @since 0.1.0
 	 *
-	 * @var list<int>
+	 * @var array<string, list<int>>
 	 */
 	private static array $shown = array();
 
@@ -86,6 +86,54 @@ final class Sections {
 		add_action( 'pre_get_posts', array( self::class, 'take_channels' ), PHP_INT_MAX );
 		add_filter( 'the_posts', array( self::class, 'remember' ), 10, 2 );
 		add_filter( 'render_block_core/query', array( self::class, 'leave_out_block' ), 10, 2 );
+		add_filter( 'render_block_data', array( self::class, 'ask_on_its_own' ) );
+		add_action( 'wp', array( self::class, 'forget' ) );
+		add_action( 'rest_api_init', array( self::class, 'separate_answers' ) );
+	}
+
+	/**
+	 * Forgets what was shown after each content in an answer of the REST API. Each of them is a page of its own.
+	 *
+	 * @since 0.1.0
+	 */
+	public static function separate_answers(): void {
+		foreach ( get_post_types( array( 'show_in_rest' => true ) ) as $type ) {
+			add_filter( "rest_prepare_$type", array( self::class, 'forget_after' ) );
+		}
+	}
+
+	/**
+	 * Forgets what was shown after a content in an answer of the REST API.
+	 *
+	 * @since 0.1.0
+	 *
+	 * @param mixed $response Answer.
+	 * @return mixed
+	 */
+	public static function forget_after( mixed $response ): mixed {
+		self::forget();
+
+		return $response;
+	}
+
+	/**
+	 * Gives a list of a section a query of its own. With that of the page it would show all news under the heading of the section.
+	 *
+	 * @since 0.1.0
+	 *
+	 * @param mixed $block Block as it is parsed.
+	 * @return mixed
+	 */
+	public static function ask_on_its_own( mixed $block ): mixed {
+		if ( ! is_array( $block ) || 'core/query' !== ( $block['blockName'] ?? '' ) || ! is_array( $block['attrs'] ?? null ) || ! is_array( $block['attrs']['query'] ?? null ) ) {
+			return $block;
+		}
+		$query = $block['attrs']['query'];
+		if ( '' !== ( $query[ self::PARAMETER ] ?? '' ) && Post_Type::NAME === ( $query['postType'] ?? '' ) ) {
+			$block['attrs']['query']['inherit'] = false;
+		}
+
+		return $block;
 	}
 
 	/**
@@ -124,7 +172,7 @@ final class Sections {
 			$vars['tax_query'] = array( self::channels( $asked['channels'] ?? null ) ); // phpcs:ignore WordPress.DB.SlowDBQuery -- Measured, see docs/data-model.md.
 		}
 		if ( Section::Urgent->value !== $section ) {
-			$vars['post__not_in'] = array_values( array_unique( array( ...array_filter( (array) ( $vars['post__not_in'] ?? array() ), 'is_int' ), ...self::$shown ) ) ); // phpcs:ignore WordPressVIPMinimum.Performance.WPQueryParams.PostNotIn_post__not_in -- The few items of an urgent list, measured in docs/data-model.md.
+			$vars['post__not_in'] = array_values( array_unique( array( ...array_filter( (array) ( $vars['post__not_in'] ?? array() ), 'is_int' ), ...self::shown() ) ) ); // phpcs:ignore WordPressVIPMinimum.Performance.WPQueryParams.PostNotIn_post__not_in -- The few items of an urgent list, measured in docs/data-model.md.
 		} elseif ( 'core/post-template' === $name ) {
 			$vars['intrapress_news_remember'] = true;
 		}
@@ -287,8 +335,8 @@ final class Sections {
 	 */
 	public static function remember( mixed $posts, WP_Query $query ): mixed {
 		if ( true === $query->get( 'intrapress_news_remember' ) && is_array( $posts ) ) {
-			$ids         = array_values( array_map( static fn ( WP_Post $post ): int => $post->ID, array_filter( $posts, static fn ( mixed $post ): bool => $post instanceof WP_Post ) ) );
-			self::$shown = array_values( array_unique( array( ...self::$shown, ...$ids ) ) );
+			$ids = array_values( array_map( static fn ( WP_Post $post ): int => $post->ID, array_filter( $posts, static fn ( mixed $post ): bool => $post instanceof WP_Post ) ) );
+			self::restore( array_values( array_unique( array( ...self::shown(), ...$ids ) ) ) );
 			self::$count = count( $ids );
 		}
 
@@ -320,7 +368,42 @@ final class Sections {
 	}
 
 	/**
-	 * Forgets what was shown, for a test or a process that makes more than one page.
+	 * Returns what blocks with urgent news have shown the reader on this page.
+	 *
+	 * @since 0.1.0
+	 *
+	 * @return list<int> IDs.
+	 */
+	public static function shown(): array {
+		return self::$shown[ self::page() ] ?? array();
+	}
+
+	/**
+	 * Sets what blocks with urgent news have shown the reader on this page.
+	 *
+	 * @since 0.1.0
+	 *
+	 * @param int[] $ids IDs.
+	 *
+	 * @phpstan-param list<int> $ids
+	 */
+	public static function restore( array $ids ): void {
+		self::$shown[ self::page() ] = $ids;
+	}
+
+	/**
+	 * Returns the key of what was shown.
+	 *
+	 * @since 0.1.0
+	 *
+	 * @return string
+	 */
+	private static function page(): string {
+		return get_current_blog_id() . ':' . get_current_user_id();
+	}
+
+	/**
+	 * Forgets what was shown. A process that makes several pages by itself has to call it before each of them.
 	 *
 	 * @since 0.1.0
 	 */

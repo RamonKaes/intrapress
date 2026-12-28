@@ -9,6 +9,8 @@
 namespace IntraPress\Blocks;
 
 use IntraPress\News\Post_Type;
+use WP_Block;
+use WP_Block_Supports;
 use WP_Post;
 
 defined( 'ABSPATH' ) || exit;
@@ -32,14 +34,28 @@ final class Theme_Details {
 	private static int $shown = 0;
 
 	/**
+	 * The same as it was before each text that is being made, the innermost last.
+	 *
+	 * @since 0.1.0
+	 *
+	 * @var list<int>
+	 */
+	private static array $before_text = array();
+
+	/**
 	 * Registers the hooks.
 	 *
 	 * @since 0.1.0
 	 */
 	public static function register(): void {
 		// After blocks and shortcodes, so that a name with brackets stays a name.
+		add_filter( 'the_content', array( self::class, 'begin_content' ), PHP_INT_MIN );
 		add_filter( 'the_content', array( self::class, 'add_to_content' ), 20 );
 		add_filter( 'the_excerpt', array( self::class, 'add' ), 20 );
+		add_filter( 'the_excerpt_embed', array( self::class, 'add' ), 20 );
+		// The block for excerpts asks none of these filters.
+		add_filter( 'render_block_core/post-excerpt', array( self::class, 'add_to_excerpt_block' ), 20, 3 );
+		add_filter( 'render_block_intrapress/sender', array( self::class, 'note_block' ), PHP_INT_MAX, 3 );
 		add_action( 'the_post', array( self::class, 'forget' ) );
 	}
 
@@ -48,10 +64,40 @@ final class Theme_Details {
 	 *
 	 * @since 0.1.0
 	 *
-	 * @param int $post_id ID of the item.
+	 * @param int $post_id ID of the item, or 0 for none.
 	 */
 	public static function note( int $post_id ): void {
 		self::$shown = $post_id;
+	}
+
+	/**
+	 * Returns the item whose sender the page has just said.
+	 *
+	 * @since 0.1.0
+	 *
+	 * @return int ID, or 0 for none.
+	 */
+	public static function noted(): int {
+		return self::$shown;
+	}
+
+	/**
+	 * Notes the item of a block for the sender if readers see the block.
+	 *
+	 * @since 0.1.0
+	 *
+	 * @param mixed $html     HTML of the block.
+	 * @param mixed $block    Block as it is parsed.
+	 * @param mixed $instance Block.
+	 * @return mixed
+	 */
+	public static function note_block( mixed $html, mixed $block, mixed $instance ): mixed {
+		$post_id = $instance instanceof WP_Block ? $instance->context['postId'] ?? 0 : 0;
+		if ( is_array( $block ) && is_numeric( $post_id ) && ! Hidden_Blocks::is_hidden( $html, $block ) ) {
+			self::note( (int) $post_id );
+		}
+
+		return $html;
 	}
 
 	/**
@@ -64,6 +110,20 @@ final class Theme_Details {
 	}
 
 	/**
+	 * Keeps what the page has said before a text. A block for the sender in the text does not count: whoever writes the item put it there, and could hide it or name somebody else beside it.
+	 *
+	 * @since 0.1.0
+	 *
+	 * @param mixed $text Text.
+	 * @return mixed
+	 */
+	public static function begin_content( mixed $text ): mixed {
+		self::$before_text[] = self::$shown;
+
+		return $text;
+	}
+
+	/**
 	 * Adds the details to a text. An excerpt that WordPress makes of a text gets them later, or they would count as its first words.
 	 *
 	 * @since 0.1.0
@@ -72,7 +132,30 @@ final class Theme_Details {
 	 * @return mixed
 	 */
 	public static function add_to_content( mixed $text ): mixed {
-		return doing_filter( 'get_the_excerpt' ) ? $text : self::add( $text );
+		self::$shown = array_pop( self::$before_text ) ?? 0;
+		if ( doing_filter( 'get_the_excerpt' ) ) {
+			return $text;
+		}
+		// The block for the text can stand in a list where WordPress is in no loop of the page, such as on a front page with posts.
+		$block = WP_Block_Supports::$block_to_render;
+
+		return is_array( $block ) && 'core/post-content' === ( $block['blockName'] ?? '' ) ? self::add_to( $text, get_post() ) : self::add( $text );
+	}
+
+	/**
+	 * Adds the details to the block for an excerpt.
+	 *
+	 * @since 0.1.0
+	 *
+	 * @param mixed $html     HTML of the block, empty if it is hidden.
+	 * @param mixed $block    Block as it is parsed.
+	 * @param mixed $instance Block.
+	 * @return mixed
+	 */
+	public static function add_to_excerpt_block( mixed $html, mixed $block, mixed $instance ): mixed {
+		$post_id = $instance instanceof WP_Block ? $instance->context['postId'] ?? 0 : 0;
+
+		return '' !== $html && is_numeric( $post_id ) && (int) $post_id > 0 ? self::add_to( $html, get_post( (int) $post_id ) ) : $html;
 	}
 
 	/**
@@ -84,8 +167,20 @@ final class Theme_Details {
 	 * @return mixed
 	 */
 	public static function add( mixed $text ): mixed {
-		$post = get_post();
-		if ( ! is_string( $text ) || ! $post instanceof WP_Post || Post_Type::NAME !== $post->post_type || ! in_the_loop() || ! is_main_query() || self::is_shown( $post->ID ) ) {
+		return in_the_loop() && is_main_query() ? self::add_to( $text, get_post() ) : $text;
+	}
+
+	/**
+	 * Adds the details to a text of an item, unless the page has just said who sends it.
+	 *
+	 * @since 0.1.0
+	 *
+	 * @param mixed        $text Text.
+	 * @param WP_Post|null $post Item.
+	 * @return mixed
+	 */
+	private static function add_to( mixed $text, ?WP_Post $post ): mixed {
+		if ( ! is_string( $text ) || null === $post || Post_Type::NAME !== $post->post_type || self::is_shown( $post->ID ) ) {
 			return $text;
 		}
 		$lines = array_filter(
@@ -94,7 +189,7 @@ final class Theme_Details {
 				'sender'   => Texts::sender( $post->ID ),
 				'audience' => Texts::audience( $post->ID ),
 				'end'      => Texts::end( $post->ID ),
-				'channels' => is_singular() ? Texts::channels( $post->ID ) : '',
+				'channels' => self::is_of_the_page( $post->ID ) ? Texts::channels( $post->ID ) : '',
 			)
 		);
 		$html  = array();
@@ -103,6 +198,18 @@ final class Theme_Details {
 		}
 
 		return array() === $html ? $text : '<p class="intrapress-news-details">' . implode( '<br>', $html ) . "</p>\n$text";
+	}
+
+	/**
+	 * Tells whether the page is that of an item, and not one with the item in a list.
+	 *
+	 * @since 0.1.0
+	 *
+	 * @param int $post_id ID of the item.
+	 * @return bool
+	 */
+	private static function is_of_the_page( int $post_id ): bool {
+		return is_singular() && get_queried_object_id() === $post_id;
 	}
 
 	/**
@@ -117,13 +224,13 @@ final class Theme_Details {
 		if ( $post_id === self::$shown ) {
 			return true;
 		}
-		$template = is_singular() ? $GLOBALS['_wp_current_template_content'] ?? '' : '';
+		$template = self::is_of_the_page( $post_id ) ? $GLOBALS['_wp_current_template_content'] ?? '' : '';
 
 		return is_string( $template ) && str_contains( $template, 'wp:intrapress/sender' ) && self::has_sender( parse_blocks( $template ) );
 	}
 
 	/**
-	 * Tells whether the block for the sender is among some blocks and does not belong to a list.
+	 * Tells whether the block for the sender is among some blocks, is not hidden and does not belong to a list.
 	 *
 	 * @since 0.1.0
 	 *
@@ -132,8 +239,10 @@ final class Theme_Details {
 	 */
 	private static function has_sender( array $blocks ): bool {
 		foreach ( $blocks as $block ) {
-			$name = is_array( $block ) ? $block['blockName'] ?? '' : '';
-			if ( 'intrapress/sender' === $name || ( is_array( $block ) && 'core/query' !== $name && is_array( $block['innerBlocks'] ?? null ) && self::has_sender( $block['innerBlocks'] ) ) ) {
+			if ( ! is_array( $block ) || 'core/query' === ( $block['blockName'] ?? '' ) || Hidden_Blocks::is_set_to_hidden( $block ) ) {
+				continue;
+			}
+			if ( 'intrapress/sender' === ( $block['blockName'] ?? '' ) || ( is_array( $block['innerBlocks'] ?? null ) && self::has_sender( $block['innerBlocks'] ) ) ) {
 				return true;
 			}
 		}

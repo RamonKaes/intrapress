@@ -197,6 +197,89 @@ final class NewsSectionsTest extends WP_UnitTestCase {
 		);
 	}
 
+	/**
+	 * What nobody has seen has to stand in the other lists.
+	 */
+	public function test_what_a_hidden_urgent_block_would_show_stays_in_the_other_lists(): void {
+		// WordPress hides blocks since 6.9, and plugins did so before.
+		add_filter( 'render_block', static fn ( string $html, array $block ): string => false === ( $block['attrs']['metadata']['blockVisibility'] ?? null ) ? '' : $html, 10, 2 );
+		$urgent = self::block( array( 'section' => 'urgent' ) );
+		$all    = self::block( array( 'section' => 'organization' ) );
+		$this->assertNotContains( 'all, urgent', self::names( str_replace( do_blocks( $urgent ), '', do_blocks( $all ) ) ) );
+		foreach ( array( 'false', '{"viewport":{"mobile":false}}' ) as $hidden ) {
+			$group = "<!-- wp:group {\"metadata\":{\"blockVisibility\":$hidden}} --><div class=\"wp-block-group\">";
+			foreach ( array( str_replace( '{"queryId"', "{\"metadata\":{\"blockVisibility\":$hidden},\"queryId\"", $urgent ), "$group$urgent</div><!-- /wp:group -->" ) as $blocks ) {
+				Sections::forget();
+				$html = do_blocks( $blocks );
+				$this->assertSame( 'false' === $hidden, ! str_contains( $html, 'all, urgent' ), $blocks );
+				$this->assertContains( 'all, urgent', self::names( do_blocks( $all ) ), $blocks );
+			}
+			// A visible one before it still counts.
+			Sections::forget();
+			do_blocks( $urgent . "$group$urgent</div><!-- /wp:group -->" );
+			$this->assertNotContains( 'all, urgent', self::names( do_blocks( $all ) ) );
+		}
+	}
+
+	/**
+	 * One process can make several pages, for several people and on several sites.
+	 */
+	public function test_what_was_shown_counts_for_this_page_this_person_and_this_site_only(): void {
+		$urgent = self::block( array( 'section' => 'urgent' ) );
+		$all    = self::block( array( 'section' => 'organization' ) );
+
+		$other = self::factory()->user->create();
+		Assignments::add( $other, array( 'department' => $this->areas['it'] ) );
+		do_blocks( $urgent );
+		wp_set_current_user( $other );
+		$this->assertContains( 'all, urgent', self::names( do_blocks( $all ) ) );
+		wp_set_current_user( $this->reader );
+		$this->assertNotContains( 'all, urgent', self::names( do_blocks( $all ) ) );
+		$this->go_to( home_url( '/' ) );
+		$this->assertContains( 'all, urgent', self::names( do_blocks( $all ) ), 'Another page.' );
+
+		self::factory()->post->create( array( 'post_type' => 'page', 'post_title' => 'A', 'post_content' => $urgent ) ); // phpcs:ignore WordPress.Arrays.ArrayDeclarationSpacing -- One page.
+		self::factory()->post->create( array( 'post_type' => 'page', 'post_title' => 'B', 'post_content' => $all ) ); // phpcs:ignore WordPress.Arrays.ArrayDeclarationSpacing -- One page.
+		$request = new \WP_REST_Request( 'GET', '/wp/v2/pages' );
+		$request->set_param( 'orderby', 'title' );
+		$request->set_param( 'order', 'asc' );
+		$pages = array_column( array_column( rest_do_request( $request )->get_data(), 'content' ), 'rendered' );
+		$this->assertCount( 2, $pages );
+		$this->assertContains( 'all, urgent', self::names( $pages[0] ) );
+		$this->assertContains( 'all, urgent', self::names( $pages[1] ) );
+
+		if ( is_multisite() ) {
+			do_blocks( $urgent );
+			$excluded = array();
+			add_filter(
+				'posts_request',
+				static function ( string $sql, WP_Query $query ) use ( &$excluded ): string {
+					$excluded[] = $query->get( 'post__not_in' );
+					return $sql;
+				},
+				10,
+				2
+			);
+			$site = self::factory()->blog->create();
+			switch_to_blog( $site );
+			$excluded = array();
+			do_blocks( $all );
+			restore_current_blog();
+			$this->assertNotEmpty( $excluded );
+			$this->assertSame( array(), array_merge( ...array_map( static fn ( mixed $ids ): array => (array) $ids, $excluded ) ) );
+		}
+	}
+
+	/**
+	 * A list that takes over the query of the page would show all news under the heading of a section.
+	 */
+	public function test_a_section_never_shows_the_news_of_the_page(): void {
+		$this->go_to( home_url( '/?post_type=' . Post_Type::NAME ) );
+		$this->assertSame( array( 'all, urgent', 'sales, urgent' ), self::names( do_blocks( self::block( array( 'section' => 'urgent', 'inherit' => true ) ) ) ) ); // phpcs:ignore WordPress.Arrays.ArrayDeclarationSpacing -- One block.
+		$this->assertSame( array(), self::names( do_blocks( self::block( array( 'section' => 'else', 'inherit' => true ) ) ) ) ); // phpcs:ignore WordPress.Arrays.ArrayDeclarationSpacing -- One block.
+		$this->assertCount( 7, self::names( do_blocks( self::block( array( 'inherit' => true ) ) ) ) );
+	}
+
 	public function test_without_urgent_news_the_block_and_its_heading_are_gone(): void {
 		$urgent = self::block( array( 'section' => 'urgent' ) );
 		$this->assertStringContainsString( 'Heading', do_blocks( $urgent ) );

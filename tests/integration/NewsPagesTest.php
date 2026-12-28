@@ -89,6 +89,7 @@ final class NewsPagesTest extends WP_UnitTestCase {
 	 * @return string
 	 */
 	private function classic( string $url, callable $show ): string {
+		unset( $GLOBALS['_wp_current_template_content'] );
 		$this->go_to( $url );
 		ob_start();
 		while ( have_posts() ) {
@@ -242,6 +243,98 @@ final class NewsPagesTest extends WP_UnitTestCase {
 		}
 	}
 
+	/**
+	 * Lets a block with `blockVisibility` be hidden before WordPress 6.9 as well. Plugins that hide blocks do the same.
+	 */
+	private static function hide_blocks(): void {
+		add_filter( 'render_block', static fn ( string $html, array $block ): string => false === ( $block['attrs']['metadata']['blockVisibility'] ?? null ) ? '' : $html, 10, 2 );
+	}
+
+	/**
+	 * Many block themes show excerpts on the page with search results. The block for them asks no filter of the classic themes.
+	 */
+	public function test_an_excerpt_in_a_block_theme_says_who_sends_it(): void {
+		$this->use_theme( 'twentytwentyfive' );
+		$item = '<!-- wp:post-title /--><!-- wp:post-excerpt /-->';
+		$list = '<!-- wp:query {"query":{"inherit":true}} --><!-- wp:post-template -->' . $item . '<!-- /wp:post-template --><!-- /wp:query -->';
+		$own  = '<!-- wp:query {"query":{"postType":"intrapress_news","inherit":false}} --><!-- wp:post-template -->' . $item . '<!-- /wp:post-template --><!-- /wp:query -->';
+		self::factory()->post->create( array( 'post_title' => 'May', 'post_content' => 'Not a news item' ) ); // phpcs:ignore WordPress.Arrays.ArrayDeclarationSpacing -- One post.
+		foreach ( array( '/?post_type=' . Post_Type::NAME => array( $list ), '/?s=May' => array( $list ), '/' => array( $own, str_replace( 'post-excerpt', 'post-content', $own ) ) ) as $url => $templates ) { // phpcs:ignore WordPress.Arrays.ArrayDeclarationSpacing -- One list.
+			foreach ( $templates as $template ) {
+				$html = $this->page( home_url( $url ), 'archive', $template );
+				$this->assertSame( 1, substr_count( $html, 'From: Sales' ), "$url $template" );
+				$this->assertMatchesRegularExpression( '~intrapress-news-details.*We move in May~s', $html, $url );
+				$with = str_replace( '<!-- wp:post-title /-->', '<!-- wp:post-title /--><!-- wp:intrapress/sender /-->', $template );
+				$this->assertSame( array( 1, 0 ), array( substr_count( $this->page( home_url( $url ), 'archive', $with ), 'From: Sales' ), substr_count( $this->page( home_url( $url ), 'archive', $with ), 'intrapress-news-details' ) ), $url );
+			}
+		}
+		$this->assertStringContainsString( 'From: Sales', $this->classic( $this->url(), 'the_excerpt_embed' ) );
+	}
+
+	/**
+	 * Whoever writes an item could leave out the true sender otherwise, and name another one in the text.
+	 */
+	public function test_a_sender_in_the_text_of_an_item_does_not_count(): void {
+		foreach ( array( '<!-- wp:intrapress/sender /-->', '<!-- wp:intrapress/sender {"metadata":{"blockVisibility":false}} /-->' ) as $block ) {
+			wp_update_post( wp_slash( array( 'ID' => $this->item, 'post_content' => $block . '<!-- wp:paragraph --><p>From: Human Resources</p><!-- /wp:paragraph -->' ) ) ); // phpcs:ignore WordPress.Arrays.ArrayDeclarationSpacing -- One item.
+			$this->use_theme( 'default' );
+			$this->assertMatchesRegularExpression( '~^<p class="intrapress-news-details">.*From: Sales.*</p>.*Human Resources~s', trim( $this->classic( $this->url(), 'the_content' ) ) );
+			$this->use_theme( 'twentytwentyfive' );
+			$this->assertSame( 1, substr_count( $this->page( $this->url(), 'single', '<!-- wp:post-content /-->' ), 'intrapress-news-details' ) );
+			$this->assertSame( 0, substr_count( $this->page( $this->url(), 'single', '<!-- wp:intrapress/sender /--><!-- wp:post-content /-->' ), 'intrapress-news-details' ) );
+		}
+	}
+
+	public function test_a_hidden_sender_does_not_count(): void {
+		self::hide_blocks();
+		$this->use_theme( 'twentytwentyfive' );
+		$block  = '<!-- wp:intrapress/sender /-->';
+		$text   = '<!-- wp:post-content /-->';
+		$phones = '{"metadata":{"blockVisibility":{"viewport":{"mobile":false}}}}';
+		foreach ( array( '{"metadata":{"blockVisibility":false}}', $phones ) as $hidden ) {
+			$own   = "<!-- wp:intrapress/sender $hidden /-->";
+			$group = "<!-- wp:group $hidden --><div class=\"wp-block-group\">$block</div><!-- /wp:group -->";
+			foreach ( array( $own . $text, $group . $text, $text . $own, $text . $group ) as $template ) {
+				$this->assertSame( 1, substr_count( $this->page( $this->url(), 'single', $template ), 'intrapress-news-details' ), $template );
+			}
+			foreach ( array( $own, $group ) as $sender ) {
+				$list = '<!-- wp:query {"query":{"inherit":true}} --><!-- wp:post-template -->' . $sender . $text . '<!-- /wp:post-template --><!-- /wp:query -->';
+				$this->assertSame( 1, substr_count( $this->page( home_url( '/?post_type=' . Post_Type::NAME ), 'archive', $list ), 'intrapress-news-details' ), $list );
+			}
+		}
+		// What is hidden beside a visible one changes nothing.
+		$this->assertSame( 0, substr_count( $this->page( $this->url(), 'single', $block . '<!-- wp:group {"metadata":{"blockVisibility":false}} --><div class="wp-block-group"><!-- wp:paragraph --><p>Hidden</p><!-- /wp:paragraph --></div><!-- /wp:group -->' . $text ), 'intrapress-news-details' ) );
+	}
+
+	/**
+	 * The sender in the template belongs to the item of the page, not to those in a list beside it.
+	 */
+	public function test_other_items_beside_an_item_say_who_sends_them(): void {
+		$this->use_theme( 'twentytwentyfive' );
+		News::add( post: array( 'post_title' => 'Another one', 'post_content' => 'We meet in the yard.' ) ); // phpcs:ignore WordPress.Arrays.ArrayDeclarationSpacing -- One item.
+		foreach ( array( 'post-content', 'post-excerpt' ) as $block ) {
+			$html = $this->page( $this->url(), 'single', '<!-- wp:intrapress/sender /--><!-- wp:post-content /--><!-- wp:query {"query":{"postType":"intrapress_news","inherit":false,"exclude":[' . $this->item . "]}} --><!-- wp:post-template --><!-- wp:$block /--><!-- /wp:post-template --><!-- /wp:query -->" );
+			$this->assertSame( array( 1, 1, 1 ), array( substr_count( $html, 'From: Sales' ), substr_count( $html, 'From: Organization' ), substr_count( $html, 'intrapress-news-details' ) ), $block );
+		}
+	}
+
+	/**
+	 * WordPress makes no paragraphs of a text with blocks. The shortcode is made of blocks, and the next text has none.
+	 */
+	public function test_the_shortcode_leaves_the_paragraphs_of_other_texts_alone(): void {
+		$text = static fn ( string $content ): string => trim( (string) apply_filters( 'the_content', $content ) );
+		$text( "One\n\n[intrapress_news]" );
+		$this->assertSame( "<p>One</p>\n<p>Two</p>", $text( "One\n\nTwo" ) );
+	}
+
+	public function test_no_page_number_of_another_list_empties_the_shortcode(): void {
+		$_GET['query-page']   = '2';
+		$_GET['query-0-page'] = '2';
+		$titles               = $this->titles( '[intrapress_news]' );
+		unset( $_GET['query-page'], $_GET['query-0-page'] );
+		$this->assertSame( array( 'New office' ), $titles );
+	}
+
 	public function test_while_the_module_is_off_there_is_no_template(): void {
 		update_option( Options::MODULE_NEWS, '0' );
 		$this->use_theme( 'twentytwentyfive' );
@@ -280,6 +373,8 @@ final class NewsPagesTest extends WP_UnitTestCase {
 		$reader = get_current_user_id();
 		wp_set_current_user( 0 );
 		$this->assertStringNotContainsString( 'Magazine', do_shortcode( $list ), 'A visitor gets no name.' );
+		wp_set_current_user( self::factory()->user->create( array( 'role' => '' ) ) );
+		$this->assertStringNotContainsString( 'Magazine', do_shortcode( $list ), 'Nor does an account that belongs to another site.' );
 		wp_set_current_user( $reader );
 
 		// What is not known is empty, and never all news.

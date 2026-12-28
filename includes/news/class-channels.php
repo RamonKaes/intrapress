@@ -108,10 +108,10 @@ final class Channels {
 	 * @since 0.1.0
 	 *
 	 * @param int $id ID.
-	 * @return string|null Null for a visitor, while channels are off and if there is no such channel.
+	 * @return string|null Null for a visitor and for an account that has no role on this site, while channels are off and if there is no such channel.
 	 */
 	public static function name( int $id ): ?string {
-		$term = is_user_logged_in() && self::is_on() && $id > 0 ? get_term( $id, self::NAME ) : null;
+		$term = current_user_can( 'read' ) && self::is_on() && $id > 0 ? get_term( $id, self::NAME ) : null;
 
 		return $term instanceof WP_Term ? $term->name : null;
 	}

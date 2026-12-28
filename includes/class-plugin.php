@@ -57,6 +57,7 @@ final class Plugin {
 		Blocks\Patterns::register();
 		Blocks\Templates::register();
 		Blocks\Theme_Details::register();
+		Blocks\Hidden_Blocks::register();
 		Blocks\Shortcode::register();
 		Visibility\Queries::register();
 		Visibility\Single::register();
