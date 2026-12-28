@@ -821,13 +821,14 @@ final class VisibilityTest extends WP_UnitTestCase {
 	 * On a site without contents other plugins and themes notice nothing.
 	 */
 	public function test_without_contents_every_query_is_left_as_it_is(): void {
-		foreach ( array( Notices::TYPE, self::OTHER, self::PLAIN ) as $type ) {
-			unregister_taxonomy_for_object_type( Audiences::TAXONOMY, $type );
-		}
-		$query = new WP_Query( array( 'post_type' => 'any', 'suppress_filters' => true ) ); // phpcs:ignore WordPress.Arrays.ArrayDeclarationSpacing, WordPressVIPMinimum -- A pair.
-		$this->assertTrue( $query->get( 'suppress_filters' ) );
-		$this->assertSame( array( '1 = 1', '1 = 1' ), array( Reader::of( 0 )->where( 'p' ), Reader::of( 0 )->where_comment( 'c' ) ) );
-		$this->assertFalse( Contents::has_written( Grants::administrator() ) );
+		Notices::without_types(
+			function (): void {
+				$query = new WP_Query( array( 'post_type' => 'any', 'suppress_filters' => true ) ); // phpcs:ignore WordPress.Arrays.ArrayDeclarationSpacing, WordPressVIPMinimum -- A pair.
+				$this->assertTrue( $query->get( 'suppress_filters' ) );
+				$this->assertSame( array( '1 = 1', '1 = 1' ), array( Reader::of( 0 )->where( 'p' ), Reader::of( 0 )->where_comment( 'c' ) ) );
+				$this->assertFalse( Contents::has_written( Grants::administrator() ) );
+			}
+		);
 	}
 
 	/**

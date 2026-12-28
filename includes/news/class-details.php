@@ -92,13 +92,13 @@ final class Details {
 	 *
 	 * @since 0.1.0
 	 *
-	 * @param int $start Moment at which it goes live, as Unix time.
+	 * @param int|null $start Moment at which it goes live, as Unix time, or null if it is out already. An end that has passed ends it now.
 	 * @return WP_Error|null
 	 */
-	public function refusal( int $start ): ?WP_Error {
+	public function refusal( ?int $start ): ?WP_Error {
 		return match ( true ) {
 			$this->is_urgent && null === $this->end => Publication::missing( Field::End->value, __( 'Choose an end for the urgent news item. Until then it stands in front of all others.', 'intrapress' ) ),
-			$this->is_over_at( $start )             => Publication::missing( Field::End->value, __( 'Choose an end that is later than the moment of publishing. Otherwise nobody finds the news item in a list.', 'intrapress' ) ),
+			null !== $start && $this->is_over_at( $start ) => Publication::missing( Field::End->value, __( 'Choose an end that is later than the moment of publishing. Otherwise nobody finds the news item in a list.', 'intrapress' ) ),
 			default                                 => null,
 		};
 	}
@@ -108,11 +108,11 @@ final class Details {
 	 *
 	 * @since 0.1.0
 	 *
-	 * @param int $post_id ID of the item, 0 for one that is not stored yet.
-	 * @param int $start   Moment at which it goes live, as Unix time.
+	 * @param int      $post_id ID of the item, 0 for one that is not stored yet.
+	 * @param int|null $start   Moment at which it goes live, as Unix time, or null if it is out already.
 	 * @return WP_Error|null
 	 */
-	public static function check( int $post_id, int $start ): ?WP_Error {
+	public static function check( int $post_id, ?int $start ): ?WP_Error {
 		return $post_id > 0 ? self::of( $post_id )->refusal( $start ) : null;
 	}
 

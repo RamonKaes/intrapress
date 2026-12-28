@@ -528,7 +528,19 @@ final class Capabilities {
 	 * @return Closure(Scope, list<Scope>): bool It gets no areas if nobody has been chosen yet. Then the sender alone counts.
 	 */
 	public static function may_send_as( int $post_id ): Closure {
-		return static fn ( Scope $sender, array $areas ): bool => self::may_write_to( Audiences::module( (string) get_post_type( $post_id ) ), $sender, array() === $areas ? array( $sender ) : $areas );
+		return self::may_write_as( Audiences::module( (string) get_post_type( $post_id ) ) );
+	}
+
+	/**
+	 * Returns the same question for a content that is not stored yet.
+	 *
+	 * @since 0.1.0
+	 *
+	 * @param Module|null $module Module of the content.
+	 * @return Closure(Scope, list<Scope>): bool
+	 */
+	public static function may_write_as( ?Module $module ): Closure {
+		return static fn ( Scope $sender, array $areas ): bool => self::may_write_to( $module, $sender, array() === $areas ? array( $sender ) : $areas );
 	}
 
 	/**

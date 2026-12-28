@@ -389,7 +389,9 @@ final class AudienceFieldTest extends WP_UnitTestCase {
 		$wpdb->suppress_errors( $suppress );
 
 		wp_set_current_user( Grants::person( 'head_of_department', Scope::department( Departments::add( 'Sales' ) ), array( 'role' => 'editor' ) ) );
-		$this->assertSame( 403, Field::update( $rules, get_post( $id ) )->get_error_data()['status'], 'The right is asked again under the lock.' );
+		$request = new WP_REST_Request( 'POST', "/wp/v2/notices/$id" );
+		$request->set_param( 'audience', $rules );
+		$this->assertSame( 403, Field::update( $rules, get_post( $id ), 'audience', $request )->get_error_data()['status'], 'The right is asked again under the lock.' );
 		$request = new WP_REST_Request( 'POST', '/intrapress/v1/audience-reach' );
 		$request->set_param( 'audience', $rules );
 		$this->assertSame( 403, ( new Audience_Reach_Controller() )->create_item_permissions_check( $request )->get_error_data()['status'] );

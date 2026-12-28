@@ -62,6 +62,26 @@ final class Notices {
 	}
 
 	/**
+	 * Does something on a site without any type that has an audience.
+	 *
+	 * @param callable $what What is done.
+	 * @return mixed What it returns.
+	 */
+	public static function without_types( callable $what ): mixed {
+		$types = Audiences::types();
+		foreach ( $types as $type ) {
+			unregister_taxonomy_for_object_type( Audiences::TAXONOMY, $type );
+		}
+		try {
+			return $what();
+		} finally {
+			foreach ( $types as $type ) {
+				register_taxonomy_for_object_type( Audiences::TAXONOMY, $type );
+			}
+		}
+	}
+
+	/**
 	 * Adds a content.
 	 *
 	 * @param array<string|Rule>   $rules Rules or their keys.

@@ -31,8 +31,8 @@ defined( 'ABSPATH' ) || exit;
 final class Publication {
 
 	/**
-	 * Argument of `register_post_type()`. Its value is a function that says what else a content of this type needs. It gets the ID of the content and the moment at which it goes live, and returns a
-	 * `WP_Error` or null.
+	 * Argument of `register_post_type()`. Its value is a function that says what else a content of this type needs. It gets the ID of the content and the moment at which it goes live, or null if it is
+	 * out already and only gets another status, and returns a `WP_Error` or null.
 	 *
 	 * @since 0.1.0
 	 *
@@ -103,6 +103,18 @@ final class Publication {
 	 */
 	public static function is_out( string $status ): bool {
 		return ! in_array( $status, self::NOT_OUT, true );
+	}
+
+	/**
+	 * Tells whether a content with a status is there already for those it is meant for. One that is scheduled is not yet.
+	 *
+	 * @since 0.1.0
+	 *
+	 * @param string $status Status.
+	 * @return bool
+	 */
+	public static function is_live( string $status ): bool {
+		return self::is_out( $status ) && 'future' !== $status;
 	}
 
 	/**
@@ -242,7 +254,7 @@ final class Publication {
 		if ( null !== $error ) {
 			return $error;
 		}
-		$more = self::check_of( $type )?->__invoke( $id, max( time(), (int) strtotime( "$start UTC" ) ) );
+		$more = self::check_of( $type )?->__invoke( $id, self::is_live( $was ) ? null : max( time(), (int) strtotime( "$start UTC" ) ) );
 
 		return $more instanceof WP_Error ? $more : null;
 	}

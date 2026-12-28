@@ -8,6 +8,7 @@
 
 namespace IntraPress\Audience;
 
+use IntraPress\Assignments\Labels;
 use IntraPress\Database\Lookup;
 use IntraPress\Organization\Archive;
 use IntraPress\Organization\Departments;
@@ -123,12 +124,44 @@ final class Senders {
 	 */
 	public static function of( int $post_id, bool $is_stored = false ): Scope|WP_Error|null {
 		$keys = $is_stored ? Term_Store::stored( $post_id, self::TAXONOMY ) : Term_Store::keys( $post_id, self::TAXONOMY );
-		if ( $keys instanceof WP_Error || array() === $keys ) {
-			return $keys instanceof WP_Error ? $keys : null;
+
+		return $keys instanceof WP_Error ? $keys : self::from_keys( $keys );
+	}
+
+	/**
+	 * Returns the sender of a content from the keys it has.
+	 *
+	 * @since 0.1.0
+	 *
+	 * @param string[] $keys Keys.
+	 * @return Scope|WP_Error|null As `of()`.
+	 *
+	 * @phpstan-param list<string> $keys
+	 */
+	public static function from_keys( array $keys ): Scope|WP_Error|null {
+		if ( array() === $keys ) {
+			return null;
 		}
 
 		return ( 1 === count( $keys ) ? self::from_key( $keys[0] ) : null )
 			?? new WP_Error( 'intrapress_sender_unclear', __( 'This content has several senders, or one that this version does not know.', 'intrapress' ), array( 'status' => 500 ) );
+	}
+
+	/**
+	 * Returns the name of a sender, as it stands above a content. Everybody who sees the content reads it, so it has the names of the area and nothing about its rights.
+	 *
+	 * @since 0.1.0
+	 *
+	 * @param Scope|null $sender Area, or null for one this version does not know.
+	 * @return string
+	 */
+	public static function name( ?Scope $sender ): string {
+		return match ( $sender?->type ) {
+			Scope_Type::Location   => Labels::location( $sender->location_id ),
+			Scope_Type::Department => Labels::department( $sender->id ),
+			Scope_Type::Organization => __( 'Organization', 'intrapress' ),
+			default                => Labels::area( $sender ),
+		};
 	}
 
 	/**

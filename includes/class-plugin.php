@@ -47,6 +47,7 @@ final class Plugin {
 		Organization\Hidden_Terms::register();
 		Audience\Term_Store::register();
 		Audience\Field::register();
+		Audience\Authors::register();
 		Audience\Publication::register();
 		News\Post_Type::register();
 		Visibility\Queries::register();

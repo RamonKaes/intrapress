@@ -115,6 +115,19 @@ final class Reader {
 	}
 
 	/**
+	 * Says so if it cannot be found out what a person sees. They see nothing then, which looks as if there were nothing.
+	 *
+	 * @since 0.1.0
+	 *
+	 * @param int $user_id ID of the person.
+	 * @return WP_Error|null Null if the database answers, and for somebody who sees nothing anyway.
+	 */
+	public static function unreadable( int $user_id ): ?WP_Error {
+		return $user_id > 0 && array() !== Audiences::types() && Access::is_active( $user_id ) && 0 === self::of( $user_id )->user_id
+			? new WP_Error( 'intrapress_contents_unreadable', __( 'It could not be found out what you can see. The log of the server says why.', 'intrapress' ), array( 'status' => 500 ) ) : null;
+	}
+
+	/**
 	 * Returns everything a reader depends on as a text. A change of roles, assignments, rules, departments or regions gives another one, and so does each second.
 	 *
 	 * @since 0.1.0

@@ -6,7 +6,7 @@ msgstr ""
 "Language-Team: German\n"
 "Last-Translator: Ramon Kaes\n"
 "MIME-Version: 1.0\n"
-"PO-Revision-Date: 2026-12-28T12:50:26+00:00\n"
+"PO-Revision-Date: 2026-12-28T13:16:04+00:00\n"
 "POT-Creation-Date: 2026-12-22T18:59:36+00:00\n"
 "Plural-Forms: nplurals=2; plural=(n != 1);\n"
 "Project-Id-Version: IntraPress 0.1.0\n"
@@ -1565,6 +1565,9 @@ msgstr "Dieser Inhalt hat eine Regel für seine Zielgruppe, die diese Version ni
 msgid "The audience could not be read. The log of the server says why."
 msgstr "Die Zielgruppe konnte nicht gelesen werden. Warum, steht im Protokoll des Servers."
 
+msgid "What is published needs an audience. To withdraw it, make it a draft or move it to the Trash."
+msgstr "Was veröffentlicht ist, braucht eine Zielgruppe. Um es zurückzuziehen, mach es zum Entwurf oder verschiebe es in den Papierkorb."
+
 msgid "This content does not exist, or its kind has no audience."
 msgstr "Diesen Inhalt gibt es nicht, oder Inhalte dieser Art haben keine Zielgruppe."
 
@@ -1576,6 +1579,12 @@ msgstr "Der Absender konnte nicht gespeichert werden. Bitte sieh nach, welchen d
 
 msgid "The audience could not be stored as a whole. Please look at which rules the content has now."
 msgstr "Die Zielgruppe konnte nicht vollständig gespeichert werden. Bitte sieh nach, welche Regeln der Inhalt jetzt hat."
+
+msgid "Area in whose name the content is written, such as \"organization\", \"human_resources\", \"location-7\", \"department-12\" or \"department-12-location-7\". Empty as long as none is chosen."
+msgstr "Bereich, in dessen Namen der Inhalt geschrieben ist, etwa „organization“, „human_resources“, „location-7“, „department-12“ oder „department-12-location-7“. Leer, solange keiner gewählt ist."
+
+msgid "Name of the area in whose name the content is written."
+msgstr "Name des Bereichs, in dessen Namen der Inhalt geschrieben ist."
 
 msgid "Rules that say for whom the content is meant. One of them is enough, and without any it is for nobody."
 msgstr "Regeln, die sagen, für wen der Inhalt bestimmt ist. Eine davon genügt, und ohne Regel ist er für niemanden."
@@ -1603,6 +1612,9 @@ msgstr "Die ID eines Gremiums, oder 0."
 
 msgid "The rule as text."
 msgstr "Die Regel als Text."
+
+msgid "Choose the area in whose name you write."
+msgstr "Wähle den Bereich, in dessen Namen du schreibst."
 
 msgid "It has to name a department, a location or region, or a position, or be the whole organization and nothing else."
 msgstr "Sie muss eine Abteilung, einen Standort oder eine Region oder eine Position nennen, oder die ganze Organisation und sonst nichts."
@@ -1702,6 +1714,9 @@ msgstr "Regel %1$s der Zielgruppe: %2$s"
 
 msgid "This content has several senders, or one that this version does not know."
 msgstr "Dieser Inhalt hat mehrere Absender oder einen, den diese Version nicht kennt."
+
+msgid "Organization"
+msgstr "Organisation"
 
 msgid "You are not allowed to write in the name of this sender."
 msgstr "Du darfst nicht im Namen dieses Absenders schreiben."
@@ -2795,6 +2810,20 @@ msgstr "Die ID der Zuordnung."
 msgid "Limit results to roles that are confirmed, declined or wait for a decision."
 msgstr "Ergebnisse auf Rollen beschränken, die bestätigt oder abgelehnt sind oder auf eine Entscheidung warten."
 
+msgid "The content is gone."
+msgstr "Den Inhalt gibt es nicht mehr."
+
+#. translators: %s: reason, a whole sentence.
+#, php-format
+msgid "%s It is saved as a draft."
+msgstr "%s Der Inhalt ist als Entwurf gespeichert."
+
+msgid "Sorry, you are not allowed to choose another author."
+msgstr "Du bist leider nicht berechtigt, einen anderen Autor zu wählen."
+
+msgid "The name of a template is a text."
+msgstr "Der Name eines Templates ist ein Text."
+
 msgid "The kind of area. It has to fit to department and location: organization has neither, team has both."
 msgstr "Die Art des Bereichs. Sie muss zu Abteilung und Standort passen: organization hat keins von beiden, team beide."
 
@@ -2829,6 +2858,24 @@ msgstr "Du bist leider nicht berechtigt, die Hauptstelle festzulegen."
 
 msgid "It could not be found out whether the location is in use, so it was not deleted."
 msgstr "Es ließ sich nicht feststellen, ob der Standort in Benutzung ist, deshalb wurde er nicht gelöscht."
+
+msgid "Whether the news item stands in front of all others until its end. It needs an end then."
+msgstr "Ob die Nachricht bis zu ihrem Ende vor allen anderen steht. Sie braucht dann ein Ende."
+
+msgid "Whether the news item stands in front of those that are not pinned."
+msgstr "Ob die Nachricht vor denen steht, die nicht angeheftet sind."
+
+msgid "The moment at which the news item leaves all lists, in the time zone of the site. Empty for none."
+msgstr "Der Zeitpunkt, zu dem die Nachricht alle Listen verlässt, in der Zeitzone der Website. Leer für keinen."
+
+msgid "The same moment in UTC."
+msgstr "Derselbe Zeitpunkt in UTC."
+
+msgid "The end is no date with a time."
+msgstr "Das Ende ist kein Datum mit Uhrzeit."
+
+msgid "Not everything about the news item could be stored. Please look at what it has now."
+msgstr "Nicht alles an der Nachricht konnte gespeichert werden. Bitte sieh nach, was sie jetzt hat."
 
 msgid "Unique identifier for the role of a person."
 msgstr "Eindeutige Kennung der Rolle einer Person."
@@ -2879,6 +2926,9 @@ msgstr "Nach dem Namen der Person oder nach dem ersten Tag sortieren."
 
 msgid "The export stopped, because it would have contained something you may not see."
 msgstr "Der Export wurde angehalten, weil er etwas enthalten hätte, das du nicht sehen darfst."
+
+msgid "It could not be found out what you can see. The log of the server says why."
+msgstr "Es ließ sich nicht feststellen, was du sehen darfst. Den Grund nennt das Protokoll des Servers."
 
 #. translators: %s: rule of an audience, such as "Sales, Hamburg".
 #, js-format

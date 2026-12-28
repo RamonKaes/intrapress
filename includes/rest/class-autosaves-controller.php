@@ -44,6 +44,17 @@ class Autosaves_Controller extends WP_REST_Autosaves_Controller {
 	}
 
 	/**
+	 * Returns the post type.
+	 *
+	 * @since 0.1.0
+	 *
+	 * @return string
+	 */
+	protected function content_type(): string {
+		return $this->type;
+	}
+
+	/**
 	 * Returns the right to read posts of the type.
 	 *
 	 * @since 0.1.0

@@ -10,6 +10,7 @@ namespace IntraPress\Tests\Integration;
 use IntraPress\Database\Schema;
 use IntraPress\Locations\Field;
 use IntraPress\Locations\Post_Type;
+use IntraPress\News\Details;
 use IntraPress\Permissions\Roles;
 use IntraPress\Permissions\Scope;
 use IntraPress\Tests\Support\Assignments;
@@ -17,6 +18,7 @@ use IntraPress\Tests\Support\Departments;
 use IntraPress\Tests\Support\Grants;
 use IntraPress\Tests\Support\Locations;
 use IntraPress\Tests\Support\Log_Data;
+use IntraPress\Tests\Support\News;
 use IntraPress\Tests\Support\Rest_Audit;
 use WP_Error;
 use WP_REST_Request;
@@ -47,6 +49,8 @@ final class RestGuardTest extends WP_UnitTestCase {
 		'DELETE /intrapress/v1/locations/(?P<id>[\d]+)'    => array( 'administrator' ),
 		// WordPress lets nobody delete a single revision.
 		'DELETE /intrapress/v1/locations/(?P<parent>[\d]+)/revisions/(?P<id>[\d]+)' => array(),
+		'DELETE /intrapress/v1/news/(?P<id>[\d]+)'         => array( 'editor', 'team_lead', 'head_of_department', 'administrator' ),
+		'DELETE /intrapress/v1/news/(?P<parent>[\d]+)/revisions/(?P<id>[\d]+)' => array(),
 		'DELETE /intrapress/v1/positions/(?P<id>[\d]+)'    => array( 'administrator' ),
 		'DELETE /intrapress/v1/regions/(?P<id>[\d]+)'      => array( 'administrator' ),
 		// Those of others. That everybody may read their own holds AssignmentsControllerTest, and what heads get AssignmentListsTest.
@@ -65,6 +69,13 @@ final class RestGuardTest extends WP_UnitTestCase {
 		'GET /intrapress/v1/locations/(?P<id>[\d]+)'       => array( 'head_of_location', 'human_resources', 'auditor', 'administrator' ),
 		'GET /intrapress/v1/locations/(?P<parent>[\d]+)/revisions' => array( 'head_of_location', 'administrator' ),
 		'GET /intrapress/v1/locations/(?P<parent>[\d]+)/revisions/(?P<id>[\d]+)' => array( 'head_of_location', 'administrator' ),
+		// Everybody gets the items meant for them. Who gets which holds LeakTest.
+		'GET /intrapress/v1/news'                          => array( 'editor', 'team_lead', 'head_of_department', 'head_of_location', 'human_resources', 'auditor', 'administrator' ),
+		'GET /intrapress/v1/news/(?P<id>[\d]+)'            => array( 'editor', 'team_lead', 'head_of_department', 'administrator' ),
+		'GET /intrapress/v1/news/(?P<id>[\d]+)/autosaves'  => array( 'editor', 'team_lead', 'head_of_department', 'administrator' ),
+		'GET /intrapress/v1/news/(?P<parent>[\d]+)/autosaves/(?P<id>[\d]+)' => array( 'editor', 'team_lead', 'head_of_department', 'administrator' ),
+		'GET /intrapress/v1/news/(?P<parent>[\d]+)/revisions' => array( 'editor', 'team_lead', 'head_of_department', 'administrator' ),
+		'GET /intrapress/v1/news/(?P<parent>[\d]+)/revisions/(?P<id>[\d]+)' => array( 'editor', 'team_lead', 'head_of_department', 'administrator' ),
 		'GET /intrapress/v1/positions'                     => array( 'human_resources', 'auditor', 'administrator' ),
 		'GET /intrapress/v1/positions/(?P<id>[\d]+)'       => array( 'human_resources', 'auditor', 'administrator' ),
 		'GET /intrapress/v1/regions'                       => array( 'human_resources', 'auditor', 'administrator' ),
@@ -74,6 +85,7 @@ final class RestGuardTest extends WP_UnitTestCase {
 		'PATCH /intrapress/v1/departments/(?P<id>[\d]+)'   => array( 'head_of_department', 'administrator' ),
 		'PATCH /intrapress/v1/grants/(?P<id>[\d]+)'        => array( 'head_of_department', 'administrator' ),
 		'PATCH /intrapress/v1/locations/(?P<id>[\d]+)'     => array( 'head_of_location', 'administrator' ),
+		'PATCH /intrapress/v1/news/(?P<id>[\d]+)'          => array( 'editor', 'team_lead', 'head_of_department', 'administrator' ),
 		'PATCH /intrapress/v1/positions/(?P<id>[\d]+)'     => array( 'administrator' ),
 		'PATCH /intrapress/v1/regions/(?P<id>[\d]+)'       => array( 'administrator' ),
 		'POST /intrapress/v1/assignments'                  => array( 'human_resources', 'administrator' ),
@@ -86,6 +98,9 @@ final class RestGuardTest extends WP_UnitTestCase {
 		'POST /intrapress/v1/grants/(?P<id>[\d]+)'         => array( 'head_of_department', 'administrator' ),
 		'POST /intrapress/v1/locations'                    => array( 'administrator' ),
 		'POST /intrapress/v1/locations/(?P<id>[\d]+)'      => array( 'head_of_location', 'administrator' ),
+		'POST /intrapress/v1/news'                         => array( 'editor', 'team_lead', 'head_of_department', 'head_of_location', 'human_resources', 'administrator' ),
+		'POST /intrapress/v1/news/(?P<id>[\d]+)'           => array( 'editor', 'team_lead', 'head_of_department', 'administrator' ),
+		'POST /intrapress/v1/news/(?P<id>[\d]+)/autosaves' => array( 'editor', 'team_lead', 'head_of_department', 'administrator' ),
 		'POST /intrapress/v1/positions'                    => array( 'administrator' ),
 		'POST /intrapress/v1/positions/(?P<id>[\d]+)'      => array( 'administrator' ),
 		'POST /intrapress/v1/regions'                      => array( 'administrator' ),
@@ -95,6 +110,7 @@ final class RestGuardTest extends WP_UnitTestCase {
 		'PUT /intrapress/v1/departments/(?P<id>[\d]+)'     => array( 'head_of_department', 'administrator' ),
 		'PUT /intrapress/v1/grants/(?P<id>[\d]+)'          => array( 'head_of_department', 'administrator' ),
 		'PUT /intrapress/v1/locations/(?P<id>[\d]+)'       => array( 'head_of_location', 'administrator' ),
+		'PUT /intrapress/v1/news/(?P<id>[\d]+)'            => array( 'editor', 'team_lead', 'head_of_department', 'administrator' ),
 		'PUT /intrapress/v1/positions/(?P<id>[\d]+)'       => array( 'administrator' ),
 		'PUT /intrapress/v1/regions/(?P<id>[\d]+)'         => array( 'administrator' ),
 	);
@@ -149,6 +165,10 @@ final class RestGuardTest extends WP_UnitTestCase {
 			)
 		);
 		$grant      = Grants::add( Grants::person(), 'editor', Scope::team( ...$place ), '2020-01-01', '2199-12-31' );
+		// In the name of a team for that team, so that the area of each role counts.
+		$item     = News::add( "department-$place[0]-location-$place[1]", array( "department-$place[0]-location-$place[1]" ), array( 'post_author' => 1 ), new Details( true, true, '2199-12-31 22:59:00' ) );
+		$version  = (int) array_key_first( wp_get_post_revisions( $item ) );
+		$autosave = _wp_put_post_revision( array( 'post_title' => 'Later' ) + get_post( $item, ARRAY_A ), true );
 		if ( $in_use ) {
 			Locations::assign( $location );
 			Departments::assign( $department, $position );
@@ -184,6 +204,17 @@ final class RestGuardTest extends WP_UnitTestCase {
 				),
 				'/intrapress/v1/regions/(?P<id>[\d]+)'     => array( 'id' => $region ),
 				'/intrapress/v1/departments/(?P<id>[\d]+)' => array( 'id' => $department ),
+				'/intrapress/v1/news/(?P<id>[\d]+)'        => array( 'id' => $item ),
+				'/intrapress/v1/news/(?P<id>[\d]+)/autosaves' => array( 'id' => $item ),
+				'/intrapress/v1/news/(?P<parent>[\d]+)/autosaves/(?P<id>[\d]+)' => array(
+					'parent' => $item,
+					'id'     => $autosave,
+				),
+				'/intrapress/v1/news/(?P<parent>[\d]+)/revisions' => array( 'parent' => $item ),
+				'/intrapress/v1/news/(?P<parent>[\d]+)/revisions/(?P<id>[\d]+)' => array(
+					'parent' => $item,
+					'id'     => $version,
+				),
 				'/intrapress/v1/positions/(?P<id>[\d]+)'   => array( 'id' => $position ),
 			)
 		);
@@ -373,6 +404,10 @@ final class RestGuardTest extends WP_UnitTestCase {
 		foreach ( $people as $name => $user_id ) {
 			wp_set_current_user( $user_id );
 			foreach ( $audit->not_refused( 403 ) as $breach ) {
+				// For whom a content is not meant, it does not exist. That the answer is the same then holds `tell_what_exists()`.
+				if ( 1 === preg_match( '#/news/.+: 404$#', $breach ) ) {
+					continue;
+				}
 				// What is in use because of the roles granted there is refused after the rights were checked.
 				$endpoint = preg_replace( '/: (let through|409)$/', '', $breach );
 				// Any other status than a refusal stands there as well and matches no endpoint.
@@ -439,9 +474,11 @@ final class RestGuardTest extends WP_UnitTestCase {
 
 		// Also not the administrator of WordPress.
 		$people += $this->people_of_wordpress();
-		// Heads get the list of assignments in their own area, which has nothing of the objects here.
+		// Heads get the list of assignments in their own area, which has nothing of the objects here. So do all with the news, and whoever writes them somewhere can add one.
 		$expected                                   = array_fill_keys( array_keys( self::ROLES ), array() );
 		$expected['GET /intrapress/v1/assignments'] = array( 'team_lead', 'head_of_department' );
+		$expected['GET /intrapress/v1/news']        = array( 'editor', 'team_lead', 'head_of_department', 'head_of_location', 'administrator', 'author', 'contributor', 'subscriber' );
+		$expected['POST /intrapress/v1/news']       = array( 'editor', 'team_lead', 'head_of_department', 'head_of_location' );
 		$this->assertSame( $expected, $this->let_through( $audit, $people ) );
 	}
 

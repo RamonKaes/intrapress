@@ -8,7 +8,9 @@
 
 namespace IntraPress\REST;
 
+use IntraPress\Audience\Audiences;
 use IntraPress\Permissions\Scope;
+use IntraPress\Visibility\Reader;
 use WP_Error;
 use WP_REST_Request;
 
@@ -88,15 +90,30 @@ trait Hidden_Objects {
 	}
 
 	/**
-	 * Refuses everybody without the right to read.
+	 * Returns the post type of the objects, if it is one whose contents can be meant for some people only.
+	 *
+	 * @since 0.1.0
+	 *
+	 * @return string Empty for none.
+	 */
+	protected function content_type(): string {
+		return '';
+	}
+
+	/**
+	 * Refuses everybody without the right to read. If it cannot be found out what somebody sees, it says so, since an empty list would say that there is nothing.
 	 *
 	 * @since 0.1.0
 	 *
 	 * @param Scope|null $area Area of the object, or null for a list or a new object.
-	 * @return ?WP_Error Null for those who have it.
+	 * @return WP_Error|null Null for those who have it.
 	 */
 	private function refuse( ?Scope $area = null ): ?WP_Error {
-		return current_user_can( $this->read_capability(), $area ?? Scope::organization() ) ? null : new WP_Error( 'rest_forbidden', __( 'Sorry, you are not allowed to do that.', 'intrapress' ), array( 'status' => rest_authorization_required_code() ) );
+		if ( ! current_user_can( $this->read_capability(), $area ?? Scope::organization() ) ) {
+			return new WP_Error( 'rest_forbidden', __( 'Sorry, you are not allowed to do that.', 'intrapress' ), array( 'status' => rest_authorization_required_code() ) );
+		}
+
+		return in_array( $this->content_type(), Audiences::types(), true ) ? Reader::unreadable( get_current_user_id() ) : null;
 	}
 
 	/**

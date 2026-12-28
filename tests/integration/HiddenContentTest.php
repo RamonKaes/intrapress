@@ -1186,7 +1186,7 @@ final class HiddenContentTest extends WP_UnitTestCase {
 		$this->assertFalse( Addresses::is_for_one_person(), 'A visitor sees what every other one does.' );
 		wp_set_current_user( $this->member );
 		Notices::unregister();
-		$this->assertFalse( Addresses::is_for_one_person(), 'Without contents the plugin has no say in it.' );
+		$this->assertFalse( Notices::without_types( array( Addresses::class, 'is_for_one_person' ) ), 'Without contents the plugin has no say in it.' );
 	}
 
 	/**

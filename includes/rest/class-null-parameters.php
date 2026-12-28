@@ -17,11 +17,20 @@ defined( 'ABSPATH' ) || exit;
  *
  * A body in JSON can have them. WordPress checks no parameter that is `null`, but its controllers work with it as
  * if it were checked: a list with `per_page` as `null` ends in a division by zero, a new name as `null` in
- * an empty one. Here `null` is the same as nothing said.
+ * an empty one. Here `null` is the same as nothing said, but for the date of a post: there it means that the post has none until it is published.
  *
  * @since 0.1.0
  */
 final class Null_Parameters {
+
+	/**
+	 * Parameters for which `null` is a value.
+	 *
+	 * @since 0.1.0
+	 *
+	 * @var string[]
+	 */
+	private const WITH_NULL = array( 'date', 'date_gmt' );
 
 	/**
 	 * Registers the hooks.
@@ -44,7 +53,7 @@ final class Null_Parameters {
 	 */
 	public static function remove( mixed $result, mixed $server, WP_REST_Request $request ): mixed {
 		if ( str_starts_with( $request->get_route(), '/intrapress/' ) ) {
-			foreach ( array_keys( $request->get_params(), null, true ) as $name ) {
+			foreach ( array_diff( array_keys( $request->get_params(), null, true ), self::WITH_NULL ) as $name ) {
 				unset( $request[ $name ] );
 			}
 		}
