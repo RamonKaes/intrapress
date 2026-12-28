@@ -14,36 +14,47 @@ use IntraPress\Database\DB;
 defined( 'ABSPATH' ) || exit;
 
 /**
- * Says of a content whether all its rules are in a set, once in PHP and once in SQL. Both stand here next to each other, so that they stay the same.
+ * Says of a content whether all its rules are in a set, or all its senders, once in PHP and once in SQL. Both stand here next to each other, so that they stay the same.
  *
  * @since 0.1.0
  */
 final class Rule_Set {
 
 	/**
+	 * Condition for a set with every content.
+	 *
+	 * @since 0.1.0
+	 *
+	 * @var string
+	 */
+	public const ALL = '1 = 1';
+
+	/**
 	 * Sets up a set.
 	 *
 	 * @since 0.1.0
 	 *
-	 * @param bool  $is_open Whether every rule belongs to it but the ones named.
-	 * @param int[] $tt_ids  Rules, IDs of the terms in their taxonomy.
+	 * @param bool   $is_open  Whether every rule belongs to it but the ones named.
+	 * @param int[]  $tt_ids   Rules, IDs of the terms in their taxonomy.
+	 * @param string $taxonomy Taxonomy of the terms.
 	 *
 	 * @phpstan-param list<int> $tt_ids
 	 */
-	private function __construct( private readonly bool $is_open, private readonly array $tt_ids ) {}
+	private function __construct( private readonly bool $is_open, private readonly array $tt_ids, private readonly string $taxonomy ) {}
 
 	/**
 	 * Returns a set of some rules. A content without a rule is not in it.
 	 *
 	 * @since 0.1.0
 	 *
-	 * @param int[] $tt_ids Rules.
+	 * @param int[]  $tt_ids   Rules.
+	 * @param string $taxonomy Taxonomy of the terms.
 	 * @return self
 	 *
 	 * @phpstan-param list<int> $tt_ids
 	 */
-	public static function only( array $tt_ids ): self {
-		return new self( false, $tt_ids );
+	public static function only( array $tt_ids, string $taxonomy = Audiences::TAXONOMY ): self {
+		return new self( false, $tt_ids, $taxonomy );
 	}
 
 	/**
@@ -51,13 +62,14 @@ final class Rule_Set {
 	 *
 	 * @since 0.1.0
 	 *
-	 * @param int[] $tt_ids Rules.
+	 * @param int[]  $tt_ids   Rules.
+	 * @param string $taxonomy Taxonomy of the terms.
 	 * @return self
 	 *
 	 * @phpstan-param list<int> $tt_ids
 	 */
-	public static function all_but( array $tt_ids ): self {
-		return new self( true, $tt_ids );
+	public static function all_but( array $tt_ids, string $taxonomy = Audiences::TAXONOMY ): self {
+		return new self( true, $tt_ids, $taxonomy );
 	}
 
 	/**
@@ -84,7 +96,7 @@ final class Rule_Set {
 	 */
 	public function where( string $posts ): string {
 		if ( array() === $this->tt_ids ) {
-			return $this->is_open ? '1 = 1' : '1 = 0';
+			return $this->is_open ? self::ALL : '1 = 0';
 		}
 		$wpdb = DB::wpdb();
 		$in   = DB::numbers( $this->tt_ids );
@@ -94,7 +106,7 @@ final class Rule_Set {
 
 		return $wpdb->prepare( '%i.ID IN ( SELECT inside.object_id FROM %i AS inside WHERE inside.term_taxonomy_id IN ', $posts, $wpdb->term_relationships )
 			. "( $in )"
-			. $wpdb->prepare( ' AND NOT EXISTS ( SELECT 1 FROM %i AS outside INNER JOIN %i AS kind ON kind.term_taxonomy_id = outside.term_taxonomy_id WHERE outside.object_id = inside.object_id AND kind.taxonomy = %s AND outside.term_taxonomy_id NOT IN ', $wpdb->term_relationships, $wpdb->term_taxonomy, Audiences::TAXONOMY )
+			. $wpdb->prepare( ' AND NOT EXISTS ( SELECT 1 FROM %i AS outside INNER JOIN %i AS kind ON kind.term_taxonomy_id = outside.term_taxonomy_id WHERE outside.object_id = inside.object_id AND kind.taxonomy = %s AND outside.term_taxonomy_id NOT IN ', $wpdb->term_relationships, $wpdb->term_taxonomy, $this->taxonomy )
 			. "( $in ) ) )";
 	}
 }

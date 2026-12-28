@@ -9,19 +9,24 @@ REST API and wherever else it hands out posts.
 | --- | --- |
 | They belong to the audience | Published ones |
 | They wrote it | In every status |
-| They have a right for contents of this kind, in every area the audience names | In every status |
+| They have a right for contents of this kind in every area the audience names | Published ones |
+| They have it in the area of the [sender](audiences.md#the-sender) as well | In every status |
+| They have it in the area of the sender, and that one [writes to everybody](permissions.md#sender-and-audience), such as human resources | In every status, whoever it is for |
 
 - **A visitor sees nothing,** and neither does an account without a role on this site.
-- **No rule means nobody.** Such a content is seen by its author and by those with a right for the whole organization, who have to be able to finish it.
+- **What is not published belongs to those who write it.** Human resources prepare "Hamburg will be closed" for Hamburg, and the head of Hamburg does not see it before it is out. A draft of the head for their own people is seen by
+  everybody with a right for contents in Hamburg.
+- **No rule means nobody.** Such a content is seen by its author and by those with a right for the whole organization, who have to be able to finish it. The same holds for a draft without a sender.
 - **A committee is closed.** A content that names one, or a rule this version does not know, is closed to those with a right for the whole organization, to whoever wrote it and to a super admin. It is seen by those who belong
   to that committee or have a right in it. If it has other rules as well, their audience sees it too once it is published, since one rule is enough: "Sales or the works council" is for Sales.
+- **What a committee has not published is closed as well,** whoever it will be for: only those with a right in that committee see it. Once it is out, its audience does.
 - **If the database does not answer, nobody sees anything.**
 - **A module that is switched off has no reader,** not even the author or a super admin, see [modules.md](modules.md).
 - **A right to see is no right to change.** Who may edit is decided by the capabilities of the content type. The other way around it is stricter than WordPress: whoever does not see a content cannot
   edit, publish or delete it either, whatever role they have in WordPress.
 
 Which rights count: all of them but the one to create. Whoever may edit, publish, approve or delete something has to see it. One right has to reach every area, as for publishing: with a right for Sales alone nobody sees a draft for
-Sales and IT.
+Sales and IT. A content type in which nobody writes in the name of an area has no sender. There the audience alone decides, also about drafts.
 
 ## One place decides
 
@@ -51,7 +56,7 @@ REST API, `admin-ajax.php`, the screens and XML-RPC. It gives no right and chang
 **Parts follow their content.** Files that are attached to a content and its revisions are seen by those who see the content.
 
 **A file stays closed when its content is deleted.** WordPress keeps the files then and attaches them to nothing, also when it empties the Trash after 30 days, and everybody would find their titles and addresses. The rules are gone with the
-content, so nobody can say any more who belonged to the audience. Such a file is seen by whoever uploaded it and by those with a right for the whole organization, if the content was for a committee only by the former. If the files cannot be
+content, so nobody can say any more who belonged to the audience. Such a file is seen by whoever uploaded it and by those with a right for the whole organization, if the content was for a committee or by one only by the former. If the files cannot be
 closed, the content is not deleted. If WordPress attaches the file to the content above, or to a post with its address in the text that comes through XML-RPC, it is seen only by those who see that one as well. Whoever sees such a file can attach it to something
 else, and then it follows that. `Visibility\Files` does this, with a custom field that counts from the moment the content is gone. A picture that is cropped or turned in the editor becomes a file of its own, and so does the cover of a sound or a
 video: they go to the content the first file is attached to.
@@ -93,7 +98,7 @@ are found without one, so that WordPress can delete the oldest.
 
 ## Connecting a content type
 
-The type names the taxonomy, see [audiences.md](audiences.md#connecting-a-content-type), and everything above holds for it. In addition:
+The type names the taxonomies, see [audiences.md](audiences.md#connecting-a-content-type), and everything above holds for it. In addition:
 
 - `'intrapress_module' => 'news'` in `register_post_type()` says to which module the type belongs, with a value of `Permissions\Module`. The rights of that module open contents to those who have them. Without it only the
   audience and the author see one. It also says with which switch the type goes, see [modules.md](modules.md#adding-a-module). Do not unregister the type because of that.

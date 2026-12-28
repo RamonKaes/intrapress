@@ -38,6 +38,15 @@ final class Senders {
 	public const TAXONOMY = 'intrapress_sender';
 
 	/**
+	 * Keys of senders that are known and are no committee, as `Rule::OPEN_KEYS`.
+	 *
+	 * @since 0.1.0
+	 *
+	 * @var string
+	 */
+	public const OPEN_KEYS = '^(organization|human_resources|location-[1-9][0-9]{0,17}|department-[1-9][0-9]{0,17}(-location-[1-9][0-9]{0,17})?)$';
+
+	/**
 	 * Returns the content types that have a sender.
 	 *
 	 * @since 0.1.0
@@ -89,6 +98,18 @@ final class Senders {
 
 		// An ID with a zero in front, or one that is no ID, is not what this version writes.
 		return self::key( $sender ) === $key && $sender->id + $sender->location_id > 0 && ! str_contains( $key, '-0' ) ? $sender : null;
+	}
+
+	/**
+	 * Tells whether a sender is closed: a committee, or one this version does not know, since it could be one.
+	 *
+	 * @since 0.1.0
+	 *
+	 * @param string $key Key.
+	 * @return bool
+	 */
+	public static function is_closed( string $key ): bool {
+		return self::from_key( $key )?->type->is_protected() ?? true;
 	}
 
 	/**

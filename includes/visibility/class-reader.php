@@ -13,6 +13,9 @@ use IntraPress\Audience\Audiences;
 use IntraPress\Audience\Contents;
 use IntraPress\Audience\Regions;
 use IntraPress\Audience\Rule_Terms;
+use IntraPress\Audience\Sender_Terms;
+use IntraPress\Audience\Senders;
+use IntraPress\Audience\Term_Store;
 use IntraPress\Database\DB;
 use IntraPress\Database\Term_Map;
 use IntraPress\Permissions\Access;
@@ -72,10 +75,10 @@ final class Reader {
 	 * @param int      $user_id ID of the person, 0 for nobody.
 	 * @param int|null $time    Time for the audience, null for now.
 	 * @param int[]    $member  Rules they belong to.
-	 * @param array[]  $groups  For the content types of each module the rules their own contents may have, null if they have none, and the sets of rules within the areas of each right.
+	 * @param array[]  $groups  For content types that are asked for in the same way: which of their own contents they see, null if they have none, and what each of their rights opens.
 	 *
-	 * @phpstan-param list<int>                                                                   $member
-	 * @phpstan-param list<array{types: list<string>, own: Rule_Set|null, sets: list<Rule_Set>}> $groups
+	 * @phpstan-param list<int>                                                                                       $member
+	 * @phpstan-param list<array{types: list<string>, has_sender: bool, own: Open_Set|null, sets: list<Open_Set>}> $groups
 	 */
 	private function __construct(
 		private readonly int $user_id,
@@ -121,7 +124,7 @@ final class Reader {
 	 * @return string
 	 */
 	private static function key( int $user_id, ?int $time ): string {
-		$types = array_map( static fn ( string $type ): string => "$type/" . Audiences::module( $type )?->value, Audiences::types() );
+		$types = array_map( static fn ( string $type ): string => "$type/" . Audiences::module( $type )?->value . '/' . (int) in_array( $type, Senders::types(), true ), Audiences::types() );
 		$off   = implode( ',', Audiences::switched_off() );
 
 		return implode( ':', array( get_current_blog_id(), $time ?? 'now', time(), (int) Regions::is_on(), $off, (int) is_super_admin( $user_id ), (int) Grants::exist(), Grants::stamp(), Assignments::stamp(), Term_Map::stamp(), wp_cache_get_last_changed( 'posts' ), ...$types ) );
@@ -146,7 +149,7 @@ final class Reader {
 
 		$types = array();
 		foreach ( Audiences::types() as $type ) {
-			$types[ Audiences::module( $type )->value ?? '' ][] = $type;
+			$types[ Audiences::module( $type )->value ?? '' ][ (int) in_array( $type, Senders::types(), true ) ][] = $type;
 		}
 		$rights  = array();
 		$is_long = $has_own;
@@ -156,34 +159,61 @@ final class Reader {
 				return self::nobody();
 			}
 			$rights[ $name ] = $found;
-			$is_long         = $is_long || array() !== array_filter( $found, array( self::class, 'is_everywhere' ) );
+			$is_long         = $is_long || array() !== array_filter( $found, static fn ( array $areas ): bool => self::is_everywhere( $areas ) || array() !== self::to_everybody( $areas ) );
 		}
 		// Every rule has to be read for this. Most people need nothing of it.
-		$closed = $is_long ? Rule_Terms::closed() : array();
-		if ( $closed instanceof WP_Error ) {
+		$closed         = $is_long ? Rule_Terms::closed() : array();
+		$closed_senders = $is_long ? Sender_Terms::closed() : array();
+		if ( $closed instanceof WP_Error || $closed_senders instanceof WP_Error ) {
 			return self::nobody();
 		}
 
 		$groups = array();
-		foreach ( $types as $name => $names ) {
+		foreach ( $types as $name => $kinds ) {
 			$opened = $member;
 			$sets   = array();
 			foreach ( $rights[ $name ] ?? array() as $areas ) {
-				$within = Rule_Terms::within( $areas );
-				if ( $within instanceof WP_Error ) {
+				$within  = Rule_Terms::within( $areas );
+				$senders = Sender_Terms::within( $areas );
+				$free    = Sender_Terms::within( self::to_everybody( $areas ) );
+				if ( $within instanceof WP_Error || $senders instanceof WP_Error || $free instanceof WP_Error ) {
 					return self::nobody();
 				}
-				$sets[] = self::is_everywhere( $areas ) ? Rule_Set::all_but( array_values( array_diff( $closed, $within ) ) ) : Rule_Set::only( $within );
+				$open   = Rule_Set::all_but( self::without( $closed, $within ) );
+				$sets[] = self::is_everywhere( $areas )
+					? new Open_Set( $open, Rule_Set::all_but( self::without( $closed_senders, $senders ), Senders::TAXONOMY ) )
+					: new Open_Set( Rule_Set::only( $within ), Rule_Set::only( $senders, Senders::TAXONOMY ) );
+				if ( array() !== $free ) {
+					// What is written in their name, whoever it is for.
+					$sets[] = new Open_Set( $open, Rule_Set::only( $free, Senders::TAXONOMY ), true );
+				}
 				array_push( $opened, ...array_intersect( $closed, $within ) );
 			}
-			$groups[] = array(
-				'types' => $names,
-				'own'   => $has_own ? Rule_Set::all_but( array_values( array_diff( $closed, $opened ) ) ) : null,
-				'sets'  => $sets,
-			);
+			$own = $has_own ? new Open_Set( Rule_Set::all_but( self::without( $closed, $opened ) ), Rule_Set::all_but( $closed_senders, Senders::TAXONOMY ), true ) : null;
+			foreach ( $kinds as $has_sender => $names ) {
+				$groups[] = array(
+					'types'      => $names,
+					'has_sender' => 1 === $has_sender,
+					'own'        => 1 === $has_sender ? $own : $own?->without_sender(),
+					'sets'       => 1 === $has_sender ? $sets : array_values( array_filter( array_map( static fn ( Open_Set $set ): ?Open_Set => $set->without_sender(), $sets ) ) ),
+				);
+			}
 		}
 
 		return new self( $user_id, $time, $member, $groups );
+	}
+
+	/**
+	 * Returns a list without what is in another one.
+	 *
+	 * @since 0.1.0
+	 *
+	 * @param int[] $terms IDs.
+	 * @param int[] $gone  IDs that are taken out.
+	 * @return list<int>
+	 */
+	private static function without( array $terms, array $gone ): array {
+		return array_values( array_diff( $terms, $gone ) );
 	}
 
 	/**
@@ -219,6 +249,20 @@ final class Reader {
 	 */
 	private static function is_everywhere( array $areas ): bool {
 		return in_array( Scope_Type::Organization, array_column( $areas, 'type' ), true );
+	}
+
+	/**
+	 * Returns those of some areas in whose name somebody writes to everybody.
+	 *
+	 * @since 0.1.0
+	 *
+	 * @param Scope[] $areas Areas.
+	 * @return list<Scope>
+	 *
+	 * @phpstan-param list<Scope> $areas
+	 */
+	private static function to_everybody( array $areas ): array {
+		return array_values( array_filter( $areas, static fn ( Scope $area ): bool => $area->type->writes_to_everybody() ) );
 	}
 
 	/**
@@ -294,7 +338,9 @@ final class Reader {
 			return self::make( $this->user_id, $this->time, true )->may_read( $post );
 		}
 
-		return ( in_array( $content->post_status, self::public_statuses(), true ) && array() !== array_intersect( $rules, $this->member ) ) || $this->may_open( $content->post_type, $rules, $is_own );
+		$is_public = in_array( $content->post_status, self::public_statuses(), true );
+
+		return ( $is_public && array() !== array_intersect( $rules, $this->member ) ) || $this->may_open( $content->post_type, $rules, $content->ID, $is_own, $is_public );
 	}
 
 	/**
@@ -307,26 +353,32 @@ final class Reader {
 	 * @return bool
 	 */
 	private function may_open_marked( string $mark, int $uploader ): bool {
-		return $this->user_id > 0 && ! in_array( $mark, Audiences::switched_off(), true ) && ( Files::of_uploader( $this->user_id ) === $mark || ( $this->user_id === $uploader && ! str_starts_with( $mark, '#' ) ) || $this->may_open( $mark, array(), false ) );
+		return $this->user_id > 0 && ! in_array( $mark, Audiences::switched_off(), true ) && ( Files::of_uploader( $this->user_id ) === $mark || ( $this->user_id === $uploader && ! str_starts_with( $mark, '#' ) ) || $this->may_open( $mark ) );
 	}
 
 	/**
-	 * Tells whether the person sees a content because they wrote it, or because one of their rights reaches everybody it names.
+	 * Tells whether the person sees a content because they wrote it, or because of one of their rights.
 	 *
 	 * @since 0.1.0
 	 *
-	 * @param string $type   Content type.
-	 * @param int[]  $rules  Rules of the content.
-	 * @param bool   $is_own Whether they wrote it.
+	 * @param string $type       Content type.
+	 * @param int[]  $rules      Rules of the content.
+	 * @param int    $content_id ID of the content, 0 if it was deleted. Nobody knows its rules and its sender any more then.
+	 * @param bool   $is_own     Whether they wrote it.
+	 * @param bool   $is_public  Whether it is published.
 	 * @return bool
 	 *
 	 * @phpstan-param list<int> $rules
 	 */
-	private function may_open( string $type, array $rules, bool $is_own ): bool {
+	private function may_open( string $type, array $rules = array(), int $content_id = 0, bool $is_own = false, bool $is_public = false ): bool {
 		foreach ( $this->groups as $group ) {
-			if ( in_array( $type, $group['types'], true ) ) {
-				return ( $is_own && true === $group['own']?->has( $rules ) ) || array() !== array_filter( $group['sets'], static fn ( Rule_Set $set ): bool => $set->has( $rules ) );
+			if ( ! in_array( $type, $group['types'], true ) ) {
+				continue;
 			}
+			$sets    = array_filter( array( $is_own ? $group['own'] : null, ...$group['sets'] ) );
+			$senders = array() !== $sets && $group['has_sender'] && $content_id > 0 ? Term_Store::term_ids( $content_id, Senders::TAXONOMY ) : array();
+
+			return ! $senders instanceof WP_Error && array() !== array_filter( $sets, static fn ( Open_Set $set ): bool => $set->has( $rules, $senders, $is_public ) );
 		}
 
 		return false;
@@ -374,7 +426,7 @@ final class Reader {
 		$wpdb = DB::wpdb();
 		$mark = $wpdb->prepare( "SELECT marked.ID FROM %i AS mark INNER JOIN %i AS marked ON marked.ID = mark.post_id WHERE mark.meta_key = %s AND LOCATE( CONCAT( marked.post_parent, ':' ), mark.meta_value ) <> 1", $wpdb->postmeta, $wpdb->posts, Files::MARK );
 		if ( $this->user_id > 0 ) {
-			$open = array( Files::of_uploader( $this->user_id ), ...array_filter( Audiences::types(), fn ( string $type ): bool => $this->may_open( $type, array(), false ) ) );
+			$open = array( Files::of_uploader( $this->user_id ), ...array_filter( Audiences::types(), fn ( string $type ): bool => $this->may_open( $type ) ) );
 			// Whoever uploaded a file sees it, unless its mark names nobody but them, or a type whose module is switched off.
 			$mark .= $wpdb->prepare( " AND ( marked.post_author <> %d OR LOCATE( '#', mark.meta_value ) > 0", $this->user_id );
 			foreach ( Audiences::switched_off() as $type ) {
@@ -426,13 +478,14 @@ final class Reader {
 	private function where_content( string $posts ): string {
 		$wpdb     = DB::wpdb();
 		$statuses = self::public_statuses();
-		$parts    = array();
+		// phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared, WordPress.DB.PreparedSQLPlaceholders -- One placeholder for each status.
+		$is_public = (string) $wpdb->prepare( '%i.post_status IN ( ' . implode( ', ', array_fill( 0, count( $statuses ), '%s' ) ) . ' )', $posts, ...$statuses );
+		$parts     = array();
 		if ( array() !== $this->member ) {
-			// phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared, WordPress.DB.PreparedSQLPlaceholders -- One placeholder for each status.
-			$parts[] = $wpdb->prepare( '( %i.post_status IN ( ' . implode( ', ', array_fill( 0, count( $statuses ), '%s' ) ) . ' ) AND %i.ID IN ( SELECT object_id FROM %i WHERE term_taxonomy_id IN ', $posts, ...$statuses, ...array( $posts, $wpdb->term_relationships ) ) . '( ' . DB::numbers( $this->member ) . ' ) ) )';
+			$parts[] = "( $is_public AND " . $wpdb->prepare( '%i.ID IN ( SELECT object_id FROM %i WHERE term_taxonomy_id IN ', $posts, $wpdb->term_relationships ) . '( ' . DB::numbers( $this->member ) . ' ) ) )';
 		}
 		$is_own = $wpdb->prepare( '%i.ID IN ( SELECT ID FROM %i WHERE post_author = %d ) AND ', $posts, $wpdb->posts, $this->user_id );
-		$own    = array_filter( array_map( static fn ( array $group ): ?string => $group['own']?->where( $posts ), $this->groups ), 'is_string' );
+		$own    = array_filter( array_map( static fn ( array $group ): ?string => $group['own']?->where( $posts, $is_public ), $this->groups ), 'is_string' );
 		if ( 1 === count( array_unique( $own ) ) ) {
 			// The usual case. Only a right in a committee makes a difference between the types.
 			$parts[] = "( $is_own{$own[0]} )";
@@ -444,7 +497,7 @@ final class Reader {
 				$parts[] = "( $is_type AND $is_own{$own[ $index ]} )";
 			}
 			foreach ( $group['sets'] as $set ) {
-				$parts[] = "( $is_type AND " . $set->where( $posts ) . ' )';
+				$parts[] = "( $is_type AND " . $set->where( $posts, $is_public ) . ' )';
 			}
 		}
 

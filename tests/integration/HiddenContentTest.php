@@ -1295,7 +1295,7 @@ final class HiddenContentTest extends WP_UnitTestCase {
 	 * WordPress has a number with all, and one that leaves out private ones if whoever asks has no right for them in WordPress.
 	 */
 	public function test_private_contents_are_counted_as_wordpress_does(): void {
-		$this->notice( array( 'post_status' => 'private' ) );
+		Notices::send_as( $this->notice( array( 'post_status' => 'private' ) ), 'department-' . substr( $this->rule, strlen( 'departments-' ) ) );
 		$count = static fn ( string $perm ): int => (int) ( wp_count_posts( Notices::TYPE, $perm )->private ?? 0 );
 		$sales = Scope::department( (int) substr( $this->rule, strlen( 'departments-' ) ) );
 		$head  = Grants::person( 'head_of_department', $sales );

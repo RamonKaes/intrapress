@@ -8,6 +8,8 @@
 namespace IntraPress\Tests\Integration;
 
 use IntraPress\Assignments\Assignments as Assigned;
+use IntraPress\Audience\Audiences;
+use IntraPress\Audience\Term_Store;
 use IntraPress\Database\Installer;
 use IntraPress\Database\Term_Map;
 use IntraPress\Permissions\Grants;
@@ -15,6 +17,7 @@ use IntraPress\Tests\Support\Assignments;
 use IntraPress\Tests\Support\Departments;
 use IntraPress\Tests\Support\Locations;
 use IntraPress\Tests\Support\Notices;
+use WP_Error;
 use WP_UnitTest_Factory;
 use WP_UnitTestCase;
 
@@ -22,6 +25,7 @@ use WP_UnitTestCase;
  * Covers who sees contents on each of two sites.
  *
  * @group ms-required
+ * @covers \IntraPress\Audience\Term_Store
  * @covers \IntraPress\Visibility\Reader
  * @covers \IntraPress\Visibility\Counts
  */
@@ -169,6 +173,21 @@ final class NetworkContentsTest extends WP_UnitTestCase {
 		$this->assertFalse( user_can( $person, 'read_post', 700004 ) );
 		restore_current_blog();
 		$this->assertTrue( user_can( $person, 'read_post', 700004 ) );
+
+		// The areas of a right have the same name on both sites, and their rules other numbers.
+		$choose = static fn ( array $keys ): array => array_keys( $keys );
+		$ask    = static fn (): array|WP_Error => Term_Store::within( Audiences::TAXONOMY, 'all', static fn (): string => '1 = 1', $choose );
+		$here   = $ask();
+		switch_to_blog( self::$other );
+		Notices::force( wp_insert_post( array( 'post_type' => Notices::TYPE, 'post_title' => 'Another' ) ), 'location-7' ); // phpcs:ignore WordPress.Arrays.ArrayDeclarationSpacing -- A pair.
+		wp_cache_flush();
+		$same();
+		restore_current_blog();
+		$same();
+		$this->assertSame( $here, $ask() );
+		switch_to_blog( self::$other );
+		$this->assertNotSame( $here, $ask() );
+		restore_current_blog();
 		Notices::unregister();
 	}
 }

@@ -9,6 +9,8 @@
 namespace IntraPress\Audience;
 
 use IntraPress\Database\DB;
+use IntraPress\Database\Term_Map;
+use IntraPress\Organization\Inheritance;
 use WP_Error;
 use WP_Term;
 
@@ -34,6 +36,15 @@ final class Term_Store {
 	 * @var string
 	 */
 	private const GROUP = 'intrapress_audience';
+
+	/**
+	 * What `within()` has read last: when and for what, and the keys of each taxonomy.
+	 *
+	 * @since 0.1.0
+	 *
+	 * @var array{string, array<string, array<int, string>>}
+	 */
+	private static array $read = array( '', array() );
 
 	/**
 	 * Registers the hooks.
@@ -192,6 +203,111 @@ final class Term_Store {
 		}
 
 		return array_map( static fn ( array $row ): int => is_numeric( $row['id'] ?? null ) ? (int) $row['id'] : 0, $rows );
+	}
+
+	/**
+	 * Returns the keys for which a condition holds, also those no content has any more.
+	 *
+	 * @since 0.1.0
+	 *
+	 * @param string[] $taxonomies Taxonomies.
+	 * @param string   $condition  Prepared SQL about the row `term`.
+	 * @return array<string, array<int, string>>|WP_Error Each taxonomy to its keys by the ID of the term in the taxonomy.
+	 */
+	private static function listed( array $taxonomies, string $condition ): array|WP_Error {
+		$wpdb = DB::wpdb();
+		$in   = implode( ', ', array_fill( 0, count( $taxonomies ), '%s' ) );
+		$rows = DB::rows( $wpdb->prepare( "SELECT kind.taxonomy, kind.term_taxonomy_id AS id, term.slug FROM %i AS term STRAIGHT_JOIN %i AS kind ON kind.term_id = term.term_id WHERE kind.taxonomy IN ( $in ) AND ", $wpdb->terms, $wpdb->term_taxonomy, ...array_values( $taxonomies ) ) . $condition ); // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared, WordPress.DB.PreparedSQLPlaceholders -- One placeholder for each taxonomy.
+		if ( null === $rows ) {
+			return self::unreadable();
+		}
+		$keys = array_fill_keys( $taxonomies, array() );
+		foreach ( $rows as $row ) {
+			if ( is_string( $row['taxonomy'] ?? null ) && is_numeric( $row['id'] ?? null ) ) {
+				$keys[ $row['taxonomy'] ][ (int) $row['id'] ] = is_string( $row['slug'] ?? null ) ? $row['slug'] : '';
+			}
+		}
+
+		return $keys;
+	}
+
+	/**
+	 * Returns the terms whose key names something in certain areas, such as a department.
+	 *
+	 * The same areas are looked for among the rules and among the senders, one after the other. The database reads the same rows for both, so it is asked once.
+	 *
+	 * @since 0.1.0
+	 *
+	 * @param string                                             $taxonomy  Taxonomy.
+	 * @param string                                             $name      Name of the list.
+	 * @param callable(): ?string                                $condition Returns prepared SQL about the row `term`, or null if the tree of the departments could not be read.
+	 * @param callable(array<int, string>): (list<int>|WP_Error) $choose    Gets the keys and returns the IDs of those that belong to the list.
+	 * @return list<int>|WP_Error IDs of the terms in their taxonomy.
+	 */
+	public static function within( string $taxonomy, string $name, callable $condition, callable $choose ): array|WP_Error {
+		return self::kept(
+			"within:$taxonomy:$name",
+			static function () use ( $taxonomy, $name, $condition, $choose ): array|WP_Error {
+				$stamp = get_current_blog_id() . ":$name:" . Term_Map::stamp();
+				if ( self::$read[0] !== $stamp ) {
+					$sql  = $condition();
+					$keys = null === $sql ? Inheritance::unreadable() : self::listed( self::names(), $sql );
+					if ( $keys instanceof WP_Error ) {
+						return $keys;
+					}
+					self::$read = array( $stamp, $keys );
+				}
+
+				return $choose( self::$read[1][ $taxonomy ] ?? array() );
+			}
+		);
+	}
+
+	/**
+	 * Returns the terms that are closed: committees, and those this version does not know, since they could be one.
+	 *
+	 * Whoever wrote something or has a right for the whole organization needs them in every request. So the database leaves out what is known, and does not hand over thousands of keys.
+	 *
+	 * @since 0.1.0
+	 *
+	 * @param string                 $taxonomy Taxonomy.
+	 * @param string                 $open     Regular expression for keys that are known and open.
+	 * @param callable(string): bool $is       Whether a key that is left is closed.
+	 * @return list<int>|WP_Error IDs of the terms in their taxonomy.
+	 */
+	public static function closed( string $taxonomy, string $open, callable $is ): array|WP_Error {
+		return self::kept(
+			"closed:$taxonomy",
+			static function () use ( $taxonomy, $open, $is ): array|WP_Error {
+				$keys = self::listed( array( $taxonomy ), (string) DB::wpdb()->prepare( 'term.slug NOT REGEXP %s', $open ) );
+
+				return $keys instanceof WP_Error ? $keys : array_keys( array_filter( $keys[ $taxonomy ] ?? array(), $is ) );
+			}
+		);
+	}
+
+	/**
+	 * Keeps a list of terms until a term, a department or its inheritance changes.
+	 *
+	 * @since 0.1.0
+	 *
+	 * @param string                           $name Name of the list.
+	 * @param callable(): (list<int>|WP_Error) $make Makes it.
+	 * @return list<int>|WP_Error
+	 */
+	private static function kept( string $name, callable $make ): array|WP_Error {
+		// The stamp is taken before the tables are read, see `Person_Table::prime()`.
+		$key   = "$name:" . Term_Map::stamp();
+		$known = wp_cache_get( $key, self::GROUP );
+		if ( is_array( $known ) ) {
+			return array_values( array_filter( $known, 'is_int' ) );
+		}
+		$list = $make();
+		if ( ! $list instanceof WP_Error ) {
+			wp_cache_set( $key, $list, self::GROUP, DAY_IN_SECONDS );
+		}
+
+		return $list;
 	}
 
 	/**

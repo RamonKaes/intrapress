@@ -7,15 +7,22 @@
 
 namespace IntraPress\Tests\Integration;
 
+use IntraPress\Audience\Audiences;
 use IntraPress\Audience\Editor;
+use IntraPress\Audience\Rule;
+use IntraPress\Audience\Rule_Terms;
+use IntraPress\Audience\Rule_Type;
+use IntraPress\Audience\Sender_Terms;
 use IntraPress\Audience\Senders;
 use IntraPress\Audience\Term_Store;
+use IntraPress\Database\Term_Map;
 use IntraPress\Locations\Deletion;
 use IntraPress\Organization\Archive;
 use IntraPress\Organization\Departments as Type;
 use IntraPress\Organization\Obstacle;
 use IntraPress\Organization\Term_Deletion;
 use IntraPress\Permissions\Scope;
+use IntraPress\Permissions\Scope_Type;
 use IntraPress\Tests\Support\Departments;
 use IntraPress\Tests\Support\Grants;
 use IntraPress\Tests\Support\Locations;
@@ -30,6 +37,7 @@ use WPDieException;
  * Holds in whose name a content is written, what is refused, and that nothing it names can be deleted. That WordPress shows and writes no sender is held together with the audience, by `VisibilityTest`, `AudienceRulesTest` and `LeakTest`.
  *
  * @covers \IntraPress\Audience\Editor
+ * @covers \IntraPress\Audience\Sender_Terms
  * @covers \IntraPress\Audience\Senders
  * @covers \IntraPress\Audience\Term_Store
  * @covers \IntraPress\Audit\Audience_Changes
@@ -271,5 +279,70 @@ final class SendersTest extends WP_UnitTestCase {
 		usleep( 1100 );
 		wp_remove_object_terms( $id, 'organization', Senders::TAXONOMY );
 		$this->assertNotSame( $first, wp_cache_get_last_changed( 'posts' ) );
+	}
+
+	/**
+	 * Whoever leads one team has no right for the others of the department, whichever of them the database hands over first.
+	 */
+	public function test_the_senders_within_an_area(): void {
+		$above = Departments::add( 'Above' );
+		$sales = Departments::add( 'Sales', $above );
+		$keys  = array( "department-$above", "department-$sales-location-7", "department-$sales-location-8", "department-$sales-location-9", 'location-8', 'location-88', 'committee-8', 'human_resources', 'organization', 'future-8' );
+		foreach ( $keys as $key ) {
+			Notices::send_as( Notices::add(), $key );
+		}
+		// WordPress finds no list of these terms.
+		$wpdb  = $GLOBALS['wpdb'];
+		$slugs = array_column( $wpdb->get_results( $wpdb->prepare( 'SELECT kind.term_taxonomy_id AS id, term.slug FROM %i AS kind INNER JOIN %i AS term ON term.term_id = kind.term_id WHERE kind.taxonomy = %s', $wpdb->term_taxonomy, $wpdb->terms, Senders::TAXONOMY ) ), 'slug', 'id' );
+		$teams = array_slice( $keys, 1, 3 );
+		foreach ( array(
+			array( array( Scope::team( $sales, 7 ) ), array( $keys[1] ) ),
+			array( array( Scope::team( $sales, 8 ) ), array( $keys[2] ) ),
+			array( array( Scope::team( $sales, 9 ) ), array( $keys[3] ) ),
+			array( array( Scope::department( $sales ) ), $teams ),
+			array( array( Scope::department( $above ) ), array( $keys[0], ...$teams ) ),
+			array( array( Scope::location( 8 ) ), array( $keys[2], 'location-8' ) ),
+			array( array( Scope::location( 9 ), Scope::team( $sales, 8 ) ), array( $keys[2], $keys[3] ) ),
+			array( array( Scope::committee( 8 ), Scope::human_resources() ), array( 'committee-8', 'human_resources' ) ),
+			array( array( Scope::organization() ), array() ),
+			array( array(), array() ),
+		) as list( $areas, $expected ) ) {
+			$found = Sender_Terms::within( $areas );
+			$this->assertIsArray( $found );
+			$this->assertEqualsCanonicalizing( $expected, array_map( static fn ( int $id ): string => $slugs[ $id ], $found ), (string) wp_json_encode( $areas ) );
+		}
+	}
+
+	/**
+	 * The database leaves out the keys that are known and open. One it leaves out by mistake would open what a committee writes, or a rule of a later version, to everybody with a right for the whole organization.
+	 */
+	public function test_the_database_and_the_plugin_agree_which_keys_are_closed(): void {
+		global $wpdb;
+		$parts = array( 'organization', 'human_resources', 'department-', 'departments-', 'location-', 'region-', 'position-', 'committee-', '-location-', '-region-', '-position-', '-', '0', '1', '12', '999999999999999999', '9999999999999999999' );
+		$keys  = array( 'organization', 'human_resources', 'department-5', 'department-5-location-7', 'location-7', 'committee-4', 'departments-5-region-3-position-2', 'department-5-location-7-', 'future-7', '' );
+		for ( $i = 0; $i < 600; $i++ ) {
+			$keys[] = implode( '', array_map( static fn (): string => $parts[ wp_rand( 0, count( $parts ) - 1 ) ], range( 1, wp_rand( 1, 5 ) ) ) );
+		}
+		$keys   = array_values( array_unique( $keys ) );
+		$closed = array_fill_keys( Term_Store::names(), array() );
+		foreach ( $keys as $key ) {
+			$wpdb->insert( $wpdb->terms, array( 'name' => $key, 'slug' => $key ) ); // phpcs:ignore WordPress.Arrays.ArrayDeclarationSpacing -- A pair.
+			$term_id = $wpdb->insert_id;
+			$is_open = array(
+				Audiences::TAXONOMY => Rule_Type::Committee !== ( Rule::from_key( $key )->type ?? Rule_Type::Committee ),
+				Senders::TAXONOMY   => Scope_Type::Committee !== ( Senders::from_key( $key )->type ?? Scope_Type::Committee ),
+			);
+			foreach ( $is_open as $taxonomy => $is ) {
+				$wpdb->insert( $wpdb->term_taxonomy, array( 'term_id' => $term_id, 'taxonomy' => $taxonomy, 'description' => '' ) ); // phpcs:ignore WordPress.Arrays.ArrayDeclarationSpacing -- One line.
+				if ( ! $is ) {
+					$closed[ $taxonomy ][] = $wpdb->insert_id;
+				}
+			}
+		}
+		Term_Map::forget();
+		$this->assertSame( '', $wpdb->last_error );
+		$this->assertEqualsCanonicalizing( $closed[ Audiences::TAXONOMY ], Rule_Terms::closed() );
+		$this->assertEqualsCanonicalizing( $closed[ Senders::TAXONOMY ], Sender_Terms::closed() );
+		$this->assertLessThan( count( $keys ), count( $closed[ Audiences::TAXONOMY ] ) );
 	}
 }

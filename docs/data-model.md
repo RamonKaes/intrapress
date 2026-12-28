@@ -228,32 +228,47 @@ With 100,000 contents these took about as long: 1.1 / 1.7 ms, 1.2 / 5.6 ms and 2
 ### Who sees what
 
 The same command asks real queries of WordPress as people who see contents for different reasons, see [visibility.md](visibility.md), with 5,000 comments in addition. Before each question
-everything is forgotten, as in a request on a site without a persistent object cache, so the time to find out what somebody may see is part of every line. On 2026-12-26, on a computer that did nothing else.
+everything is forgotten, as in a request on a site without a persistent object cache, so the time to find out what somebody may see is part of every line. On 2026-12-28, on a computer that did nothing else.
+
+**The senders** are 5,331 different ones: one content in forty is written by human resources, every other one by the area its first rule names. That is far more than an organization with 5,000 people has, since hardly every department at every
+location writes something.
 
 | Question | Median / 95 % | Rows (95 %) | WordPress without an audience |
 | --- | --- | --- | --- |
-| Newest 10 news, an employee | 11.2 / 18.0 ms | 8,407 | 0.9 / 1.1 ms |
-| … somebody who wrote every tenth content | 32.7 / 33.8 ms | 39,016 | |
-| … the head of the largest division | 44.9 / 46.4 ms | 43,794 | |
-| … an intranet administrator | 36.1 / 37.8 ms | 34,576 | |
-| Page 1 of the news with the total, an employee | 41.8 / 46.8 ms | 78,498 | 16.8 / 17.7 ms |
-| … somebody who wrote every tenth content | 66.9 / 69.2 ms | 140,493 | |
-| … the head of the largest division | 78.7 / 81.9 ms | 144,274 | |
-| … an intranet administrator | 71.1 / 73.4 ms | 135,264 | |
-| Admin list with drafts and the total, the head | 77.9 / 80.5 ms | 154,294 | |
-| … an intranet administrator | 71.3 / 74.4 ms | 145,284 | |
-| Newest 10 news together with posts, an employee | 38.3 / 44.6 ms | 78,509 | |
-| Documents with the total, an employee | 20.7 / 26.1 ms | 28,498 | |
-| One content, an employee | 8.8 / 14.1 ms | 1,036 | |
-| `current_user_can( 'read_post', … )` | 15.3 / 20.8 ms | 1,333 | |
-| Numbers by status, an employee | 50.5 / 56.7 ms | 123,497 | 13.3 / 13.9 ms |
-| Number of 5,000 comments, an employee | 61.5 / 68.0 ms | 113,918 | 2.7 / 2.9 ms |
-| Newest 5 comments, an employee | 54.4 / 60.4 ms | 103,629 | 0.5 / 0.6 ms |
-| The next content, an employee | 309 / 611 ms | 71,728 | 248 / 631 ms |
-| Search in titles and texts, an employee | 1,771 / 1,792 ms | 58,145 | 1,783 / 1,806 ms |
-| What somebody may see, which is part of all of these | 7.6 / 12.2 ms | 1,029 | |
+| Newest 10 news, an employee | 12.6 / 23.4 ms | 8,257 | 0.8 / 0.9 ms |
+| … somebody who wrote every tenth content | 35.8 / 36.9 ms | 58,352 | |
+| … somebody in human resources | 46.0 / 47.2 ms | 62,158 | |
+| … the head of the largest division | 58.1 / 60.0 ms | 58,557 | |
+| … an intranet administrator | 39.0 / 39.7 ms | 53,918 | |
+| Page 1 of the news with the total, an employee | 42.5 / 50.3 ms | 78,331 | 16.5 / 17.0 ms |
+| … somebody who wrote every tenth content | 69.3 / 71.5 ms | 159,829 | |
+| … somebody in human resources | 79.5 / 81.3 ms | 163,882 | |
+| … the head of the largest division | 93.1 / 95.5 ms | 159,037 | |
+| … an intranet administrator | 74.1 / 75.2 ms | 154,606 | |
+| Admin list with drafts and the total, somebody who wrote every tenth content | 68.3 / 69.7 ms | 169,849 | |
+| … somebody in human resources | 80.8 / 83.5 ms | 173,902 | |
+| … the head of the largest division | 107 / 109 ms | 187,648 | |
+| … an intranet administrator | 78.9 / 81.0 ms | 171,966 | |
+| Newest 10 news together with posts, an employee | 39.3 / 45.1 ms | 78,342 | |
+| Documents with the total, an employee | 21.2 / 27.8 ms | 28,331 | |
+| One content, an employee | 9.9 / 16.0 ms | 1,122 | |
+| `current_user_can( 'read_post', … )` | 16.9 / 23.2 ms | 1,544 | |
+| Numbers by status, an employee | 51.2 / 58.6 ms | 123,330 | 13.5 / 14.0 ms |
+| Number of 5,000 comments, an employee | 65.4 / 71.5 ms | 113,751 | 2.8 / 3.1 ms |
+| Newest 5 comments, an employee | 55.6 / 62.5 ms | 103,560 | 0.6 / 0.8 ms |
+| The next content, an employee | 409 / 984 ms | 71,037 | 429 / 836 ms |
+| Search in titles and texts, an employee | 1,806 / 1,823 ms | 58,088 | 1,793 / 1,815 ms |
+| What somebody may see, which is part of all of these | 7.5 / 12.5 ms | 1,114 | |
 
-The target of 50 ms is met by what employees open all day. It is missed by lists **with a total** for people with rights and for authors, and by numbers: every content that fits has to be found for them, and
+**What the sender costs.** Two days before, without it, the newest ten took a median of 33 ms for the author, 36 for the administrator and 45 for the head. It costs employees nothing, since they have no right in whose area a sender could
+lie. The head of the largest division misses the target now, by 8 ms in the median: about half of the 58 ms goes into the rules and senders of 20 departments, the other half into the contents of that area, of which the sender takes 1.5 ms. A
+persistent object cache keeps the first half. The first version took 308 ms for the head and 103 to 202 for the others, since every sender was read twice and looked at in PHP. What helped:
+
+- **The database leaves out the keys that are known and open,** with a regular expression. Whoever wrote something needs the closed ones only, 20 of 5,331, and so many rows are not handed over.
+- **Rules and senders of an area are read at once,** since their keys name it in the same way.
+- **It begins with the terms, by `STRAIGHT_JOIN`.** On its own MariaDB began with the taxonomy as soon as two of them were asked for: 27 ms instead of 11.
+
+The target of 50 ms is met by what employees open all day, and by the newest contents for everybody but the head of a very large division. It is missed by lists **with a total** for people with rights and for authors, and by numbers: every content that fits has to be found for them, and
 WordPress asks for the total with `SQL_CALC_FOUND_ROWS`. What helps is what WordPress offers: `no_found_rows` where nobody needs the number of pages, and a persistent object cache, which keeps a
 result until a content or an audience changes.
 

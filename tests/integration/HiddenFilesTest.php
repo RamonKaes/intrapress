@@ -147,9 +147,14 @@ final class HiddenFilesTest extends WP_UnitTestCase {
 			array( array( $this->rule ), 'publish', $of_sales, array( 'uploader', 'administrator of the intranet' ) ),
 			array( array(), 'auto-draft', array( 'administrator of the intranet' ), array( 'uploader', 'administrator of the intranet' ) ),
 			array( array( 'committee-4' ), 'publish', array(), array( 'uploader' ) ),
+			array( array( $this->rule ), 'draft', array(), array( 'uploader' ), 'committee-4' ),
+			array( array( $this->rule ), 'draft', array(), array( 'uploader' ), 'future-7' ),
+			array( array( $this->rule ), 'draft', array( 'administrator of the intranet' ), array( 'uploader', 'administrator of the intranet' ), 'human_resources' ),
 			array( array( $this->rule, 'future-7' ), 'publish', array( 'member' ), array( 'uploader' ) ),
-		) as list( $rules, $status, $before, $after ) ) {
-			$content = Notices::add( array(), array( 'post_status' => $status ) );
+		) as $case ) {
+			list( $rules, $status, $before, $after ) = $case;
+
+			$content = Notices::send_as( Notices::add( array(), array( 'post_status' => $status ) ), $case[4] ?? '' );
 			array_map( static fn ( string $rule ) => Notices::force( $content, $rule ), $rules );
 			$file = $this->file( $content );
 			self::factory()->comment->create( array( 'comment_post_ID' => $file ) );
@@ -158,7 +163,7 @@ final class HiddenFilesTest extends WP_UnitTestCase {
 			$this->assertSame( $after, $this->who_sees( $file ), 'WordPress leaves the old values in the object cache.' );
 			clean_post_cache( $file );
 			$this->assertSame( 0, get_post( $file )->post_parent, 'WordPress attaches it to nothing.' );
-			$this->assertSame( $after, $this->who_sees( $file ), wp_json_encode( array( $rules, $status ) ) );
+			$this->assertSame( $after, $this->who_sees( $file ), wp_json_encode( $case ) );
 		}
 		$this->assertSame( array(), Comments::limit_recipients( array( get_option( 'admin_email' ) ), self::factory()->comment->create( array( 'comment_post_ID' => $file ) ) ), 'Nor does a mail tell of it.' );
 
