@@ -386,6 +386,8 @@ An entry that fits no row is a new row.
     what is stored when their request asks; what the other one stores after that question has been asked with the right of the other one.
   - Volume: `NewsListsTest` counts the queries of a list with pictures and of the list in the admin with more items. That each picture took two queries more, and that a list without a status read all items, were findings of step 12, see [data-model.md](data-model.md#news).
     Missing: the time on MySQL.
+  - Channels: `ChannelsTest` holds who reads a name, who adds a channel and who chooses one, that no block, menu or address of WordPress shows a name, that nothing gives a number, and that items keep their channels while they are off. `LeakTest` gives the hidden
+    item a channel and asks for its items on every way. Missing: channels in the quick edit in a browser.
   - State: drafts, items that are scheduled, private, out, over and in the Trash, and from each to each other in `NewsSavingTest`; an end that passes while the object cache is full; an item with a sender or a rule of a later version.
   - Failure: `NewsControllerTest` and `NewsFormTest` hold that a refusal leaves what is out as it was, names the reason and keeps the text. `NewsSavingTest` lets the database refuse the text, the sender, the audience and the place in the lists: the first left an item that was out for nobody, the second one in nobody's name. If the database does not say what stands in front, the list is in the order of the date. Missing: XML-RPC and
     bulk edit do not name the reason, since WordPress has no place for it there. An autosave with a sender or an audience that is refused is answered by WordPress as if it was stored; nothing is, and the block editor sends neither of them with one.

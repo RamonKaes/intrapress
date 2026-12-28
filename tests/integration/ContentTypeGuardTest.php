@@ -195,7 +195,9 @@ final class ContentTypeGuardTest extends WP_UnitTestCase {
 		$audit = $this->content();
 		$this->assertGreaterThan( 0, $audit->size(), 'A guard without content sees nothing.' );
 
-		$this->assertSame( array(), $this->leaks( $audit ) );
+		// The channels of the news are for everybody with an account, not for visitors.
+		$channels = array( 'REST API: /intrapress/v1/channels', 'REST API: /intrapress/v1/channels/(?P<id>[\d]+)' );
+		$this->assertSame( array_fill_keys( array( 'subscriber', 'editor' ), $channels ), $this->leaks( $audit ) );
 	}
 
 	/**

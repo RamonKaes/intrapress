@@ -28,10 +28,10 @@ A **right** is one of seven in a **module**:
 | `publish` | Publish news |
 | `approve` | Approve the news of others |
 | `delete` | Delete an assignment |
-| `manage` | What concerns more than one object: the headquarters, the tree of departments |
+| `manage` | What concerns more than one object: the headquarters, the tree of departments, the channels of the news |
 
 The modules are `locations` with the regions, `departments`, `positions`, `assignments`, `grants` with the roles of people, `audit_log` and
-`news`. The last one has roles, but no contents yet.
+`news` with its [channels](news.md#channels).
 
 A **role** is a set of rights. A **grant** gives a person a role in an **area**, from a first day to a last day or an open end.
 

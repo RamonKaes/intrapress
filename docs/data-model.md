@@ -468,6 +468,7 @@ would have made an entry two statements, of which the second can fail.
 | `intrapress_region` | Taxonomy for the regions, hierarchical |
 | `intrapress_department` | Taxonomy for the departments, hierarchical, without a post type |
 | `intrapress_position` | Taxonomy for the positions, without a post type |
+| `intrapress_channel` | Taxonomy for the channels of the news, see [news.md](news.md#channels) |
 | `intrapress_audience` | Taxonomy for the audiences of contents, without any screen. A term is a rule, and its slug says which, see [audiences.md](audiences.md#rules). A term that no content has any more stays and does no harm. |
 | `intrapress_sender` | Taxonomy for the area in whose name a content is written, hidden in the same way, see [audiences.md](audiences.md#the-sender) |
 
@@ -516,8 +517,10 @@ Fields of a department are term meta. The rules are in [departments.md](departme
 | `intrapress_headquarters` | ID of the location that is the headquarters | Yes |
 | `intrapress_audience_regions` | `1` if a content can be meant for a region; under Settings > IntraPress | Yes |
 | `intrapress_module_news` | `0` if the module for news is switched off; on without a value, off with any other than `1`; under Settings > IntraPress | Yes |
+| `intrapress_news_channels` | `1` if the news are sorted into channels; under Settings > IntraPress | Yes |
 | `intrapress_region_children` | Regions with the regions in them, which WordPress keeps for every hierarchical taxonomy | Yes |
 | `intrapress_department_children` | The same for the departments | Yes |
+| `intrapress_channel_children` | The same for the channels of the news | Yes |
 | `intrapress_organization.lock` | Lock of the request that changes assignments, granted roles, roles by position or audiences, moves departments, or deletes a location, region, department, position or intranet administrator; `0` while nobody does | No |
 | `intrapress_site_` | On a network, with the site ID behind it: network option of the main network that notes a site with tables | No |
 
@@ -554,6 +557,8 @@ What users choose for a screen or a notice. It holds on all sites of a network, 
 | `manageedit-intrapress_departmentcolumnshidden` | Columns of the list of departments that are hidden |
 | `edit_intrapress_position_per_page` | Positions per page |
 | `manageedit-intrapress_positioncolumnshidden` | Columns of the list of positions that are hidden |
+| `edit_intrapress_channel_per_page` | Channels per page |
+| `manageedit-intrapress_channelcolumnshidden` | Columns of the list of channels that are hidden |
 
 ## Life of the data
 

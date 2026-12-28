@@ -116,6 +116,7 @@ final class Post_Type {
 			)
 		);
 		Field::register_all();
+		Channels::register_type();
 	}
 
 	/**

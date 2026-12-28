@@ -71,7 +71,7 @@ final class SettingsScreenTest extends WP_UnitTestCase {
 		$this->assertStringNotContainsString( 'checked', $this->field() );
 		$this->assertStringNotContainsString( 'disabled', $this->field() );
 		$this->assertStringContainsString( 'It cannot be undone.', $this->field() );
-		$this->assertSame( array( Options::MODULE_NEWS, Options::AUDIENCE_REGIONS, Options::AUDIT_LOG_RETENTION_DAYS, Options::DELETE_DATA ), $this->saved() );
+		$this->assertSame( array( Options::MODULE_NEWS, Options::NEWS_CHANNELS, Options::AUDIENCE_REGIONS, Options::AUDIT_LOG_RETENTION_DAYS, Options::DELETE_DATA ), $this->saved() );
 
 		Log_Data::clear();
 		update_option( Options::DELETE_DATA, '1' );
@@ -86,14 +86,14 @@ final class SettingsScreenTest extends WP_UnitTestCase {
 	public function test_only_who_may_delete_plugins_decides(): void {
 		$this->log_in( false );
 		$this->assertTrue( current_user_can( 'manage_options' ) );
-		$this->assertSame( array( Options::MODULE_NEWS, Options::AUDIENCE_REGIONS, Options::AUDIT_LOG_RETENTION_DAYS ), $this->saved() );
+		$this->assertSame( array( Options::MODULE_NEWS, Options::NEWS_CHANNELS, Options::AUDIENCE_REGIONS, Options::AUDIT_LOG_RETENTION_DAYS ), $this->saved() );
 		$this->assertStringContainsString( "disabled='disabled'", $this->field() );
 		$this->assertStringContainsString( 'Only users who may delete plugins can change this.', $this->field() );
 	}
 
 	public function test_on_a_network_the_administrator_of_a_site_does_not_decide(): void {
 		wp_set_current_user( self::factory()->user->create( array( 'role' => 'administrator' ) ) );
-		$this->assertSame( is_multisite() ? 3 : 4, count( $this->saved() ) );
+		$this->assertSame( is_multisite() ? 4 : 5, count( $this->saved() ) );
 		$this->assertSame( is_multisite(), str_contains( $this->field(), 'for this site only' ) );
 	}
 

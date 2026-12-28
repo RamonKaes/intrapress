@@ -16,6 +16,7 @@ use IntraPress\Database\Network;
 use IntraPress\Database\Schema;
 use IntraPress\Locations\Deletion;
 use IntraPress\Locations\Post_Type;
+use IntraPress\News\Channels;
 use IntraPress\News\Post_Type as News;
 use IntraPress\Organization\Departments;
 use IntraPress\Organization\Positions;
@@ -67,7 +68,7 @@ final class Uninstaller {
 	}
 
 	/**
-	 * Removes all news, locations, regions, departments, positions, rules of audiences and senders of the current site, with fields and revisions.
+	 * Removes all news with their channels, locations, regions, departments, positions, rules of audiences and senders of the current site, with fields and revisions.
 	 *
 	 * @since 0.1.0
 	 */
@@ -88,7 +89,7 @@ final class Uninstaller {
 		foreach ( $wpdb->get_col( (string) $wpdb->prepare( 'SELECT ID FROM %i WHERE post_type IN ( %s, %s )', $wpdb->posts, News::NAME, Post_Type::NAME ) ) as $id ) {
 			wp_delete_post( (int) $id, true );
 		}
-		foreach ( array( ...Term_Store::names(), Post_Type::REGION, Departments::NAME, Positions::NAME ) as $taxonomy ) {
+		foreach ( array( ...Term_Store::names(), Post_Type::REGION, Departments::NAME, Positions::NAME, Channels::NAME ) as $taxonomy ) {
 			$terms = get_terms(
 				array(
 					'taxonomy'   => $taxonomy,

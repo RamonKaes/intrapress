@@ -9,6 +9,7 @@ namespace IntraPress\Tests\Integration;
 
 use IntraPress\Capabilities;
 use IntraPress\Locations\Post_Type;
+use IntraPress\News\Channels;
 use IntraPress\Organization\Archive;
 use IntraPress\Organization\Department_Field;
 use IntraPress\Organization\Departments as Type;
@@ -174,6 +175,7 @@ final class TermFormTest extends WP_UnitTestCase {
 			Post_Type::REGION => self::factory()->term->create( array( 'taxonomy' => Post_Type::REGION ) ),
 			Type::NAME        => $this->sales,
 			Positions::NAME   => Departments::add_position(),
+			Channels::NAME    => self::factory()->term->create( array( 'taxonomy' => Channels::NAME ) ),
 		);
 		$this->assertSameSets( array_keys( $terms ), array_values( array_filter( get_taxonomies( array( 'show_ui' => true ) ), static fn ( string $name ): bool => str_starts_with( $name, 'intrapress_' ) ) ), 'Every taxonomy of the plugin with a screen.' );
 

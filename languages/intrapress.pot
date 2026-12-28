@@ -8,7 +8,7 @@ msgstr ""
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "MIME-Version: 1.0\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
-"POT-Creation-Date: 2026-12-28T16:49:00+00:00\n"
+"POT-Creation-Date: 2026-12-28T17:57:30+00:00\n"
 "Project-Id-Version: IntraPress 0.1.0\n"
 "Report-Msgid-Bugs-To: https://wordpress.org/support/plugin/intrapress\n"
 "X-Domain: intrapress\n"
@@ -576,6 +576,48 @@ msgid "Change the period"
 msgstr ""
 
 msgid "Search People"
+msgstr ""
+
+msgid "There are no channels yet."
+msgstr ""
+
+msgid "Add a channel"
+msgstr ""
+
+msgid "Filter by channel"
+msgstr ""
+
+msgid "All channels"
+msgstr ""
+
+msgid "Channel added."
+msgstr ""
+
+msgid "Channel deleted."
+msgstr ""
+
+msgid "Channel updated."
+msgstr ""
+
+msgid "Channel not added. It needs a name that no other channel beside it has."
+msgstr ""
+
+msgid "Channel not updated. It needs a name, and a slug that no other channel has."
+msgstr ""
+
+msgid "Channels deleted."
+msgstr ""
+
+msgid "Channels sort the news, for example into Staff Magazine and IT Notices. Whoever writes an item chooses its channels. Who sees the item is decided by its audience alone."
+msgstr ""
+
+msgid "Everybody in the intranet can read the names of all channels, so choose names that tell nothing confidential."
+msgstr ""
+
+msgid "If you delete a channel, its news stay. How many there are is not shown, since that would tell of news you do not see."
+msgstr ""
+
+msgid "Documentation on news"
 msgstr ""
 
 #. translators: 1: name of a position, 2: name of a role.
@@ -1356,6 +1398,12 @@ msgstr ""
 msgid "Whether this module is on."
 msgstr ""
 
+msgid "Channels for news"
+msgstr ""
+
+msgid "Whether the news are sorted into channels."
+msgstr ""
+
 msgid "Regions as audience"
 msgstr ""
 
@@ -1375,6 +1423,9 @@ msgid "News"
 msgstr ""
 
 msgid "Modules"
+msgstr ""
+
+msgid "Channels"
 msgstr ""
 
 msgid "Audiences"
@@ -1400,6 +1451,15 @@ msgstr ""
 msgid "Use the module \"%s\""
 msgstr ""
 
+msgid "Sort news into channels"
+msgstr ""
+
+msgid "For example Staff Magazine or IT Notices. A channel changes nothing about who sees an item. Intranet administrators add channels under News > Channels, authors choose them."
+msgstr ""
+
+msgid "Without this choice, nobody sees the channels any more. They are kept, and the news keep theirs."
+msgstr ""
+
 msgid "An author can then choose a region, or a department in a region. A location that you put into the region later belongs to it at once."
 msgstr ""
 
@@ -1423,7 +1483,7 @@ msgstr ""
 msgid "Delete all data when the plugin is deleted"
 msgstr ""
 
-msgid "This deletes all locations, regions, departments, positions, assignments, granted roles and audiences, the audit log and these settings. It cannot be undone."
+msgid "This deletes all news with their channels, all locations, regions, departments, positions, assignments, granted roles and audiences, the audit log and these settings. It cannot be undone."
 msgstr ""
 
 msgid "Without it everything stays in the database, and installing the plugin again brings it back. Deactivating the plugin never deletes anything."
@@ -2339,6 +2399,71 @@ msgstr ""
 #. translators: %s: number of languages.
 #, php-format
 msgid "One of the languages is not known, or there are more than %s."
+msgstr ""
+
+msgid "Channels for news, such as the staff magazine or notices of the IT."
+msgstr ""
+
+msgctxt "taxonomy general name"
+msgid "Channels"
+msgstr ""
+
+msgctxt "taxonomy singular name"
+msgid "Channel"
+msgstr ""
+
+msgid "Search Channels"
+msgstr ""
+
+msgid "All Channels"
+msgstr ""
+
+msgid "Parent Channel"
+msgstr ""
+
+msgid "Parent Channel:"
+msgstr ""
+
+msgid "For example Staff Magazine or IT Notices. Everybody in the intranet can read the name, also if no item of the channel is meant for them."
+msgstr ""
+
+msgid "Leave it empty. WordPress fills it in, and readers do not see it."
+msgstr ""
+
+msgid "A list of the parent channel shows the news of this one as well."
+msgstr ""
+
+msgid "A note, for example on what belongs into the channel. Everybody in the intranet can read it as well."
+msgstr ""
+
+msgid "Edit Channel"
+msgstr ""
+
+msgid "View Channel"
+msgstr ""
+
+msgid "Update Channel"
+msgstr ""
+
+msgid "Add Channel"
+msgstr ""
+
+msgid "New Channel Name"
+msgstr ""
+
+msgid "No channels found."
+msgstr ""
+
+msgid "No channels"
+msgstr ""
+
+msgid "Channels list navigation"
+msgstr ""
+
+msgid "Channels list"
+msgstr ""
+
+msgid "&larr; Go to Channels"
 msgstr ""
 
 msgid "Choose an end for the urgent news item. Until then it stands in front of all others."

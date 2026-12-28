@@ -58,7 +58,9 @@ final class UninstallGuardTest extends WP_UnitTestCase {
 		}
 		Schema::install();
 		foreach ( Options::names() as $name ) {
-			update_option( $name, Options::AUDIT_LOG_RETENTION_DAYS === $name ? 90 : '1' );
+			$value = Options::AUDIT_LOG_RETENTION_DAYS === $name ? 90 : '1';
+			// WordPress does not store what is the default already, as the choices are in the tests.
+			add_option( $name, $value ) || update_option( $name, $value );
 		}
 		foreach ( User_Options::names() as $name ) {
 			update_user_meta( 1, $name, '1' );

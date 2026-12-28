@@ -12,8 +12,9 @@ publish it in [permissions.md](permissions.md#sender-and-audience). Here stands 
 | Sender | Required to publish: the area in whose name it is written. Everybody who sees the item sees the sender. |
 | Audience | Required to publish. Only those who may edit the item see it. |
 | Urgent, pinned, end | See below |
+| Channels | If the site has them, see [Channels](#channels) |
 
-There are no comments, categories or tags. WordPress opens comments for any type if a form or a program asks for it, so an item closes them again whenever it is saved.
+There are no comments, and no categories or tags of posts. WordPress opens comments for any type if a form or a program asks for it, so an item closes them again whenever it is saved.
 
 ## Urgent, pinned, end
 
@@ -45,9 +46,26 @@ A list of news has the urgent items first, then the pinned ones, then the rest, 
 
 The times with 50,000 contents are in [data-model.md](data-model.md#news).
 
+## Channels
+
+A site can sort its news into channels, such as "Staff Magazine" and "IT Notices". **They are off at first,** and an intranet that has few news needs none. Whoever may change the settings switches them on under **Settings > IntraPress**.
+
+- **A channel says what an item is about, not who sees it.** That is decided by the audience alone, also in a list of a channel.
+- **The names are for everybody with an account,** also if no item of the channel is meant for them. A visitor does not get them. So whoever adds a channel names it like a sign in the hallway.
+- **Only who may manage news for the whole organization adds, renames and deletes channels:** the intranet administrator. Whoever writes news anywhere chooses from them, several if need be, in both editors, in the quick edit and with the REST API.
+- They can stand below each other. A list of a channel has the items of those below it as well.
+- **Nothing says how many items a channel has,** see [data-model.md](data-model.md). The numbers of WordPress are for everybody at once, and would tell of items somebody does not see.
+- A channel that is deleted leaves its items. Those below it move up.
+- While channels are off, or the module is, nothing of them is shown and nothing is lost: the items keep theirs. If an item is deleted in the meantime, its rows go with it.
+
+The taxonomy `intrapress_channel` is not public. So no block, menu, sitemap or address of WordPress shows a name, whoever is logged in: a page is often kept by a cache and then shown to somebody else. Channels are at `/intrapress/v1/channels`, which works as
+`/wp/v2/categories` with these differences: a request without a login gets 401, `count` is always 0, and a name that is too long or empty is refused with 400. An item has the field `channels` with their IDs, and `/intrapress/v1/news?channels=12` lists those of a channel.
+
+They have no entry in the audit log, since they change nobody's rights and nothing about who sees what.
+
 ## In the admin
 
-- **The list** names sender, audience and end of each item. Beside the title it says Urgent, Pinned or Ended, whichever counts at the moment: an urgent item that has ended is only called Ended. A filter shows those that have ended or those that have not. Whoever sees an item
+- **The list** names sender, audience and end of each item. Beside the title it says Urgent, Pinned or Ended, whichever counts at the moment: an urgent item that has ended is only called Ended. A filter shows those that have ended or those that have not, and another one those of a channel. Whoever sees an item
   without being allowed to edit it reads its sender, and in the column of the audience a dash.
 - **The block editor** has the panels **Sender and audience** and **Place in lists**. The audience that is offered follows the sender: in the name of human resources everybody, otherwise the areas somebody may write to. Before publishing, WordPress asks once more, and there stand
   the sender, the audience and how many people that reaches. If an item is refused, the message says why.
