@@ -101,6 +101,7 @@ list yet, see [permissions.md](permissions.md#why-it-is-built-this-way), so the 
 **Saving the form** needs a word of the plugin. WordPress shows it in `term.php` to whoever may edit the department, but saves it in `edit-tags.php`, the file of the list, which
 asks first for the right to manage all departments. `Departments_Screen::let_form_through()` gives that one question the answer to "may this person edit this department?", in the request
 that saves the form and in no other one. List, adding, moving and deleting stay closed, and WordPress still checks its nonce and the right for the department itself.
+The address of the form in the list names the list, and WordPress links to it after saving. For a head who got that address from somebody else the link is left out, since it would lead to a refusal.
 
 Nobody else learns of a department or position. The taxonomies are not public: they have no address in the front end and are in no
 search, feed or sitemap. Three blocks of WordPress ask nobody, though: Tag Cloud, Terms List and Terms Query

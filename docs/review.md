@@ -212,6 +212,7 @@ An entry that fits no row is a new row.
     That a Head of Department got the form of their department and was refused when saving it was a finding of the handbook, on 2026-12-27: `DepartmentsScreenTest` had fired the hooks of `edit-tags.php`
     by itself and never ran the checks of that file. `TermFormTest` runs `term.php` and `edit-tags.php` themselves. It takes the taxonomies and roles from the plugin and holds that whoever gets a form can
     save it, and nobody else; and it has 16 other requests of a head to that file, such as the list, another department, a new one, a deletion and a filter in the address, which stay closed.
+    That a head who got the address of the form from the list was led back to that list after saving, and refused, was another finding of the handbook. The same guard asks for the link for each role.
     Not seen: the beginning of `admin.php` with the login and the menu.
   - Input: one rule for each field, `Field::normalize()` and `Department_Field::normalize()`. `LocationsTest` and
     `DepartmentsTest` hold it for wrong types, unknown, too
