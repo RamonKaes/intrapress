@@ -6,7 +6,7 @@ msgstr ""
 "Language-Team: German\n"
 "Last-Translator: Ramon Kaes\n"
 "MIME-Version: 1.0\n"
-"PO-Revision-Date: 2026-12-28T17:57:32+00:00\n"
+"PO-Revision-Date: 2026-12-28T18:11:00+00:00\n"
 "POT-Creation-Date: 2026-12-22T18:59:36+00:00\n"
 "Plural-Forms: nplurals=2; plural=(n != 1);\n"
 "Project-Id-Version: IntraPress 0.1.0\n"
@@ -614,7 +614,7 @@ msgstr "Kanäle ordnen die News, zum Beispiel in Mitarbeiterzeitung und IT-Hinwe
 msgid "Everybody in the intranet can read the names of all channels, so choose names that tell nothing confidential."
 msgstr "Alle im Intranet können die Namen aller Kanäle lesen. Wähle deshalb Namen, die nichts Vertrauliches verraten."
 
-msgid "If you delete a channel, its news stay. How many there are is not shown, since that would tell of news you do not see."
+msgid "If you delete a channel, its news items stay. How many there are is not shown, since that would tell of items you do not see."
 msgstr "Wenn du einen Kanal löschst, bleiben seine News. Wie viele es sind, wird nicht angezeigt, denn das würde von News erzählen, die du nicht siehst."
 
 msgid "Documentation on news"
@@ -1401,7 +1401,7 @@ msgstr "Ob dieses Modul eingeschaltet ist."
 msgid "Channels for news"
 msgstr "Kanäle für News"
 
-msgid "Whether the news are sorted into channels."
+msgid "Whether the news is sorted into channels."
 msgstr "Ob die News in Kanäle geordnet werden."
 
 msgid "Regions as audience"
@@ -1457,7 +1457,7 @@ msgstr "News in Kanäle ordnen"
 msgid "For example Staff Magazine or IT Notices. A channel changes nothing about who sees an item. Intranet administrators add channels under News > Channels, authors choose them."
 msgstr "Zum Beispiel Mitarbeiterzeitung oder IT-Hinweise. Ein Kanal ändert nichts daran, wer eine News sieht. Intranet-Administratoren legen Kanäle unter News > Kanäle an, Autoren wählen sie aus."
 
-msgid "Without this choice, nobody sees the channels any more. They are kept, and the news keep theirs."
+msgid "Without this choice, nobody sees the channels any more. They are kept, and the news items keep theirs."
 msgstr "Ohne diese Auswahl sieht niemand mehr die Kanäle. Sie bleiben gespeichert, und die News behalten ihre."
 
 msgid "An author can then choose a region, or a department in a region. A location that you put into the region later belongs to it at once."
@@ -1483,8 +1483,8 @@ msgstr "Inhalte können für Regionen bestimmt sein"
 msgid "Delete all data when the plugin is deleted"
 msgstr "Alle Daten löschen, wenn das Plugin gelöscht wird"
 
-msgid "This deletes all news with their channels, all locations, regions, departments, positions, assignments, granted roles and audiences, the audit log and these settings. It cannot be undone."
-msgstr "Das löscht alle News mit ihren Kanälen, alle Standorte, Regionen, Abteilungen, Positionen, Zuordnungen, vergebenen Rollen und Zielgruppen, das Änderungsprotokoll und diese Einstellungen. Es lässt sich nicht rückgängig machen."
+msgid "This deletes all news items and channels, all locations, regions, departments, positions, assignments, granted roles and audiences, the audit log and these settings. It cannot be undone."
+msgstr "Das löscht alle News und Kanäle, alle Standorte, Regionen, Abteilungen, Positionen, Zuordnungen, vergebenen Rollen und Zielgruppen, das Änderungsprotokoll und diese Einstellungen. Es lässt sich nicht rückgängig machen."
 
 msgid "Without it everything stays in the database, and installing the plugin again brings it back. Deactivating the plugin never deletes anything."
 msgstr "Ohne diese Auswahl bleibt alles in der Datenbank und ist wieder da, wenn du das Plugin erneut installierst. Beim Deaktivieren des Plugins wird nie etwas gelöscht."
@@ -2217,6 +2217,66 @@ msgstr "WP-CLI"
 msgid "Scheduled task"
 msgstr "Geplante Aufgabe"
 
+#. translators: %s: name of the area in whose name a news item is written, such as "Sales, Hamburg".
+#, js-format,php-format
+msgid "From: %s"
+msgstr "Von: %s"
+
+#. translators: %s: for whom a news item is meant, such as "Sales with sub-departments, Hamburg".
+#, js-format,php-format
+msgid "For: %s"
+msgstr "Für: %s"
+
+msgid "Urgent"
+msgstr "Dringend"
+
+#, php-format
+msgid "Not current any more since %1$s, %2$s"
+msgstr "Nicht mehr aktuell seit %1$s, %2$s"
+
+#, php-format
+msgid "Current until %1$s, %2$s"
+msgstr "Aktuell bis %1$s, %2$s"
+
+msgid "Urgent News"
+msgstr "Dringende News"
+
+msgid "What is urgent for the reader now. If there is nothing, the whole block with its heading is absent. Lists of news below it leave out what it shows."
+msgstr "Was für den Leser gerade dringend ist. Gibt es nichts, fehlt der ganze Block samt Überschrift. Listen mit News darunter lassen weg, was er zeigt."
+
+msgid "News for Everybody"
+msgstr "News für alle"
+
+msgid "News that is meant for the whole organization."
+msgstr "News, die für die ganze Organisation bestimmt sind."
+
+msgid "There is no news for everybody at the moment."
+msgstr "Zurzeit gibt es keine News für alle."
+
+msgid "News for the Own Area"
+msgstr "News für den eigenen Bereich"
+
+msgid "News that is meant for the department, the location or the position of the reader, and not for everybody."
+msgstr "News, die für die Abteilung, den Standort oder die Position des Lesers bestimmt sind und nicht für alle."
+
+msgid "News for Your Area"
+msgstr "News für deinen Bereich"
+
+msgid "There is no news for your area at the moment."
+msgstr "Zurzeit gibt es keine News für deinen Bereich."
+
+msgid "News of a Channel"
+msgstr "News eines Kanals"
+
+msgid "News of a channel that you choose in the settings of the block, with those of the channels below it."
+msgstr "News eines Kanals, den du in den Einstellungen des Blocks wählst, mit denen der Kanäle darunter."
+
+msgid "Channel"
+msgstr "Kanal"
+
+msgid "There is no news in this channel at the moment."
+msgstr "Zurzeit gibt es keine News in diesem Kanal."
+
 msgid "Somebody else is changing the organization right now, so nothing was changed. Please try again."
 msgstr "Jemand anderes ändert gerade die Organisation, deshalb wurde nichts geändert. Bitte versuche es noch einmal."
 
@@ -2555,9 +2615,6 @@ msgstr "Link zu einem News-Beitrag"
 msgctxt "navigation link block description"
 msgid "A link to a news item."
 msgstr "Ein Link zu einem News-Beitrag."
-
-msgid "Urgent"
-msgstr "Dringend"
 
 msgid "Pinned"
 msgstr "Angeheftet"
@@ -3156,6 +3213,9 @@ msgstr "Der Zeitpunkt, zu dem der News-Beitrag alle Listen verlässt, in der Zei
 msgid "The same moment in UTC."
 msgstr "Derselbe Zeitpunkt in UTC."
 
+msgid "Limit the result to a section of the news for the current user, in the order of the pages and without those that have ended. A channel is named with the parameter channels."
+msgstr "Beschränkt das Ergebnis auf einen Abschnitt der News für den aktuellen Benutzer, in der Reihenfolge der Seiten und ohne abgelaufene. Einen Kanal nennt der Parameter channels."
+
 msgid "The end is no date with a time."
 msgstr "Das Ende ist kein Datum mit Uhrzeit."
 
@@ -3252,3 +3312,83 @@ msgstr "Die Zielgruppe konnte nicht gelesen werden. Lade die Seite neu, bevor du
 
 msgid "Meant for:"
 msgstr "Gedacht für:"
+
+#. translators: %s: name of a block, such as "Urgent Mark".
+#, js-format
+msgid "%s: nothing for this item"
+msgstr "%s: nichts bei diesem Beitrag"
+
+msgid "Settings"
+msgstr "Einstellungen"
+
+msgid "Say what it is"
+msgstr "Dazuschreiben, was es ist"
+
+msgid "Sender and audience are areas both. Without the word in front, nobody knows which of them is meant."
+msgstr "Absender und Zielgruppe sind beide Bereiche. Ohne das Wort davor weiß niemand, was gemeint ist."
+
+msgid "The list is empty until you choose a channel."
+msgstr "Die Liste ist leer, bis du einen Kanal wählst."
+
+msgid "Choose a channel"
+msgstr "Kanal wählen"
+
+msgctxt "block title"
+msgid "Audience"
+msgstr "Zielgruppe"
+
+msgctxt "block description"
+msgid "For whom a news item is meant. Readers see only what applies to themselves, and whoever may edit the item sees everything."
+msgstr "Für wen eine News bestimmt ist. Leser sehen nur, was auf sie selbst zutrifft, und wer die News bearbeiten darf, sieht alles."
+
+msgctxt "block keyword"
+msgid "news"
+msgstr "News"
+
+msgctxt "block keyword"
+msgid "recipients"
+msgstr "Empfänger"
+
+msgctxt "block title"
+msgid "Channels of a News Item"
+msgstr "Kanäle einer News"
+
+msgctxt "block description"
+msgid "The channels a news item stands in."
+msgstr "Die Kanäle, in denen eine News steht."
+
+msgctxt "block keyword"
+msgid "categories"
+msgstr "Kategorien"
+
+msgctxt "block title"
+msgid "End of a News Item"
+msgstr "Ende einer News"
+
+msgctxt "block description"
+msgid "Until when a news item is current, or since when it is not any more."
+msgstr "Bis wann eine News aktuell ist oder seit wann nicht mehr."
+
+msgctxt "block keyword"
+msgid "date"
+msgstr "Datum"
+
+msgctxt "block title"
+msgid "Urgent Mark"
+msgstr "Markierung „Dringend“"
+
+msgctxt "block description"
+msgid "The word Urgent for news items that are urgent now. For all others the block is empty."
+msgstr "Das Wort „Dringend“ bei News, die gerade dringend sind. Bei allen anderen ist der Block leer."
+
+msgctxt "block title"
+msgid "Sender"
+msgstr "Absender"
+
+msgctxt "block description"
+msgid "The area in whose name a news item is written."
+msgstr "Der Bereich, in dessen Namen eine News geschrieben ist."
+
+msgctxt "block keyword"
+msgid "author"
+msgstr "Autor"

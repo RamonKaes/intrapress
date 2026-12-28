@@ -8,7 +8,7 @@ msgstr ""
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "MIME-Version: 1.0\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
-"POT-Creation-Date: 2026-12-28T17:57:30+00:00\n"
+"POT-Creation-Date: 2026-12-28T18:10:58+00:00\n"
 "Project-Id-Version: IntraPress 0.1.0\n"
 "Report-Msgid-Bugs-To: https://wordpress.org/support/plugin/intrapress\n"
 "X-Domain: intrapress\n"
@@ -614,7 +614,7 @@ msgstr ""
 msgid "Everybody in the intranet can read the names of all channels, so choose names that tell nothing confidential."
 msgstr ""
 
-msgid "If you delete a channel, its news stay. How many there are is not shown, since that would tell of news you do not see."
+msgid "If you delete a channel, its news items stay. How many there are is not shown, since that would tell of items you do not see."
 msgstr ""
 
 msgid "Documentation on news"
@@ -1401,7 +1401,7 @@ msgstr ""
 msgid "Channels for news"
 msgstr ""
 
-msgid "Whether the news are sorted into channels."
+msgid "Whether the news is sorted into channels."
 msgstr ""
 
 msgid "Regions as audience"
@@ -1457,7 +1457,7 @@ msgstr ""
 msgid "For example Staff Magazine or IT Notices. A channel changes nothing about who sees an item. Intranet administrators add channels under News > Channels, authors choose them."
 msgstr ""
 
-msgid "Without this choice, nobody sees the channels any more. They are kept, and the news keep theirs."
+msgid "Without this choice, nobody sees the channels any more. They are kept, and the news items keep theirs."
 msgstr ""
 
 msgid "An author can then choose a region, or a department in a region. A location that you put into the region later belongs to it at once."
@@ -1483,7 +1483,7 @@ msgstr ""
 msgid "Delete all data when the plugin is deleted"
 msgstr ""
 
-msgid "This deletes all news with their channels, all locations, regions, departments, positions, assignments, granted roles and audiences, the audit log and these settings. It cannot be undone."
+msgid "This deletes all news items and channels, all locations, regions, departments, positions, assignments, granted roles and audiences, the audit log and these settings. It cannot be undone."
 msgstr ""
 
 msgid "Without it everything stays in the database, and installing the plugin again brings it back. Deactivating the plugin never deletes anything."
@@ -2217,6 +2217,66 @@ msgstr ""
 msgid "Scheduled task"
 msgstr ""
 
+#. translators: %s: name of the area in whose name a news item is written, such as "Sales, Hamburg".
+#, js-format,php-format
+msgid "From: %s"
+msgstr ""
+
+#. translators: %s: for whom a news item is meant, such as "Sales with sub-departments, Hamburg".
+#, js-format,php-format
+msgid "For: %s"
+msgstr ""
+
+msgid "Urgent"
+msgstr ""
+
+#, php-format
+msgid "Not current any more since %1$s, %2$s"
+msgstr ""
+
+#, php-format
+msgid "Current until %1$s, %2$s"
+msgstr ""
+
+msgid "Urgent News"
+msgstr ""
+
+msgid "What is urgent for the reader now. If there is nothing, the whole block with its heading is absent. Lists of news below it leave out what it shows."
+msgstr ""
+
+msgid "News for Everybody"
+msgstr ""
+
+msgid "News that is meant for the whole organization."
+msgstr ""
+
+msgid "There is no news for everybody at the moment."
+msgstr ""
+
+msgid "News for the Own Area"
+msgstr ""
+
+msgid "News that is meant for the department, the location or the position of the reader, and not for everybody."
+msgstr ""
+
+msgid "News for Your Area"
+msgstr ""
+
+msgid "There is no news for your area at the moment."
+msgstr ""
+
+msgid "News of a Channel"
+msgstr ""
+
+msgid "News of a channel that you choose in the settings of the block, with those of the channels below it."
+msgstr ""
+
+msgid "Channel"
+msgstr ""
+
+msgid "There is no news in this channel at the moment."
+msgstr ""
+
 msgid "Somebody else is changing the organization right now, so nothing was changed. Please try again."
 msgstr ""
 
@@ -2554,9 +2614,6 @@ msgstr ""
 
 msgctxt "navigation link block description"
 msgid "A link to a news item."
-msgstr ""
-
-msgid "Urgent"
 msgstr ""
 
 msgid "Pinned"
@@ -3156,6 +3213,9 @@ msgstr ""
 msgid "The same moment in UTC."
 msgstr ""
 
+msgid "Limit the result to a section of the news for the current user, in the order of the pages and without those that have ended. A channel is named with the parameter channels."
+msgstr ""
+
 msgid "The end is no date with a time."
 msgstr ""
 
@@ -3251,4 +3311,84 @@ msgid "The audience could not be read. Reload the page before you change it."
 msgstr ""
 
 msgid "Meant for:"
+msgstr ""
+
+#. translators: %s: name of a block, such as "Urgent Mark".
+#, js-format
+msgid "%s: nothing for this item"
+msgstr ""
+
+msgid "Settings"
+msgstr ""
+
+msgid "Say what it is"
+msgstr ""
+
+msgid "Sender and audience are areas both. Without the word in front, nobody knows which of them is meant."
+msgstr ""
+
+msgid "The list is empty until you choose a channel."
+msgstr ""
+
+msgid "Choose a channel"
+msgstr ""
+
+msgctxt "block title"
+msgid "Audience"
+msgstr ""
+
+msgctxt "block description"
+msgid "For whom a news item is meant. Readers see only what applies to themselves, and whoever may edit the item sees everything."
+msgstr ""
+
+msgctxt "block keyword"
+msgid "news"
+msgstr ""
+
+msgctxt "block keyword"
+msgid "recipients"
+msgstr ""
+
+msgctxt "block title"
+msgid "Channels of a News Item"
+msgstr ""
+
+msgctxt "block description"
+msgid "The channels a news item stands in."
+msgstr ""
+
+msgctxt "block keyword"
+msgid "categories"
+msgstr ""
+
+msgctxt "block title"
+msgid "End of a News Item"
+msgstr ""
+
+msgctxt "block description"
+msgid "Until when a news item is current, or since when it is not any more."
+msgstr ""
+
+msgctxt "block keyword"
+msgid "date"
+msgstr ""
+
+msgctxt "block title"
+msgid "Urgent Mark"
+msgstr ""
+
+msgctxt "block description"
+msgid "The word Urgent for news items that are urgent now. For all others the block is empty."
+msgstr ""
+
+msgctxt "block title"
+msgid "Sender"
+msgstr ""
+
+msgctxt "block description"
+msgid "The area in whose name a news item is written."
+msgstr ""
+
+msgctxt "block keyword"
+msgid "author"
 msgstr ""

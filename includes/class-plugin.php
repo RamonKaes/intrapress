@@ -51,6 +51,9 @@ final class Plugin {
 		Audience\Publication::register();
 		News\Post_Type::register();
 		News\Lists::register();
+		News\Sections::register();
+		Blocks\Content_Blocks::register();
+		Blocks\Variations::register();
 		Visibility\Queries::register();
 		Visibility\Single::register();
 		Visibility\REST_Requests::register();

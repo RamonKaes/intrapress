@@ -1,0 +1,320 @@
+<?php
+/**
+ * Tests of the sections of a page with news.
+ *
+ * @package IntraPress
+ */
+
+namespace IntraPress\Tests\Integration;
+
+use IntraPress\News\Channels;
+use IntraPress\News\Details;
+use IntraPress\News\Post_Type;
+use IntraPress\News\Section;
+use IntraPress\News\Sections;
+use IntraPress\Options;
+use IntraPress\Permissions\Scope;
+use IntraPress\Tests\Support\Assignments;
+use IntraPress\Tests\Support\Departments;
+use IntraPress\Tests\Support\Grants;
+use IntraPress\Tests\Support\Locations;
+use IntraPress\Tests\Support\News;
+use WP_REST_Request;
+use WP_UnitTestCase;
+
+/**
+ * Holds what stands in which section, for a page and for the preview in the editor.
+ *
+ * @covers \IntraPress\News\Section
+ * @covers \IntraPress\News\Sections
+ * @covers \IntraPress\REST\News_Controller
+ */
+final class NewsSectionsTest extends WP_UnitTestCase {
+
+	/**
+	 * IDs of items by a name, from the newest to the oldest.
+	 *
+	 * @var array<string, int>
+	 */
+	private array $items = array();
+
+	/**
+	 * ID of somebody who works in Sales in Hamburg and has no right.
+	 *
+	 * @var int
+	 */
+	private int $reader;
+
+	/**
+	 * Areas by name.
+	 *
+	 * @var array<string, int>
+	 */
+	private array $areas = array();
+
+	public function set_up(): void {
+		parent::set_up();
+		Sections::forget();
+		$sales        = Departments::add( 'Sales' );
+		$this->areas  = array(
+			'sales'   => $sales,
+			'field'   => Departments::add( 'Field Sales', $sales ),
+			'it'      => Departments::add( 'IT' ),
+			'hamburg' => Locations::add( array(), array( 'post_title' => 'Hamburg' ) ),
+		);
+		$this->reader = self::factory()->user->create();
+		Assignments::add( $this->reader, array( 'department' => $this->areas['field'], 'location' => $this->areas['hamburg'] ) ); // phpcs:ignore WordPress.Arrays.ArrayDeclarationSpacing -- One assignment.
+		$soon  = Details::moment( time() + DAY_IN_SECONDS );
+		$items = array(
+			'all'           => array( 'organization' ),
+			'sales'         => array( "departments-$sales" ),
+			'hamburg'       => array( "location-{$this->areas['hamburg']}" ),
+			'all and sales' => array( 'organization', "departments-$sales" ),
+			'it'            => array( "department-{$this->areas['it']}" ),
+			'it, own'       => array( "department-{$this->areas['it']}" ),
+			'all, urgent'   => array( 'organization' ),
+			'sales, urgent' => array( "departments-$sales" ),
+			'it, urgent'    => array( "department-{$this->areas['it']}" ),
+			'all, over'     => array( 'organization' ),
+		);
+		$day   = 28;
+		foreach ( $items as $name => $rules ) {
+			$details              = str_ends_with( $name, 'urgent' ) ? new Details( true, false, $soon ) : new Details();
+			$this->items[ $name ] = News::add( 'organization', $rules, array( 'post_title' => $name, 'post_author' => 'it, own' === $name ? $this->reader : 1, 'post_date' => sprintf( '2024-02-%02d 12:00:00', $day ) ), $details ); // phpcs:ignore WordPress.Arrays.ArrayDeclarationSpacing -- One item.
+			--$day;
+		}
+		( new Details( false, false, Details::moment( time() - DAY_IN_SECONDS ) ) )->store( $this->items['all, over'] );
+		wp_set_current_user( $this->reader );
+		$GLOBALS['wp_rest_server'] = null;
+	}
+
+	public function tear_down(): void {
+		$GLOBALS['wp_rest_server'] = null;
+		Sections::forget();
+		parent::tear_down();
+		wp_cache_flush();
+		Post_Type::register_type();
+	}
+
+	/**
+	 * Returns a block with a list of news.
+	 *
+	 * @param array<string, mixed> $query Values of its query.
+	 * @param string               $after Blocks behind the list.
+	 * @return string
+	 */
+	private static function block( array $query, string $after = '' ): string {
+		$query += array(
+			'postType' => Post_Type::NAME,
+			'perPage'  => 20,
+			'inherit'  => false,
+		);
+
+		return '<!-- wp:query ' . wp_json_encode( array( 'queryId' => 1, 'query' => $query ) ) . ' --><div class="wp-block-query"><!-- wp:heading --><h2 class="wp-block-heading">Heading</h2><!-- /wp:heading --><!-- wp:post-template --><!-- wp:post-title /--><!-- /wp:post-template -->' . $after . '</div><!-- /wp:query -->'; // phpcs:ignore WordPress.Arrays.ArrayDeclarationSpacing -- One block.
+	}
+
+	/**
+	 * Returns the names of the items on a page.
+	 *
+	 * @param string $html Page.
+	 * @return string[]
+	 */
+	private static function names( string $html ): array {
+		preg_match_all( '~<h2 class="wp-block-post-title">(.*?)</h2>~', $html, $found );
+
+		return $found[1];
+	}
+
+	/**
+	 * Returns the names of the items that the REST API has, as the editor asks for its preview.
+	 *
+	 * @param array<string, mixed> $query Parameters.
+	 * @return string[]
+	 */
+	private static function preview( array $query ): array {
+		$request = new WP_REST_Request( 'GET', '/intrapress/v1/news' );
+		$request->set_query_params( $query + array( 'per_page' => 20 ) );
+		$response = rest_do_request( $request );
+		self::assertSame( 200, $response->get_status() );
+
+		return array_map( static fn ( array $item ): string => $item['title']['rendered'], $response->get_data() );
+	}
+
+	public function test_each_section_has_its_items_and_no_item_is_in_both_columns(): void {
+		$expected = array(
+			'urgent'       => array( 'all, urgent', 'sales, urgent' ),
+			'organization' => array( 'all, urgent', 'all', 'all and sales' ),
+			'own_area'     => array( 'sales, urgent', 'sales', 'hamburg' ),
+		);
+		foreach ( $expected as $section => $names ) {
+			Sections::forget();
+			$this->assertSame( $names, self::names( do_blocks( self::block( array( 'section' => $section ) ) ) ), $section );
+			$this->assertSame( $names, self::preview( array( 'section' => $section ) ), "Preview of $section" );
+		}
+	}
+
+	/**
+	 * An intranet administrator sees every item. Their own area is where they work all the same.
+	 */
+	public function test_a_right_puts_nothing_into_the_own_area(): void {
+		wp_set_current_user( Grants::administrator() );
+		$this->assertContains( 'it', self::names( do_blocks( self::block( array() ) ) ) );
+		$this->assertSame( array(), self::names( do_blocks( self::block( array( 'section' => 'own_area' ) ) ) ) );
+		Assignments::add( get_current_user_id(), array( 'department' => $this->areas['it'] ) );
+		$this->assertSame( array( 'it, urgent', 'it', 'it, own' ), self::names( do_blocks( self::block( array( 'section' => 'own_area' ) ) ) ) );
+
+		// Nor do a head of the department and whoever wrote it.
+		wp_set_current_user( Grants::person( 'head_of_department', Scope::department( $this->areas['it'] ) ) );
+		$this->assertContains( 'it', self::names( do_blocks( self::block( array() ) ) ) );
+		$this->assertSame( array(), self::preview( array( 'section' => 'own_area' ) ) );
+	}
+
+	public function test_a_visitor_sees_nothing(): void {
+		wp_set_current_user( 0 );
+		foreach ( Section::cases() as $section ) {
+			$this->assertSame( array(), self::names( do_blocks( self::block( array( 'section' => $section->value, 'channels' => array( 'terms' => array( 1 ) ) ) ) ) ) ); // phpcs:ignore WordPress.Arrays.ArrayDeclarationSpacing -- One block.
+		}
+	}
+
+	public function test_what_the_urgent_block_shows_is_left_out_below_it(): void {
+		$others = self::block( array( 'section' => 'organization' ) ) . self::block( array( 'section' => 'own_area' ) ) . self::block( array( 'exclude' => array( $this->items['hamburg'] ) ) );
+		$this->assertSame(
+			array( 'all, urgent', 'sales, urgent', 'all', 'all and sales', 'sales', 'hamburg', 'all', 'sales', 'all and sales', 'it, own' ),
+			self::names( do_blocks( self::block( array( 'section' => 'urgent' ) ) . $others ) )
+		);
+
+		// What it has no place for stands in front in the others.
+		Sections::forget();
+		$this->assertSame(
+			array( 'all, urgent', 'all', 'all and sales', 'sales, urgent', 'sales', 'hamburg', 'sales, urgent', 'all', 'sales', 'all and sales', 'it, own' ),
+			self::names( do_blocks( self::block( array( 'section' => 'urgent', 'perPage' => 1 ) ) . $others ) ) // phpcs:ignore WordPress.Arrays.ArrayDeclarationSpacing -- One block.
+		);
+	}
+
+	public function test_without_urgent_news_the_block_and_its_heading_are_gone(): void {
+		$urgent = self::block( array( 'section' => 'urgent' ) );
+		$this->assertStringContainsString( 'Heading', do_blocks( $urgent ) );
+		foreach ( array( 'all, urgent', 'sales, urgent' ) as $name ) {
+			( new Details() )->store( $this->items[ $name ] );
+		}
+		Sections::forget();
+		$this->assertSame( '', do_blocks( $urgent ) );
+		// Another list says that there is nothing.
+		$none = '<!-- wp:query-no-results --><!-- wp:paragraph --><p>Nothing</p><!-- /wp:paragraph --><!-- /wp:query-no-results -->';
+		wp_set_current_user( Grants::person() );
+		$html = do_blocks( self::block( array( 'section' => 'own_area' ), $none ) );
+		$this->assertStringContainsString( 'Heading', $html );
+		$this->assertStringContainsString( 'Nothing', $html );
+		// Without a list in it nobody knows whether there are any.
+		$this->assertStringContainsString( 'Heading', do_blocks( str_replace( '<!-- wp:post-template --><!-- wp:post-title /--><!-- /wp:post-template -->', '', $urgent ) ) );
+	}
+
+	public function test_a_channel_has_its_items_and_those_of_the_channels_below_it(): void {
+		$magazine = self::factory()->term->create( array( 'taxonomy' => Channels::NAME ) );
+		$sports   = self::factory()->term->create( array( 'taxonomy' => Channels::NAME, 'parent' => $magazine ) ); // phpcs:ignore WordPress.Arrays.ArrayDeclarationSpacing -- One channel.
+		foreach ( array( 'all' => $magazine, 'hamburg' => $sports, 'it' => $sports ) as $name => $channel ) { // phpcs:ignore WordPress.Arrays.ArrayDeclarationSpacing -- One line.
+			wp_set_object_terms( $this->items[ $name ], array( $channel ), Channels::NAME );
+		}
+		$query = static fn ( mixed $channels ): array => array(
+			'section'  => 'channel',
+			'channels' => $channels,
+		);
+		$of    = static fn ( int $id ): array => $query( array( 'terms' => array( $id ), 'include_children' => true ) ); // phpcs:ignore WordPress.Arrays.ArrayDeclarationSpacing -- One line.
+		$this->assertSame( array( 'all', 'hamburg' ), self::names( do_blocks( self::block( $of( $magazine ) ) ) ) );
+		$this->assertSame( array( 'all', 'hamburg' ), self::preview( $of( $magazine ) ) );
+		$this->assertSame( array( 'hamburg' ), self::names( do_blocks( self::block( $of( $sports ) ) ) ) );
+		// None is chosen yet, or something else stands there.
+		foreach ( array( null, 'x', array(), array( 'terms' => array() ), array( 'terms' => array( array(), 'x', 0 ) ) ) as $broken ) {
+			$this->assertSame( array(), self::names( do_blocks( self::block( $query( $broken ) ) ) ) );
+		}
+		$this->assertSame( array(), self::preview( array( 'section' => 'channel' ) ) );
+
+		wp_delete_term( $sports, Channels::NAME );
+		$this->assertSame( array(), self::names( do_blocks( self::block( $of( $sports ) ) ) ) );
+		$this->assertSame( array(), self::preview( $of( $sports ) ) );
+
+		update_option( Options::NEWS_CHANNELS, '0' );
+		Post_Type::register_type();
+		$GLOBALS['wp_rest_server'] = null;
+		$this->assertSame( array(), self::names( do_blocks( self::block( $of( $magazine ) ) ) ) );
+		$this->assertSame( array(), self::preview( $of( $magazine ) ) );
+	}
+
+	/**
+	 * A page can come from a later version, or from somebody who typed it.
+	 */
+	public function test_an_unknown_section_is_empty(): void {
+		foreach ( array( 'committee', 'URGENT', 7, array( 'urgent' ), false ) as $section ) {
+			$this->assertSame( array(), self::names( do_blocks( self::block( array( 'section' => $section ) ) ) ), (string) wp_json_encode( $section ) );
+		}
+		$request = new WP_REST_Request( 'GET', '/intrapress/v1/news' );
+		$request->set_query_params( array( 'section' => 'committee' ) );
+		$this->assertSame( 400, rest_do_request( $request )->get_status() );
+	}
+
+	public function test_no_address_chooses_a_section(): void {
+		$this->go_to( add_query_arg( array( 'post_type' => Post_Type::NAME, Sections::VARIABLE => 'urgent' ), home_url( '/' ) ) ); // phpcs:ignore WordPress.Arrays.ArrayDeclarationSpacing -- One address.
+		$this->assertSame( '', get_query_var( Sections::VARIABLE ) );
+		$this->assertCount( 7, $GLOBALS['wp_query']->posts );
+	}
+
+	/**
+	 * WordPress shows posts in place of a type it has no page for.
+	 */
+	public function test_while_the_module_is_off_the_lists_are_empty(): void {
+		self::factory()->post->create( array( 'post_title' => 'Post' ) );
+		$this->assertStringContainsString( '>Post<', do_blocks( self::block( array( 'postType' => 'post' ) ) ) );
+		update_option( Options::MODULE_NEWS, '0' );
+		Post_Type::register_type();
+		foreach ( array( array(), array( 'section' => 'organization' ), array( 'section' => 'urgent' ) ) as $query ) {
+			$this->assertSame( '', do_blocks( self::block( $query ) ) );
+		}
+		// Also if another plugin renders the list by itself.
+		remove_filter( 'render_block_core/query', array( Sections::class, 'leave_out_block' ) );
+		$this->assertStringNotContainsString( '>Post<', do_blocks( self::block( array() ) ) );
+		$this->assertStringContainsString( '>Post<', do_blocks( self::block( array( 'postType' => 'post' ) ) ) );
+		delete_option( Options::MODULE_NEWS );
+	}
+
+	/**
+	 * To count all items takes several times as long as the list. Only page numbers need it.
+	 */
+	public function test_only_page_numbers_count_the_items(): void {
+		$counted = array();
+		add_filter(
+			'posts_request',
+			static function ( string $sql, \WP_Query $query ) use ( &$counted ): string {
+				$counted[] = str_contains( $sql, 'SQL_CALC_FOUND_ROWS' ) || ! $query->get( 'no_found_rows' );
+
+				return $sql;
+			},
+			10,
+			2
+		);
+		$none = '<!-- wp:query-no-results --><!-- wp:paragraph --><p>Nothing</p><!-- /wp:paragraph --><!-- /wp:query-no-results -->';
+		do_blocks( self::block( array( 'section' => 'own_area' ), $none ) );
+		$this->assertSame( array( false, false ), $counted );
+		$html = do_blocks( self::block( array( 'section' => 'own_area', 'perPage' => 2 ), '<!-- wp:query-pagination --><!-- wp:query-pagination-numbers /--><!-- /wp:query-pagination -->' ) ); // phpcs:ignore WordPress.Arrays.ArrayDeclarationSpacing -- One block.
+		$this->assertContains( true, $counted );
+		$this->assertStringContainsString( 'query-1-page=2', $html );
+		$this->assertStringNotContainsString( 'query-1-page=3', $html );
+	}
+
+	/**
+	 * The two columns of a page together have everything that is meant for a person, whatever the rules are.
+	 */
+	public function test_the_two_columns_together_have_what_is_meant_for_somebody(): void {
+		mt_srand( 12 );
+		$rules = array( 'organization', "departments-{$this->areas['sales']}", "department-{$this->areas['sales']}", "department-{$this->areas['field']}", "department-{$this->areas['it']}", "location-{$this->areas['hamburg']}", "department-{$this->areas['field']}-location-{$this->areas['hamburg']}" );
+		for ( $i = 0; $i < 15; $i++ ) {
+			$some = (array) array_rand( array_flip( $rules ), mt_rand( 1, 3 ) );
+			News::add( 'organization', array_map( 'strval', $some ), array( 'post_title' => "item $i" ) );
+		}
+		$all      = array_diff( self::names( do_blocks( self::block( array( 'perPage' => 50 ) ) ) ), array( 'it, own' ) );
+		$everyone = self::names( do_blocks( self::block( array( 'perPage' => 50, 'section' => 'organization' ) ) ) ); // phpcs:ignore WordPress.Arrays.ArrayDeclarationSpacing -- One block.
+		$own      = self::names( do_blocks( self::block( array( 'perPage' => 50, 'section' => 'own_area' ) ) ) ); // phpcs:ignore WordPress.Arrays.ArrayDeclarationSpacing -- One block.
+		$this->assertGreaterThan( 3, min( count( $everyone ), count( $own ) ) );
+		$this->assertSame( array(), array_intersect( $everyone, $own ) );
+		$this->assertEqualSets( $all, array( ...$everyone, ...$own ) );
+	}
+}

@@ -43,8 +43,10 @@ final class TranslationGuardTest extends TestCase {
 	private function texts(): array {
 		$texts = array_merge(
 			...array_values( array_map( array( Source_Audit::class, 'texts' ), Source_Audit::sources() ) ),
-			...array_values( array_map( array( Source_Audit::class, 'script_texts' ), Source_Audit::scripts() ) )
+			...array_values( array_map( array( Source_Audit::class, 'script_texts' ), Source_Audit::scripts() ) ),
+			...array( Source_Audit::block_texts() )
 		);
+		$this->assertContains( "block title\4Sender", $texts );
 		$this->assertContains( 'Audit Log', $texts );
 		$this->assertContains( 'Remove: %s', $texts, 'A text that only a script has.' );
 

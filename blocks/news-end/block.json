@@ -1,0 +1,38 @@
+{
+	"$schema": "https://schemas.wp.org/trunk/block.json",
+	"apiVersion": 3,
+	"name": "intrapress/news-end",
+	"title": "End of a News Item",
+	"category": "theme",
+	"icon": "calendar-alt",
+	"description": "Until when a news item is current, or since when it is not any more.",
+	"keywords": [
+		"news",
+		"date"
+	],
+	"textdomain": "intrapress",
+	"usesContext": [
+		"postId",
+		"postType"
+	],
+	"supports": {
+		"anchor": true,
+		"html": false,
+		"color": {
+			"gradients": true
+		},
+		"spacing": {
+			"margin": true,
+			"padding": true
+		},
+		"typography": {
+			"fontSize": true,
+			"lineHeight": true,
+			"textAlign": true
+		},
+		"interactivity": {
+			"clientNavigation": true
+		}
+	},
+	"editorScript": "intrapress-blocks"
+}

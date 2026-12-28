@@ -83,7 +83,7 @@ final class Settings_Screen {
 			array(
 				'type'              => 'boolean',
 				'label'             => __( 'Channels for news', 'intrapress' ),
-				'description'       => __( 'Whether the news are sorted into channels.', 'intrapress' ),
+				'description'       => __( 'Whether the news is sorted into channels.', 'intrapress' ),
 				'sanitize_callback' => array( self::class, 'sanitize_choice' ),
 				'default'           => false,
 				'show_in_rest'      => true,
@@ -281,7 +281,7 @@ final class Settings_Screen {
 			'<div id="%1$s-description"><p class="description">%2$s</p><p class="description">%3$s</p></div>',
 			esc_attr( Options::NEWS_CHANNELS ),
 			esc_html__( 'For example Staff Magazine or IT Notices. A channel changes nothing about who sees an item. Intranet administrators add channels under News > Channels, authors choose them.', 'intrapress' ),
-			esc_html__( 'Without this choice, nobody sees the channels any more. They are kept, and the news keep theirs.', 'intrapress' )
+			esc_html__( 'Without this choice, nobody sees the channels any more. They are kept, and the news items keep theirs.', 'intrapress' )
 		);
 	}
 
@@ -329,7 +329,7 @@ final class Settings_Screen {
 			esc_html__( 'Delete all data when the plugin is deleted', 'intrapress' )
 		);
 		$texts = array(
-			__( 'This deletes all news with their channels, all locations, regions, departments, positions, assignments, granted roles and audiences, the audit log and these settings. It cannot be undone.', 'intrapress' ),
+			__( 'This deletes all news items and channels, all locations, regions, departments, positions, assignments, granted roles and audiences, the audit log and these settings. It cannot be undone.', 'intrapress' ),
 			__( 'Without it everything stays in the database, and installing the plugin again brings it back. Deactivating the plugin never deletes anything.', 'intrapress' ),
 		);
 		if ( is_multisite() ) {

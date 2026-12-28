@@ -9,7 +9,10 @@ namespace IntraPress\Tests\Support;
 
 use Closure;
 use IntraPress\Audience\Audiences;
+use IntraPress\News\Channels;
 use IntraPress\News\Post_Type;
+use IntraPress\News\Section;
+use IntraPress\News\Sections;
 use WP;
 use WP_Query;
 
@@ -253,6 +256,16 @@ trait Page_Ways {
 			$blocks[ "lists of $taxonomy->name" ] = self::block( 'core/tag-cloud', array( 'taxonomy' => $taxonomy->name, 'showTagCounts' => true ) ) . self::block( 'core/categories', array( 'taxonomy' => $taxonomy->name, 'showPostCounts' => true, 'showEmpty' => true ) ) . self::block( 'core/categories', array( 'taxonomy' => $taxonomy->name, 'displayAsDropdown' => true ) ) . self::block( 'core/terms-query', array( 'termQuery' => array( 'taxonomy' => $taxonomy->name, 'perPage' => 50, 'hideEmpty' => false ) ), self::block( 'core/term-template', array(), self::block( 'core/term-name' ) . self::block( 'core/term-count' ) ) ); // phpcs:ignore WordPress.Arrays.ArrayDeclarationSpacing -- One line per block.
 		}
 		$parts = array_map( static fn ( string $block ): Closure => static fn (): string => apply_filters( 'the_content', $block ), $blocks );
+		foreach ( Post_Type::NAME === $type ? Section::cases() : array() as $section ) {
+			$query = array( 'postType' => $type, 'perPage' => 3, 'inherit' => false, 'section' => $section->value, 'channels' => array( 'terms' => get_terms( array( 'taxonomy' => Channels::NAME, 'hide_empty' => false, 'fields' => 'ids' ) ) ) ); // phpcs:ignore WordPress.Arrays.ArrayDeclarationSpacing -- One line per block.
+			$inner = array( 'intrapress/news-urgent', 'core/post-title', 'core/post-content', 'intrapress/sender', 'intrapress/audience', 'intrapress/news-end', 'intrapress/news-channels' );
+			$block = self::block( 'core/query', array( 'query' => $query ), self::block( 'core/post-template', array(), implode( '', array_map( array( self::class, 'block' ), $inner ) ) ) . self::block( 'core/query-pagination', array(), self::block( 'core/query-pagination-numbers' ) ) );
+
+			$parts[ "section $section->value" ] = static function () use ( $block ): string {
+				Sections::forget();
+				return apply_filters( 'the_content', $block );
+			};
+		}
 
 		return $parts + array(
 			'calendar of the type'  => static function () use ( $type ): string {

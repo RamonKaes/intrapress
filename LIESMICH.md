@@ -74,7 +74,7 @@ Einen Inhalt sieht seine Zielgruppe, wer ihn geschrieben hat, und wer ein Recht 
 
 ## News
 
-Unter **News** schreiben Personen Nachrichten für ihren Bereich: die Leitung einer Abteilung für die Abteilung, die Personalabteilung für alle. Jeder Beitrag nennt einen Absender, zum Beispiel „Vertrieb, Hamburg“, den alle lesen, die ihn bekommen, und eine Zielgruppe. Ohne beides geht nichts online, auf keinem Weg, den WordPress hat, und wer veröffentlicht, braucht das Recht für beides. Ein Beitrag kann bis zu seinem Ende dringend sein oder angeheftet; diese stehen in den Listen vorn. Nach seinem Ende steht er in keiner Liste mehr, seine Zielgruppe findet ihn aber weiter über die Suche und seine Adresse. In der Adresse steht eine Nummer und nicht der Titel, weil Adressen in Protokollen landen. Eine Website kann ihre News in Kanäle ordnen, zum Beispiel in eine Mitarbeiterzeitung; das ist zuerst aus. Mehr dazu in [docs/news.md](docs/news.md) (auf Englisch).
+Unter **News** schreiben Personen Nachrichten für ihren Bereich: die Leitung einer Abteilung für die Abteilung, die Personalabteilung für alle. Jeder Beitrag nennt einen Absender, zum Beispiel „Vertrieb, Hamburg“, den alle lesen, die ihn bekommen, und eine Zielgruppe. Ohne beides geht nichts online, auf keinem Weg, den WordPress hat, und wer veröffentlicht, braucht das Recht für beides. Ein Beitrag kann bis zu seinem Ende dringend sein oder angeheftet; diese stehen in den Listen vorn. Nach seinem Ende steht er in keiner Liste mehr, seine Zielgruppe findet ihn aber weiter über die Suche und seine Adresse. In der Adresse steht eine Nummer und nicht der Titel, weil Adressen in Protokollen landen. Eine Website kann ihre News in Kanäle ordnen, zum Beispiel in eine Mitarbeiterzeitung; das ist zuerst aus. Für Seiten gibt es vier Listen auf Grundlage des Blocks „Abfrage-Loop“: dringend, für alle, für den eigenen Bereich und eines Kanals. Mehr dazu in [docs/news.md](docs/news.md) (auf Englisch).
 
 News lassen sich unter **Einstellungen > IntraPress** ausschalten. Gelöscht wird dadurch nichts, siehe [docs/modules.md](docs/modules.md) (auf Englisch).
 
@@ -93,6 +93,7 @@ Die Texte im Code sind englisch, eine deutsche Übersetzung mit „du“ liegt d
 | `intrapress.php` | Plugin-Header, Konstanten und Start |
 | `uninstall.php` | Läuft, wenn das Plugin gelöscht wird |
 | `includes/` | Klassen im Namensraum `IntraPress` |
+| `blocks/` | Definitionen der Blöcke, je eine `block.json` |
 | `assets/` | Skripte für den Browser, ohne Build-Schritt |
 | `languages/` | Übersetzungen, geschrieben von `npm run i18n` |
 | `docs/` | [Datenmodell](docs/data-model.md), [Standorte](docs/locations.md), [Abteilungen](docs/departments.md), [Zuordnungen](docs/assignments.md), [Rechte](docs/permissions.md), [Zielgruppen](docs/audiences.md), [Module](docs/modules.md), [News](docs/news.md), [Wer einen Inhalt sieht](docs/visibility.md), [Protokoll](docs/audit-log.md), [Hooks](docs/hooks.md) und die [Prüfmatrix](docs/review.md), alle auf Englisch |

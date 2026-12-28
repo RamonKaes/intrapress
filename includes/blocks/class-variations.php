@@ -1,0 +1,127 @@
+<?php
+/**
+ * Lists of news in the editor.
+ *
+ * @package IntraPress
+ * @since 0.1.0
+ */
+
+namespace IntraPress\Blocks;
+
+use IntraPress\News\Channels;
+use IntraPress\News\Post_Type;
+use IntraPress\News\Section;
+use IntraPress\News\Sections;
+use IntraPress\Permissions\Module;
+use WP_Block_Type;
+
+defined( 'ABSPATH' ) || exit;
+
+/**
+ * Offers the block Query Loop of WordPress with a section of the news: urgent, for the whole organization, for the own area, or a channel.
+ *
+ * It stays the block of WordPress, so whoever builds the page has everything it can do, from the columns to the page numbers. What stands in the list is decided by `Sections`.
+ *
+ * @since 0.1.0
+ */
+final class Variations {
+
+	/**
+	 * Registers the hooks.
+	 *
+	 * @since 0.1.0
+	 */
+	public static function register(): void {
+		add_filter( 'get_block_type_variations', array( self::class, 'add' ), 10, 2 );
+	}
+
+	/**
+	 * Adds the variations. WordPress asks for them only where blocks are chosen.
+	 *
+	 * @since 0.1.0
+	 *
+	 * @param mixed $variations Variations; another plugin may have made something else of them.
+	 * @param mixed $type       Block.
+	 * @return mixed
+	 */
+	public static function add( mixed $variations, mixed $type ): mixed {
+		if ( ! is_array( $variations ) || ! $type instanceof WP_Block_Type || 'core/query' !== $type->name || ! Module::News->is_on() ) {
+			return $variations;
+		}
+		foreach ( Section::cases() as $section ) {
+			if ( Section::Channel !== $section || Channels::is_on() ) {
+				$variations[] = self::of( $section );
+			}
+		}
+
+		return $variations;
+	}
+
+	/**
+	 * Returns the variation for a section.
+	 *
+	 * @since 0.1.0
+	 *
+	 * @param Section $section Section.
+	 * @return array<string, mixed>
+	 */
+	private static function of( Section $section ): array {
+		list( $title, $description, $icon, $heading, $nothing ) = match ( $section ) {
+			Section::Urgent       => array( __( 'Urgent News', 'intrapress' ), __( 'What is urgent for the reader now. If there is nothing, the whole block with its heading is absent. Lists of news below it leave out what it shows.', 'intrapress' ), 'warning', __( 'Urgent', 'intrapress' ), '' ),
+			Section::Organization => array( __( 'News for Everybody', 'intrapress' ), __( 'News that is meant for the whole organization.', 'intrapress' ), 'megaphone', __( 'News for Everybody', 'intrapress' ), __( 'There is no news for everybody at the moment.', 'intrapress' ) ),
+			Section::Own_Area     => array( __( 'News for the Own Area', 'intrapress' ), __( 'News that is meant for the department, the location or the position of the reader, and not for everybody.', 'intrapress' ), 'groups', __( 'News for Your Area', 'intrapress' ), __( 'There is no news for your area at the moment.', 'intrapress' ) ),
+			Section::Channel      => array( __( 'News of a Channel', 'intrapress' ), __( 'News of a channel that you choose in the settings of the block, with those of the channels below it.', 'intrapress' ), 'category', __( 'Channel', 'intrapress' ), __( 'There is no news in this channel at the moment.', 'intrapress' ) ),
+		};
+		$item  = array(
+			Section::Urgent === $section ? null : array( 'intrapress/news-urgent' ),
+			array(
+				'core/post-title',
+				array(
+					'level'  => 3,
+					'isLink' => true,
+				),
+			),
+			array( 'intrapress/sender' ),
+			array( 'core/post-date' ),
+			array( 'core/post-excerpt' ),
+		);
+		$inner = array(
+			array( 'core/heading', array( 'content' => $heading ) ),
+			array( 'core/post-template', array(), array_values( array_filter( $item ) ) ),
+		);
+		if ( '' !== $nothing ) {
+			$inner[] = array( 'core/query-no-results', array(), array( array( 'core/paragraph', array( 'content' => $nothing ) ) ) );
+		}
+		$name = 'intrapress/news-' . str_replace( '_', '-', $section->value );
+
+		return array(
+			'name'            => $name,
+			'title'           => $title,
+			'description'     => $description,
+			'icon'            => $icon,
+			'keywords'        => array( __( 'News', 'intrapress' ) ),
+			'category'        => 'theme',
+			'scope'           => array( 'inserter' ),
+			'isActive'        => array( 'namespace' ),
+			'allowedControls' => array( 'postCount', 'offset', 'pages' ),
+			'attributes'      => array(
+				'namespace' => $name,
+				'query'     => array(
+					'perPage'           => Section::Urgent === $section ? 3 : 5,
+					'pages'             => 0,
+					'offset'            => 0,
+					'postType'          => Post_Type::NAME,
+					'order'             => 'desc',
+					'orderBy'           => 'date',
+					'author'            => '',
+					'search'            => '',
+					'exclude'           => array(),
+					'sticky'            => '',
+					'inherit'           => false,
+					Sections::PARAMETER => $section->value,
+				),
+			),
+			'innerBlocks'     => $inner,
+		);
+	}
+}

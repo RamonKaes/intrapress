@@ -9,6 +9,9 @@
 namespace IntraPress\REST;
 
 use IntraPress\News\Details;
+use IntraPress\News\Lists;
+use IntraPress\News\Section;
+use IntraPress\News\Sections;
 use WP_Error;
 use WP_Post;
 use WP_REST_Request;
@@ -60,6 +63,42 @@ final class News_Controller extends Contents_Controller {
 		);
 
 		return $schema;
+	}
+
+	/**
+	 * Returns the parameters of the list, with the sections of a page with news.
+	 *
+	 * @since 0.1.0
+	 *
+	 * @return mixed[]
+	 */
+	public function get_collection_params() {
+		return parent::get_collection_params() + array(
+			Sections::PARAMETER => array(
+				'description' => __( 'Limit the result to a section of the news for the current user, in the order of the pages and without those that have ended. A channel is named with the parameter channels.', 'intrapress' ),
+				'type'        => 'string',
+				'enum'        => array_column( Section::cases(), 'value' ),
+			),
+		);
+	}
+
+	/**
+	 * Returns the arguments of the query, limited to a section if one is named.
+	 *
+	 * @since 0.1.0
+	 *
+	 * @param array<mixed>                               $prepared_args Arguments.
+	 * @param WP_REST_Request<array<string, mixed>>|null $request       Request.
+	 * @return array<mixed>
+	 */
+	protected function prepare_items_query( $prepared_args = array(), $request = null ) {
+		$arguments = parent::prepare_items_query( $prepared_args, $request );
+		$section   = $request[ Sections::PARAMETER ] ?? '';
+
+		return ! is_string( $section ) || '' === $section ? $arguments : array(
+			Lists::VARIABLE    => true,
+			Sections::VARIABLE => $section,
+		) + $arguments;
 	}
 
 	/**

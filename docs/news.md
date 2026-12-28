@@ -46,6 +46,42 @@ A list of news has the urgent items first, then the pinned ones, then the rest, 
 
 The times with 50,000 contents are in [data-model.md](data-model.md#news).
 
+## Sections
+
+A page can show a part of the news instead of all in one list. `News\Sections` knows four:
+
+| Section | What stands in it | If there is nothing |
+| --- | --- | --- |
+| `urgent` | What is urgent for the reader now | The whole block is absent, with its heading |
+| `organization` | What is meant for everybody | A sentence that says so |
+| `own_area` | What is meant for the reader because of their department, location or position, and not for everybody | A sentence that says so |
+| `channel` | The items of a channel and of those below it | A sentence that says so |
+
+They are not separated from each other: an item for everybody can stand in a channel as well. An item can be missing from all of them, for instance because its reader wrote it for another department. It is in the archive.
+
+In the editor each section is offered as a variation of the block **Query Loop** of WordPress: Urgent News, News for Everybody, News for the Own Area and News of a Channel. Whoever builds the page can change everything in it, as in any Query Loop.
+
+- **What an urgent block shows is left out by the lists below it,** so that nothing stands on the page twice. So it has to be the first one. Lists above it do not know yet what it will show.
+- **The preview in the editor** shows the same items as the page does for whoever edits it. Only what the urgent block shows is not left out there, and an urgent block without items stays visible, or nobody could edit it.
+- **An unknown section is an empty list,** not one with all news, since the heading above it says something else. The same holds for a channel that was deleted, and for all channels while they are off.
+- While the module is off, a block with news is absent. WordPress alone would show posts in its place.
+
+`/intrapress/v1/news?section=own_area` gives the same, with `channels` for that of a channel. PHP has the variable `intrapress_news_section`, see [hooks.md](hooks.md).
+
+## Blocks
+
+Five small blocks stand beside the title of an item, in a Query Loop or in the template of a single item. Each is a text without styles of its own, so the theme decides how it looks.
+
+| Block | What it shows |
+| --- | --- |
+| **Sender** `intrapress/sender` | "From: Sales" |
+| **Audience** `intrapress/audience` | "For: Hamburg". Readers get the rules that apply to themselves, and not who else gets the item. Whoever may edit it gets all of them. It is empty for somebody who sees an item only because they wrote it. |
+| **Urgent Mark** `intrapress/news-urgent` | "Urgent" as a word, not only as a color, while the item is urgent |
+| **End of a News Item** `intrapress/news-end` | "Current until …" or "Not current any more since …". Whoever finds an old item by search sees that it does not hold any more. |
+| **Channels of a News Item** `intrapress/news-channels` | The names of its channels |
+
+"From" and "For" can be left out in the settings of the block. Sender and audience are areas both, so the page should then say in another way which is which. A block says nothing about an item its reader does not see, also not in the preview of the editor, and an empty one leaves no gap.
+
 ## Channels
 
 A site can sort its news into channels, such as "Staff Magazine" and "IT Notices". **They are off at first,** and an intranet that has few news needs none. Whoever may change the settings switches them on under **Settings > IntraPress**.
@@ -58,7 +94,7 @@ A site can sort its news into channels, such as "Staff Magazine" and "IT Notices
 - A channel that is deleted leaves its items. Those below it move up.
 - While channels are off, or the module is, nothing of them is shown and nothing is lost: the items keep theirs. If an item is deleted in the meantime, its rows go with it.
 
-The taxonomy `intrapress_channel` is not public. So no block, menu, sitemap or address of WordPress shows a name, whoever is logged in: a page is often kept by a cache and then shown to somebody else. Channels are at `/intrapress/v1/channels`, which works as
+The taxonomy `intrapress_channel` is not public. So no block, menu, sitemap or address of WordPress shows a name, whoever is logged in: a page is often kept by a cache and then shown to somebody else. Our own block shows those of an item to whoever sees the item. Channels are at `/intrapress/v1/channels`, which works as
 `/wp/v2/categories` with these differences: a request without a login gets 401, `count` is always 0, and a name that is too long or empty is refused with 400. An item has the field `channels` with their IDs, and `/intrapress/v1/news?channels=12` lists those of a channel.
 
 They have no entry in the audit log, since they change nobody's rights and nothing about who sees what.

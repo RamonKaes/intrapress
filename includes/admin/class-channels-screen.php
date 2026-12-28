@@ -160,7 +160,7 @@ final class Channels_Screen {
 				'title'   => __( 'Overview', 'intrapress' ),
 				'content' => '<p>' . esc_html__( 'Channels sort the news, for example into Staff Magazine and IT Notices. Whoever writes an item chooses its channels. Who sees the item is decided by its audience alone.', 'intrapress' ) . '</p>'
 					. '<p>' . esc_html__( 'Everybody in the intranet can read the names of all channels, so choose names that tell nothing confidential.', 'intrapress' ) . '</p>'
-					. '<p>' . esc_html__( 'If you delete a channel, its news stay. How many there are is not shown, since that would tell of news you do not see.', 'intrapress' ) . '</p>',
+					. '<p>' . esc_html__( 'If you delete a channel, its news items stay. How many there are is not shown, since that would tell of items you do not see.', 'intrapress' ) . '</p>',
 			)
 		);
 		$screen->set_help_sidebar(

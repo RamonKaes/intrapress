@@ -412,6 +412,9 @@ final class LeakTest extends WP_UnitTestCase {
 			'queries'              => array( 'title', 'text', 'file_title' ),
 			'title and link'       => array( 'title', 'excerpt', 'slug', 'file_name' ),
 		);
+		// Urgent, in a channel, and for the department of the member. The others see it for another reason.
+		$own     = $is_news ? array_fill_keys( array( 'section urgent', 'section own_area', 'section channel' ), array( 'title', 'text' ) ) : array();
+		$section = $is_news ? array_fill_keys( array( "GET $route of the section urgent", "GET $route of the section channel" ), array( 'title', 'text' ) ) : array();
 		$drafts  = array( 'queries' => array( 'draft_title', 'draft_text' ) );
 		// WordPress offers a type to other programs only if it says so, and news do not.
 		$ability = ! $is_news && is_wp_version_compatible( '7.2' ) ? array( 'ability: the newest' => array( 'title', 'text', 'slug' ) ) : array();
@@ -433,14 +436,14 @@ final class LeakTest extends WP_UnitTestCase {
 					'pretty, month'      => array(),
 				),
 			),
-			'parts: member'                        => array( 'member', 'parts', $parts ),
+			'parts: member'                        => array( 'member', 'parts', $parts + $own ),
 			'parts: author'                        => array( 'author', 'parts', array_merge_recursive( $parts, $drafts ) ),
 			'parts: head'                          => array( 'head', 'parts', array_merge_recursive( $parts, $drafts ) ),
 			'parts: administrator of the intranet' => array( 'administrator of the intranet', 'parts', array_merge_recursive( $parts, $drafts ) ),
 			'rest: author'                         => array(
 				'author',
 				'rest',
-				$ability + array(
+				$ability + $section + array(
 					"GET $route "                    => array( 'title', 'text' ),
 					"GET $route with search"         => array( 'title', 'text' ),
 					"GET $route/$content "           => array( 'title', 'text' ),
