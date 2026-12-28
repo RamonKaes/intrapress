@@ -331,7 +331,10 @@ final class NewsSectionsTest extends WP_UnitTestCase {
 		add_filter(
 			'posts_request',
 			static function ( string $sql, \WP_Query $query ) use ( &$counted ): string {
-				$counted[] = str_contains( $sql, 'SQL_CALC_FOUND_ROWS' ) || ! $query->get( 'no_found_rows' );
+				// The first block in a process lets WordPress look for the styles of the theme with a query as well.
+				if ( Post_Type::NAME === $query->get( 'post_type' ) ) {
+					$counted[] = str_contains( $sql, 'SQL_CALC_FOUND_ROWS' ) || ! $query->get( 'no_found_rows' );
+				}
 
 				return $sql;
 			},
