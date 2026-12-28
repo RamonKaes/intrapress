@@ -164,14 +164,14 @@ final class Post_Type {
 	 *
 	 * @since 0.1.0
 	 *
-	 * @param mixed  $slug    Slug of somebody else, or null.
-	 * @param string $wanted  Slug WordPress has made from the title.
-	 * @param int    $post_id ID of the post, 0 if it is not stored yet. WordPress asks again then.
-	 * @param string $status  Not used.
-	 * @param string $type    Post type.
+	 * @param mixed    $slug    Slug of somebody else, or null.
+	 * @param string   $wanted  Slug WordPress has made from the title.
+	 * @param int|null $post_id ID of the post, 0 or null if it is not stored yet. WordPress asks again then.
+	 * @param string   $status  Not used.
+	 * @param string   $type    Post type.
 	 * @return mixed
 	 */
-	public static function slug( mixed $slug, string $wanted, int $post_id, string $status, string $type ): mixed {
+	public static function slug( mixed $slug, string $wanted, ?int $post_id, string $status, string $type ): mixed {
 		if ( self::NAME !== $type ) {
 			return $slug;
 		}

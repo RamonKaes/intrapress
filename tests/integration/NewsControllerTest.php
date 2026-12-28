@@ -146,14 +146,19 @@ final class NewsControllerTest extends WP_UnitTestCase {
 	private function watch(): array {
 		$notes = array();
 		add_action(
-			'save_post_' . Post_Type::NAME,
-			static function ( int $post_id, \WP_Post $post ) use ( &$notes ): void {
-				$rules = Audiences::keys( $post_id );
+			// The first hook after WordPress has stored the text.
+			'transition_post_status',
+			static function ( string $status, string $was, \WP_Post $post ) use ( &$notes ): void {
+				if ( Post_Type::NAME !== $post->post_type ) {
+					return;
+				}
+				$post_id = $post->ID;
+				$rules   = Audiences::keys( $post_id );
 				sort( $rules );
 				$notes[] = array( $post->post_status, $post->post_content, wp_get_object_terms( $post_id, Senders::TAXONOMY, array( 'fields' => 'slugs' ) ), $rules, Details::of( $post_id )->end );
 			},
 			10,
-			2
+			3
 		);
 
 		return array(

@@ -28,6 +28,7 @@ use IntraPress\Tests\Support\Grants;
 use IntraPress\Tests\Support\Locations;
 use IntraPress\Tests\Support\News;
 use IntraPress\Tests\Support\Notices;
+use WP_Error;
 use WP_Post;
 use WP_UnitTestCase;
 use const IntraPress\PLUGIN_FILE;
@@ -457,11 +458,23 @@ final class NewsTest extends WP_UnitTestCase {
 		$item = News::add();
 		$post = self::factory()->post->create( array( 'post_title' => 'About us' ) );
 		foreach ( array( $item => 'post', $post => Post_Type::NAME ) as $post_id => $type ) { // phpcs:ignore WordPress.Arrays.ArrayDeclarationSpacing -- A pair.
-			$before = get_post( $post_id );
-			wp_update_post( array( 'ID' => $post_id, 'post_type' => $type, 'post_content' => 'New' ) ); // phpcs:ignore WordPress.Arrays.ArrayDeclarationSpacing -- One step.
-			$after = get_post( $post_id );
-			$this->assertSame( array( $before->post_type, $before->post_name, 'New' ), array( $after->post_type, $after->post_name, $after->post_content ) );
-			$this->assertTrue( Publication::has_kept_type( $post_id ) );
+			$before = get_post( $post_id )->to_array();
+			foreach ( array( $type, 'attachment' ) as $new ) {
+				if ( 'attachment' === $new && 'post' === $before['post_type'] ) {
+					continue;
+				}
+				$change = array( 'post_type' => $new, 'post_author' => $this->people['WordPress'], 'post_content' => 'It\\\'s new', 'comment_status' => 'closed' === $before['comment_status'] ? 'open' : 'closed' ); // phpcs:ignore WordPress.Arrays.ArrayDeclarationSpacing -- One change.
+				$this->assertInstanceOf( WP_Error::class, wp_update_post( array( 'ID' => $post_id ) + $change, true ) );
+				$this->assertSame( $before, get_post( $post_id )->to_array() );
+
+				// Another plugin can also do it at the last moment.
+				$switch = static fn ( array $data ): array => $change + $data;
+				add_filter( 'wp_insert_post_data', $switch, 1000 );
+				wp_update_post( array( 'ID' => $post_id, 'post_content' => 'New' ) ); // phpcs:ignore WordPress.Arrays.ArrayDeclarationSpacing -- One step.
+				remove_filter( 'wp_insert_post_data', $switch, 1000 );
+				$this->assertSame( $before, get_post( $post_id )->to_array() );
+				$this->assertSame( 'It\'s new', wp_unslash( Publication::text_with_other_type( $post_id )['post_content'] ) );
+			}
 		}
 		wp_update_post( array( 'ID' => $post, 'post_type' => 'page' ) ); // phpcs:ignore WordPress.Arrays.ArrayDeclarationSpacing -- One step.
 		$this->assertSame( 'page', get_post( $post )->post_type );

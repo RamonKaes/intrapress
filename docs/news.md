@@ -73,15 +73,21 @@ Two functions of WordPress write into the database without that filter: `wp_publ
 
 **What is out is changed as a whole or not at all.**
 
-- If it stays out as it is, the rules that go are taken away before the new text is stored, and the new ones come after it. In between it reaches fewer people and never the wrong ones.
+- If it stays out as it is, the rules that go are taken away before the new text is stored, and the new ones come after it. In between it reaches fewer people and never the wrong ones. Nobody else changes an audience until then:
+  the [lock](assignments.md#one-change-at-a-time) of the organization is held from the check on.
+- If WordPress cannot store the text after that, the rules come back. If it has stored the text and the new audience fails, the item becomes a draft with its old audience: they must not see the new text. Whoever saved it is told both.
 - If it gets another status, such as private instead of published, or another date while it is scheduled, it is a draft until everything is stored. A request that dies in between leaves a draft.
-- With the REST API, sender, audience and place in the lists are stored right after the text, and what other plugins add comes after them. If WordPress refuses one of their fields then, the item has its new text and its new audience, and only that field is missing.
+- Sender, audience and place in the lists are stored right after the text, before anybody asks whether this person may edit the item: with its old audience gone and the new one not there yet, a colleague of the author could not.
+  With the REST API, what other plugins add comes after them. If WordPress refuses one of their fields then, the item has its new text and its new audience, and only that field is missing.
 - If sender or audience are refused, nothing is stored. In the classic editor the text becomes an autosave, which WordPress offers on the next page. Only the custom fields are stored all the same if somebody has switched on their box,
   since WordPress does that before it asks anybody.
 - It cannot lose its title or its last rule. To take it back there are the draft and the Trash, for whoever may edit or delete it.
-- An item that is scheduled cannot be moved to a moment after its end.
+- An item that is scheduled cannot be moved to a moment after its end. WordPress plans by the local date and shows the one in UTC, and code can change one alone, so the later one counts.
+- A private item is seen by nobody it is meant for. So it goes live when it is published, and needs an end that is not over.
+- An item that comes back from the Trash and may not go out is a draft. A site can have WordPress give it its old status.
 
-**The type stays.** Plugins that turn a post into a page can turn neither an item into something else nor something else into an item. As a post it would have no audience, so everybody could read it.
+**The type stays.** Plugins that turn a post into a page can turn neither an item into something else nor something else into an item. As a post it would have no audience, so everybody could read it. If a form or a program asks for it,
+nothing at all is stored: the new text may be meant for few people and would stand in a post for everybody, and what WordPress stores with it, such as categories, would belong to the other type. In the classic editor the text becomes an autosave.
 
 **The author** says who typed it and gives no right. Nobody chooses another one: WordPress offers only accounts that may write posts, which people who write news need not be, and readers see the sender. The list in the admin names the author. Other code can
 change them for somebody with the right to edit in the whole organization.

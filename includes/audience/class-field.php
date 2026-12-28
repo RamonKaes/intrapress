@@ -278,25 +278,26 @@ final class Field {
 	}
 
 	/**
-	 * Takes the rules away that a request leaves out, before the new text of a content that is out is stored.
+	 * Returns the rules that a request leaves out.
 	 *
 	 * @since 0.1.0
 	 *
 	 * @param WP_REST_Request $request Request.
 	 * @param int             $post_id ID of the content.
-	 * @return WP_Error|null
+	 * @return string[]|WP_Error Keys of the rules.
 	 *
 	 * @phpstan-param WP_REST_Request<array<string, mixed>> $request
 	 */
-	public static function withhold( WP_REST_Request $request, int $post_id ): ?WP_Error {
+	public static function gone( WP_REST_Request $request, int $post_id ): array|WP_Error {
 		$sent   = self::sent( $request, $post_id );
 		$before = Audiences::keys( $post_id );
-		if ( $sent instanceof WP_Error || $before instanceof WP_Error || null === $sent[1] ) {
-			return $sent instanceof WP_Error ? $sent : ( $before instanceof WP_Error ? $before : null );
-		}
-		$gone = array_diff( $before, array_map( static fn ( Rule $rule ): string => $rule->key(), $sent[1] ) );
 
-		return array() === $gone ? null : Editor::withhold( $post_id, $gone, Capabilities::may_send_as( $post_id ) );
+		return match ( true ) {
+			$sent instanceof WP_Error   => $sent,
+			$before instanceof WP_Error => $before,
+			null === $sent[1]           => array(),
+			default                     => array_diff( $before, array_map( static fn ( Rule $rule ): string => $rule->key(), $sent[1] ) ),
+		};
 	}
 
 	/**

@@ -8,6 +8,7 @@
 
 namespace IntraPress\REST;
 
+use IntraPress\Audience\Exchange;
 use IntraPress\Audience\Field;
 use IntraPress\Audience\Publication;
 use stdClass;
@@ -43,40 +44,13 @@ abstract class Contents_Controller extends Posts_Controller {
 	);
 
 	/**
-	 * Status the content gets that is being saved, or null while none is. The controller for autosaves uses this one as well, and saves no content.
+	 * Request that saves a content right now, or null while none does. The controller for autosaves uses this one as well, and saves no content.
 	 *
 	 * @since 0.1.0
 	 *
-	 * @var string|null
+	 * @var Content_Save|null
 	 */
-	private ?string $wanted = null;
-
-	/**
-	 * Whether the content that is being saved is a draft until everything is stored.
-	 *
-	 * @since 0.1.0
-	 *
-	 * @var bool
-	 */
-	private bool $is_held = false;
-
-	/**
-	 * ID of the content whose text was stored last, or 0 if none was in this request.
-	 *
-	 * @since 0.1.0
-	 *
-	 * @var int
-	 */
-	private int $saved = 0;
-
-	/**
-	 * Why its fields could not be stored.
-	 *
-	 * @since 0.1.0
-	 *
-	 * @var WP_Error|null
-	 */
-	private ?WP_Error $failure = null;
+	private ?Content_Save $save = null;
 
 	/**
 	 * Says what a content lacks to be out, besides title, sender and audience.
@@ -143,43 +117,25 @@ abstract class Contents_Controller extends Posts_Controller {
 	 * @phpstan-param WP_REST_Request<array<string, mixed>> $request
 	 */
 	private function save( WP_REST_Request $request, ?WP_Post $before ): WP_REST_Response|WP_Error {
-		// Another plugin can send a request of its own while this one is carried out, and WordPress has one controller for both.
-		$outer        = array( $this->wanted, $this->is_held, $this->saved, $this->failure );
-		$is_outer     = false === has_action( "rest_insert_$this->post_type", array( $this, 'store_fields' ) );
-		$was          = $before->post_status ?? 'new';
-		$this->wanted = $this->status_after( $request, $before );
+		$was    = $before->post_status ?? 'new';
+		$wanted = $this->status_after( $request, $before );
 		// With another date, what is scheduled is checked with the new end, which is stored later.
-		$is_moved      = 'future' === $was && null !== $before && self::start( $request, $before ) !== (int) strtotime( "$before->post_date_gmt UTC" );
-		$last          = Publication::is_out( $this->wanted ) && ( $this->wanted !== $was || $is_moved ) ? $this->wanted : null;
-		$sent          = $request['status'];
-		$this->is_held = null !== $last;
-		$this->saved   = 0;
-		$this->failure = null;
-		if ( null !== $last ) {
-			$request->set_param( 'status', 'pending' === $was ? $was : 'draft' );
+		$is_moved = 'future' === $was && null !== $before && self::start( $request, $before ) !== (int) strtotime( "$before->post_date_gmt UTC" );
+		$is_held  = Publication::is_out( $wanted ) && ( $wanted !== $was || $is_moved );
+		$id       = $before->ID ?? 0;
+		$save     = new Content_Save( $request, $id, $wanted, $is_held, new Exchange( $id ) );
+		$response = $this->write( $save, $before );
+		if ( $response instanceof WP_Error ) {
+			$is_told = $save->is_stored && ( $is_held || Publication::is_out( $was ) );
+
+			return $is_told ? $this->explain( $response, get_post( $save->post_id ) ) : $response;
 		}
-		add_action( "rest_insert_$this->post_type", array( $this, 'store_fields' ), PHP_INT_MIN, 2 );
-		try {
-			$response = null === $before ? parent::create_item( $request ) : parent::update_item( $request );
-		} finally {
-			if ( $is_outer ) {
-				remove_action( "rest_insert_$this->post_type", array( $this, 'store_fields' ), PHP_INT_MIN );
-			}
-			$saved = $this->saved;
-			list( $this->wanted, $this->is_held, $this->saved, $this->failure ) = $outer;
-			if ( null !== $last ) {
-				$request->set_param( 'status', $sent );
-			}
-		}
-		if ( null === $last ) {
+		if ( ! $is_held ) {
 			return $response;
 		}
-		if ( $response instanceof WP_Error ) {
-			return $saved > 0 ? $this->explain( $response, get_post( $saved ) ) : $response;
-		}
 
-		$error = Publication::finish( $saved, $last, $was );
-		$post  = get_post( $saved );
+		$error = Publication::finish( $save->post_id, $wanted, $was );
+		$post  = get_post( $save->post_id );
 		if ( null !== $error || ! $post instanceof WP_Post ) {
 			return $this->explain( $error ?? new WP_Error( 'rest_post_invalid_id', __( 'The content is gone.', 'intrapress' ), array( 'status' => 404 ) ), $post );
 		}
@@ -189,6 +145,74 @@ abstract class Contents_Controller extends Posts_Controller {
 		$answer->set_headers( $response->get_headers() );
 
 		return $answer;
+	}
+
+	/**
+	 * Has WordPress store a content, as a draft if it goes out or gets another status. Another plugin can send a request of its own in between, and WordPress has one controller for both.
+	 *
+	 * @since 0.1.0
+	 *
+	 * @param Content_Save $save   State of the request.
+	 * @param WP_Post|null $before Content as it is, or null for a new one.
+	 * @return WP_REST_Response|WP_Error
+	 */
+	private function write( Content_Save $save, ?WP_Post $before ): WP_REST_Response|WP_Error {
+		$request    = $save->request;
+		$outer      = $this->save;
+		$this->save = $save;
+		$status     = $request['status'];
+		if ( $save->is_held ) {
+			$request->set_param( 'status', 'pending' === $before?->post_status ? 'pending' : 'draft' );
+		}
+		add_filter( 'wp_insert_post_empty_content', array( $this, 'begin' ), PHP_INT_MAX, 2 );
+		add_action( "save_post_$this->post_type", array( $this, 'store_early' ), PHP_INT_MIN, 2 );
+		add_action( "rest_insert_$this->post_type", array( $this, 'store_fields' ), PHP_INT_MIN, 2 );
+		try {
+			$response = null === $before ? parent::create_item( $request ) : parent::update_item( $request );
+		} finally {
+			if ( null === $outer ) {
+				remove_filter( 'wp_insert_post_empty_content', array( $this, 'begin' ), PHP_INT_MAX );
+				remove_action( "save_post_$this->post_type", array( $this, 'store_early' ), PHP_INT_MIN );
+				remove_action( "rest_insert_$this->post_type", array( $this, 'store_fields' ), PHP_INT_MIN );
+			}
+			$this->save = $outer;
+			$save->exchange->end( $save->is_stored );
+			if ( $save->is_held ) {
+				$request->set_param( 'status', $status );
+			}
+		}
+
+		// If the text was not stored because of the audience, WordPress knows only that it was not.
+		return $response instanceof WP_Error && ! $save->is_stored && null !== $save->failure ? $save->failure : $response;
+	}
+
+	/**
+	 * Keeps others from changing the audience, and takes back what is out from those who should no longer get it. It is the last moment at which WordPress can be stopped before it stores the text.
+	 *
+	 * @since 0.1.0
+	 *
+	 * @param mixed $is_empty Whether WordPress stores nothing.
+	 * @param mixed $postarr  Slashed data as it was handed to WordPress.
+	 * @return mixed
+	 */
+	public function begin( mixed $is_empty, mixed $postarr ): mixed {
+		$save = $this->save;
+		$id   = is_array( $postarr ) && is_numeric( $postarr['ID'] ?? null ) ? (int) $postarr['ID'] : 0;
+		$type = is_array( $postarr ) ? $postarr['post_type'] ?? '' : '';
+		if ( (bool) $is_empty || null === $save || $save->level > 0 || $id !== $save->post_id || $type !== $this->post_type ) {
+			return $is_empty;
+		}
+		$save->level = Exchange::level();
+		if ( ! isset( $save->request[ Field::NAME ] ) && ! isset( $save->request[ Field::SENDER ] ) ) {
+			return $is_empty;
+		}
+		$save->failure = $save->exchange->begin();
+		if ( null === $save->failure && Publication::is_out( $save->wanted ) && ! $save->is_held ) {
+			$gone          = Field::gone( $save->request, $id );
+			$save->failure = $gone instanceof WP_Error ? $gone : $save->exchange->take( $gone );
+		}
+
+		return null === $save->failure ? $is_empty : true;
 	}
 
 	/**
@@ -284,11 +308,12 @@ abstract class Contents_Controller extends Posts_Controller {
 			}
 		}
 
-		return null === $this->wanted ? $post : $this->check( $request, $id, $title, $this->wanted ) ?? $post;
+		// An autosave can come from another plugin while a content is saved.
+		return $request !== $this->save?->request ? $post : $this->check( $request, $id, $title, $this->save->wanted ) ?? $post;
 	}
 
 	/**
-	 * Checks a content as it will be, and takes back what is out from those who should no longer get it. It is the last step before the text is stored.
+	 * Checks a content as it will be.
 	 *
 	 * @since 0.1.0
 	 *
@@ -312,12 +337,26 @@ abstract class Contents_Controller extends Posts_Controller {
 		list( $sender, $areas ) = Field::after( $request, $post_id );
 
 		return Publication::refusal( $this->post_type, $title ?? $before->post_title ?? '', $sender, $areas )
-			?? $this->missing( $request, $post_id, Publication::start( $was, $wanted, gmdate( 'Y-m-d H:i:s', self::start( $request, $before ) ) ) )
-			?? ( Publication::is_out( $was ) && ! $this->is_held ? Field::withhold( $request, $post_id ) : null );
+			?? $this->missing( $request, $post_id, Publication::start( $was, $wanted, gmdate( 'Y-m-d H:i:s', self::start( $request, $before ) ) ) );
 	}
 
 	/**
-	 * Stores the fields of the type, sender and audience right after the text. WordPress stores custom fields next and stops if one of them is refused; a content that is out would be left without its audience.
+	 * Stores the fields right after the text, before another plugin asks whether somebody may edit the content.
+	 *
+	 * @since 0.1.0
+	 *
+	 * @param int     $post_id ID of the content.
+	 * @param WP_Post $post    Content.
+	 */
+	public function store_early( int $post_id, WP_Post $post ): void {
+		// Another plugin can save a content in between.
+		if ( null !== $this->save && Exchange::level() === $this->save->level && in_array( $this->save->post_id, array( 0, $post_id ), true ) ) {
+			$this->store_fields( $post, $this->save->request );
+		}
+	}
+
+	/**
+	 * Stores the fields of the type, sender and audience. WordPress stores custom fields after this and stops if one of them is refused; a content that is out would be left without its audience.
 	 *
 	 * @since 0.1.0
 	 *
@@ -327,12 +366,18 @@ abstract class Contents_Controller extends Posts_Controller {
 	 * @phpstan-param WP_REST_Request<array<string, mixed>> $request
 	 */
 	public function store_fields( WP_Post $post, WP_REST_Request $request ): void {
-		if ( null === $this->wanted || $this->saved > 0 ) {
-			// Another plugin saves one more content in between.
+		$save = $this->save;
+		if ( null === $save || $save->is_stored || $request !== $save->request ) {
 			return;
 		}
-		$this->saved   = $post->ID;
-		$this->failure = $this->store( $request, $post->ID ) ?? Field::store( $request, $post );
+		$save->is_stored = true;
+		$save->post_id   = $post->ID;
+		$failure         = $this->store( $request, $post->ID );
+		$error           = Field::store( $request, $post );
+		$save->failure   = $error ?? $failure;
+		if ( null === $error ) {
+			$save->exchange->release();
+		}
 	}
 
 	/**
@@ -351,7 +396,7 @@ abstract class Contents_Controller extends Posts_Controller {
 		$rest = clone $request;
 		unset( $rest[ Field::NAME ], $rest[ Field::SENDER ] );
 
-		return $this->failure ?? parent::update_additional_fields_for_object( $data_object, $rest );
+		return $this->save->failure ?? parent::update_additional_fields_for_object( $data_object, $rest );
 	}
 
 	/**

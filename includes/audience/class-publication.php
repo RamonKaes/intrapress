@@ -72,7 +72,7 @@ final class Publication {
 	 *
 	 * @since 0.1.0
 	 *
-	 * @var array<int, true>
+	 * @var array<int, array<string, string>> With the new text, slashed, as it was handed to WordPress.
 	 */
 	private static array $kept_type = array();
 
@@ -86,11 +86,30 @@ final class Publication {
 	private static array $before = array();
 
 	/**
-	 * Registers the hook. It comes last, so that nobody changes the status after it was checked.
+	 * Level of the hooks in which the contents were saved, see `Exchange::level()`, by their ID.
+	 *
+	 * @since 0.1.0
+	 *
+	 * @var array<int, int>
+	 */
+	private static array $level = array();
+
+	/**
+	 * Contents that `withdraw()` takes back right now, by their ID.
+	 *
+	 * @since 0.1.0
+	 *
+	 * @var array<int, true>
+	 */
+	private static array $withdrawn = array();
+
+	/**
+	 * Registers the hooks. The second one comes last, so that nobody changes the status after it was checked.
 	 *
 	 * @since 0.1.0
 	 */
 	public static function register(): void {
+		add_filter( 'wp_insert_post_empty_content', array( self::class, 'refuse_type' ), 10, 2 );
 		add_filter( 'wp_insert_post_data', array( self::class, 'guard' ), PHP_INT_MAX, 2 );
 	}
 
@@ -216,12 +235,67 @@ final class Publication {
 	}
 
 	/**
+	 * Stores nothing at all if a content would get another type and one of the two is checked here.
+	 *
+	 * It would be open to everybody with a type without an audience, and would have come out without this check the other way round.
+	 *
+	 * @since 0.1.0
+	 *
+	 * @param mixed $is_empty Whether WordPress stores nothing.
+	 * @param mixed $postarr  Slashed data as it was handed to WordPress.
+	 * @return mixed
+	 */
+	public static function refuse_type( mixed $is_empty, mixed $postarr ): mixed {
+		$postarr = is_array( $postarr ) ? $postarr : array();
+		$old     = is_numeric( $postarr['ID'] ?? null ) && (int) $postarr['ID'] > 0 ? get_post( (int) $postarr['ID'] ) : null;
+		if ( null === $old ) {
+			return $is_empty;
+		}
+		// If another plugin saves it once more in between, what was refused before is still to be told.
+		if ( Exchange::level() <= ( self::$level[ $old->ID ] ?? PHP_INT_MAX ) ) {
+			self::$level[ $old->ID ] = Exchange::level();
+			unset( self::$refused[ $old->ID ], self::$kept_title[ $old->ID ], self::$kept_type[ $old->ID ] );
+		}
+		if ( ! self::changes_type( $old, $postarr['post_type'] ?? null ) ) {
+			return $is_empty;
+		}
+		self::$kept_type[ $old->ID ] = self::texts( $postarr );
+
+		return true;
+	}
+
+	/**
+	 * Tells whether somebody gives a content another type, and one of the two is checked here.
+	 *
+	 * @since 0.1.0
+	 *
+	 * @param WP_Post $old  Content as it is stored.
+	 * @param mixed   $type New type.
+	 * @return bool
+	 */
+	private static function changes_type( WP_Post $old, mixed $type ): bool {
+		return is_string( $type ) && $old->post_type !== $type && is_user_logged_in() && ( self::concerns( $type ) || self::concerns( $old->post_type ) );
+	}
+
+	/**
+	 * Returns the texts of a content.
+	 *
+	 * @since 0.1.0
+	 *
+	 * @param mixed[] $data Slashed data of the post.
+	 * @return array<string, string> By their columns.
+	 */
+	private static function texts( array $data ): array {
+		return array_filter( array_intersect_key( $data, array_flip( array( 'post_title', 'post_content', 'post_excerpt' ) ) ), 'is_string' );
+	}
+
+	/**
 	 * Checks a change of the status with what is stored about the content, and another date of one that is scheduled.
 	 *
 	 * WordPress asks its callers for the right to publish, but not to withdraw what is published. It does not ask either who writes the Trash into a form as status. That needs the right to delete, as
 	 * the way out of it does.
 	 *
-	 * A content keeps its type if one of the two is checked here. It would be open to everybody with a type without an audience, and would have come out without this check the other way round.
+	 * A plugin can give a content another type here, after `refuse_type()`. Then it stays as it is.
 	 *
 	 * @since 0.1.0
 	 *
@@ -237,12 +311,10 @@ final class Publication {
 		$id      = is_numeric( $postarr['ID'] ?? null ) ? (int) $postarr['ID'] : 0;
 		$old     = $id > 0 ? get_post( $id ) : null;
 		$type    = is_string( $data['post_type'] ?? null ) ? $data['post_type'] : '';
-		unset( self::$refused[ $id ], self::$kept_title[ $id ], self::$kept_type[ $id ] );
-		if ( null !== $old && $old->post_type !== $type && ( self::concerns( $type ) || self::concerns( $old->post_type ) ) ) {
-			$type                   = $old->post_type;
-			$data['post_type']      = $type;
-			$data['post_name']      = $old->post_name;
-			self::$kept_type[ $id ] = true;
+		if ( null !== $old && self::changes_type( $old, $type ) ) {
+			self::$kept_type[ $id ] = self::texts( $data );
+
+			return array_intersect_key( (array) wp_slash( $old->to_array() ), $data ) + $data;
 		}
 		if ( ! self::concerns( $type ) ) {
 			return $data;
@@ -250,8 +322,9 @@ final class Publication {
 		$was   = $old->post_status ?? 'new';
 		$new   = is_string( $data['post_status'] ?? null ) ? $data['post_status'] : '';
 		$title = is_string( $data['post_title'] ?? null ) ? wp_unslash( $data['post_title'] ) : '';
-		$date  = is_string( $data['post_date_gmt'] ?? null ) ? $data['post_date_gmt'] : '';
-		if ( $was !== $new || ( 'future' === $new && null !== $old && $old->post_date_gmt !== $date ) ) {
+		$date  = self::date( $data['post_date'] ?? null, $data['post_date_gmt'] ?? null );
+		if ( $was !== $new || ( 'future' === $new && null !== $old && self::date( $old->post_date, $old->post_date_gmt ) !== $date ) ) {
+			unset( self::$refused[ $id ] );
 			$error = self::check( $old, $type, $title, $was, $new, self::start( self::$before[ $id ] ?? $was, $new, $date ) );
 			if ( null !== $error ) {
 				self::$refused[ $id ] = $error;
@@ -268,7 +341,20 @@ final class Publication {
 	}
 
 	/**
-	 * Returns the moment at which a content goes live.
+	 * Returns the later one of the two dates of a content. WordPress shows a scheduled one by its date in UTC, but lets it out by the other one, and code can change one of them alone.
+	 *
+	 * @since 0.1.0
+	 *
+	 * @param mixed $local Date in the time of the site.
+	 * @param mixed $utc   Date in UTC.
+	 * @return string In UTC.
+	 */
+	private static function date( mixed $local, mixed $utc ): string {
+		return max( is_string( $utc ) ? $utc : '', is_string( $local ) && '' !== $local ? get_gmt_from_date( $local ) : '' );
+	}
+
+	/**
+	 * Returns the moment at which a content goes live. A private one is not there yet for those it is meant for.
 	 *
 	 * @since 0.1.0
 	 *
@@ -278,7 +364,9 @@ final class Publication {
 	 * @return int|null Unix time, now if there is no date or it is over. Null if it is there already and stays.
 	 */
 	public static function start( string $was, string $status, string $date ): ?int {
-		return self::is_live( $was ) && 'future' !== $status ? null : max( time(), (int) strtotime( "$date UTC" ) );
+		$is_there = self::is_live( $was ) && 'future' !== $status && ( 'private' !== $was || 'private' === $status );
+
+		return $is_there ? null : max( time(), (int) strtotime( "$date UTC" ) );
 	}
 
 	/**
@@ -300,7 +388,7 @@ final class Publication {
 			return self::not_allowed( __( 'Sorry, you are not allowed to move this to the Trash or out of it.', 'intrapress' ) );
 		}
 		if ( ! self::is_out( $status ) ) {
-			return 0 === $id || ! self::is_out( $was ) || 'trash' === $status || current_user_can( 'edit_post', $id ) ? null : self::not_allowed( __( 'Sorry, you are not allowed to withdraw this.', 'intrapress' ) );
+			return 0 === $id || ! self::is_out( $was ) || 'trash' === $status || isset( self::$withdrawn[ $id ] ) || current_user_can( 'edit_post', $id ) ? null : self::not_allowed( __( 'Sorry, you are not allowed to withdraw this.', 'intrapress' ) );
 		}
 		$error = self::refusal( $type, $title, $id > 0 ? Senders::of( $id, true ) : null, $id > 0 ? Areas::of_content( $id ) : array() );
 		if ( null !== $error ) {
@@ -324,7 +412,7 @@ final class Publication {
 	}
 
 	/**
-	 * Returns the data with the status the content had, and with a draft instead of a new one.
+	 * Returns the data with the status the content had, and with a draft instead of a new one. One that whoever is logged in may take out of the Trash comes out as a draft, since WordPress has deleted by then what it was before.
 	 *
 	 * The date goes back with it. A draft has none until it is published, and WordPress has filled in that of now; a content that is scheduled would go live at once with it.
 	 *
@@ -336,7 +424,7 @@ final class Publication {
 	 * @return mixed[]
 	 */
 	public static function with_status( array $data, array $postarr, ?WP_Post $old ): array {
-		$is_new              = null === $old || 'auto-draft' === $old->post_status;
+		$is_new              = null === $old || 'auto-draft' === $old->post_status || ( 'trash' === $old->post_status && current_user_can( 'delete_post', $old->ID ) );
 		$data['post_status'] = $is_new ? 'draft' : $old->post_status;
 		if ( ! $is_new && self::is_out( $old->post_status ) ) {
 			$data['post_date']     = $old->post_date;
@@ -373,15 +461,15 @@ final class Publication {
 	}
 
 	/**
-	 * Tells whether a content keeps its type in this request, since somebody wanted to give it another one.
+	 * Tells whether a content stays as it was in this request, since somebody wanted to give it another type.
 	 *
 	 * @since 0.1.0
 	 *
 	 * @param int $post_id ID of the content.
-	 * @return bool
+	 * @return array<string, string>|null The new text that was not stored, slashed, by its columns, or null.
 	 */
-	public static function has_kept_type( int $post_id ): bool {
-		return isset( self::$kept_type[ $post_id ] );
+	public static function text_with_other_type( int $post_id ): ?array {
+		return self::$kept_type[ $post_id ] ?? null;
 	}
 
 	/**
@@ -394,6 +482,27 @@ final class Publication {
 	 */
 	public static function obstacle( WP_Post $post ): ?WP_Error {
 		return self::check( $post, $post->post_type, $post->post_title, $post->post_status, 'publish', self::start( $post->post_status, 'publish', $post->post_date_gmt ) );
+	}
+
+	/**
+	 * Makes a draft of a content that is out, since its new audience could not be stored and the old one must not see the new text. Whoever saved it was allowed to change it before, but now it can have nobody whose right could be asked.
+	 *
+	 * @since 0.1.0
+	 *
+	 * @param int $post_id ID of the content.
+	 */
+	public static function withdraw( int $post_id ): void {
+		self::$withdrawn[ $post_id ] = true;
+		try {
+			wp_update_post(
+				array(
+					'ID'          => $post_id,
+					'post_status' => 'draft',
+				)
+			);
+		} finally {
+			unset( self::$withdrawn[ $post_id ] );
+		}
 	}
 
 	/**

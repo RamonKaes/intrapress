@@ -84,6 +84,7 @@ The hidden taxonomy `intrapress_audience`. A term is a whole rule, and its slug 
 - A content has 50 rules at most.
 - One after the other, sender and rules would be asked with what the other was before: a message of human resources to everybody could not become one of Sales to Sales. `address()` takes the rules away that go, then changes the sender, then adds
   the new rules, so that nobody gets more at any moment. `refusal()` says beforehand what it would refuse, and `withhold()` takes rules away before the new text of a published content is stored.
+  `Audience\Exchange` holds both together while a content is saved, and gives the rules back if it fails, see [news.md](news.md#going-live).
 - The rules have no revisions, as the categories of a post have none. The audit log has their history.
 
 ## The sender

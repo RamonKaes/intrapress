@@ -576,7 +576,7 @@ final class NewsFormTest extends WP_UnitTestCase {
 		}
 
 		// It is scheduled now. With an end before its date it would go live into no list.
-		$text = 'It was not published. Choose an end that is later than the moment of publishing. Otherwise nobody finds the news item in a list.';
+		$text = 'It was not published. Choose an end that is later than the moment of publishing. Otherwise nobody finds the news item in a list. It is a draft now. Nobody it is meant for sees it until you publish it again.';
 		$this->assertSame( $text, $this->send( $id, $fields + array( 'publish' => 'Update' ), array(), array( 'end' => wp_date( 'Y-m-d\TH:i', time() + DAY_IN_SECONDS ) ) ) );
 		$this->assertSame( 'draft', get_post_status( $id ) );
 	}
@@ -587,7 +587,7 @@ final class NewsFormTest extends WP_UnitTestCase {
 		$change = static fn ( string $key, string $value ): Closure => static fn ( array $data ): array => array( $key => $value ) + $data;
 		foreach ( array(
 			'The status and the date were not changed.' => $change( 'post_status', 'trash' ),
-			'The type was not changed. The audience belongs to the type, and without it everybody could read the text.' => $change( 'post_type', 'post' ),
+			'The type was not changed, and nothing else was either: an audience belongs to the type, and without one everybody could read the text. What you have written is kept as an autosave.' => $change( 'post_type', 'post' ),
 		) as $text => $filter ) {
 			add_filter( 'wp_insert_post_data', $filter, 1000 );
 			$forbid = static fn ( array $caps, string $cap ): array => 'delete_post' === $cap ? array( 'do_not_allow' ) : $caps;
@@ -643,13 +643,15 @@ final class NewsFormTest extends WP_UnitTestCase {
 			throw new Stopped( 'Stopped.' );
 		};
 		$stop     = static fn (): callable => $die;
+		$hooks    = $GLOBALS['wp_current_filter'];
 		add_filter( 'wp_doing_ajax', '__return_true' );
 		add_filter( 'wp_die_ajax_handler', $stop, PHP_INT_MAX );
 		ob_start();
 		try {
 			wp_ajax_inline_save();
 		} catch ( Stopped ) {
-			unset( $_POST );
+			// The request would be over. WordPress still counts the hooks in which it was stopped.
+			$GLOBALS['wp_current_filter'] = $hooks; // phpcs:ignore WordPress.WP.GlobalVariablesOverride.Prohibited -- See above.
 		} finally {
 			ob_end_clean();
 			remove_filter( 'wp_doing_ajax', '__return_true' );

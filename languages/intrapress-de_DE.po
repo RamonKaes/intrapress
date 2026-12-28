@@ -6,7 +6,7 @@ msgstr ""
 "Language-Team: German\n"
 "Last-Translator: Ramon Kaes\n"
 "MIME-Version: 1.0\n"
-"PO-Revision-Date: 2026-12-28T14:36:26+00:00\n"
+"PO-Revision-Date: 2026-12-28T15:33:34+00:00\n"
 "POT-Creation-Date: 2026-12-22T18:59:36+00:00\n"
 "Plural-Forms: nplurals=2; plural=(n != 1);\n"
 "Project-Id-Version: IntraPress 0.1.0\n"
@@ -619,8 +619,11 @@ msgstr "Es ist veröffentlicht, deshalb wurde auch sonst nichts geändert: Der n
 msgid "What is published needs a title. The old one was kept."
 msgstr "Was veröffentlicht ist, braucht einen Titel. Der alte wurde behalten."
 
-msgid "The type was not changed. The audience belongs to the type, and without it everybody could read the text."
-msgstr "Der Inhaltstyp wurde nicht geändert. Die Zielgruppe gehört zum Inhaltstyp, und ohne sie könnten alle den Text lesen."
+msgid "The type was not changed, and nothing else was either: an audience belongs to the type, and without one everybody could read the text. What you have written is kept as an autosave."
+msgstr "Der Inhaltstyp wurde nicht geändert, und auch sonst nichts: Eine Zielgruppe gehört zum Inhaltstyp, und ohne sie könnten alle den Text lesen. Was du geschrieben hast, ist als automatische Speicherung erhalten."
+
+msgid "It is a draft now. Nobody it is meant for sees it until you publish it again."
+msgstr "Es ist jetzt ein Entwurf. Niemand, für den es bestimmt ist, sieht es, bis du es wieder veröffentlichst."
 
 msgid "Please try again."
 msgstr "Bitte versuche es noch einmal."

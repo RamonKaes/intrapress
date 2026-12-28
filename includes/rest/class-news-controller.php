@@ -102,7 +102,11 @@ final class News_Controller extends Contents_Controller {
 	protected function prepare_item_for_database( $request ) {
 		$details = $this->details( $request, 0 );
 
-		return $details instanceof WP_Error ? $details : parent::prepare_item_for_database( $request );
+		$post = $details instanceof WP_Error ? $details : parent::prepare_item_for_database( $request );
+		// The address has the ID. WordPress would look for a free slug for a new draft, with an ID it does not have yet.
+		unset( $post->post_name );
+
+		return $post;
 	}
 
 	/**
