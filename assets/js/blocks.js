@@ -10,13 +10,14 @@
 	'use strict';
 
 	const { __, sprintf } = wp.i18n;
-	const { createElement: el, Fragment } = wp.element;
+	const { createElement: el, Fragment, useState } = wp.element;
 	const { useRegistry, useSelect } = wp.data;
 	const { escapeHTML } = wp.escapeHtml;
 	const { decodeEntities } = wp.htmlEntities;
-	const { InspectorControls, useBlockProps } = wp.blockEditor;
-	const { PanelBody, Placeholder, ToggleControl, TreeSelect } = wp.components;
+	const { BlockControls, InspectorControls, useBlockProps } = wp.blockEditor;
+	const { Button, PanelBody, Placeholder, ToggleControl, ToolbarButton, TreeSelect } = wp.components;
 	const { getBlockType, registerBlockType } = wp.blocks;
+	const { createHigherOrderComponent, useRefEffect } = wp.compose;
 
 	const ALL_CHANNELS = [ 'taxonomy', 'intrapress_channel', { per_page: -1, context: 'view' } ];
 	const NOTHING = [];
@@ -135,57 +136,102 @@
 	}
 
 	/**
-	 * Shows the choice of the channel.
+	 * Returns what changes the channel of a list, and names it in the heading if nobody has written another one there.
 	 *
 	 * @param {Object} props Properties of the block Query Loop.
-	 * @return {Object} Element.
+	 * @return {Function} Takes the ID of a channel, or 0 for none.
 	 */
-	function ChannelSelect( { attributes, clientId, setAttributes } ) {
+	function useChannel( { attributes, clientId, setAttributes } ) {
 		const { query } = attributes;
 		const { dispatch, select } = useRegistry();
 		const channels = useSelect( allChannels, [] );
-		const chosen = chosenChannel( query );
+		// Without a channel it is the heading a new list has.
+		const headingOf = ( id ) => decodeEntities( ( channels.find( ( channel ) => channel.id === id ) || { name: __( 'News', 'intrapress' ) } ).name );
 
-		/**
-		 * Returns the heading of the list for a channel.
-		 *
-		 * @param {number} id ID of the channel, or 0.
-		 * @return {string} Name as text, without one the heading a new list has.
-		 */
-		function headingOf( id ) {
-			const channel = channels.find( ( other ) => other.id === id );
-
-			return channel ? decodeEntities( channel.name ) : __( 'News', 'intrapress' );
-		}
-
-		/**
-		 * Chooses a channel, and names it in the heading if nobody has written another one there.
-		 *
-		 * @param {string} value ID, empty for none.
-		 */
-		function choose( value ) {
-			const id = Number( value );
+		return ( id ) => {
 			const heading = select( 'core/block-editor' ).getBlocks( clientId ).find( ( block ) => 'core/heading' === block.name );
+			const before = headingOf( chosenChannel( query ) );
 			// The form of the parameter of the REST API, which the preview asks with.
 			setAttributes( { query: { ...query, channels: id ? { terms: [ id ], include_children: true } : undefined } } );
-			if ( heading && decodeEntities( String( heading.attributes.content ) ) === headingOf( chosen ) ) {
+			if ( heading && decodeEntities( String( heading.attributes.content ) ) === before ) {
 				dispatch( 'core/block-editor' ).updateBlockAttributes( heading.clientId, { content: escapeHTML( headingOf( id ) ) } );
 			}
-		}
+		};
+	}
 
+	/**
+	 * Shows the channels to choose from.
+	 *
+	 * @param {Object}           props          Properties.
+	 * @param {number|undefined} props.chosen   ID of the channel that is chosen.
+	 * @param {Function}         props.onChoose Takes the ID of another one, or 0 for none.
+	 * @return {Object} Element.
+	 */
+	function ChannelSelect( { chosen, onChoose } ) {
 		return el( TreeSelect, {
 			label: __( 'Channel', 'intrapress' ),
 			noOptionLabel: __( 'Choose a channel', 'intrapress' ),
-			tree: toTree( channels ),
+			tree: toTree( useSelect( allChannels, [] ) ),
 			selectedId: chosen ? String( chosen ) : '',
-			onChange: choose,
+			onChange: ( id ) => onChoose( Number( id ) ),
 			__next40pxDefaultSize: true,
 			__nextHasNoMarginBottom: true,
 		} );
 	}
 
 	/**
-	 * Shows a list of a channel: the choice in its settings, and in its place as long as there is none. A list whose design was changed has lost its channel, and WordPress then hides the settings of a block that comes from a pattern.
+	 * Shows a form for the channel in the place of the list. It waits for its button: with the keyboard each arrow key names another channel.
+	 *
+	 * @param {Object}   props          Properties.
+	 * @param {Function} props.onChoose Takes the ID of the channel.
+	 * @param {Function} props.onCancel Closes the form without a change. Missing if the list has no channel yet.
+	 * @param {number}   props.chosen   ID of the channel the list has.
+	 * @return {Object} Element.
+	 */
+	function ChannelForm( { chosen, onChoose, onCancel } ) {
+		const [ id, setId ] = useState( chosen );
+		// In a page the editor takes the arrow keys to go from block to block, also from a list of options. Without this nobody could choose with the keyboard.
+		const keepArrows = useRefEffect( ( element ) => {
+			const keep = ( event ) => {
+				if ( [ 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight' ].includes( event.key ) ) {
+					event.stopPropagation();
+				}
+			};
+			element.addEventListener( 'keydown', keep );
+
+			return () => element.removeEventListener( 'keydown', keep );
+		}, [] );
+		const blockProps = useBlockProps();
+		const hasNone = useSelect( ( select ) => {
+			const channels = select( 'core' ).getEntityRecords( ...ALL_CHANNELS );
+
+			return !! channels && ! channels.length;
+		}, [] );
+
+		return el(
+			'div',
+			blockProps,
+			el(
+				Placeholder,
+				{
+					icon: 'category',
+					isColumnLayout: true,
+					label: __( 'News of a Channel', 'intrapress' ),
+					instructions: hasNone ? __( 'There are no channels yet. Intranet administrators add them under News > Channels.', 'intrapress' ) : __( 'Choose the channel whose news this list shows.', 'intrapress' ),
+				},
+				! hasNone && el( 'div', { ref: keepArrows }, el( ChannelSelect, { chosen: id, onChoose: setId } ) ),
+				el(
+					'div',
+					null,
+					! hasNone && el( Button, { variant: 'primary', disabled: ! id, accessibleWhenDisabled: true, onClick: () => onChoose( id ), __next40pxDefaultSize: true }, __( 'Show This Channel', 'intrapress' ) ),
+					onCancel && el( Button, { variant: 'tertiary', onClick: onCancel, __next40pxDefaultSize: true }, __( 'Cancel', 'intrapress' ) )
+				)
+			)
+		);
+	}
+
+	/**
+	 * Shows a list of a channel, or the form as long as it has none. A list whose design was changed has lost its channel. WordPress 7.2 then hides the settings of the block, since it comes from a pattern, so the toolbar has a button for the form as well.
 	 *
 	 * @param {Object}   props           Properties.
 	 * @param {Function} props.BlockEdit What shows the block.
@@ -193,40 +239,33 @@
 	 * @return {Object} Element.
 	 */
 	function ChannelList( { BlockEdit, block } ) {
-		const blockProps = useBlockProps();
-		const hasNone = useSelect( ( select ) => {
-			const channels = select( 'core' ).getEntityRecords( ...ALL_CHANNELS );
-
-			return !! channels && ! channels.length;
-		}, [] );
-		if ( ! chosenChannel( block.attributes.query ) ) {
-			return el(
-				'div',
-				blockProps,
-				el(
-					Placeholder,
-					{
-						icon: 'category',
-						label: __( 'News of a Channel', 'intrapress' ),
-						instructions: hasNone ? __( 'There are no channels yet. Intranet administrators add them under News > Channels.', 'intrapress' ) : __( 'Choose the channel whose news this list shows.', 'intrapress' ),
-					},
-					! hasNone && el( ChannelSelect, block )
-				)
-			);
+		const [ isOpen, setIsOpen ] = useState( false );
+		const change = useChannel( block );
+		const chosen = chosenChannel( block.attributes.query );
+		if ( ! chosen || isOpen ) {
+			return el( ChannelForm, {
+				chosen,
+				onChoose: ( id ) => {
+					change( id );
+					setIsOpen( false );
+				},
+				onCancel: chosen ? () => setIsOpen( false ) : undefined,
+			} );
 		}
 
 		return el(
 			Fragment,
 			null,
 			el( BlockEdit, block ),
-			block.isSelected && el( InspectorControls, null, el( PanelBody, { title: __( 'Channel', 'intrapress' ) }, el( ChannelSelect, block ) ) )
+			block.isSelected && el( BlockControls, { group: 'other' }, el( ToolbarButton, { onClick: () => setIsOpen( true ) }, __( 'Change channel', 'intrapress' ) ) ),
+			block.isSelected && el( InspectorControls, null, el( PanelBody, { title: __( 'Channel', 'intrapress' ) }, el( ChannelSelect, { chosen, onChoose: change } ) ) )
 		);
 	}
 
 	wp.hooks.addFilter(
 		'editor.BlockEdit',
 		'intrapress/news-channel',
-		wp.compose.createHigherOrderComponent(
+		createHigherOrderComponent(
 			( BlockEdit ) => ( props ) => {
 				const { query } = props.attributes;
 

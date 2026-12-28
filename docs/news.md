@@ -61,7 +61,7 @@ They are not separated from each other: an item for everybody can stand in a cha
 
 In the editor each section is offered as a variation of the block **Query Loop** of WordPress: Urgent News, News for Everybody, News for the Area of the Reader and News of a Channel. Whoever builds the page can change everything in it, as in any Query Loop. The name of the chosen channel becomes the heading of its list, unless somebody has written another one there.
 
-**Change design** at such a list offers two designs: with excerpts, and titles and senders only. The editor takes everything but the type from the chosen pattern, so a channel has to be chosen again afterwards: a list without one shows the choice in its place. Another plugin or a theme can add more with a pattern whose `blockTypes` has
+**Change design** at such a list offers two designs: with excerpts, and titles and senders only. The editor takes everything but the type from the chosen pattern, so a channel has to be chosen again afterwards: a list without one shows the choice in its place. **Change channel** in the toolbar opens it again. Another plugin or a theme can add more with a pattern whose `blockTypes` has
 `core/query/intrapress/news-urgent`, `…/news-organization`, `…/news-own-area` or `…/news-channel`. Its `query` has to name the `section`, or the list shows all news. The patterns for posts are not offered: they have no sender.
 
 - **What an urgent block shows is left out by the lists below it,** so that nothing stands on the page twice. So it has to be the first one. Lists above it do not know yet what it will show.

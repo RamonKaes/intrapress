@@ -6,7 +6,7 @@ msgstr ""
 "Language-Team: German\n"
 "Last-Translator: Ramon Kaes\n"
 "MIME-Version: 1.0\n"
-"PO-Revision-Date: 2026-12-28T19:14:55+00:00\n"
+"PO-Revision-Date: 2026-12-28T19:31:51+00:00\n"
 "POT-Creation-Date: 2026-12-22T18:59:36+00:00\n"
 "Plural-Forms: nplurals=2; plural=(n != 1);\n"
 "Project-Id-Version: IntraPress 0.1.0\n"
@@ -2316,8 +2316,8 @@ msgstr "News, die für die Abteilung, den Standort oder die Position des Lesers 
 msgid "News of a Channel"
 msgstr "News eines Kanals"
 
-msgid "News of a channel that you choose in the settings of the block, including the channels below it."
-msgstr "News eines Kanals, den du in den Einstellungen des Blocks wählst, einschließlich der Kanäle darunter."
+msgid "News of a channel that you choose, including the channels below it."
+msgstr "News eines Kanals, den du wählst, einschließlich der Kanäle darunter."
 
 msgid "There is nothing new here for you at the moment."
 msgstr "Hier gibt es im Moment nichts Neues für dich."
@@ -3403,6 +3403,12 @@ msgstr "Es gibt noch keine Kanäle. Intranet-Administratoren legen sie unter New
 
 msgid "Choose the channel whose news this list shows."
 msgstr "Wähle den Kanal, dessen News diese Liste zeigt."
+
+msgid "Show This Channel"
+msgstr "Diesen Kanal zeigen"
+
+msgid "Change channel"
+msgstr "Kanal ändern"
 
 msgctxt "block title"
 msgid "Audience"

@@ -100,7 +100,7 @@ final class Variations {
 			Section::Urgent       => array( __( 'Urgent News', 'intrapress' ), __( 'What is urgent now and meant for the reader. If there is nothing, the whole block with its heading is absent. Lists of news below it leave out what it shows.', 'intrapress' ), 'warning' ),
 			Section::Organization => array( __( 'News for Everybody', 'intrapress' ), __( 'News that is meant for the whole organization.', 'intrapress' ), 'megaphone' ),
 			Section::Own_Area     => array( __( 'News for the Area of the Reader', 'intrapress' ), __( 'News that is meant for the department, the location or the position of the reader, and not for everybody. The editor shows what is meant for you.', 'intrapress' ), 'groups' ),
-			Section::Channel      => array( __( 'News of a Channel', 'intrapress' ), __( 'News of a channel that you choose in the settings of the block, including the channels below it.', 'intrapress' ), 'category' ),
+			Section::Channel      => array( __( 'News of a Channel', 'intrapress' ), __( 'News of a channel that you choose, including the channels below it.', 'intrapress' ), 'category' ),
 		};
 	}
 

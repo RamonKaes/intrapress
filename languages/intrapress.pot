@@ -8,7 +8,7 @@ msgstr ""
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "MIME-Version: 1.0\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
-"POT-Creation-Date: 2026-12-28T19:14:50+00:00\n"
+"POT-Creation-Date: 2026-12-28T19:31:45+00:00\n"
 "Project-Id-Version: IntraPress 0.1.0\n"
 "Report-Msgid-Bugs-To: https://wordpress.org/support/plugin/intrapress\n"
 "X-Domain: intrapress\n"
@@ -2316,7 +2316,7 @@ msgstr ""
 msgid "News of a Channel"
 msgstr ""
 
-msgid "News of a channel that you choose in the settings of the block, including the channels below it."
+msgid "News of a channel that you choose, including the channels below it."
 msgstr ""
 
 msgid "There is nothing new here for you at the moment."
@@ -3402,6 +3402,12 @@ msgid "There are no channels yet. Intranet administrators add them under News > 
 msgstr ""
 
 msgid "Choose the channel whose news this list shows."
+msgstr ""
+
+msgid "Show This Channel"
+msgstr ""
+
+msgid "Change channel"
 msgstr ""
 
 msgctxt "block title"
