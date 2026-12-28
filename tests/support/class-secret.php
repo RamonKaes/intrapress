@@ -95,6 +95,8 @@ final class Secret {
 				'post_date'    => '2024-03-15 12:00:00',
 			)
 		);
+		// News have their ID there.
+		$this->words['slug'] = (string) get_post( self::CONTENT )?->post_name;
 		$this->post(
 			$common + array(
 				'import_id'    => self::DRAFT,
