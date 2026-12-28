@@ -213,7 +213,7 @@ final class PermissionsTest extends WP_UnitTestCase {
 		foreach ( array( '', ...array_keys( wp_roles()->roles ) ) as $role ) {
 			$people[ "WordPress: $role" ] = self::factory()->user->create( array( 'role' => $role ) );
 		}
-		$this->assertCount( 28, self::capabilities() );
+		$this->assertCount( 29, self::capabilities() );
 		foreach ( $people as $name => $user_id ) {
 			// That one is a right in WordPress.
 			$this->assertSame( user_can( $user_id, 'manage_options' ), user_can( $user_id, Capabilities::BECOME_ADMINISTRATOR ) );

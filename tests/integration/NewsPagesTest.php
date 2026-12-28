@@ -12,6 +12,7 @@ use IntraPress\News\Channels;
 use IntraPress\News\Details;
 use IntraPress\News\Post_Type;
 use IntraPress\News\Sections;
+use IntraPress\Organization\Departments as Type;
 use IntraPress\Options;
 use IntraPress\Tests\Support\Assignments;
 use IntraPress\Tests\Support\Departments;
@@ -144,7 +145,7 @@ final class NewsPagesTest extends WP_UnitTestCase {
 	public function test_html_in_a_name_stays_text(): void {
 		global $wpdb;
 		$wpdb->update( $wpdb->terms, array( 'name' => 'R&D <script>alert( 1 )</script>' ), array( 'term_id' => $this->department ) );
-		clean_term_cache( $this->department );
+		clean_term_cache( $this->department, Type::NAME );
 		$this->assertStringContainsString( 'From: R&amp;D &lt;script&gt;alert( 1 )&lt;/script&gt;</span>', $this->classic( $this->url(), 'the_content' ) );
 	}
 

@@ -15,6 +15,7 @@ use IntraPress\News\Details;
 use IntraPress\News\Post_Type;
 use IntraPress\News\Sections;
 use IntraPress\Options;
+use IntraPress\Organization\Departments as Type;
 use IntraPress\Permissions\Scope;
 use IntraPress\Tests\Support\Assignments;
 use IntraPress\Tests\Support\Departments;
@@ -145,9 +146,9 @@ final class ContentBlocksTest extends WP_UnitTestCase {
 		global $wpdb;
 		$name    = 'R&D <script>alert( 1 )</script>';
 		$channel = self::factory()->term->create( array( 'taxonomy' => Channels::NAME ) );
-		foreach ( array( $channel, $this->areas['sales'] ) as $term_id ) {
+		foreach ( array( Channels::NAME => $channel, Type::NAME => $this->areas['sales'] ) as $taxonomy => $term_id ) { // phpcs:ignore WordPress.Arrays.ArrayDeclarationSpacing -- Two terms.
 			$wpdb->update( $wpdb->terms, array( 'name' => $name ), array( 'term_id' => $term_id ) );
-			clean_term_cache( $term_id );
+			clean_term_cache( $term_id, $taxonomy );
 		}
 		wp_set_object_terms( $this->item, array( $channel ), Channels::NAME );
 		wp_set_current_user( Grants::administrator() );
