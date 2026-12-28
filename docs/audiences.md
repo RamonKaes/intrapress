@@ -102,6 +102,9 @@ A content is written in the name of an area, and everybody who reads it can see 
   asks for the right for the old and the new sender.
 - An archived department and a location that is not active cannot be chosen any more. Contents that have them keep them.
 - A department or location is not deleted while a content is written in its name, also one in the Trash.
+- What is not published is seen only by whoever wrote it and by those with a right for the sender, see [visibility.md](visibility.md).
+- A key that is not one of these is closed, as that of a committee, so that an older version opens nothing it does not understand. The patterns for the known ones stand in `Senders::OPEN_KEYS` and `Rule::OPEN_KEYS`, and the
+  database asks them as well: whoever adds a kind of key adds it there, unless it is protected.
 - **Whatever hides one of the two taxonomies hides both.** `Audience\Term_Store::names()` is the list. Menus, lists of terms, counts, export, import and uninstall ask it.
 
 Who may write in whose name, and to whom, stands in [permissions.md](permissions.md#sender-and-audience).

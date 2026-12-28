@@ -297,29 +297,32 @@ each file by itself took two to five times as long, with 1,000 contents and 11,0
 
 Counting 100,000 comments, of which one in twenty is on a file, takes 500 to 770 ms, without comments on files 90 to 110 ms.
 
-**MySQL 8.4 gives the same answers and is slower.** On 2026-12-27 both were measured one after the other on the same quiet computer, each with 128 MB of memory for InnoDB. MariaDB gave about the numbers above again.
+**MySQL 8.4 gives the same answers and is slower.** On 2026-12-28 both were measured one after the other on the same computer, each with 128 MB of memory for InnoDB.
 
 | Question, 95 % | MySQL 8.4 | MariaDB 12.3 |
 | --- | --- | --- |
-| Newest 10 news, an employee | 19.0 ms | 21.3 ms |
-| … the head of the largest division | 83.7 ms | 47.4 ms |
-| Page 1 of the news with the total, an employee | 52.3 ms | 41.2 ms |
-| … the head of the largest division | 157 ms | 82.8 ms |
-| Admin list with drafts and the total, the head | 175 ms | 81.2 ms |
-| Newest 10 news together with posts, an employee | 97.5 ms | 44.0 ms |
-| One content, an employee | 17.8 ms | 14.9 ms |
-| Numbers by status, an employee | 85.2 ms | 56.1 ms |
-| Newest 5 comments, an employee | 124 ms | 61.1 ms |
-| Search in titles and texts, an employee | 1,049 ms | 1,807 ms |
-| Does somebody belong to a content, and why | 4.9 ms | 1.7 ms |
-| How many people a content reaches | 18.6 ms | 5.8 ms |
+| Newest 10 news, an employee | 25.4 ms | 23.4 ms |
+| … somebody who wrote every tenth content | 68.8 ms | 36.9 ms |
+| … somebody in human resources | 85.5 ms | 47.2 ms |
+| … the head of the largest division | 51.5 ms | 60.0 ms |
+| … an intranet administrator | 74.3 ms | 39.7 ms |
+| Page 1 of the news with the total, an employee | 55.4 ms | 50.3 ms |
+| … the head of the largest division | 227 ms | 95.5 ms |
+| Admin list with drafts and the total, the head | 186 ms | 109 ms |
+| Newest 10 news together with posts, an employee | 100 ms | 45.1 ms |
+| One content, an employee | 18.4 ms | 16.0 ms |
+| Numbers by status, an employee | 87.7 ms | 58.6 ms |
+| Newest 5 comments, an employee | 119 ms | 62.5 ms |
+| Search in titles and texts, an employee | 1,082 ms | 1,823 ms |
+| Does somebody belong to a content, and why | 6.6 ms | 1.6 ms |
+| How many people a content reaches | 17.6 ms | 5.9 ms |
 
-So with MySQL the target is met by the newest news and by a single content for employees, and missed by a little for the page with the total. The plans show where the time goes:
+So with MySQL the target is met by the newest news and by a single content for employees. The page with the total misses it by a little, and so does everything for authors and people with rights by more. The plans show where the time goes:
 
 - The list of posts comes from the index of type, status and date in both, and the audience of an employee is made into a list once.
-- For the rights of a head MariaDB makes a list of the contents within the area once. MySQL asks for each content that is not in the audience, 30,000 times here: 133 ms instead of 47 for the page with the total.
-- Authors and people with rights need the rules, 11,386 here. MariaDB reads the table of the terms from beginning to end, MySQL begins with the taxonomy and looks up each term: 34 ms instead of 8 to 17. A persistent object
-  cache keeps that list until a rule or a department changes.
+- For the rights of a head MariaDB makes a list of the contents within the area once. MySQL asks for each content that is not in the audience, 30,000 times here: on the day before, 133 ms instead of 47 for the page with the total.
+- Until then MySQL began with the taxonomy and looked up each term, 34 ms for 11,386 rules. Since it has to begin with the terms, the newest ten take 51.5 ms for the head instead of 83.7, although the senders have come in addition. A
+  persistent object cache keeps both lists until a term or a department changes.
 
 Not measured: databases older than these two. The integration tests do run on MariaDB 5.5, see [review.md](review.md).
 
