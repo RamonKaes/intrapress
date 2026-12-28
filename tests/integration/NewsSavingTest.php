@@ -10,6 +10,7 @@ namespace IntraPress\Tests\Integration;
 use IntraPress\Admin\Content_Form;
 use IntraPress\Admin\Content_List;
 use IntraPress\Audience\Audiences;
+use IntraPress\Audience\Exchange;
 use IntraPress\Database\Schema;
 use IntraPress\News\Details;
 use IntraPress\News\Field;
@@ -20,6 +21,7 @@ use IntraPress\Tests\Support\Assignments;
 use IntraPress\Tests\Support\Departments;
 use IntraPress\Tests\Support\Grants;
 use IntraPress\Tests\Support\News;
+use IntraPress\Tests\Support\Notices;
 use RuntimeException;
 use WP_Post;
 use WP_REST_Request;
@@ -386,6 +388,31 @@ final class NewsSavingTest extends WP_UnitTestCase {
 				$this->assertStringEndsWith( 'form' === $way ? self::DRAFT : 'It is saved as a draft.', $text );
 			}
 		}
+	}
+
+	/**
+	 * An item that cannot even be taken back reaches fewer people and not the wrong ones. A type that nobody checks before it goes out is taken back all the same.
+	 */
+	public function test_the_old_rules_do_not_come_back_to_a_text_that_is_out(): void {
+		$this->log_in_colleague();
+		$end = static function ( int $id ): void {
+			$change = new Exchange( $id );
+			$change->begin();
+			$change->take( Audiences::keys( $id ) );
+			$change->end( true );
+		};
+		$id  = $this->add();
+		add_filter( 'wp_insert_post_empty_content', '__return_true' );
+		$end( $id );
+		remove_filter( 'wp_insert_post_empty_content', '__return_true' );
+		$this->assertSame( array( 'publish', array( "department-{$this->departments[0]}" ), array() ), News::stored( $id ) );
+
+		Notices::register();
+		wp_set_current_user( Grants::administrator() );
+		$notice = Notices::add( array( 'organization' ) );
+		$end( $notice );
+		$this->assertSame( array( 'draft', array( 'organization' ) ), array( get_post( $notice )->post_status, Audiences::keys( $notice ) ) );
+		Notices::unregister();
 	}
 
 	/**

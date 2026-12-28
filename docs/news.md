@@ -75,7 +75,8 @@ Two functions of WordPress write into the database without that filter: `wp_publ
 
 - If it stays out as it is, the rules that go are taken away before the new text is stored, and the new ones come after it. In between it reaches fewer people and never the wrong ones. Nobody else changes an audience until then:
   the [lock](assignments.md#one-change-at-a-time) of the organization is held from the check on.
-- If WordPress cannot store the text after that, the rules come back. If it has stored the text and the new audience fails, the item becomes a draft with its old audience: they must not see the new text. Whoever saved it is told both.
+- If WordPress cannot store the text after that, the rules come back. If it has stored the text and the new audience fails, the item becomes a draft with its old audience: they must not see the new text. Whoever saved it is told both. If not even that can be stored,
+  the old rules stay away: the item then reaches fewer people and not the wrong ones.
 - If it gets another status, such as private instead of published, or another date while it is scheduled, it is a draft until everything is stored. A request that dies in between leaves a draft.
 - Sender, audience and place in the lists are stored right after the text, before anybody asks whether this person may edit the item: with its old audience gone and the new one not there yet, a colleague of the author could not.
   With the REST API, what other plugins add comes after them. If WordPress refuses one of their fields then, the item has its new text and its new audience, and only that field is missing.

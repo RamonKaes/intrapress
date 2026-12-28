@@ -113,6 +113,8 @@ final class Exchange {
 	/**
 	 * Ends the change, and gives the content back the rules it has lost if the new ones are not stored. It does nothing the second time.
 	 *
+	 * Nobody is asked for a right, since these rules were there before. If the new text is out and cannot be taken back, they stay away.
+	 *
 	 * @since 0.1.0
 	 *
 	 * @param bool $is_written Whether the new text is stored.
@@ -120,12 +122,25 @@ final class Exchange {
 	public function end( bool $is_written ): void {
 		$after = null === $this->before ? null : Audiences::keys( $this->post_id );
 		$lost  = is_array( $after ) ? array_diff( $this->before ?? array(), $after ) : array();
-		if ( array() !== $lost ) {
-			if ( $is_written && Publication::needs_audience( $this->post_id ) ) {
-				Publication::withdraw( $this->post_id );
-			}
+		if ( array() !== $lost && ( ! $is_written || $this->is_withdrawn() ) ) {
 			Editor::address( $this->post_id, null, Audiences::chosen( Audiences::rules( $lost ), array() ) );
 		}
 		$this->release();
+	}
+
+	/**
+	 * Makes a draft of the content if it is out.
+	 *
+	 * @since 0.1.0
+	 *
+	 * @return bool Whether it is one now.
+	 */
+	private function is_withdrawn(): bool {
+		$is_out = fn (): bool => Publication::is_out( get_post( $this->post_id )->post_status ?? 'new' );
+		if ( $is_out() ) {
+			Publication::withdraw( $this->post_id );
+		}
+
+		return ! $is_out();
 	}
 }
