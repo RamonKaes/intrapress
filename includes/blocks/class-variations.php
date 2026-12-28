@@ -110,7 +110,7 @@ final class Variations {
 			'orderBy'  => 'date',
 			'author'   => '',
 			'search'   => '',
-			'exclude'  => array(),
+			'exclude'  => array(), // phpcs:ignore WordPressVIPMinimum.Performance.WPQueryParams.PostNotIn_exclude -- Empty, as in the block of WordPress.
 			'sticky'   => '',
 			'inherit'  => false,
 		) + ( null === $section ? array() : array( Sections::PARAMETER => $section->value ) );

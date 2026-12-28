@@ -124,7 +124,7 @@ final class Sections {
 			$vars['tax_query'] = array( self::channels( $asked['channels'] ?? null ) ); // phpcs:ignore WordPress.DB.SlowDBQuery -- Measured, see docs/data-model.md.
 		}
 		if ( Section::Urgent->value !== $section ) {
-			$vars['post__not_in'] = array_values( array_unique( array( ...array_filter( (array) ( $vars['post__not_in'] ?? array() ), 'is_int' ), ...self::$shown ) ) );
+			$vars['post__not_in'] = array_values( array_unique( array( ...array_filter( (array) ( $vars['post__not_in'] ?? array() ), 'is_int' ), ...self::$shown ) ) ); // phpcs:ignore WordPressVIPMinimum.Performance.WPQueryParams.PostNotIn_post__not_in -- The few items of an urgent list, measured in docs/data-model.md.
 		} elseif ( 'core/post-template' === $name ) {
 			$vars['intrapress_news_remember'] = true;
 		}
