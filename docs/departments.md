@@ -95,7 +95,12 @@ Who has them, and where, stands in [permissions.md](permissions.md#roles). For a
 **A Head of Department** can rename and archive their department, describe it and say where it exists, but not move it or switch its
 inheritance: both decide who gets the rights of others. The form offers no other parent, the REST API answers 403, and
 `wp_update_term()` keeps the parent for whoever is logged in without the right. Code without a login, such as WP-CLI, decides itself. They do not see the
-list yet, see [permissions.md](permissions.md#why-it-is-built-this-way).
+list yet, see [permissions.md](permissions.md#why-it-is-built-this-way), so the form has no entry in the menu: they open it by its address,
+`wp-admin/term.php?taxonomy=intrapress_department&tag_ID=<id>&post_type=intrapress_location`.
+
+**Saving the form** needs a word of the plugin. WordPress shows it in `term.php` to whoever may edit the department, but saves it in `edit-tags.php`, the file of the list, which
+asks first for the right to manage all departments. `Departments_Screen::let_form_through()` gives that one question the answer to "may this person edit this department?", in the request
+that saves the form and in no other one. List, adding, moving and deleting stay closed, and WordPress still checks its nonce and the right for the department itself.
 
 Nobody else learns of a department or position. The taxonomies are not public: they have no address in the front end and are in no
 search, feed or sitemap. Three blocks of WordPress ask nobody, though: Tag Cloud, Terms List and Terms Query

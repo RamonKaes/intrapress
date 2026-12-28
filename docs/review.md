@@ -209,6 +209,10 @@ An entry that fits no row is a new row.
     `RolesByPositionTest` and `RolesScreenTest` hold that only those who manage positions choose the role of one. That a field was allowed for whoever is logged in and not for the person who was asked about was a finding of step 8.
     That a head could write the Trash into the form as a status, bring a location back from it, and take its regions away was one of the
     cross-check after it: the tests had only tried to publish, to withdraw and to add.
+    That a Head of Department got the form of their department and was refused when saving it was a finding of the handbook, on 2026-12-27: `DepartmentsScreenTest` had fired the hooks of `edit-tags.php`
+    by itself and never ran the checks of that file. `TermFormTest` runs `term.php` and `edit-tags.php` themselves. It takes the taxonomies and roles from the plugin and holds that whoever gets a form can
+    save it, and nobody else; and it has 16 other requests of a head to that file, such as the list, another department, a new one, a deletion and a filter in the address, which stay closed.
+    Not seen: the beginning of `admin.php` with the login and the menu.
   - Input: one rule for each field, `Field::normalize()` and `Department_Field::normalize()`. `LocationsTest` and
     `DepartmentsTest` hold it for wrong types, unknown, too
     long and not UTF-8, and that everything offered is accepted; `RestGuardTest` tries every parameter.
@@ -222,7 +226,7 @@ An entry that fits no row is a new row.
   - Volume: list and REST API are counted with 54 locations, and with 200 departments on three levels and 5,000 people.
     Missing: more locations than that, and the Trash, which asks for
     each of its locations whether it is in use.
-  - State: `GrantsTest` holds that a location or department with a role stays, also if the role is over.
+  - State: `GrantsTest` holds that a location or department with a role stays, also if the role is over. `TermFormTest` has the form of a department that is still open when the role of the head has ended.
     `LocationsTest` has drafts, the Trash and back, a location in use, also if that is over, the
     daily deletion, and the deleted account of whoever added it. The log is held against each of these changes.
     `HeadquartersTest` has the headquarters, which cannot go, and an option that names no location.
@@ -375,7 +379,7 @@ An entry that fits no row is a new row.
   - Audience: as the REST API. The names of people from other sites are not told for an ID in the
     address either; an example, therefore `partly`.
   - Rights: takes the screens from the menu, for each role of the intranet; WordPress refuses the address
-    of a screen that is not in the menu of a user, and checks who may save settings. The forms of a head are named above. Not seen: a
+    of a screen that is not in the menu of a user, and checks who may save settings. The forms of a head are named above, and `TermFormTest` holds that only intranet administrators get the lists of regions, departments and positions. Not seen: a
     screen without a place in the menu. The forms for roles offer only what somebody may grant, and `RolesScreenTest` sends what they do not offer. `AssignmentListsTest` holds that the buttons and the filters of the
     assignments are those of the own areas.
   - Input: each value of the address as an array, too long, not UTF-8 and huge; wrong values in each field
