@@ -8,7 +8,7 @@ msgstr ""
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "MIME-Version: 1.0\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
-"POT-Creation-Date: 2026-12-25T12:45:35+00:00\n"
+"POT-Creation-Date: 2026-12-25T14:02:12+00:00\n"
 "Project-Id-Version: IntraPress 0.1.0\n"
 "Report-Msgid-Bugs-To: https://wordpress.org/support/plugin/intrapress\n"
 "X-Domain: intrapress\n"
@@ -855,6 +855,9 @@ msgid "Open the audit log"
 msgstr ""
 
 msgid "The table of the granted roles is missing or cannot be read, so nobody has rights in the intranet. IntraPress tries to create it again every hour, and at once if you deactivate and activate the plugin. The log of the server says why it failed."
+msgstr ""
+
+msgid "Nobody is intranet administrator of this site any more. That can happen if somebody is removed from the site while the plugin is off. A super admin of the network has all rights in the intranet and can make somebody intranet administrator."
 msgstr ""
 
 msgid "Nobody is intranet administrator any more, so nobody can grant a role. That can happen if an account is deleted while the plugin is off. Deactivate the plugin and activate it again: everybody who manages this site becomes intranet administrator then."

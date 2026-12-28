@@ -57,7 +57,7 @@ Unter **Organisation > Zuordnungen** legen Intranet-Administratoren und die Pers
 
 Was jemand im Intranet darf, sagen Rollen wie Redaktion, Abteilungsleitung oder Revision. Eine Rolle gilt in einem Bereich, von einem ersten bis zu einem letzten Tag oder mit offenem Ende: Anna kann bis Jahresende Teamleitung im Vertrieb in Hamburg sein und in München keine Rechte haben. Rollen ergänzen sich, und ohne Rolle ist nichts erlaubt. Mit den Rollen von WordPress haben sie nichts zu tun, denn die kennen weder Bereiche noch Tage.
 
-Wenn du das Plugin aktivierst oder von einer Version ohne Rollen aktualisierst, werden alle Intranet-Administratoren, die die Website verwalten. Der letzte lässt sich nicht löschen. Die Seiten zum Vergeben der Rollen gibt es noch nicht. Mehr dazu in [docs/permissions.md](docs/permissions.md) (auf Englisch).
+Wenn du das Plugin aktivierst oder von einer Version ohne Rollen aktualisierst, werden alle Intranet-Administratoren, die die Website verwalten. Der letzte lässt sich nicht löschen. Die Seiten zum Vergeben der Rollen gibt es noch nicht. Kann sich niemand mehr als Intranet-Administrator anmelden, [findest du hier den Weg zurück](docs/permissions.md#locked-out) (auf Englisch). Mehr dazu in [docs/permissions.md](docs/permissions.md) (auf Englisch).
 
 ## Änderungsprotokoll
 

@@ -57,7 +57,7 @@ Under **Organization > Assignments**, intranet administrators and human resource
 
 What somebody may do in the intranet is said by roles such as Editor, Head of Department or Auditor. A role holds in an area, from a first day to a last day or an open end: Anna can be Team Lead of Sales in Hamburg until the end of the year and have no rights in Munich. Roles add up, and nothing is allowed without one. They are separate from the roles of WordPress, which know neither areas nor days.
 
-When you activate the plugin or update from a version without roles, everybody who manages the site becomes intranet administrator. The last one cannot be deleted. The screens for granting roles are not there yet. More in [docs/permissions.md](docs/permissions.md).
+When you activate the plugin or update from a version without roles, everybody who manages the site becomes intranet administrator. The last one cannot be deleted. The screens for granting roles are not there yet. If nobody can sign in as intranet administrator any more, [this is the way back](docs/permissions.md#locked-out). More in [docs/permissions.md](docs/permissions.md).
 
 ## Audit log
 

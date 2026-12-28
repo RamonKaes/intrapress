@@ -13,9 +13,9 @@ use WP_UnitTestCase;
 
 /**
  * Holds that the database has exactly the tables of the schema, and that a site of any older
- * version gets the same tables as a new one.
+ * version gets the same tables as a new one and keeps its rows.
  *
- * Not seen: whether an upgrade keeps the content of the rows; each upgrade that changes rows
+ * Not seen: whether an upgrade gives a new column the right value; each upgrade that changes rows
  * needs a test of its own.
  *
  * @covers \IntraPress\Database\Schema
@@ -79,6 +79,31 @@ final class SchemaGuardTest extends WP_UnitTestCase {
 		foreach ( require dirname( __DIR__ ) . '/fixtures/schema.php' as $version => $tables ) {
 			list( $upgraded, $new ) = $this->upgraded_and_new( $tables );
 			$this->assertSame( $new, $upgraded, "From version $version." );
+		}
+	}
+
+	public function test_an_upgrade_keeps_every_row(): void {
+		global $wpdb;
+		$wpdb->prefix = "{$this->prefix}guard2_";
+		foreach ( require dirname( __DIR__ ) . '/fixtures/schema.php' as $version => $tables ) {
+			foreach ( Schema::table_names( $wpdb->prefix ) as $table ) {
+				$wpdb->query( $wpdb->prepare( 'DROP TABLE IF EXISTS %i', $table ) );
+			}
+			$rows   = static fn ( string $name, string $columns = '*' ): array => $wpdb->get_results( "SELECT $columns FROM {$wpdb->prefix}intrapress_$name ORDER BY id", ARRAY_A ); // phpcs:ignore WordPress.DB.PreparedSQL -- Names from the fixture.
+			$before = array();
+			foreach ( $tables as $name => $columns ) {
+				// phpcs:ignore WordPress.DB.PreparedSQL -- A definition from the fixture.
+				$wpdb->query( "CREATE TABLE {$wpdb->prefix}intrapress_$name (\n$columns\n) {$wpdb->get_charset_collate()}" );
+				foreach ( array( 7, 8 ) as $user_id ) {
+					$this->assertSame( 1, $wpdb->insert( "{$wpdb->prefix}intrapress_$name", array( 'user_id' => $user_id ) + ( str_contains( $columns, 'starts_at' ) ? array( 'starts_at' => '2026-01-01 00:00:00' ) : array() ) ) );
+				}
+				$before[ $name ] = $rows( $name );
+			}
+			$this->assertTrue( Schema::install() );
+			foreach ( $before as $name => $all ) {
+				$this->assertCount( 2, $all );
+				$this->assertSame( $all, $rows( $name, implode( ', ', array_keys( $all[0] ) ) ), "$name from version $version." );
+			}
 		}
 	}
 

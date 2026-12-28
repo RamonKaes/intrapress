@@ -10,6 +10,8 @@ namespace IntraPress\Tests\Integration;
 use IntraPress\Assignments\Assignment;
 use IntraPress\Assignments\Assignments as Reader;
 use IntraPress\Assignments\Editor;
+use IntraPress\Capabilities;
+use IntraPress\Database\Schema;
 use IntraPress\Permissions\Scope;
 use IntraPress\Tests\Support\Assignments;
 use IntraPress\Tests\Support\Departments;
@@ -279,6 +281,14 @@ final class AssignmentsControllerTest extends WP_UnitTestCase {
 					'replaces'   => $theirs->id,
 				) + $new
 			),
+			'a transfer of one that does not exist'   => $this->send(
+				'POST',
+				'',
+				array(
+					'department' => $sales,
+					'replaces'   => 999999,
+				) + $new
+			),
 			'the mark, which is about all their work' => $this->send( 'PATCH', $path, array( 'main_task' => true ) ),
 			'deleted'                                 => $this->send( 'DELETE', $path, array( 'force' => true ) ),
 			'the list of everybody'                   => $this->send( 'GET' ),
@@ -287,6 +297,7 @@ final class AssignmentsControllerTest extends WP_UnitTestCase {
 		);
 		$this->assertSame( array_fill_keys( array_keys( $refused ), 403 ), array_map( static fn ( WP_REST_Response $answer ): int => $answer->get_status(), $refused ) );
 		$this->assertEquals( $refused['one that does not exist']->get_data(), $refused['one of another area']->get_data(), 'Whether it exists is not told.' );
+		$this->assertEquals( $refused['a transfer of one that does not exist']->get_data(), $refused['a transfer in']->get_data() );
 		$this->assertSame( $before, Assignments::of( $this->ann ) );
 
 		$this->assertSame( 200, $this->send( 'GET', $path )->get_status() );
@@ -347,6 +358,47 @@ final class AssignmentsControllerTest extends WP_UnitTestCase {
 			$this->assertSame( array( 403, 'intrapress_assignment_forbidden' ), array( $answer->get_status(), $answer->get_data()['code'] ) );
 			$this->assertSame( array( "$service at 0 as 0: 2020-01-01 to 2198-12-31" ), Assignments::of( $this->ann ) );
 		}
+	}
+
+	/**
+	 * The role is withdrawn by another request while this one waits for the lock. What it has read before must not count any more.
+	 */
+	public function test_a_role_that_was_withdrawn_while_waiting_does_not_count(): void {
+		$withdraw = static function ( mixed $answer ): mixed {
+			// Past the cache of this request, as another process does it.
+			$GLOBALS['wpdb']->delete( Schema::table( 'grants' ), array( 'user_id' => get_current_user_id() ) );
+			return $answer;
+		};
+		$new      = array(
+			'user'       => Grants::person(),
+			'department' => $this->it->department_id,
+			'first_day'  => '2021-01-01',
+		);
+		foreach ( array(
+			array( 'PATCH', '/' . $this->it->id, array( 'last_day' => '2030-12-31' ) ),
+			array( 'POST', '', $new ),
+		) as $request ) {
+			$this->log_in_head_of( $this->it->department_id );
+			$this->assertTrue( current_user_can( Capabilities::EDIT_ASSIGNMENTS, $this->it ) );
+			add_filter( 'rest_dispatch_request', $withdraw );
+			$answer = $this->send( ...$request );
+			remove_filter( 'rest_dispatch_request', $withdraw );
+			$this->assertSame( array( 403, 'intrapress_assignment_forbidden' ), array( $answer->get_status(), $answer->get_data()['code'] ?? '' ) );
+		}
+
+		// The role that is left may edit, but not delete.
+		$this->log_in_head_of( $this->it->department_id );
+		$role = Grants::add( get_current_user_id(), 'human_resources' );
+		$this->assertTrue( current_user_can( Capabilities::DELETE_ASSIGNMENTS, $this->it ) );
+		$withdraw = static function ( mixed $answer ) use ( $role ): mixed {
+			$GLOBALS['wpdb']->delete( Schema::table( 'grants' ), array( 'id' => $role->id ) );
+			return $answer;
+		};
+		add_filter( 'rest_dispatch_request', $withdraw );
+		$answer = $this->send( 'DELETE', '/' . $this->it->id, array( 'force' => true ) );
+		remove_filter( 'rest_dispatch_request', $withdraw );
+		$this->assertSame( array( 403, 'intrapress_assignment_forbidden' ), array( $answer->get_status(), $answer->get_data()['code'] ?? '' ) );
+		$this->assertTrue( current_user_can( Capabilities::EDIT_ASSIGNMENTS, $this->it ) );
 	}
 
 	public function test_the_mark_of_another_area_stays(): void {

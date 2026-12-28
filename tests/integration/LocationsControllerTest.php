@@ -241,4 +241,57 @@ final class LocationsControllerTest extends WP_UnitTestCase {
 		$this->assertSame( 'publish', get_post_status( $hamburg ) );
 		$this->assertSame( 200, $this->send( 'GET', "$path/revisions" )->get_status() );
 	}
+
+	/**
+	 * WordPress asks the controller of a post whether somebody may read its comments, and takes what is published for public.
+	 */
+	public function test_comments_are_as_hidden_as_the_location(): void {
+		$hamburg = Locations::add();
+		$munich  = Locations::add();
+		foreach ( array( $hamburg, $munich ) as $post_id ) {
+			self::factory()->comment->create( array( 'comment_post_ID' => $post_id ) );
+		}
+		$ask = static function ( int $post_id ): array {
+			$request = new WP_REST_Request( 'GET', '/wp/v2/comments' );
+			$request->set_param( 'post', $post_id );
+			$answer = rest_do_request( $request );
+
+			return array( $answer->get_status(), 200 === $answer->get_status() ? count( $answer->get_data() ) : 0 );
+		};
+		wp_set_current_user( Grants::person( 'head_of_location', Scope::location( $hamburg ) ) );
+		$this->assertSame( array( 200, 1 ), $ask( $hamburg ) );
+		$this->assertSame( array( 403, 0 ), $ask( $munich ) );
+		wp_set_current_user( 0 );
+		$this->assertSame( array( 401, 0 ), $ask( $hamburg ) );
+		$this->assertSame( array(), rest_do_request( new WP_REST_Request( 'GET', '/wp/v2/comments' ) )->get_data(), 'Nor in a list of all.' );
+	}
+
+	/**
+	 * WordPress asks for the right to assign each term that is sent, so not for one that is missing.
+	 */
+	public function test_a_head_of_location_neither_adds_a_region_nor_takes_one_away(): void {
+		list( $north, $south ) = self::factory()->term->create_many( 2, array( 'taxonomy' => Post_Type::REGION ) );
+
+		$hamburg = Locations::add( array(), array( 'post_title' => 'Hamburg' ) );
+		$path    = self::LOCATIONS . "/$hamburg";
+		$regions = static fn (): array => wp_get_object_terms( $hamburg, Post_Type::REGION, array( 'fields' => 'ids' ) );
+		$this->assertSame( 200, $this->send( 'PATCH', $path, array( 'regions' => array( $north, $south ) ) )->get_status() );
+
+		wp_set_current_user( Grants::person( 'head_of_location', Scope::location( $hamburg ) ) );
+		foreach ( array( array(), array( $north ), array( $north, 987654 ), array( $north, $north ) ) as $some ) {
+			$this->assertSame( 403, $this->send( 'PATCH', $path, array( 'regions' => $some ) )->get_status() );
+			$this->assertEqualsCanonicalizing( array( $north, $south ), $regions() );
+		}
+		$same = $this->send(
+			'PATCH',
+			$path,
+			array(
+				'title'   => 'Hamburg 2',
+				'regions' => array( $south, $north ),
+			)
+		);
+		$this->assertSame( 200, $same->get_status(), 'What was read can be sent back.' );
+		$this->assertSame( 'Hamburg 2', get_the_title( $hamburg ) );
+		$this->assertEqualsCanonicalizing( array( $north, $south ), $regions() );
+	}
 }

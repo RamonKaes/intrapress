@@ -306,6 +306,74 @@ final class LastAdministratorTest extends WP_UnitTestCase {
 		$this->assertSame( 'x', Last_Administrator::keep_membership( 'x', 1, null ), 'Another plugin has decided.' );
 	}
 
+	/**
+	 * WordPress removes every member from a site before it deletes the site. The one who is removed last is the last administrator.
+	 *
+	 * @group ms-required
+	 */
+	public function test_a_site_can_be_deleted_with_its_last_administrator(): void {
+		$sites = array();
+		for ( $i = 0; $i < 2; $i++ ) {
+			$site_id = self::factory()->blog->create( array( 'user_id' => $this->last ) );
+			add_user_to_blog( $site_id, self::factory()->user->create(), 'editor' );
+			switch_to_blog( $site_id );
+			Installer::maybe_upgrade();
+			$this->assertSame( array( $this->last ), Administrators::ids() );
+			restore_current_blog();
+			$sites[] = $site_id;
+		}
+		$here      = get_current_blog_id();
+		$meanwhile = array();
+		$try       = function () use ( &$meanwhile, $sites, $here ): void {
+			foreach ( array( $sites[1], $here ) as $site_id ) {
+				$meanwhile[] = self::stopped( fn () => remove_user_from_blog( $this->last, $site_id ) );
+			}
+		};
+		add_action( 'wp_uninitialize_site', $try );
+		$this->assertSame( '', self::stopped( static fn () => wp_delete_site( $sites[0] ) ) );
+		remove_action( 'wp_uninitialize_site', $try );
+		$this->assertNull( get_site( $sites[0] ) );
+		$this->assertCount( 2, $meanwhile );
+		foreach ( $meanwhile as $reason ) {
+			$this->assertStringStartsWith( self::REASON, $reason, 'Every other site keeps its own.' );
+		}
+	}
+
+	/**
+	 * What this request has read before is out of date once it has the lock.
+	 */
+	public function test_an_administrator_who_went_in_another_request_is_no_other_one(): void {
+		$second = Grants::administrator();
+		$this->assertFalse( Administrators::is_last( $this->last ) );
+		// Past the cache of this request, as another process does it.
+		$GLOBALS['wpdb']->delete( Schema::table( 'grants' ), array( 'user_id' => $second ) );
+		$this->assertFalse( Administrators::is_last( $this->last ), 'It still thinks so.' );
+		foreach ( self::ways() as $name => $way ) {
+			$this->assertStringStartsWith( self::REASON, self::stopped( fn () => $way( $this->last ) ), $name );
+		}
+		$refused = Editor::delete( Reader::read( $this->last )[0]->id );
+		$this->assertInstanceOf( WP_Error::class, $refused );
+		$this->assertStringStartsWith( self::REASON, $refused->get_error_message() );
+	}
+
+	/**
+	 * Whoever was removed from the site while the plugin was off is a stranger there and no last administrator.
+	 *
+	 * @group ms-required
+	 */
+	public function test_who_is_no_member_any_more_has_no_rights(): void {
+		$GLOBALS['wpdb']->delete(
+			$GLOBALS['wpdb']->usermeta,
+			array(
+				'user_id'  => $this->last,
+				'meta_key' => $GLOBALS['wpdb']->get_blog_prefix() . 'capabilities', // phpcs:ignore WordPress.DB.SlowDBQuery -- A single row.
+			)
+		);
+		clean_user_cache( $this->last );
+		$this->assertFalse( is_user_member_of_blog( $this->last ) );
+		$this->assertFalse( user_can( $this->last, Capabilities::READ_AUDIT_LOG ) );
+	}
+
 	public function test_the_list_of_users_says_why_there_is_no_link(): void {
 		$rows = fn (): array => apply_filters( is_multisite() ? 'ms_user_row_actions' : 'user_row_actions', array(), get_userdata( $this->last ) ); // phpcs:ignore WordPress.NamingConventions -- Hooks of WordPress.
 		$this->assertSame( array( 'intrapress_last_administrator' => 'Last intranet administrator' ), array_intersect_key( $rows(), array( 'intrapress_last_administrator' => 1 ) ) );
@@ -354,7 +422,7 @@ final class LastAdministratorTest extends WP_UnitTestCase {
 		$this->assertCount( count( $expected ), preg_grep( '/^grant_added /', Log_Data::lines() ), 'Each is in the log.' );
 
 		$later = self::factory()->user->create( array( 'role' => 'administrator' ) );
-		update_option( Options::DB_VERSION, Schema::SINCE_GRANTS - 1 );
+		delete_option( Options::DB_VERSION );
 		Installer::maybe_upgrade();
 		$this->assertNotContains( $later, Administrators::ids(), 'Who comes later has to be granted the role.' );
 	}
@@ -372,6 +440,78 @@ final class LastAdministratorTest extends WP_UnitTestCase {
 
 		Installer::upgrade();
 		$this->assertContains( $this->last, Administrators::ids() );
+	}
+
+	/**
+	 * The request dies, or the database refuses the second one. Who comes first must not keep the others out.
+	 */
+	public function test_an_upgrade_that_stopped_halfway_appoints_the_others_as_well(): void {
+		self::factory()->user->create_many( 2, array( 'role' => 'administrator' ) );
+		$expected = count( get_users( array( 'capability' => 'manage_options' ) ) );
+		$this->forget_grants();
+		$stored   = 0;
+		$break    = static function ( string $query ) use ( &$stored ): string {
+			return str_starts_with( $query, 'INSERT' ) && str_contains( $query, 'intrapress_grants' ) && ++$stored > 1 ? 'BROKEN' : $query;
+		};
+		$suppress = $GLOBALS['wpdb']->suppress_errors();
+		add_filter( 'query', $break );
+		Installer::maybe_upgrade();
+		remove_filter( 'query', $break );
+		$GLOBALS['wpdb']->suppress_errors( $suppress );
+		$this->assertCount( 1, Administrators::ids( true ) );
+
+		Installer::upgrade();
+		$this->assertCount( $expected, Administrators::ids( true ) );
+		$this->assertCount( $expected, preg_grep( '/^grant_added /', Log_Data::lines() ), 'Nobody gets it twice.' );
+		$this->assertSame( (string) Schema::VERSION, Table_Audit::options()[ Options::DB_VERSION ] );
+	}
+
+	/**
+	 * The time zone is among the first settings of a new site. A day that begins later there would leave it without an administrator.
+	 */
+	public function test_the_first_administrators_stay_if_the_site_gets_its_time_zone_later(): void {
+		delete_option( 'timezone_string' );
+		update_option( 'gmt_offset', 14 );
+		$this->forget_grants();
+		Installer::maybe_upgrade();
+		$this->assertTrue( user_can( $this->last, Capabilities::READ_AUDIT_LOG ) );
+		foreach ( array( 0, -12 ) as $offset ) {
+			update_option( 'gmt_offset', $offset );
+			$this->assertTrue( user_can( $this->last, Capabilities::READ_AUDIT_LOG ), "Offset $offset" );
+			$this->assertContains( $this->last, Administrators::ids() );
+		}
+	}
+
+	/**
+	 * A role that ends some day must not stand in the way of the open one.
+	 */
+	public function test_an_activation_appoints_also_who_is_administrator_for_a_time(): void {
+		$ends = Grants::add( $this->deleter, Roles::ADMINISTRATOR, null, '2020-01-01', '2199-12-31' );
+		Grants::add( $this->deleter, 'auditor' );
+		$GLOBALS['wpdb']->delete( $GLOBALS['wpdb']->users, array( 'ID' => $this->last ) );
+		if ( is_multisite() ) {
+			$GLOBALS['wpdb']->delete( $GLOBALS['wpdb']->usermeta, array( 'user_id' => $this->last ) );
+		}
+		clean_user_cache( $this->last );
+		Installer::upgrade();
+		$this->assertContains( $this->deleter, Administrators::ids( true ) );
+		$this->assertNull( Reader::get( $ends->id ) );
+		$this->assertCount( 2, Reader::of( $this->deleter ), 'The other role stays.' );
+		$this->assertSame( 'good', Site_Health::run_administrators()['status'] );
+	}
+
+	/**
+	 * There, activating it again reaches the main site only, and the administrator of a site cannot do it.
+	 *
+	 * @group ms-required
+	 */
+	public function test_site_health_names_the_way_that_works_on_a_network(): void {
+		Editor::delete_all_of( $this->last );
+		$this->assertStringContainsString( 'activate it again', Site_Health::problem_with_administrators() );
+		update_site_option( 'active_sitewide_plugins', array( plugin_basename( \IntraPress\PLUGIN_FILE ) => time() ) );
+		$problem = Site_Health::problem_with_administrators();
+		$this->assertStringNotContainsString( 'activate it again', $problem );
+		$this->assertStringContainsString( 'super admin of the network', $problem );
 	}
 
 	public function test_an_activation_finds_an_administrator_if_the_last_one_was_deleted_meanwhile(): void {

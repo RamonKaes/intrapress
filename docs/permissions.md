@@ -101,7 +101,7 @@ The second value says what it is about:
 | --- | --- |
 | None | The whole organization. A list or a menu item without an object is for those who may see all of it. |
 | ID of a location or department, also through `edit_post`, `edit_term` and the like | That one |
-| ID of a person, with a right for assignments | All of that person, so only the organization or the person themselves |
+| ID of a person, with a right for assignments | All of that person, so only the organization or the person themselves. An object of WordPress with the same ID is something else. |
 | `Assignment` | Its place, or the person: one of both is enough |
 | `Scope` | That area |
 | A region, a position, or something unknown | The whole organization |
@@ -112,7 +112,8 @@ everybody has, or into `do_not_allow`.
 Two questions are always about the whole organization, also for somebody who may edit the object:
 
 - **The status of a location,** and its regions and the headquarters. A draft is no longer offered to anybody. `current_user_can(
-  Capabilities::CREATE_LOCATIONS )` decides about the status; whoever has only one location sees it as text.
+  Capabilities::CREATE_LOCATIONS )` decides about the status; whoever has only one location sees it as text. The way to the Trash and back
+  needs `Capabilities::DELETE_LOCATIONS`, also for somebody who writes that status into the form.
 - **The parent of a department and its inheritance,** with `Capabilities::MANAGE_DEPARTMENTS`.
 
 If the granted roles cannot be read, a refusal of the REST API would look as if a right was missing. The routes of the plugin
@@ -152,7 +153,8 @@ Who assigns people changes who gets rights and contents. So the right is asked f
 - **Old and new place.** To change or transfer an assignment, somebody needs the right for the place it had and for the
   one it gets.
 - **Under the lock.** `Editor` asks after it has the [lock](assignments.md#one-change-at-a-time) and has read the assignment again, right before it writes.
-  A right for a place that was checked before would not be worth much if somebody else has moved the assignment since.
+  A right for a place that was checked before would not be worth much if somebody else has moved the assignment since. The granted roles are
+  read again as well: one that was withdrawn while the request waited does not count.
 - **Before anything else.** A refusal comes before the check whether a department exists or the person is already there, so it tells
   nothing.
 - **The mark of the main task** is about all tasks of a person. To set it or to take it away, somebody needs the right for the whole person.
@@ -169,6 +171,7 @@ Without an administrator nobody could grant a role any more. An administrator co
 | End, move or withdraw the grant | Refused with 409 |
 | Delete the account: screen, REST API, WP-CLI, code | Refused. Nobody has the right `delete_user` for it, so the screens offer no link, and code that does not ask is stopped with the reason before anything is deleted. |
 | Remove the account from the site of a network, or delete it from the network | The same, with `remove_user`. On a network each site has its own last administrator. |
+| Delete the whole site of a network | WordPress does it. It removes all members first, and an intranet that is gone needs no administrator. |
 | Take the role in WordPress away, or change what that role may do | WordPress does it, and the rights in the intranet stay |
 | Remove all capabilities with `WP_User::remove_all_caps()` | On a single site as in the row above. On a network that would end the membership of the site, so the capabilities stay. |
 | Erase personal data | The grant stays, and the tool says why |
@@ -176,14 +179,41 @@ Without an administrator nobody could grant a role any more. An administrator co
 The row about the role in WordPress is an exception from the rule that somebody without a role in WordPress has no rights. `WP_User::set_role()` cannot
 refuse, and there are too many ways to take the capability `read` away to stop each of them. So it needs no
 stopping: **as long as no other administrator has a role in WordPress, those without one keep the role of the administrator.** As soon as another one has, the
-exception ends.
+exception ends. Who is no member of the site any more has no rights in either case.
 
 If the database does not say whether there is another one, the answer is that there is none.
 
 What no plugin can prevent: an account that is deleted while the plugin is off, in the database, or in the network admin while the plugin is active on
-single sites only. **Tools > Site Health** says if there is no administrator. Then deactivate the plugin and activate it again: if
-there is none, everybody with `manage_options` becomes one. On a network a super admin can also mark the account as spam. It cannot
-log in then, but its roles stay, and a super admin has all rights anyway.
+single sites only. **Tools > Site Health** says if there is no administrator. On a network a super admin can also mark the account as
+spam. It cannot log in then, but its roles stay.
+
+## Locked out
+
+Nobody can sign in as intranet administrator any more, because the account is gone or because the person is. There is no screen for this
+yet. Each way needs somebody who runs the site anyway, and each leaves its entries in the audit log.
+
+| Situation | Way back |
+| --- | --- |
+| The account is gone | Deactivate the plugin and activate it again. If no intranet administrator has an account, everybody with `manage_options` becomes one. |
+| The account is there, but nobody can use it | Give it a new password under **Users** and sign in with it. To make somebody else intranet administrator takes WP-CLI until there is a screen for it. |
+| The same, and the account shall go | Deactivate the plugin, delete the account, activate the plugin again. |
+| Any, with access to the server | Grant the role with WP-CLI, see below. |
+| On a network | A super admin has all rights on each site. If the plugin is active for the whole network, activating it again reaches the main site only; grant the role with WP-CLI and `--url`. |
+
+```bash
+wp eval '
+	$user = get_user_by( "login", "ann" );
+	$done = IntraPress\Permissions\Editor::add( $user->ID, "administrator", IntraPress\Permissions\Scope::organization(), wp_date( "Y-m-d" ) );
+	echo is_wp_error( $done ) ? $done->get_error_message() : "Done";
+'
+```
+
+So the difference between an administrator of WordPress and one of the intranet is a matter of order, not of security: whoever may switch plugins on and off can become
+intranet administrator. It does not happen by itself, and it does not happen without a trace.
+
+A new site needs none of this. When the plugin is activated there, or the site is added to a network on which the plugin is active, everybody who manages it
+becomes intranet administrator. If that stops halfway, the next request appoints the others. The role begins on a day that has begun
+everywhere on earth, so a time zone that is chosen later does not take it away.
 
 ## Granting
 
@@ -227,6 +257,19 @@ something at which time, and that is a way to watch people. See [audit-log.md](a
 - **What moves rights needs the whole organization.** The parent of a department and its inheritance decide who gets the
   rights of others. A Head of Department can rename their department, but not move it. This holds in the filter through which
   WordPress stores a parent, so for every way in which somebody who is logged in can change it.
+
+## What is open
+
+- **Export and menus.** Who has `export` gets the locations and regions with **Tools > Export**, and with all contents the departments and positions as
+  well; who has `edit_theme_options` finds their names in the search of the menus. WordPress asks for no other right there, so an administrator of WordPress reads
+  them without a role in the intranet. Step 11, which looks at every query, has to decide about it.
+- **Numbers that are taken.** `/wp/v2/comments?post=<id>` answers 401 for a location and 200 for an ID that does not exist, as it does for every private
+  post. Whoever asks learns that something has this ID, but not what.
+- **The time zone of a location** says when a day begins there. A Head of Location can change it, and moves the first and last
+  moment of every role at that location by up to 26 hours, their own included. The audit log has no entry for it; the revisions of the location
+  say who it was. The time zone of the site, which an administrator of WordPress chooses, does the same for areas without a location.
+- **A deletion that takes more than a minute** outlives the [lock](assignments.md#one-change-at-a-time). If the other of two last administrators
+  is deleted in that time, both can go.
 
 ## Counterparts in WordPress
 

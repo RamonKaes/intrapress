@@ -12,6 +12,7 @@ use IntraPress\Audit\Assignment_Changes;
 use IntraPress\Database\DB;
 use IntraPress\Database\Lock;
 use IntraPress\Database\Schema;
+use IntraPress\Permissions\Grants;
 use WP_Error;
 
 defined( 'ABSPATH' ) || exit;
@@ -257,6 +258,8 @@ final class Editor {
 		if ( ! Lock::take() ) {
 			return Lock::refusal();
 		}
+		// A role that was withdrawn while this request waited must not count, and WordPress keeps what it has read before.
+		Grants::forget();
 		try {
 			return $change();
 		} finally {

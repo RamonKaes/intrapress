@@ -10,6 +10,7 @@ namespace IntraPress\Assignments;
 
 use IntraPress\Database\DB;
 use IntraPress\Database\Lock;
+use IntraPress\Database\Network;
 use IntraPress\Database\Person_Table;
 use IntraPress\Database\Schema;
 use IntraPress\Locations\Field;
@@ -163,17 +164,16 @@ final class Upkeep {
 	 * @param string $meta_key Key of the meta. The one with the capabilities says who is a member.
 	 */
 	public static function membership_deleted( mixed $meta_ids, int $user_id, string $meta_key ): void {
-		if ( ! is_multisite() || ! str_ends_with( $meta_key, 'capabilities' ) ) {
+		$site_id = is_multisite() ? Network::site_of_roles( $meta_key ) : null;
+		if ( null === $site_id ) {
 			return;
 		}
-		$wpdb = DB::wpdb();
-		if ( $wpdb->get_blog_prefix() . 'capabilities' !== $meta_key ) {
-			// WordPress switches to the site first. For any other the daily event looks.
-			return;
-		}
+		// `remove_user_from_blog()` has switched to the site, but a `WP_User` can belong to another one.
+		switch_to_blog( $site_id );
 		foreach ( self::tables() as $table ) {
 			self::delete_all_of( $table, $user_id );
 		}
+		restore_current_blog();
 	}
 
 	/**

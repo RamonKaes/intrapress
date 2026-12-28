@@ -11,6 +11,7 @@ use IntraPress\Admin\Assignments_Screen;
 use IntraPress\Assignments\Assignment;
 use IntraPress\Assignments\Editor;
 use IntraPress\Capabilities;
+use IntraPress\Database\Schema;
 use IntraPress\Organization\Archive;
 use IntraPress\Permissions\Scope;
 use IntraPress\Tests\Support\Assignments;
@@ -612,6 +613,37 @@ final class AssignmentsScreenTest extends WP_UnitTestCase {
 
 		$this->assertStringContainsString( 'intrapress-assignments', $this->send( $edit, $this->fields( array( 'state' => $it->state() ) + array( 'last_day' => '2030-12-31' ) ) ) );
 		$this->assertContains( "$this->sales at $this->hamburg as 0: 2020-01-01 to 2030-12-31", Assignments::of( $this->ann ) );
+	}
+
+	/**
+	 * Another request withdraws the role that may delete while the form is sent. The one that is left may only edit.
+	 */
+	public function test_a_right_that_ends_while_the_form_is_sent_does_not_count(): void {
+		$it     = Assignments::add( $this->ann, array( 'department' => $this->sales ) );
+		$person = Grants::person( 'human_resources' );
+		Grants::add( $person, 'head_of_department', Scope::department( $this->sales ) );
+		wp_set_current_user( $person );
+		$this->assertTrue( current_user_can( Capabilities::DELETE_ASSIGNMENTS, $it ) );
+		add_action(
+			'check_admin_referer',
+			static function () use ( $person ): void {
+				// Past the cache of this request, as another process does it.
+				$GLOBALS['wpdb']->delete(
+					Schema::table( 'grants' ),
+					array(
+						'user_id' => $person,
+						'role'    => 'human_resources',
+					)
+				);
+			}
+		);
+		$query = array(
+			'do' => 'delete',
+			'id' => $it->id,
+		);
+		$this->assertStringContainsString( 'not allowed', $this->send( $query, array( 'state' => $it->state() ) ) );
+		$this->assertTrue( current_user_can( Capabilities::EDIT_ASSIGNMENTS, $it ) );
+		$this->assertCount( 1, Assignments::of( $this->ann ) );
 	}
 
 	/**

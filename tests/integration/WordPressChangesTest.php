@@ -20,12 +20,6 @@ use WP_UnitTestCase;
  */
 final class WordPressChangesTest extends WP_UnitTestCase {
 
-	public function tear_down(): void {
-		parent::tear_down();
-		// WordPress keeps the roles in memory as well.
-		unset( $GLOBALS['wp_roles'] );
-	}
-
 	public function test_a_new_user_gets_a_role(): void {
 		Log_Data::clear();
 		$id = self::factory()->user->create( array( 'role' => 'author' ) );

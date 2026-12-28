@@ -377,6 +377,26 @@ final class PermissionsTest extends WP_UnitTestCase {
 	}
 
 	/**
+	 * Objects of WordPress of different kinds share their numbers. Everybody may read their own assignments, and nothing but the number of
+	 * the person says that they are their own.
+	 */
+	public function test_an_object_with_the_id_of_a_person_is_not_that_person(): void {
+		$person        = Grants::person();
+		$term          = clone get_term( $this->sales );
+		$term->term_id = $person;
+		$post          = clone get_post( $this->hamburg );
+		$post->ID      = $person;
+		$this->assertTrue( user_can( $person, Capabilities::READ_ASSIGNMENTS, $person ) );
+		$this->assertFalse( user_can( $person, Capabilities::READ_ASSIGNMENTS, $term ) );
+		$this->assertFalse( user_can( $person, Capabilities::READ_ASSIGNMENTS, $post ) );
+
+		$head = Grants::person( 'head_of_department', Scope::department( $this->sales ) );
+		$this->assertTrue( user_can( $head, Capabilities::EDIT_DEPARTMENTS, get_term( $this->sales ) ) );
+		$post->ID = $this->sales;
+		$this->assertFalse( user_can( $head, Capabilities::EDIT_DEPARTMENTS, $post ) );
+	}
+
+	/**
 	 * Returns values that are nothing the plugin knows.
 	 *
 	 * @return array<string, array{mixed}>

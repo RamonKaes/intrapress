@@ -566,6 +566,5 @@ final class AuditLogScreenTest extends WP_UnitTestCase {
 		$this->assertStringContainsString( 'edit_files', $cells[2] );
 		$this->assertStringContainsString( 'Denied capabilities: edit_files', $cells[3] );
 		$this->assertStringContainsString( 'Anna', $this->cells( $html, 'about' )[0] );
-		unset( $GLOBALS['wp_roles'] );
 	}
 }

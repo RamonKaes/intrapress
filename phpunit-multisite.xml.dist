@@ -20,6 +20,9 @@
 			<directory suffix="Test.php">tests/integration</directory>
 		</testsuite>
 	</testsuites>
+	<extensions>
+		<extension class="IntraPress\Tests\Support\Clean_State"/>
+	</extensions>
 	<groups>
 		<exclude>
 			<group>ms-excluded</group>

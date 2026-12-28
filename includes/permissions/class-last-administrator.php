@@ -10,6 +10,7 @@ namespace IntraPress\Permissions;
 
 use IntraPress\Database\Lock;
 use IntraPress\Database\Network;
+use WP_Site;
 use WP_User;
 
 defined( 'ABSPATH' ) || exit;
@@ -37,6 +38,15 @@ final class Last_Administrator {
 	private static array $locked = array();
 
 	/**
+	 * Sites that are being deleted, by their ID. No other site gets the same one later.
+	 *
+	 * @since 0.1.0
+	 *
+	 * @var array<int, true>
+	 */
+	private static array $leaving = array();
+
+	/**
 	 * Registers the hooks.
 	 *
 	 * @since 0.1.0
@@ -53,6 +63,20 @@ final class Last_Administrator {
 		add_action( 'deleted_user', array( self::class, 'unlock' ), 100, 0 );
 		add_action( 'deleted_user_meta', array( self::class, 'membership_deleted' ), 100, 3 );
 		add_filter( 'delete_user_metadata', array( self::class, 'keep_membership' ), PHP_INT_MAX, 3 );
+		// WordPress removes the members of a deleted site at 10.
+		add_action( 'wp_uninitialize_site', array( self::class, 'let_go' ), 1 );
+	}
+
+	/**
+	 * Lets everybody leave a site that is being deleted: WordPress removes all of its members first, and an intranet that is gone
+	 * needs no administrator.
+	 *
+	 * @since 0.1.0
+	 *
+	 * @param WP_Site $site Site.
+	 */
+	public static function let_go( WP_Site $site ): void {
+		self::$leaving[ (int) $site->blog_id ] = true;
 	}
 
 	/**
@@ -158,6 +182,9 @@ final class Last_Administrator {
 	 * @return array{}|array{string, int} Reason and status of the answer if it has to stay, and then there is no lock.
 	 */
 	private static function hold( int $user_id ): array {
+		if ( isset( self::$leaving[ get_current_blog_id() ] ) ) {
+			return array();
+		}
 		// Without this look nobody else could be deleted while the lock is taken.
 		$ids = Grants::exist() ? Administrators::ids() : array();
 		if ( null !== $ids && ! in_array( $user_id, $ids, true ) ) {

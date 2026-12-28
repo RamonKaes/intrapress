@@ -6,7 +6,7 @@ msgstr ""
 "Language-Team: German\n"
 "Last-Translator: Ramon Kaes\n"
 "MIME-Version: 1.0\n"
-"PO-Revision-Date: 2026-12-25T12:45:35+00:00\n"
+"PO-Revision-Date: 2026-12-25T14:02:13+00:00\n"
 "POT-Creation-Date: 2026-12-22T18:59:36+00:00\n"
 "Plural-Forms: nplurals=2; plural=(n != 1);\n"
 "Project-Id-Version: IntraPress 0.1.0\n"
@@ -856,6 +856,9 @@ msgstr "Änderungsprotokoll öffnen"
 
 msgid "The table of the granted roles is missing or cannot be read, so nobody has rights in the intranet. IntraPress tries to create it again every hour, and at once if you deactivate and activate the plugin. The log of the server says why it failed."
 msgstr "Die Tabelle der vergebenen Rollen fehlt oder kann nicht gelesen werden, deshalb hat niemand Rechte im Intranet. IntraPress versucht jede Stunde, sie neu anzulegen, und sofort, wenn du das Plugin deaktivierst und wieder aktivierst. Der Grund steht im Protokoll des Servers."
+
+msgid "Nobody is intranet administrator of this site any more. That can happen if somebody is removed from the site while the plugin is off. A super admin of the network has all rights in the intranet and can make somebody intranet administrator."
+msgstr "Diese Website hat keinen Intranet-Administrator mehr. Das kann passieren, wenn jemand von der Website entfernt wird, während das Plugin ausgeschaltet ist. Ein Super-Admin des Netzwerks hat alle Rechte im Intranet und kann jemanden zum Intranet-Administrator machen."
 
 msgid "Nobody is intranet administrator any more, so nobody can grant a role. That can happen if an account is deleted while the plugin is off. Deactivate the plugin and activate it again: everybody who manages this site becomes intranet administrator then."
 msgstr "Es gibt keinen Intranet-Administrator mehr, deshalb kann niemand eine Rolle vergeben. Das kann passieren, wenn ein Konto gelöscht wird, während das Plugin ausgeschaltet ist. Deaktiviere das Plugin und aktiviere es wieder: Dann wird jeder Intranet-Administrator, der diese Website verwaltet."

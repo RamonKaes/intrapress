@@ -122,6 +122,53 @@ final class Locations_Controller extends Posts_Controller {
 	}
 
 	/**
+	 * Checks whether the user may give a location its regions, which is about the whole organization.
+	 *
+	 * WordPress asks for each region that is sent. So it does not notice one that is taken away, and refuses a list that changes nothing.
+	 *
+	 * @since 0.1.0
+	 *
+	 * @param WP_REST_Request $request Request.
+	 * @return bool
+	 *
+	 * @phpstan-param WP_REST_Request<array<string, mixed>> $request
+	 */
+	protected function check_assign_terms_permission( $request ) {
+		$sent = $request['regions'];
+		if ( null !== $sent ) {
+			$stored = wp_get_object_terms( is_numeric( $request['id'] ) ? (int) $request['id'] : 0, Post_Type::REGION, array( 'fields' => 'ids' ) );
+			if ( ! self::is_same_list( $sent, $stored ) && ! current_user_can( Capabilities::EDIT_LOCATIONS ) ) {
+				return false;
+			}
+			$request = clone $request;
+			unset( $request['regions'] );
+		}
+
+		return parent::check_assign_terms_permission( $request );
+	}
+
+	/**
+	 * Tells whether two lists have the same numbers, in any order.
+	 *
+	 * @since 0.1.0
+	 *
+	 * @param mixed $one   List.
+	 * @param mixed $other List.
+	 * @return bool
+	 */
+	private static function is_same_list( mixed $one, mixed $other ): bool {
+		if ( ! is_array( $one ) || ! is_array( $other ) ) {
+			return false;
+		}
+		$one   = array_map( 'intval', array_filter( $one, 'is_numeric' ) );
+		$other = array_map( 'intval', array_filter( $other, 'is_numeric' ) );
+		sort( $one );
+		sort( $other );
+
+		return $one === $other;
+	}
+
+	/**
 	 * Deletes a location, or says that it is in use or the headquarters.
 	 *
 	 * @since 0.1.0

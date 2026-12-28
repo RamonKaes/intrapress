@@ -322,8 +322,9 @@ final class Capabilities {
 			return array( Scope::of_place( $about->department_id, $about->location_id ), Scope::person( $about->user_id ) );
 		}
 		$id = match ( true ) {
-			$about instanceof WP_Post => $about->ID,
-			$about instanceof WP_Term => $about->term_id,
+			// A number stands for what the right is about, but an object says itself what it is.
+			$about instanceof WP_Post => Module::Locations === $module ? $about->ID : 0,
+			$about instanceof WP_Term => Module::Departments === $module ? $about->term_id : 0,
 			is_numeric( $about )      => (int) $about,
 			default                   => 0,
 		};

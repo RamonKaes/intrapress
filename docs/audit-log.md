@@ -37,7 +37,8 @@ after.
   `Object_Type::is_protected()`, and `Log::record()` drops the values whatever it is given. Of the granted roles only those
   in a committee are protected, so whoever records one says so.
 - Name, address and the other fields of a location, and its regions. They change nobody's rights, and name and address are free
-  text. Who changed them is in the revisions of the location. The log shows its name of today.
+  text. Who changed them is in the revisions of the location. The log shows its name of today. Only the time zone moves something: the moment at which
+  the days of roles and assignments begin and end there, see [permissions.md](permissions.md#what-is-open).
 - Names, descriptions and locations of departments, and the names of positions, for the same reason. Terms have
   no revisions.
 - What code gives somebody for a single request, with the filters `user_has_cap` or `map_meta_cap`. Nothing is stored then.

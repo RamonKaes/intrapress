@@ -253,7 +253,8 @@ final class Post_Type {
 	 * Keeps the status of a location if somebody has the right to edit it, but not the one to add locations. A draft is offered to
 	 * nobody, so the status is about the whole organization.
 	 *
-	 * WordPress asks whether somebody may publish, but not whether they may withdraw what is published. The Trash has a right of its own.
+	 * WordPress asks whether somebody may publish, but not whether they may withdraw what is published. It does not ask either who writes
+	 * the Trash into the form as a status, or another status for what lies there. That needs the right to delete.
 	 *
 	 * @since 0.1.0
 	 *
@@ -262,12 +263,13 @@ final class Post_Type {
 	 * @return mixed
 	 */
 	public static function keep_status( mixed $data, mixed $postarr ): mixed {
-		if ( ! is_array( $data ) || self::NAME !== ( $data['post_type'] ?? '' ) || 'trash' === ( $data['post_status'] ?? '' ) || ! is_user_logged_in() ) {
+		if ( ! is_array( $data ) || self::NAME !== ( $data['post_type'] ?? '' ) || ! is_user_logged_in() ) {
 			return $data;
 		}
 		$id  = is_array( $postarr ) ? $postarr['ID'] ?? 0 : 0;
 		$old = is_numeric( $id ) && (int) $id > 0 ? get_post_status( (int) $id ) : false;
-		if ( in_array( $old, array( 'publish', 'draft' ), true ) && ! current_user_can( Capabilities::CREATE_LOCATIONS ) ) {
+		$new = $data['post_status'] ?? '';
+		if ( false !== $old && $old !== $new && ! current_user_can( in_array( 'trash', array( $old, $new ), true ) ? Capabilities::DELETE_LOCATIONS : Capabilities::CREATE_LOCATIONS ) ) {
 			$data['post_status'] = $old;
 		}
 
