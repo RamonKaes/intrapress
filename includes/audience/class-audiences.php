@@ -9,6 +9,8 @@
 namespace IntraPress\Audience;
 
 use IntraPress\Database\DB;
+use IntraPress\Permissions\Module;
+use stdClass;
 use WP_Error;
 use WP_Term;
 
@@ -53,6 +55,7 @@ final class Audiences {
 		add_action( 'added_term_relationship', array( self::class, 'forget_queries' ), 10, 3 );
 		add_action( 'deleted_term_relationships', array( self::class, 'forget_queries' ), 10, 3 );
 		add_filter( 'wp_import_post_terms', array( self::class, 'leave_out' ) );
+		add_filter( 'terms_clauses', array( self::class, 'leave_out_of_lists' ), PHP_INT_MAX, 3 );
 	}
 
 	/**
@@ -71,6 +74,8 @@ final class Audiences {
 				'show_ui'               => false,
 				'show_tagcloud'         => false,
 				'show_in_rest'          => false,
+				// `the_taxonomies()` writes down the terms of every taxonomy a post has, and these are the keys of the rules.
+				'template'              => ' ',
 				'rewrite'               => false,
 				'query_var'             => false,
 				// Nobody sees the number. The usual way would look at every content for the whole organization with each change, see docs/data-model.md.
@@ -140,6 +145,39 @@ final class Audiences {
 		$rows = DB::rows( (string) $wpdb->prepare( 'SELECT term.slug FROM %i AS relation INNER JOIN %i AS kind ON kind.term_taxonomy_id = relation.term_taxonomy_id INNER JOIN %i AS term ON term.term_id = kind.term_id WHERE relation.object_id = %d AND kind.taxonomy = %s', $wpdb->term_relationships, $wpdb->term_taxonomy, $wpdb->terms, $post_id, self::TAXONOMY ) );
 
 		return null === $rows ? self::unreadable() : array_values( array_filter( array_column( $rows, 'slug' ), 'is_string' ) );
+	}
+
+	/**
+	 * Returns all rules of a content as IDs, also those this version does not know.
+	 *
+	 * @since 0.1.0
+	 *
+	 * @param int $post_id ID of the content.
+	 * @return list<int>|WP_Error IDs of the terms in their taxonomy.
+	 */
+	public static function term_ids( int $post_id ): array|WP_Error {
+		$terms = get_object_term_cache( $post_id, self::TAXONOMY );
+		if ( is_array( $terms ) ) {
+			return array_values( array_map( static fn ( mixed $term ): int => $term instanceof WP_Term ? $term->term_taxonomy_id : 0, $terms ) );
+		}
+		$wpdb = DB::wpdb();
+		$rows = DB::rows( (string) $wpdb->prepare( 'SELECT relation.term_taxonomy_id AS id FROM %i AS relation INNER JOIN %i AS kind ON kind.term_taxonomy_id = relation.term_taxonomy_id WHERE relation.object_id = %d AND kind.taxonomy = %s', $wpdb->term_relationships, $wpdb->term_taxonomy, $post_id, self::TAXONOMY ) );
+
+		return null === $rows ? self::unreadable() : array_map( static fn ( array $row ): int => is_numeric( $row['id'] ?? null ) ? (int) $row['id'] : 0, $rows );
+	}
+
+	/**
+	 * Returns the module whose rights count for a content type. It is named when the type is registered, as `intrapress_module`.
+	 *
+	 * @since 0.1.0
+	 *
+	 * @param string $type Name of the post type.
+	 * @return Module|null Null if none is named. No right opens such a content then, only the audience and having written it.
+	 */
+	public static function module( string $type ): ?Module {
+		$name = get_object_vars( get_post_type_object( $type ) ?? new stdClass() )['intrapress_module'] ?? null;
+
+		return is_string( $name ) ? Module::tryFrom( $name ) : null;
 	}
 
 	/**
@@ -255,6 +293,32 @@ final class Audiences {
 	 */
 	public static function leave_out( mixed $terms ): mixed {
 		return is_array( $terms ) ? array_values( array_filter( $terms, static fn ( mixed $term ): bool => ! is_array( $term ) || self::TAXONOMY !== ( $term['domain'] ?? '' ) ) ) : $terms;
+	}
+
+	/**
+	 * Leaves the rules of all contents out of lists of terms. Their keys would tell which committees and departments something is written for.
+	 *
+	 * WordPress asks for all terms of a taxonomy, or of every one, to show them. The rules of certain contents and a rule with a certain key are still found.
+	 *
+	 * @since 0.1.0
+	 *
+	 * @param mixed $clauses    Parts of the query.
+	 * @param mixed $taxonomies Taxonomies, none for all.
+	 * @param mixed $arguments  Arguments of the query.
+	 * @return mixed
+	 */
+	public static function leave_out_of_lists( mixed $clauses, mixed $taxonomies = array(), mixed $arguments = array() ): mixed {
+		$taxonomies = (array) $taxonomies;
+		$arguments  = (array) $arguments;
+		// `term_exists()` asks for a term by its ID in this way. A block that names IDs does not.
+		$is_certain = ! empty( $arguments['object_ids'] ) || ! empty( $arguments['slug'] ) || ( ! empty( $arguments['include'] ) && 'all' === ( $arguments['get'] ?? '' ) );
+		if ( $is_certain || ! is_array( $clauses ) || ( array() !== $taxonomies && ! in_array( self::TAXONOMY, $taxonomies, true ) ) ) {
+			return $clauses;
+		}
+		$where            = is_string( $clauses['where'] ?? null ) ? $clauses['where'] : '';
+		$clauses['where'] = ( '' === $where ? '' : "$where AND " ) . DB::wpdb()->prepare( 'tt.taxonomy != %s', self::TAXONOMY );
+
+		return $clauses;
 	}
 
 	/**

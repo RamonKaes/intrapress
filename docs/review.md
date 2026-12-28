@@ -67,7 +67,7 @@ was red without a reason in the code. To repeat an order, take the seed from its
 | Audiences | partly | partly | partly | partly | partly | partly | partly | partly | partly | ✓ |
 | Admin screens | partly | ✓ | partly | partly | partly | partly | partly | partly | partly | ✓ |
 | Actions of `admin-post.php` | – | ✓ | – | partly | – | ✓ | ✓ | – | ✓ | ✓ |
-| Search, feeds, sitemaps | *step 11* | *step 11* | *step 11* | *step 11* | *step 11* | *step 11* | *step 11* | *step 11* | *step 11* | *step 11* |
+| Ways to a content | ✓ | partly | partly | partly | partly | partly | partly | partly | partly | ✓ |
 | Files | *step 14* | *step 14* | *step 14* | *step 14* | *step 14* | *step 14* | *step 14* | *step 14* | *step 14* | *step 14* |
 | Emails | *step 18* | *step 18* | *step 18* | *step 18* | *step 18* | *step 18* | *step 18* | *step 18* | *step 18* | *step 18* |
 
@@ -162,8 +162,8 @@ An entry that fits no row is a new row.
   - Audience: no route answers a visitor, not even with a count, and no refusal tells whether an
     object exists, or that it is in use. The audit log has no audience but its readers. `AuditQueryTest` holds that a search tells nothing about the addresses of people
     the reader may not list, nor how many of them there are on other sites. `RolesControllerTest` holds that a role in a committee, or one the
-    plugin does not know, does not exist for anybody but the person who has it. Audiences of contents
-    come with step 11.
+    plugin does not know, does not exist for anybody but the person who has it. Contents have a row of
+    their own, see the ways to a content.
   - Rights: each role of the intranet, in an area that has the object and in another one, is let through or refused as the guard has
     it written down, and nobody is let through without a role; a new route without such a line is red. The guard showed that the head of a
     location was refused the revisions of it. That a right is missing and that the rights cannot be read have different answers. That the route
@@ -275,8 +275,8 @@ An entry that fits no row is a new row.
     `RolesControllerTest` hold that a role in a committee is shown to the person alone, and that a number in the address
     gives no name. The cross-check found that it did above the two lists of roles: the test had asked the form only.
     That the capability for all roles was enough to read one in a committee was found while step 9 was built.
-    Missing: **Tools > Export** and the search of the menus show locations, departments and positions to an administrator of WordPress without a role in the
-    intranet; step 11 has to decide about it. XML-RPC and the other lists of `admin-ajax.php` were tried by hand on 2026-12-25 and told nothing. `GrantsTest` holds that the log and
+    `HiddenContentTest` holds that **Tools > Export** and the search of the menus do not show locations, departments and positions to an administrator of WordPress without a role in the
+    intranet; both did until step 11. XML-RPC and the other lists of `admin-ajax.php` were tried by hand on 2026-12-25 and told nothing. `GrantsTest` holds that the log and
     the privacy tools tell nothing about a role in a committee and name no other people. The list of users says who is the last administrator, to those
     who may delete users only.
   - Rights: `PermissionsTest` asks each right of each role in each area, against a table that is written down in the test and in the document,
@@ -311,9 +311,8 @@ An entry that fits no row is a new row.
   `tests/support/class-notices.php`.
   - Audience: `AudienceFieldTest` holds that readers of a content do not learn who else gets it, and `AudienceMembershipTest` who learns how many people there are: the
     exact number only for those who may see the assignments, tens for authors, nothing for others. `ContentTypeGuardTest` looks for the rules everywhere it looks for other terms.
-    Nothing is filtered yet: that a content does not reach others in a list, a search or a feed comes with step 11. Missing: whoever may write to an area learns with many requests how
-    many people a small group has, although the number is rounded; [audiences.md](audiences.md#how-many-people-a-content-reaches) says how many it takes. And a theme that calls `the_taxonomies()` shows the keys of the
-    rules, such as `department-12`, to whoever reads the content: WordPress does not ask there whether a taxonomy is public, and has no filter.
+    `VisibilityTest` holds that no reader gets the keys of the rules, such as `department-12`: `the_taxonomies()` printed them, and lists of terms had all of them. That a content does not reach others is the next entry. Missing: whoever may write to an area learns with many requests how
+    many people a small group has, although the number is rounded; [audiences.md](audiences.md#how-many-people-a-content-reaches) says how many it takes.
   - Rights: `AudienceRulesTest` has each kind of rule for each role that may write, in the own area and in another one, sub-departments behind a switched off inheritance included, and that
     neither `tax_input`, XML-RPC, bulk edit nor the form of the classic editor writes an audience, and that the Trash and a restored revision keep it. WordPress gives nobody a right for the taxonomy. `AudienceStructureTest` holds who may change a region that contents use. `SourceGuardTest` finds a caller of the
     editor that does not hand over the question. How the sender counts is an open decision, so `partly`.
@@ -324,7 +323,7 @@ An entry that fits no row is a new row.
     counted, a finding of the cross-check. `AudienceFieldTest` holds that the box of the classic editor leaves alone what somebody else adds or removes in the meantime. While it waited for the lock, it had brought back
     a rule that somebody else had just removed, a finding as well. Missing: in the block editor the later of two changes wins, as for the categories; WordPress warns that somebody else has the content open.
   - Volume: measured with 50,000 contents and 80,000 rules, see [data-model.md](data-model.md#audiences). `AudienceMembershipTest` holds that the number of queries stays the same with more rules and contents,
-    `AuditLogScreenTest` the same for entries with audiences. Missing: MySQL, and a list for many people at once, such as for notifications.
+    `AuditLogScreenTest` the same for entries with audiences. Missing: a list for many people at once, such as for notifications.
   - State: `AudienceMembershipTest` has assignments that begin and end, by the time zone of the location, moved departments, a region that gets and loses locations, and the option switched off;
     `AudienceStructureTest` that nothing a content is meant for can be deleted, contents in the Trash included, and WordPress merging terms. `AudienceRulesTest` has rules of a later version and an import from another
     site.
@@ -335,6 +334,23 @@ An entry that fits no row is a new row.
     test holds. The plugin has no styles of its own for them. Missing: a test in a browser, and a screen reader.
   - Multisite: the suite runs on a network. Each site has its own rules, and `NetworkTest` asks for the same person and the same IDs on two sites.
   - Core: the counterparts stand in the document. `DataModelGuardTest` and `ContentTypeGuardTest` hold that the taxonomy and the option are documented and go with the uninstall.
+- **Ways to a content:** lists, search, archives, feeds, sitemaps, single pages, numbers, comments, the REST API, `admin-ajax.php`, screens, XML-RPC, menus, blocks, redirects, embeds, exports. What is done on each of them stands in
+  [visibility.md](visibility.md). As long as there is no content type, the tests connect two of their own.
+  - Audience: `LeakTest` asks on every way with the content and on the same site without it, and both answers have to be the same letter by letter. It takes the routes and their parameters, the actions of `admin-ajax.php`, the methods of
+    XML-RPC, the blocks, the widgets and the content types from WordPress; a route or a type it does not know is red. The counter-test asks as those who see the content, so that a way that no longer answers is noticed. A second one asks as somebody who sees everything, with the plugin and with WordPress alone, and what differs on purpose is listed in the test. It found that the filter for months left out months. While it was built it found, among others: 401 instead of 404 for an ID
+    in seven places, the date of the last comment in the feeds, the number of a term, months and custom fields in filters, a second address for the same method of XML-RPC, the title of a picture in XML-RPC, the slug of a content in the address of the one below it, the ID in **Insert into post**, and the ID of a hidden picture in the media window, the box of the classic editor and an export. That last one came up when it asked as a super admin on every way and looked for IDs on the screens as well. `HiddenContentTest` has what needs a request of its own: mails about comments, trackbacks, embeds, **Empty Trash**, exports, page caches.
+    Not seen: response times, headers that only a web server sends, the image editor for a file that is no image and the export of a theme, which end the process, and code with statements of its own. What a plugin cannot prevent is listed in [visibility.md](visibility.md#what-remains).
+  - Rights: `VisibilityTest` compares the list, the single content and an answer that is worked out in another way for 26 random people with random roles, areas and assignments and 160 random contents, committees, unknown rules, drafts and the Trash included, and holds the table of the
+    document. It found that a role in a committee opened own contents of another module as well. Whoever does not see a content cannot edit, publish or delete it. That the rights of a real content type come from the permission core is a question for step 12, so `partly`.
+  - Input: `HiddenContentTest` hands an ID over as a number, as text, with spaces, in lists, as an array and nested, and in each parameter of the screens. Which parameters the actions of `admin-ajax.php` read, and which arguments of the methods of XML-RPC are IDs, it takes from the code of WordPress, so a new one is red. The forms of an ID are examples, therefore `partly`.
+  - At once: two requests share nothing but the object cache, and what is kept there has the condition or the person in its key. `VisibilityTest` holds that a change of the assignment, the rights, the rules, the author, the status and the content types counts at once in a request that is running, each by itself, and that an assignment ends during it. `NetworkContentsTest` holds that one site does not use what is kept for another. Missing: two processes.
+  - Volume: measured with 50,000 contents, 5,000 people and 50 locations, see [data-model.md](data-model.md#who-sees-what). `VisibilityTest` holds that the number of queries stays the same with more contents, and that the condition keeps the form with which the database stays in its index. The random test compares comments and files too. Missing: MySQL.
+  - State: published, draft, private, planned, in the Trash; people who change the department, leave or lose their role; a right on its last day; revisions and files with their content; a content and a page below a hidden one; a parent that is not there; a department that is gone; the first content somebody writes.
+  - Failure: if the database does not answer, nobody sees anything, authors and administrators included. If the condition is missing in a query, it finds nothing, and an export that would contain something hidden stops. Missing: somebody sees "not found" then, and not that the database did not answer.
+  - Display: a content that is hidden looks like one that does not exist, which WordPress shows. Seen by hand on 2026-12-26 in Chromium with WordPress 7.2, in English and German: archive, search, single page, neighbours and an ID that is missing as an employee; the admin list with its numbers and the comments as an
+    administrator of WordPress and as the Intranet Administrator, the dashboard, the link to edit and the export as the former, the editor as the latter; the pages without a login. Missing: a test in a browser; WordPress 6.7, 320 pixels, the menus and the media library by hand.
+  - Multisite: the suite and the leak test run on a network as well, the latter also as a super admin for a content of a committee. `NetworkContentsTest` has contents with the same IDs on two sites, and asks from one of them who wrote something on the other. Missing: the search of the network admin.
+  - Core: the counterparts stand in the document.
 - **Actions of `admin-post.php`:** two: a WordPress administrator takes the role of the intranet administrator, and ends the reminder of it.
   `AdministratorOfferTest` takes them from WordPress, so that a third one is red.
   - Audience, Display: they show nothing and lead to a screen.

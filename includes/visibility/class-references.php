@@ -1,0 +1,354 @@
+<?php
+/**
+ * References to contents.
+ *
+ * @package IntraPress
+ * @since 0.1.0
+ */
+
+namespace IntraPress\Visibility;
+
+use IntraPress\Audience\Audiences;
+use IntraPress\Locations\Post_Type;
+use IntraPress\Organization\Departments;
+use IntraPress\Organization\Positions;
+use stdClass;
+use WP_Post;
+use WP_REST_Response;
+use WP_Term;
+
+defined( 'ABSPATH' ) || exit;
+
+/**
+ * Treats a reference to a content somebody does not see like one to a post that does not exist.
+ *
+ * Menus and blocks keep the ID of a post and read it without a query. WordPress has an answer for an ID that leads nowhere, and that is the one given here.
+ *
+ * @since 0.1.0
+ */
+final class References {
+
+	/**
+	 * Blocks that show the post whose ID they have, with the names of the attributes.
+	 *
+	 * @since 0.1.0
+	 *
+	 * @var array<string, list<string>>
+	 */
+	private const BLOCKS = array(
+		'core/navigation' => array( 'ref', 'navigationMenuId' ),
+	);
+
+	/**
+	 * Registers the hooks.
+	 *
+	 * @since 0.1.0
+	 */
+	public static function register(): void {
+		add_filter( 'wp_setup_nav_menu_item', array( self::class, 'limit_menu_item' ), PHP_INT_MAX );
+		add_filter( 'wp_insert_post_data', array( self::class, 'forget_placeholder' ), PHP_INT_MAX, 2 );
+		add_filter( 'wp_insert_post_parent', array( self::class, 'limit_parent' ), PHP_INT_MAX, 2 );
+		add_action( 'rest_api_init', array( self::class, 'watch_answers' ) );
+		add_filter( 'xmlrpc_prepare_post', array( self::class, 'limit_xmlrpc' ), PHP_INT_MAX );
+		add_filter( 'xmlrpc_prepare_page', array( self::class, 'limit_xmlrpc' ), PHP_INT_MAX );
+		add_filter( 'wp_ability_execute_result', array( self::class, 'limit_ability' ), PHP_INT_MAX, 2 );
+		add_filter( 'post_thumbnail_id', array( self::class, 'limit_picture' ), PHP_INT_MAX );
+		add_filter( 'widget_display_callback', array( self::class, 'limit_widget' ), PHP_INT_MAX );
+		add_filter( 'render_block_data', array( self::class, 'limit_block' ), PHP_INT_MAX );
+		add_filter( 'render_block_core/navigation-link', array( self::class, 'limit_link' ), PHP_INT_MAX, 2 );
+		add_filter( 'render_block_core/navigation-submenu', array( self::class, 'limit_link' ), PHP_INT_MAX, 2 );
+		add_filter( 'block_core_breadcrumbs_items', array( self::class, 'limit_breadcrumbs' ), PHP_INT_MAX );
+	}
+
+	/**
+	 * Tells whether something of the organization has no place in a menu: it has no page. WordPress would look for it there all the same and say its name to everybody who may edit menus.
+	 *
+	 * @since 0.1.0
+	 *
+	 * @param mixed $name Name of a post type or taxonomy.
+	 * @return bool
+	 */
+	public static function is_never_in_menus( mixed $name ): bool {
+		return in_array( $name, array( Post_Type::NAME, Post_Type::REGION, Departments::NAME, Positions::NAME, Audiences::TAXONOMY ), true );
+	}
+
+	/**
+	 * Makes a menu item invalid whose content is hidden. WordPress leaves such items out of the menu and marks them on the screen.
+	 *
+	 * @since 0.1.0
+	 *
+	 * @param mixed $item Menu item, or a post or term that could become one.
+	 * @return mixed
+	 */
+	public static function limit_menu_item( mixed $item ): mixed {
+		// Another post or term that could become an item is an object of the same kind.
+		if ( ( ! $item instanceof WP_Post && ! $item instanceof WP_Term && ! $item instanceof stdClass ) || ! isset( $item->type, $item->object ) || ! is_string( $item->object ) || ! in_array( $item->type, array( 'post_type', 'taxonomy' ), true ) ) {
+			return $item;
+		}
+		$id = is_numeric( $item->object_id ?? null ) ? (int) $item->object_id : 0;
+		if ( ! self::is_never_in_menus( $item->object ) && ( 'post_type' !== $item->type || ! Single::is_hidden( $id ) ) ) {
+			return $item;
+		}
+		$own    = $item instanceof WP_Post && 'nav_menu_item' === $item->post_type ? $item->post_title : '';
+		$object = 'taxonomy' === $item->type ? get_taxonomy( $item->object ) : get_post_type_object( $item->object );
+		// The label could say something about the page, such as "Draft".
+		$values = array(
+			'type_label' => $object->labels->singular_name ?? $item->object,
+			'title'      => '' === $own ? self::placeholder( $id ) : $own,
+			'url'        => '',
+			'_invalid'   => true,
+		);
+		// A copy, since the post itself could be in the cache.
+		$new = (object) array_merge( get_object_vars( $item ), $values );
+
+		return match ( true ) {
+			$item instanceof WP_Post => new WP_Post( $new ),
+			$item instanceof WP_Term => new WP_Term( $new ),
+			default                  => $new,
+		};
+	}
+
+	/**
+	 * Returns what WordPress calls a post without a title.
+	 *
+	 * @since 0.1.0
+	 *
+	 * @param int $id ID.
+	 * @return string
+	 */
+	private static function placeholder( int $id ): string {
+		/* translators: %d: ID of a post. */
+		return sprintf( __( '#%d (no title)', 'default' ), $id ); // phpcs:ignore WordPress.WP.I18n.TextDomainMismatch -- The words of WordPress, so that both say the same.
+	}
+
+	/**
+	 * Keeps a menu item without a label of its own when somebody saves the menu who does not see the content. The form sends back what it showed them.
+	 *
+	 * @since 0.1.0
+	 *
+	 * @param mixed $data Values for the database, with slashes.
+	 * @param mixed $post Values that were given, with the ID.
+	 * @return mixed
+	 */
+	public static function forget_placeholder( mixed $data, mixed $post = array() ): mixed {
+		if ( ! is_array( $data ) || 'nav_menu_item' !== ( $data['post_type'] ?? '' ) || ! is_array( $post ) || ! is_numeric( $post['ID'] ?? null ) ) {
+			return $data;
+		}
+		$id = get_post_meta( (int) $post['ID'], '_menu_item_object_id', true );
+		if ( is_numeric( $id ) && Single::is_hidden( (int) $id ) && self::placeholder( (int) $id ) === wp_unslash( $data['post_title'] ?? '' ) ) {
+			$data['post_title'] = '';
+		}
+
+		return $data;
+	}
+
+	/**
+	 * Lets nobody put a post below a content they do not see, and leaves it below one. A form shows them that it stands below none and sends that back.
+	 *
+	 * @since 0.1.0
+	 *
+	 * @param mixed $parent_id ID of the parent.
+	 * @param mixed $post_id   ID of the post, 0 for a new one.
+	 * @return mixed
+	 */
+	public static function limit_parent( mixed $parent_id, mixed $post_id = 0 ): mixed {
+		$given = is_numeric( $parent_id ) ? (int) $parent_id : 0;
+		$post  = is_numeric( $post_id ) && (int) $post_id > 0 ? get_post( (int) $post_id ) : null;
+		$known = $post instanceof WP_Post ? $post->post_parent : 0;
+		if ( $given === $known || ! is_user_logged_in() ) {
+			return $parent_id;
+		}
+
+		return $given > 0 ? ( 0 === self::seen( $given ) ? $known : $parent_id ) : ( Single::is_hidden( $known ) ? $known : $parent_id );
+	}
+
+	/**
+	 * Returns an ID, or 0 if the post is hidden or does not exist.
+	 *
+	 * @since 0.1.0
+	 *
+	 * @param mixed $id ID.
+	 * @return int
+	 */
+	private static function seen( mixed $id ): int {
+		$known = Known_Ids::post( is_numeric( $id ) ? (int) $id : 0 );
+
+		return Known_Ids::NONE === $known ? 0 : $known;
+	}
+
+	/**
+	 * Watches what the REST API says about posts. Anything can stand below a content, not only another one.
+	 *
+	 * @since 0.1.0
+	 */
+	public static function watch_answers(): void {
+		foreach ( get_post_types( array( 'show_in_rest' => true ) ) as $type ) {
+			add_filter( "rest_prepare_$type", array( self::class, 'limit_rest' ), PHP_INT_MAX, 2 );
+		}
+	}
+
+	/**
+	 * Leaves out in the REST API that something stands below a hidden content.
+	 *
+	 * @since 0.1.0
+	 *
+	 * @param mixed $response Answer.
+	 * @param mixed $post     Post.
+	 * @return mixed
+	 */
+	public static function limit_rest( mixed $response, mixed $post = null ): mixed {
+		if ( ! $response instanceof WP_REST_Response || ! $post instanceof WP_Post || $post->post_parent < 1 || self::seen( $post->post_parent ) > 0 ) {
+			return $response;
+		}
+		$data = $response->get_data();
+		if ( is_array( $data ) && isset( $data['parent'] ) ) {
+			$response->set_data( array_merge( $data, array( 'parent' => 0 ) ) );
+		}
+		$response->remove_link( 'up' );
+
+		return $response;
+	}
+
+	/**
+	 * Leaves out in XML-RPC that something stands below a hidden content.
+	 *
+	 * @since 0.1.0
+	 *
+	 * @param mixed $answer What WordPress says about a post or a page.
+	 * @return mixed
+	 */
+	public static function limit_xmlrpc( mixed $answer ): mixed {
+		if ( ! is_array( $answer ) ) {
+			return $answer;
+		}
+		// A post has a text there, a page a number.
+		if ( isset( $answer['post_parent'] ) ) {
+			$answer['post_parent'] = (string) self::seen( $answer['post_parent'] );
+		}
+		if ( isset( $answer['wp_page_parent_id'] ) ) {
+			$answer['wp_page_parent_id'] = self::seen( $answer['wp_page_parent_id'] );
+		}
+
+		return $answer;
+	}
+
+	/**
+	 * Leaves out in the ability of WordPress that lists posts that something stands below a hidden content.
+	 *
+	 * @since 0.1.0
+	 *
+	 * @param mixed $result Result of an ability.
+	 * @param mixed $name   Name of the ability.
+	 * @return mixed
+	 */
+	public static function limit_ability( mixed $result, mixed $name = '' ): mixed {
+		if ( 'core/content-query' !== $name || array() === Audiences::types() || ! is_array( $result ) || ! is_array( $result['items'] ?? null ) ) {
+			return $result;
+		}
+		$result['items'] = array_map( static fn ( mixed $item ): mixed => is_array( $item ) && isset( $item['parent'] ) ? array_merge( $item, array( 'parent' => self::seen( $item['parent'] ) ) ) : $item, $result['items'] );
+
+		return $result;
+	}
+
+	/**
+	 * Leaves out a widget with a file of a hidden content, as WordPress does if the file was deleted. It would stay as a title above nothing.
+	 *
+	 * @since 0.1.0
+	 *
+	 * @param mixed $instance Settings of the widget.
+	 * @return mixed False for none.
+	 */
+	public static function limit_widget( mixed $instance ): mixed {
+		if ( ! is_array( $instance ) ) {
+			return $instance;
+		}
+		// The names in the widgets for a picture, a sound, a video and a gallery.
+		$files = array( $instance['attachment_id'] ?? 0, ...( is_array( $instance['ids'] ?? null ) ? $instance['ids'] : array() ) );
+
+		return array() === array_filter( $files, array( Single::class, 'is_hidden' ) ) ? $instance : false;
+	}
+
+	/**
+	 * Leaves out a picture above a post that belongs to a hidden content. XML-RPC would send its title and its text along.
+	 *
+	 * @since 0.1.0
+	 *
+	 * @param mixed $id ID of the picture.
+	 * @return mixed
+	 */
+	public static function limit_picture( mixed $id ): mixed {
+		return array() === Audiences::types() ? $id : self::seen( $id );
+	}
+
+	/**
+	 * Replaces the ID in a block that shows a post.
+	 *
+	 * @since 0.1.0
+	 *
+	 * @param mixed $block Block.
+	 * @return mixed
+	 */
+	public static function limit_block( mixed $block ): mixed {
+		if ( ! is_array( $block ) || ! is_string( $block['blockName'] ?? null ) || ! is_array( $block['attrs'] ?? null ) ) {
+			return $block;
+		}
+		foreach ( self::BLOCKS[ $block['blockName'] ] ?? array() as $name ) {
+			if ( isset( $block['attrs'][ $name ] ) ) {
+				$block['attrs'][ $name ] = Known_Ids::in( $block['attrs'][ $name ], Id_Kind::Post );
+			}
+		}
+
+		return $block;
+	}
+
+	/**
+	 * Leaves out a link in the navigation whose content is hidden. The label and the address stand in the block itself.
+	 *
+	 * @since 0.1.0
+	 *
+	 * @param mixed $html  HTML of the block.
+	 * @param mixed $block Block.
+	 * @return mixed
+	 */
+	public static function limit_link( mixed $html, mixed $block = array() ): mixed {
+		$attributes = is_array( $block ) && is_array( $block['attrs'] ?? null ) ? $block['attrs'] : array();
+		// Older blocks have no kind.
+		$is_term = 'taxonomy' === ( $attributes['kind'] ?? '' ) || in_array( $attributes['type'] ?? '', array( 'category', 'tag' ), true );
+
+		return ! $is_term && Single::is_hidden( $attributes['id'] ?? 0 ) ? '' : $html;
+	}
+
+	/**
+	 * Leaves out of the breadcrumbs what stands above a content and is hidden or no longer there. WordPress would show "(no title)".
+	 *
+	 * @since 0.1.0
+	 *
+	 * @param mixed $items Items, each with a label and an address. The last one has no address.
+	 * @return mixed
+	 */
+	public static function limit_breadcrumbs( mixed $items ): mixed {
+		if ( ! is_array( $items ) || array() === Audiences::types() ) {
+			return $items;
+		}
+
+		return array_values( array_filter( $items, array( self::class, 'leads_somewhere' ) ) );
+	}
+
+	/**
+	 * Tells whether an item of the breadcrumbs does not lead to a hidden content or to nothing.
+	 *
+	 * @since 0.1.0
+	 *
+	 * @param mixed $item Item.
+	 * @return bool
+	 */
+	private static function leads_somewhere( mixed $item ): bool {
+		if ( ! is_array( $item ) || ! array_key_exists( 'url', $item ) ) {
+			return true;
+		}
+		// The address of a hidden content, see `Single::hide_address()`.
+		$start = home_url( '/?p=' );
+
+		return is_string( $item['url'] ) && ( ! str_starts_with( $item['url'], $start ) || ! Single::is_hidden( substr( $item['url'], strlen( $start ) ) ) );
+	}
+}

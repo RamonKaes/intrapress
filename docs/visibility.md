@@ -1,0 +1,161 @@
+# Who sees a content
+
+An audience says for whom a content is meant, see [audiences.md](audiences.md). This document says how WordPress is held to it: in lists, on single pages, in the
+REST API and wherever else it hands out posts.
+
+**The rule.** Somebody sees a content if at least one of these is true:
+
+| Because | Which contents |
+| --- | --- |
+| They belong to the audience | Published ones |
+| They wrote it | In every status |
+| They have a right for contents of this kind, in every area the audience names | In every status |
+
+- **A visitor sees nothing,** and neither does an account without a role on this site.
+- **No rule means nobody.** Such a content is seen by its author and by those with a right for the whole organization, who have to be able to finish it.
+- **A committee is closed.** A content that names one, or a rule this version does not know, is seen only by those who belong to that committee or have a right in it. A right for the whole organization
+  does not open it, nor does having written it, nor being a super admin.
+- **If the database does not answer, nobody sees anything.**
+- **A right to see is no right to change.** Who may edit is decided by the capabilities of the content type. The other way around it is stricter than WordPress: whoever does not see a content cannot
+  edit, publish or delete it either, whatever role they have in WordPress.
+
+Which rights count: all of them but the one to create. Whoever may edit, publish, approve or delete something has to see it. One right has to reach every area, as for publishing: with a right for Sales alone nobody sees a draft for
+Sales and IT.
+
+## One place decides
+
+`Visibility\Reader` stands for a person who looks at contents.
+
+```php
+use IntraPress\Visibility\Reader;
+
+$reader = Reader::of( get_current_user_id() );
+$reader->may_read( $post );   // One content.
+$reader->where( $wpdb->posts, array( 'news' ) ); // SQL condition for a list, here one that finds nothing but news.
+```
+
+For comments there is `$reader->where_comment( $wpdb->comments )`.
+
+Both answers are made of the same lists of rules, so the list, the single page and `current_user_can( 'read_post', $post_id )` cannot say different things. A test compares them for random people and contents.
+
+**The answer comes from the database.** The condition is part of the query, so totals, numbers of pages and neighbours are right by themselves. Nothing is taken out of a list afterwards.
+
+What leads to nothing without this: `WP_Query` with `tax_query` leaves the taxonomy out when it asks for one post by its ID or name, and a list from which something is taken out afterwards has a wrong total and a page
+with a gap, which tells that there is something.
+
+**A hidden ID is one that does not exist.** WordPress answers in many places in another way for a post that is private than for an ID nobody has, such as 401 and 404. So an ID in a request is looked at before WordPress does: one of a
+content whoever asks does not see is replaced by the highest number there can be, and so is one that leads nowhere. The answer is then the same, letter by letter. `Visibility\Known_Ids` does that for the
+REST API, `admin-ajax.php`, the screens and XML-RPC. It gives no right and changes no data: WordPress checks nonces and capabilities afterwards.
+
+**Parts follow their content.** Files that are attached to a content and its revisions are seen by those who see the content.
+
+## The ways, and how each is closed
+
+| Way | How WordPress asks | What happens here |
+| --- | --- | --- |
+| Lists, search, archives, sticky posts, single pages, the admin lists, blocks and widgets that query, the ability `core/content-query` | `WP_Query` | The condition in `posts_where`. `suppress_filters`, which `get_posts()` sets, is switched off for queries that can find contents. If the condition is missing all the same, or another plugin answers instead of the database (`posts_pre_query`), the query finds nothing |
+| Previous and next, lists of months | Statements of their own with a hook for the condition | The condition |
+| Numbers above lists and in filters, months, MIME types, names of custom fields, last changes | Statements of their own, mostly one answer for everybody | Worked out again with the condition and kept for each condition (`Counts`). For "Mine", which has no hook, the condition is put into the statement |
+| One content by its ID | `get_post()`, without a hook | `read_post` and the rights to edit, publish and delete come from the `Reader`. The title, the excerpt, the address, the status, whether comments are open and the image are empty or closed for a content that is hidden |
+| Comments: lists, numbers, mails | `WP_Comment_Query`, `wp_count_comments()` | The condition on the post of the comment. Mails about a comment go only to people who see the content |
+| REST API, `admin-ajax.php`, screens, XML-RPC | The ID in the request | Hidden IDs are IDs that do not exist |
+| Redirects: old addresses, guessed ones, pages of authors | Statements of their own | Worked out again with the condition |
+| Trackbacks, embeds | `get_post()` | As if there were no such post. Contents have no embeds at all, not even for those who see them: WordPress keeps the HTML with the post that shows it, for everybody |
+| Feeds, sitemaps | `WP_Query` and statements of their own | No contents at all, whoever asks: programs keep them and pass them on. The dates in the head of a feed leave contents out as well |
+| Calendar | A statement without a hook | Empty for contents |
+| Number of posts of a term | One stored number for everybody | Contents are not counted in it, in every taxonomy they have, as `_update_post_term_count()` counts otherwise |
+| Rules of the audience | The hidden taxonomy | In no list of terms, not in `the_taxonomies()`, in the REST API only for whoever edits the content |
+| Menus and blocks that keep an ID | `get_post()` | The item is invalid, the block shows what it shows for a post that was deleted. Labels somebody wrote themselves stay for those who edit the menu |
+| A content above another one, or above a page | Its slug in the address, its ID in the REST API, in XML-RPC and in the ability that lists posts, its title in the breadcrumbs | The address is the plain one with the ID, as WordPress has it for drafts, and what stands below seems to stand below none. Nobody puts a post below a content they do not see, and saving does not take one away from there |
+| A picture above a post | `get_post_thumbnail_id()`, and the custom field `_thumbnail_id` in the media window, the box of the classic editor, XML-RPC and the export | None if the picture belongs to a hidden content (`Fields`). Whoever does not see it cannot take it away either, since a form sends back that there is none. A widget with such a file is left out, as for a file that was deleted |
+| Tools > Export | Statements of its own, without a hook but `query` | The condition is put into them while the export runs. If a hidden content comes along all the same, the export stops before a word of it is written. What stands below a hidden content is in the file as standing below none, and rules of an audience are never in it |
+| Export and erasure of personal data | Comments of a person | All of them, also those on contents whoever runs the tool does not see, but without the title of these |
+| Pages in caches | – | `DONOTCACHEPAGE` after a login, next to the headers of WordPress against shared caching |
+
+The names of locations, regions, departments and positions are closed in the two places where WordPress asks for no right to read them: in the search of the menus they are never found, since they have no page, and in
+**Tools > Export** only what whoever exports may read, see [permissions.md](permissions.md).
+
+**What a person was told is not told to the next one.** WordPress keeps the results of queries by their statement, and the condition is part of it. Where it keeps an answer by the question alone, as for comments, the condition is
+added to the key. The `Reader` itself is kept for a request only, and as long as nothing it depends on changes: site, rights, assignments, regions, departments, super admins, types, and the second, since a day begins in
+each time zone at another one.
+
+**In a task in the background there is no person,** so no content is found. A task that sends something has to say for whom, with `wp_set_current_user()` or a `Reader`. Only the revisions of a content that is just being saved
+are found without one, so that WordPress can delete the oldest.
+
+## Connecting a content type
+
+The type names the taxonomy, see [audiences.md](audiences.md#connecting-a-content-type), and everything above holds for it. In addition:
+
+- `'intrapress_module' => 'news'` in `register_post_type()` says to which module the type belongs, with a value of `Permissions\Module`. The rights of that module open contents to those who have them. Without it only the
+  audience and the author see one.
+- Its capabilities have to come from [permissions.md](permissions.md), as for the locations. What stands here only takes away from them.
+- `has_archive`, `exclude_from_search` and the rest are free. `publicly_queryable` with `false` is no protection and not needed for one.
+- A statement of your own needs the condition: `Reader::of( get_current_user_id() )->where( $wpdb->posts )`. If it finds nothing but contents, name their types as the second argument: the condition is
+  shorter then, and the database can stay in its index. It lets through nothing else in that case, so name only what the statement asks for.
+- `'hierarchical' => true` is possible. **A content below another one has an audience of its own:** it is not hidden because the one above it is. WordPress leaves out a page in its lists of pages if the one
+  above is not among them, as it does with drafts. A type in which both belong together has to look at that when somebody saves.
+- The number of a term must not be shown for contents, and `hide_empty` leaves out terms that have only contents: they count 0.
+- `LeakTest` asks for the type by itself as soon as it is registered, and is red as long as it does not know a route of the REST API.
+
+## What a theme or another plugin has to do
+
+WordPress functions that query are safe as they are. What takes a shortcut is not:
+
+- **Whoever loads a post by its ID or address and prints its content** has to ask first: `current_user_can( 'read_post', $post->ID )`. `get_post()`, `get_page_by_path()` and `get_children()` with IDs have no hook. The
+  title and the address are empty then, `$post->post_title` and `$post->post_content` are not.
+- **A route of its own in the REST API** needs the same question in its `permission_callback`.
+- **Nothing that was made for one person may be kept for all,** as in a transient with the HTML of a list. `WP_Query` keeps its results in the right way.
+- **No search service** can answer for contents: a query that is answered by another plugin finds none.
+- `the_title`, `get_the_excerpt` and the other hooks above are asked at the very end (`PHP_INT_MAX`). Whoever adds a hook with the same number after them can undo what they do.
+
+## What remains
+
+A plugin cannot prevent the following. It is written down so that nobody relies on it.
+
+- **Code with statements of its own** reads what it wants. That holds for the plugins of a site as for WP-CLI: `wp db query`, `wp export` and `wp post delete` ask no one. `wp post list` finds no contents without `--user`.
+- **Numbers that are missing.** IDs are given in order. Whoever may write something learns from the next number how much was written since, but not what or by whom; so it is with drafts and revisions.
+- **An address that is taken.** Whoever writes a content with the address `/layoffs` gets `/layoffs-2` if there is one. WordPress asks the database for that without a hook that would help. The type decides what
+  its addresses look like.
+- **A content below a hidden one.** In the admin list a dash stands before its title, the hidden data for **Quick Edit** have the ID of the one above, and so has `$post->post_parent` for a theme. Its address is a plain one. So whoever may edit it can tell that
+  something stands above it, but not what. Whoever knows the usual address of the lower one gets there with it, and so could try names for the upper one.
+- **A page below a hidden content.** No screen of WordPress offers that, but a program can do it. `wp.getPageList` of XML-RPC gives the ID of the one above then, without a word of it.
+- **The names of categories, tags and other terms** are for everybody, also of those that only hidden contents have. WordPress gives them out in lists of their own, such as in the REST API. The number next to them does not
+  tell that there is a content, but a tag named "Layoffs in May" does. So a type should have only terms whose names everybody may read.
+- **A guessed title.** Whoever saves a menu item for a hidden content with a label of its own that is exactly the title loses the label, as WordPress does for each item.
+- **Before somebody is deleted** WordPress asks what to do with their contents, whatever kind they are. It says that there are some, without a number or a title.
+- **`get_lastcommentmodified()`** counts comments on contents if a theme calls it by itself.
+- **WordPress 6.7** has no hook for `count_many_users_posts()`. WordPress shows it for posts only, in the list of users.
+- **The network admin** says when a site was last updated.
+- **Personal data:** whoever may export it gets the comments of that person on every content, since the person has a right to them. The title is left out.
+- **Files** are protected as posts are: whoever does not see the content does not find them. Whoever has the address of the file itself gets it from the web server; that is what protected files are for (step 14).
+
+## The leak test
+
+`LeakTest` sets up a site with a content that has a title, a text, comments, files, a revision, a draft and one in the Trash, and asks on more than a thousand ways: pages, functions of WordPress, every route of the REST
+API with each parameter that takes an ID, every action of `admin-ajax.php`, every method of XML-RPC, screens, blocks and widgets. **Then the content is removed from the database and everything is asked again. Both
+answers have to be the same.** So it finds not only words of the content but also a number, an error or an order that is another one.
+
+- It asks as people who must not see it, from a visitor to an administrator of WordPress, the Intranet Administrator and a super admin for a content of a committee.
+- The counter-test asks as those who see it and finds the title and the text, so that a way that no longer answers is noticed.
+- **Whoever sees everything gets what WordPress alone would say.** The test asks on all ways as the author of the hidden content, takes the hooks of `Visibility` away and asks again. So a number, a list of months or a neighbour that is
+  worked out here cannot be another one than that of WordPress. Where it is another one on purpose, `OTHER_ON_PURPOSE` in the test says why: feeds, sitemaps, embeds, the calendar and trackbacks. The rules and the departments are taken out of an export before both are compared.
+- Routes and content types are taken from WordPress. One that is new and that the test does not know turns it red.
+- Others name the content as well: a menu, a page with its address, sticky posts, a picture above a post that everybody sees, and in one round a content that everybody sees stands below it. Where the ID stands in an answer although nobody asked for it, that is red too.
+
+It takes some minutes. `INTRAPRESS_LEAK_TEST=all` has everybody ask on every way, `--exclude-group leak,ms-required` leaves it out while working, on a multisite `--exclude-group leak,ms-excluded`. The second group stands in the configuration of PHPUnit, which does not count any more once one is named here.
+
+What it does not see: how long an answer takes, what another plugin adds, headers that only a web server sends, and the two requests that end the process of the test, the export of a theme and the image editor for a
+file that is no image.
+
+`VisibilityTest` compares list, single content and the rules above for random people and contents, `HiddenContentTest` has what needs a test of its own.
+
+## Counterparts in WordPress
+
+| Here | WordPress |
+| --- | --- |
+| Condition in `posts_where` | `perm => readable` and private posts in `WP_Query` |
+| `read_post` | `map_meta_cap()` for private posts |
+| Rights for contents of others | `edit_others_posts`, which leaves out nothing in the admin lists |
+| An ID that is hidden | 404 for a private page |
+| Numbers above a list | `wp_count_posts( $type, 'readable' )` |
+| Nothing in feeds and sitemaps | Private posts |

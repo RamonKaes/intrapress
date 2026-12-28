@@ -11,3 +11,26 @@ Hooks for other plugins. Their names start with `intrapress_`.
 ## Filters
 
 None yet.
+
+## Hooks of WordPress that IntraPress answers last
+
+To keep contents from people outside their audience, IntraPress uses the hooks of WordPress with the priority `PHP_INT_MAX`, so that what others change comes before. [visibility.md](visibility.md) names them by the way they close. What follows from it for
+a plugin or theme:
+
+| If you use | Then |
+| --- | --- |
+| `posts_where`, `posts_clauses` | Your condition stays. Whoever throws away that of IntraPress, later or by rewriting `posts_request`, gets an empty list for contents. |
+| `posts_pre_query`, such as a search service | Your answer is not used for a query that can find contents. |
+| `suppress_filters` | It is switched off for such a query. `$query->get( 'suppress_filters' )` tells. |
+| `map_meta_cap` for one post | `do_not_allow` stands for whoever does not see the content, and `exist` for `read_post` of whoever does. |
+| `get_post_metadata` and `delete_post_metadata` for `_thumbnail_id` | Whoever does not see the picture gets the answer for a post without one, and does not take it away. |
+| `the_title`, `get_the_excerpt`, `post_type_link`, `page_link` | They are empty, or the address with the ID, for a content that is hidden from whoever is logged in. A page below such a content has the address with the ID as well. |
+
+A query for posts without an audience, such as blog posts, is left as it is. On a site without a content type that has an audience, all of this does nothing.
+
+## Arguments of a content type
+
+| What it says | Argument of `register_post_type()` | Since |
+| --- | --- | --- |
+| The type has an audience, see [audiences.md](audiences.md#connecting-a-content-type) | `taxonomies` with `intrapress_audience` | 0.1.0 |
+| Whose rights open its contents, see [visibility.md](visibility.md#connecting-a-content-type) | `intrapress_module` | 0.1.0 |

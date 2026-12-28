@@ -347,7 +347,7 @@ final class Audit_Log_List_Table extends WP_List_Table {
 		if ( array() === $contents ) {
 			return;
 		}
-		_prime_post_caches( $contents, false, false );
+		_prime_post_caches( $contents, true, false );
 		foreach ( self::READ as $capability ) {
 			if ( ! current_user_can( $capability ) ) {
 				return;

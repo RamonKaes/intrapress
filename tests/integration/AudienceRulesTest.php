@@ -11,6 +11,7 @@ use IntraPress\Audience\Areas;
 use IntraPress\Audience\Audiences;
 use IntraPress\Audience\Editor;
 use IntraPress\Audience\Rule;
+use IntraPress\Audience\Rule_Type;
 use IntraPress\Capabilities;
 use IntraPress\Database\Schema;
 use IntraPress\Locations\Post_Type;
@@ -107,6 +108,22 @@ final class AudienceRulesTest extends WP_UnitTestCase {
 	 */
 	public function test_a_key_is_read_as_a_whole_or_not_at_all( string $key, bool $is_known ): void {
 		$this->assertSame( $is_known ? $key : null, Rule::from_key( $key )?->key(), 'A part that got lost would open a content to more people.' );
+		$this->assertSame( ! $is_known || str_starts_with( $key, 'committee' ), Rule::is_closed( $key ) );
+	}
+
+	/**
+	 * Of thousands of keys a pattern says whether they are closed. Where it says "open", the rule must be known, or a content for a committee would open to others.
+	 */
+	public function test_no_key_is_open_that_is_not_known(): void {
+		$parts = array( 'organization', 'department-', 'departments-', 'location-', 'region-', 'position-', 'committee-', '-location-', '-region-', '-position-', '-', '0', '1', '12', '999999999999999999', '9999999999999999999', "\n", ' ', 'D' );
+		$open  = 0;
+		for ( $i = 0; $i < 20000; $i++ ) {
+			$key  = implode( '', array_map( static fn (): string => $parts[ wp_rand( 0, count( $parts ) - 1 ) ], range( 1, wp_rand( 1, 5 ) ) ) );
+			$rule = Rule::from_key( $key );
+			$this->assertSame( null === $rule || Rule_Type::Committee === $rule->type, Rule::is_closed( $key ), (string) wp_json_encode( $key ) );
+			$open += Rule::is_closed( $key ) ? 0 : 1;
+		}
+		$this->assertGreaterThan( 100, $open );
 	}
 
 	public function test_a_rule_that_says_nothing_cannot_be_made(): void {

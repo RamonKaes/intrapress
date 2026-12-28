@@ -30,6 +30,7 @@ use IntraPress\Tests\Support\Locations;
 use IntraPress\Tests\Support\Notices;
 use IntraPress\Tests\Support\Query_Count;
 use IntraPress\Tests\Support\Table_Audit;
+use IntraPress\Visibility\Reader as Looking;
 use WP_Error;
 use WP_Query;
 use WP_UnitTestCase;
@@ -93,27 +94,38 @@ final class AudienceMembershipTest extends WP_UnitTestCase {
 	}
 
 	/**
-	 * Returns the contents a query finds for somebody with the condition, as step 11 will ask.
+	 * Returns the contents somebody sees: by the condition for the database, and the same by the answer for each one. At present also by a query of WordPress.
 	 *
 	 * @param int      $user_id ID of the person.
 	 * @param int|null $time    Another time than now.
 	 * @return int[] IDs.
 	 */
 	private function found( int $user_id, ?int $time = null ): array {
-		$where = static fn ( string $sql ): string => $sql . ' AND ' . Contents::where( $user_id, $time );
-		add_filter( 'posts_where', $where );
-		$query = new WP_Query(
-			array(
-				'post_type'      => Notices::TYPE,
-				'posts_per_page' => -1,
-				'fields'         => 'ids',
-				'orderby'        => 'ID',
-				'order'          => 'ASC',
-			)
-		);
-		remove_filter( 'posts_where', $where );
+		global $wpdb;
+		$reader = Looking::of( $user_id, $time );
+		$where  = $reader->where( $wpdb->posts, array( Notices::TYPE ) );
+		$found  = array_map( 'intval', $wpdb->get_col( "SELECT ID FROM $wpdb->posts WHERE $where ORDER BY ID" ) ); // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- Prepared by the reader.
+		$all    = array_map( 'intval', $wpdb->get_col( $wpdb->prepare( "SELECT ID FROM $wpdb->posts WHERE post_type = %s ORDER BY ID", Notices::TYPE ) ) );
+		$this->assertSame( $found, array_values( array_filter( $all, static fn ( int $id ): bool => $reader->may_read( get_post( $id ) ) ) ), 'The answer for one content is another one than that for a list.' );
+		if ( null === $time ) {
+			$before = get_current_user_id();
+			wp_set_current_user( $user_id );
+			$query = new WP_Query(
+				array(
+					'post_type'      => Notices::TYPE,
+					'post_status'    => 'any',
+					'posts_per_page' => -1,
+					'fields'         => 'ids',
+					'orderby'        => 'ID',
+					'order'          => 'ASC',
+				)
+			);
+			wp_set_current_user( $before );
+			$this->assertSame( $found, $query->posts, 'WordPress finds something else.' );
+			$this->assertSame( count( $found ), $query->found_posts );
+		}
 
-		return $query->posts;
+		return $found;
 	}
 
 	/**
@@ -349,7 +361,7 @@ final class AudienceMembershipTest extends WP_UnitTestCase {
 		$this->assertFalse( $this->belongs( 0, Rule::organization() ) );
 		$this->assertFalse( $this->belongs( 999999, Rule::organization() ) );
 		$this->assertFalse( $this->belongs( $this->person(), Rule::organization() ), 'Without an assignment nobody belongs to the organization.' );
-		$this->assertFalse( $this->belongs( Grants::administrator(), Rule::organization() ), 'A role is no assignment: rights and audiences are two things.' );
+		$this->assertFalse( Membership::has( Grants::administrator(), array( Rule::organization() ) ), 'A role is no assignment: rights and audiences are two things.' );
 	}
 
 	public function test_a_day_begins_and_ends_by_the_time_zone_of_the_location(): void {
@@ -405,9 +417,10 @@ final class AudienceMembershipTest extends WP_UnitTestCase {
 		$sales  = Departments::add( 'Sales' );
 		$person = $this->person( array( 'department' => $sales ) );
 		Notices::add( array( Rule::place( $sales ) ) );
-		$first  = Contents::where( $person );
+		$first  = Contents::terms( $person );
 		$before = get_num_queries();
-		$this->assertSame( $first, Contents::where( $person ) );
+		$this->assertCount( 1, $first );
+		$this->assertSame( $first, Contents::terms( $person ) );
 		$this->assertSame( $before, get_num_queries() );
 	}
 
@@ -428,7 +441,7 @@ final class AudienceMembershipTest extends WP_UnitTestCase {
 			Term_Map::forget();
 			$break = static fn ( string $query ): string => 1 === preg_match( $pattern, $query ) ? 'SELECT NOTHING FROM' : $query;
 			add_filter( 'query', $break );
-			$this->assertSame( '1 = 0', Contents::where( $person ), $name );
+			$this->assertSame( array(), $this->found( $person ), $name );
 			$this->assertInstanceOf( WP_Error::class, Contents::terms( $person ), $name );
 			if ( 'rules' !== $name ) {
 				$this->assertFalse( Membership::has( $person, $rules ), $name );
@@ -437,7 +450,7 @@ final class AudienceMembershipTest extends WP_UnitTestCase {
 			}
 			remove_filter( 'query', $break );
 			$this->assertTrue( Membership::has( $person, $rules ), "$name: an error is not kept." );
-			$this->assertNotSame( '1 = 0', Contents::where( $person ), "$name: an error is not kept." );
+			$this->assertCount( 1, $this->found( $person ), "$name: an error is not kept." );
 		}
 		$wpdb->suppress_errors( $suppress );
 	}
@@ -536,9 +549,15 @@ final class AudienceMembershipTest extends WP_UnitTestCase {
 		update_option( Options::AUDIENCE_REGIONS, '1' );
 		$departments = Departments::add_many();
 		$person      = $this->person( array( 'department' => $departments[3] ), array( 'department' => $departments[40] ) );
-		$run         = fn (): array => Query_Count::of( fn (): array => $this->found( $person ) );
+		$run         = static function () use ( $person ): array {
+			wp_set_current_user( $person );
+			wp_cache_flush();
+			return Query_Count::of( static fn (): array => get_posts( array( 'post_type' => Notices::TYPE ) ) );
+		};
+		// One of their own, since most is asked for people who wrote something.
+		wp_set_current_user( $person );
 		Notices::add( array( Rule::place( $departments[0] ) ) );
-		$few         = $run();
+		$few = $run();
 		foreach ( array_slice( $departments, 0, 60 ) as $id ) {
 			Notices::add( array( Rule::place( $id ), Rule::place( $id, 0, 0, 0, false ) ) );
 		}

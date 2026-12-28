@@ -210,6 +210,49 @@ final class Access {
 	}
 
 	/**
+	 * Returns every right somebody has in a module now, each with its areas. It is one question for all of them.
+	 *
+	 * @since 0.1.0
+	 *
+	 * @param int    $user_id ID of the person.
+	 * @param Module $module  Module.
+	 * @return array<string, list<Scope>>|WP_Error Value of the `Right` to the areas. What belongs to them as a person is not among them.
+	 */
+	public static function rights( int $user_id, Module $module ): array|WP_Error {
+		$all = self::permissions( $user_id );
+		if ( $all instanceof WP_Error ) {
+			return $all;
+		}
+		$found = array();
+		foreach ( $all as $permission ) {
+			foreach ( Scope_Type::Person === $permission->scope->type ? array() : Right::cases() as $right ) {
+				if ( $permission->role->allows( $module, $right ) ) {
+					$found[ $right->value ][] = $permission->scope;
+				}
+			}
+		}
+
+		return $found;
+	}
+
+	/**
+	 * Tells whether one of some areas reaches a target, also from a department above it.
+	 *
+	 * @since 0.1.0
+	 *
+	 * @param Scope[] $areas  Areas.
+	 * @param Scope   $target Target.
+	 * @return bool|null Null if the tree of the departments could not be read. That is no yes.
+	 *
+	 * @phpstan-param list<Scope> $areas
+	 */
+	public static function reach( array $areas, Scope $target ): ?bool {
+		$paths = array_map( static fn ( Scope $area ): array|false|null => self::path( $area, array( $target ) ), $areas );
+
+		return array() !== array_filter( $paths, 'is_array' ) ? true : ( in_array( false, $paths, true ) ? null : false );
+	}
+
+	/**
 	 * Tells whether somebody may see a role somebody has: in the area it is for, or because it is their own.
 	 *
 	 * Unlike with an assignment the right for the person is not enough. It would tell of a role in a protected area, or in one this version does not know.

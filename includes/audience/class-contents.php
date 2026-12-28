@@ -22,9 +22,7 @@ defined( 'ABSPATH' ) || exit;
 /**
  * Says to the database which contents are meant for somebody.
  *
- * It looks among the rules that contents have for those that fit the person, by the same `Unit` as `Membership`, and gives the condition that a content has
- * one of them. `where()` belongs into the filter `posts_where`, together with `STRAIGHT_JOIN` in `posts_distinct`: only so the database walks along the index by date, see
- * docs/data-model.md. In `tax_query` it would be a leak, since WordPress leaves that out when it asks for a single post.
+ * It looks among the rules that contents have for those that fit the person, by the same `Unit` as `Membership`. The condition for a query is made of them by `Visibility\Reader`.
  *
  * Which rules fit is kept for each person, until an assignment, a department, a region or a rule changes, or one of their assignments begins or ends.
  *
@@ -42,24 +40,32 @@ final class Contents {
 	private const GROUP = 'intrapress_audience';
 
 	/**
-	 * Returns the condition for contents that are meant for somebody.
+	 * Tells whether somebody wrote any content. Most people did not, and then nobody has to know which rules are closed.
 	 *
 	 * @since 0.1.0
 	 *
-	 * @param int      $user_id ID of the person, 0 for a visitor.
-	 * @param int|null $time    Another time than now, as Unix time.
-	 * @return string SQL about the table of the posts. If the database does not answer, no content fits.
+	 * @param int $user_id ID of the person.
+	 * @return bool|null Null if the database does not answer.
 	 */
-	public static function where( int $user_id, ?int $time = null ): string {
-		$tt_ids = self::terms( $user_id, $time );
-		if ( $tt_ids instanceof WP_Error || array() === $tt_ids ) {
-			return '1 = 0';
+	public static function has_written( int $user_id ): ?bool {
+		$types = Audiences::types();
+		if ( array() === $types ) {
+			return false;
+		}
+		$key   = "written:$user_id:" . md5( implode( ' ', $types ) ) . ':' . wp_cache_get_last_changed( 'posts' );
+		$known = wp_cache_get( $key, self::GROUP );
+		if ( 'yes' === $known || 'no' === $known ) {
+			return 'yes' === $known;
 		}
 		$wpdb = DB::wpdb();
-		$in   = implode( ', ', array_fill( 0, count( $tt_ids ), '%d' ) );
+		$in   = implode( ', ', array_fill( 0, count( $types ), '%s' ) );
+		$rows = DB::rows( (string) $wpdb->prepare( "SELECT ID FROM %i WHERE post_author = %d AND post_type IN ( $in ) LIMIT 1", $wpdb->posts, $user_id, ...$types ) ); // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared, WordPress.DB.PreparedSQLPlaceholders -- One placeholder for each type.
+		if ( null === $rows ) {
+			return null;
+		}
+		wp_cache_set( $key, array() === $rows ? 'no' : 'yes', self::GROUP, DAY_IN_SECONDS );
 
-		// phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared, WordPress.DB.PreparedSQLPlaceholders -- One placeholder for each number.
-		return (string) $wpdb->prepare( "%i.ID IN ( SELECT object_id FROM %i WHERE term_taxonomy_id IN ( $in ) )", $wpdb->posts, $wpdb->term_relationships, ...$tt_ids );
+		return array() !== $rows;
 	}
 
 	/**

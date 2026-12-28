@@ -1,20 +1,17 @@
 <?php
 /**
- * Measures what later steps ask about audiences, with the classes of the plugin.
+ * Measures who sees which contents and who belongs to them, with the classes of the plugin and the queries of WordPress.
  *
  * Call: `npm run measure:audiences -- 50000`
  *
- * The number is that of the contents, 50000 if there is none. It takes about a minute. Method and results stand in
+ * The number is that of the contents, 50000 if there is none. It takes about four minutes. Method and results stand in
  * docs/data-model.md. It works in tables with a prefix of its own in the database of the development site, which it creates and
  * drops; the site itself is not touched.
  *
  * @package IntraPress
  */
 
-use IntraPress\Assignments\Assignment;
-use IntraPress\Assignments\Assignments;
 use IntraPress\Audience\Audiences;
-use IntraPress\Audience\Contents;
 use IntraPress\Audience\Editor;
 use IntraPress\Audience\Membership;
 use IntraPress\Audience\Reach;
@@ -24,9 +21,12 @@ use IntraPress\Locations\Post_Type;
 use IntraPress\Options;
 use IntraPress\Organization\Departments;
 use IntraPress\Organization\Positions;
+use IntraPress\Permissions\Access;
+use IntraPress\Permissions\Roles;
 use IntraPress\Tests\Measure\Bench;
 use IntraPress\Tests\Measure\Rows;
 use IntraPress\Tests\Measure\Stock;
+use IntraPress\Visibility\Reader;
 
 foreach ( array( 'bench', 'stock', 'rows' ) as $intrapress_file ) {
 	require_once __DIR__ . "/class-$intrapress_file.php";
@@ -41,11 +41,19 @@ foreach ( array( 'bench', 'stock', 'rows' ) as $intrapress_file ) {
 	update_option( Options::DB_VERSION, Schema::VERSION );
 	update_option( Options::AUDIENCE_REGIONS, '1' );
 	foreach ( array( 'measure_news', 'measure_document' ) as $type ) {
-		register_post_type( $type, array( 'taxonomies' => array( Audiences::TAXONOMY ) ) );
+		register_post_type(
+			$type,
+			array(
+				'taxonomies'        => array( Audiences::TAXONOMY ),
+				'intrapress_module' => 'news',
+			)
+		);
 	}
 
 	$stock = new Stock();
-	$now   = strtotime( Stock::NOW . ' UTC' );
+	// WordPress asks for those who belong to a content now, so the reference does as well.
+	$now   = time();
+	$today = gmdate( 'Y-m-d H:i:s', $now );
 
 	// The departments keep their numbers as terms. Positions and locations get others, since a term and a post can have the same ID as well.
 	$slugs = static fn ( string $name, int $count ): array => array_map( static fn ( int $id ): array => array( 0, "$name-$id" ), range( 1, $count ) );
@@ -76,6 +84,12 @@ foreach ( array( 'bench', 'stock', 'rows' ) as $intrapress_file ) {
 	}
 	Rows::insert( $wpdb->users, 'ID,user_login,user_email,user_nicename,display_name,user_registered', $users );
 	Rows::insert( $wpdb->usermeta, 'user_id,meta_key,meta_value', $extra );
+	// Somebody who wrote every tenth content, the head of the largest division, and an administrator. 200 others wrote the rest.
+	list( $writer, $head, $administrator ) = array( Stock::PEOPLE - 2, Stock::PEOPLE - 1, Stock::PEOPLE );
+	$sizes                                 = array_map( static fn ( int $department ): int => count( $stock->with_descendants( $department ) ), range( 1, 20 ) );
+	$division                              = 1 + (int) array_search( max( $sizes ), $sizes, true );
+	$below                                 = $stock->with_descendants( $division );
+	Rows::insert( Schema::table( 'grants' ), 'user_id,role,scope,scope_id,location_id,first_day,starts_at', array( array( $head, 'head_of_department', 'department', $division, 0, '2020-01-01', '2020-01-01 00:00:00' ), array( $administrator, Roles::ADMINISTRATOR, 'organization', 0, 0, '2020-01-01', '2020-01-01 00:00:00' ) ) ); // phpcs:ignore WordPress.Arrays.ArrayDeclarationSpacing -- One line for each.
 	Rows::insert( Schema::table( 'assignments' ), 'user_id,department_id,location_id,position_id,first_day,last_day,starts_at,ends_at', $rows );
 
 	// Of the rules one in five leaves the sub-departments out, and one in five with a location has its region instead. Nobody is in a committee yet.
@@ -93,28 +107,31 @@ foreach ( array( 'bench', 'stock', 'rows' ) as $intrapress_file ) {
 			$pairs[ "$content {$rule->key()}" ] = array( $content, $rule->key() );
 		}
 	}
-	$text  = str_repeat( 'A sentence of an article on the intranet. ', 75 );
-	$posts = static function () use ( $rules, $text ): Generator {
+	$text   = str_repeat( 'A sentence of an article on the intranet. ', 75 );
+	$author = static fn ( int $content ): int => 0 === $content % 10 ? $writer : 1 + $content % 200;
+	$posts  = static function () use ( $rules, $text, $author ): Generator {
 		foreach ( array_keys( $rules ) as $content ) {
 			list( $type, $status ) = Stock::kind( $content );
 			$date                  = gmdate( 'Y-m-d H:i:s', 1500000000 + $content * 600 );
-			yield array( $content, 1, $date, $date, $text, "Title $content", $status, "title-$content", $type, $date, $date, '', '', '', '' );
+			yield array( $content, $author( $content ), $date, $date, $text, "Title $content", $status, "title-$content", $type, $date, $date, '', '', '', '' );
 		}
 	};
 	Rows::insert( $wpdb->posts, 'ID,post_author,post_date,post_date_gmt,post_content,post_title,post_status,post_name,post_type,post_modified,post_modified_gmt,post_excerpt,to_ping,pinged,post_content_filtered', $posts() );
 	foreach ( array_chunk( $pairs, 20000 ) as $part ) {
 		Rows::relate( Audiences::TAXONOMY, $part );
 	}
+	$commented = static fn ( int $comment ): int => 1 + ( $comment * 7919 ) % $size;
+	Rows::insert( $wpdb->comments, 'comment_ID,comment_post_ID,comment_author,comment_date,comment_date_gmt,comment_content,comment_approved,comment_type', array_map( static fn ( int $id ): array => array( $id, $commented( $id ), 'Name', gmdate( 'Y-m-d H:i:s', 1600000000 + $id * 60 ), gmdate( 'Y-m-d H:i:s', 1600000000 + $id * 60 ), 'A comment.', '1', 'comment' ), range( 1, 5000 ) ) );
 	Bench::analyze();
 
 	// The answer in plain PHP, without a class of the plugin.
-	$belongs = static function ( int $person, array $rules ) use ( $stock, $region ): bool {
+	$belongs = static function ( int $person, array $rules ) use ( $stock, $region, $today ): bool {
 		foreach ( $rules as list( , $department, $with_sub_departments, $location, $is_region, $task, $committee ) ) {
 			if ( $committee > 0 ) {
 				continue;
 			}
 			foreach ( $stock->assignments[ $person ] as list( $own_department, $own_location, $own_task, $start, $end ) ) {
-				if ( Stock::holds( $start, $end )
+				if ( $start <= $today && ( null === $end || $end > $today )
 					&& ( 0 === $department || $department === $own_department || ( $with_sub_departments && in_array( $department, $stock->with_ancestors( $own_department ), true ) ) )
 					&& ( 0 === $location || ( 0 === $own_location ? 0 !== $department : ( $is_region ? $region( $own_location ) === $region( $location ) : $own_location === $location ) ) )
 					&& ( 0 === $task || $task === $own_task ) ) {
@@ -125,29 +142,36 @@ foreach ( array( 'bench', 'stock', 'rows' ) as $intrapress_file ) {
 		return false;
 	};
 
-	mt_srand( 7 );
-	$persons  = array_map( static fn (): int => mt_rand( 1, Stock::PEOPLE ), range( 1, 110 ) );
-	$contents = array_map( static fn (): int => mt_rand( 1, $size ), range( 1, 110 ) );
-	$visible  = array();
-	foreach ( array_slice( $persons, 0, 10 ) as $index => $person ) {
-		$visible[ $index ] = array(
-			'measure_news'     => array(),
-			'measure_document' => array(),
-		);
+	// The division of the head reaches everything in it, whatever the inheritance, since none is switched off here.
+	$is_seen = static function ( int $person, int $content ) use ( $rules, $belongs, $author, $below, $head, $administrator ): bool {
+		$own    = $rules[ $content ];
+		$opened = array_filter( $own, static fn ( array $rule ): bool => 0 === $rule[6] || $belongs( $person, array( $rule ) ) );
+		return ( 'publish' === Stock::kind( $content )[1] && $belongs( $person, $own ) )
+			|| ( $opened === $own && ( $author( $content ) === $person || $administrator === $person ) )
+			|| ( $head === $person && array() === array_filter( $own, static fn ( array $rule ): bool => ! in_array( $rule[1], $below, true ) ) );
+	};
+	$seen    = static function ( int $person, string $type, bool $is_published = true ) use ( $size, $is_seen ): array {
+		$found = array();
 		for ( $content = $size; $content > 0; $content-- ) {
-			list( $type, $status ) = Stock::kind( $content );
-			if ( 'publish' === $status && $belongs( $person, $rules[ $content ] ) ) {
-				$visible[ $index ][ $type ][] = $content;
+			list( $own_type, $status ) = Stock::kind( $content );
+			if ( $type === $own_type && ( ! $is_published || 'publish' === $status ) && $is_seen( $person, $content ) ) {
+				$found[] = $content;
 			}
 		}
-	}
+		return $found;
+	};
 
-	// As step 11 will ask: the condition in `posts_where`, and STRAIGHT_JOIN in `posts_distinct`.
-	$query = static function ( string $where, array $arguments ): array {
-		$add_where = static fn ( string $sql ): string => "$sql AND $where";
-		$add_order = static fn (): string => 'STRAIGHT_JOIN';
-		add_filter( 'posts_where', $add_where );
-		add_filter( 'posts_distinct', $add_order );
+	mt_srand( 7 );
+	// Those who wrote nothing are most people.
+	$persons  = array_map( static fn (): int => mt_rand( 201, Stock::PEOPLE - 3 ), range( 1, 110 ) );
+	$contents = array_map( static fn (): int => mt_rand( 1, $size ), range( 1, 110 ) );
+	$ordinary = array_slice( $persons, 0, 5 );
+
+	$query = static function ( int $person, array $arguments ): array {
+		// As in a request: nothing is known about anybody.
+		Access::forget();
+		wp_set_current_user( 0 );
+		wp_set_current_user( $person );
 		$found = new WP_Query(
 			$arguments + array(
 				'post_type'              => 'measure_news',
@@ -158,45 +182,139 @@ foreach ( array( 'bench', 'stock', 'rows' ) as $intrapress_file ) {
 				'update_post_term_cache' => false,
 			)
 		);
-		remove_filter( 'posts_where', $add_where );
-		remove_filter( 'posts_distinct', $add_order );
 		return array( $found->posts, (int) $found->found_posts );
 	};
-	// The same without the choice of rules by their beginning: every rule is read and asked.
-	$read_all = static function ( int $person ) use ( $wpdb, $now ): string {
-		$assignments = Assignments::current( $person, $now );
-		$fitting     = array( 0 );
-		foreach ( $wpdb->get_results( $wpdb->prepare( 'SELECT kind.term_taxonomy_id AS id, term.slug FROM %i AS term INNER JOIN %i AS kind ON kind.term_id = term.term_id WHERE kind.taxonomy = %s', $wpdb->terms, $wpdb->term_taxonomy, Audiences::TAXONOMY ) ) as $row ) {
-			$unit = Rule::from_key( $row->slug )->unit();
-			if ( array() !== array_filter( $assignments, static fn ( Assignment $it ): bool => $unit->has( $it ) ) ) {
-				$fitting[] = (int) $row->id;
-			}
+	$bench = new Bench();
+	$ask   = static function ( string $question, array $people, array $arguments, Closure $answer ) use ( $bench, $query ): void {
+		$right = array();
+		foreach ( array_slice( $people, 0, 5 ) as $index => $person ) {
+			$right[ $index ] = $answer( $person );
 		}
-		return "{$wpdb->posts}.ID IN ( SELECT object_id FROM {$wpdb->term_relationships} WHERE term_taxonomy_id IN ( " . implode( ',', $fitting ) . ' ) )';
+		$bench->compare( $question, array( 'plugin' => static fn ( int $round ): array => $query( $people[ $round % count( $people ) ], $arguments ) ), $right );
 	};
-
-	$bench     = new Bench();
-	$reference = static fn ( Closure $answer ): array => array_map( $answer, array_keys( $visible ) );
-	$ask       = static function ( string $question, array $arguments, array $right, bool $is_all = false ) use ( $bench, $query, $persons, $now, $read_all ): void {
-		$variants = array( 'plugin' => static fn ( int $round ): array => $query( Contents::where( $persons[ $round ], $now ), $arguments ) );
-		if ( $is_all ) {
-			$variants['every rule read'] = static fn ( int $round ): array => $query( $read_all( $persons[ $round ] ), $arguments );
-		}
-		$bench->compare( $question, $variants, $right );
-	};
-	$ask( 'Newest 10 news', array( 'no_found_rows' => true ), $reference( static fn ( int $index ): array => array( array_slice( $visible[ $index ]['measure_news'], 0, 10 ), 0 ) ), true );
-	$ask( 'Page 1 of the news, counted', array(), $reference( static fn ( int $index ): array => array( array_slice( $visible[ $index ]['measure_news'], 0, 10 ), count( $visible[ $index ]['measure_news'] ) ) ) );
-	$ask( 'Documents, counted', array( 'post_type' => 'measure_document' ), $reference( static fn ( int $index ): array => array( array_slice( $visible[ $index ]['measure_document'], 0, 10 ), count( $visible[ $index ]['measure_document'] ) ) ) );
+	$page  = static fn ( array $found, bool $is_counted = true, int $size = 10 ): array => array( array_slice( $found, 0, $size ), $is_counted ? count( $found ) : 0 );
+	foreach ( array(
+		'an employee'               => $persons,
+		'somebody who wrote 10 %'   => array( $writer ),
+		'the head of a division'    => array( $head ),
+		'an intranet administrator' => array( $administrator ),
+	) as $who => $people ) {
+		$ask( "Newest 10 news: $who", $people, array( 'no_found_rows' => true ), static fn ( int $person ): array => $page( $seen( $person, 'measure_news' ), false ) );
+		$ask( "Page 1 of the news, counted: $who", $people, array(), static fn ( int $person ): array => $page( $seen( $person, 'measure_news' ) ) );
+	}
+	$statuses = array( 'publish', 'future', 'draft', 'pending', 'private' );
+	foreach ( array(
+		'the head of a division'    => $head,
+		'an intranet administrator' => $administrator,
+	) as $who => $person ) {
+		$ask(
+			"Admin list with drafts, counted: $who",
+			array( $person ),
+			array(
+				'post_status'    => $statuses,
+				'posts_per_page' => 20,
+			),
+			static fn ( int $person ): array => $page( $seen( $person, 'measure_news', false ), true, 20 )
+		);
+	}
 	$ask(
-		'One content',
+		'Newest 10 news together with posts: an employee',
+		$persons,
+		array(
+			'post_type'     => array( 'post', 'measure_news' ),
+			'no_found_rows' => true,
+		),
+		static fn ( int $person ): array => $page( $seen( $person, 'measure_news' ), false )
+	);
+	$ask( 'Documents, counted: an employee', $persons, array( 'post_type' => 'measure_document' ), static fn ( int $person ): array => $page( $seen( $person, 'measure_document' ) ) );
+	$ask( 'Search in titles and texts, counted: an employee', $persons, array( 's' => 'Title 4711' ), static fn ( int $person ): array => $page( array_values( array_filter( $seen( $person, 'measure_news' ), static fn ( int $content ): bool => str_contains( (string) $content, '4711' ) ) ) ) );
+	$ask(
+		'One content: an employee',
+		$persons,
 		array(
 			'p'             => $contents[0],
 			'post_type'     => array( 'measure_news', 'measure_document' ),
 			'no_found_rows' => true,
 		),
-		$reference( static fn ( int $index ): array => array( in_array( $contents[0], array_merge( ...array_values( $visible[ $index ] ) ), true ) ? array( $contents[0] ) : array(), 0 ) )
+		static fn ( int $person ): array => array( 'publish' === Stock::kind( $contents[0] )[1] && $is_seen( $person, $contents[0] ) ? array( $contents[0] ) : array(), 0 )
 	);
-	$bench->compare( 'The condition alone', array( 'plugin' => static fn ( int $round ): int => strlen( Contents::where( $persons[ $round ], $now ) ) ), array() );
+	$bench->compare(
+		'May somebody read a content',
+		array(
+			'plugin' => static function ( int $round ) use ( $persons, $contents ): bool {
+				Access::forget();
+				return user_can( $persons[ $round ], 'read_post', $contents[ $round ] );
+			},
+		),
+		array_map( static fn ( int $index ): bool => $is_seen( $persons[ $index ], $contents[ $index ] ), range( 0, 109 ) )
+	);
+	$as    = static function ( Closure $request ) use ( $persons ): Closure {
+		return static function ( int $round ) use ( $persons, $request ): mixed {
+			Access::forget();
+			wp_set_current_user( $persons[ $round ] );
+			return $request( $round );
+		};
+	};
+	$count = $as( static fn (): int => (int) wp_count_posts( 'measure_news' )->publish );
+	$next  = $as(
+		static function ( int $round ) use ( $contents ): int {
+			$GLOBALS['post'] = get_post( $contents[ $round ] ); // phpcs:ignore WordPress.WP.GlobalVariablesOverride.Prohibited -- As on the page of a content.
+			$next            = get_next_post();
+			return $next instanceof WP_Post ? $next->ID : 0;
+		}
+	);
+	// WordPress asks for this on every screen of somebody who may write.
+	$comments = $as( static fn (): int => wp_count_comments()->approved );
+	$newest   = $as( static fn (): array => array_map( 'intval', get_comments( array( 'number' => 5, 'fields' => 'ids', 'orderby' => 'comment_date_gmt' ) ) ) ); // phpcs:ignore WordPress.Arrays.ArrayDeclarationSpacing -- One question.
+	$on_seen  = array_map( static fn ( int $person ): array => array_values( array_filter( range( 5000, 1 ), static fn ( int $comment ): bool => $is_seen( $person, $commented( $comment ) ) ) ), $ordinary );
+	$bench->compare( 'Numbers by status: an employee', array( 'plugin' => $count ), array_map( static fn ( int $person ): int => count( $seen( $person, 'measure_news' ) ), $ordinary ) );
+	$bench->compare( 'Number of comments, 5,000: an employee', array( 'plugin' => $comments ), array_map( 'count', $on_seen ) );
+	$bench->compare( 'Newest 5 comments: an employee', array( 'plugin' => $newest ), array_map( static fn ( array $ids ): array => array_slice( $ids, 0, 5 ), $on_seen ) );
+	$bench->compare(
+		'The next content: an employee',
+		array( 'plugin' => $next ),
+		array_map(
+			static function ( int $index ) use ( $persons, $contents, $seen ): int {
+				$later = array_filter( $seen( $persons[ $index ], Stock::kind( $contents[ $index ] )[0] ), static fn ( int $content ): bool => $content > $contents[ $index ] );
+				return array() === $later ? 0 : min( $later );
+			},
+			range( 0, 4 )
+		)
+	);
+	$bench->compare(
+		'What somebody sees, which is part of all of these',
+		array(
+			'plugin' => static function ( int $round ) use ( $persons, $now ): int {
+				Access::forget();
+				return strlen( Reader::of( $persons[ $round ], $now )->where( $GLOBALS['wpdb']->posts, array( 'measure_news' ) ) );
+			},
+		),
+		array()
+	);
+
+	// What WordPress needs by itself: without an audience the plugin does nothing.
+	foreach ( array( 'measure_news', 'measure_document' ) as $type ) {
+		unregister_taxonomy_for_object_type( Audiences::TAXONOMY, $type );
+	}
+	foreach ( array(
+		'Newest 10 news'                      => array( 'no_found_rows' => true ),
+		'Page 1 of the news, counted'         => array(),
+		'Search in titles and texts, counted' => array( 's' => 'Title 4711' ),
+	) as $question => $arguments ) {
+		$bench->compare( "$question: WordPress without an audience", array( 'WordPress' => static fn ( int $round ): array => $query( $persons[ $round ], $arguments ) ), array() );
+	}
+	foreach ( array(
+		'Numbers by status'         => $count,
+		'Number of comments, 5,000' => $comments,
+		'Newest 5 comments'         => $newest,
+		'The next content'          => $next,
+	) as $question => $request ) {
+		$bench->compare( "$question: WordPress without an audience", array( 'WordPress' => $request ), array() );
+	}
+	foreach ( array( 'measure_news', 'measure_document' ) as $type ) {
+		register_taxonomy_for_object_type( Audiences::TAXONOMY, $type );
+	}
+
 	$bench->compare(
 		'Does somebody belong to a content, and why',
 		array( 'plugin' => static fn ( int $round ): bool => array() !== Membership::reasons( $persons[ $round ], Audiences::of( $contents[ $round ] ), $now ) ),

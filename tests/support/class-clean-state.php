@@ -9,6 +9,8 @@ namespace IntraPress\Tests\Support;
 
 use IntraPress\Database\Lock;
 use PHPUnit\Runner\AfterTestHook;
+use PHPUnit\Runner\BeforeFirstTestHook;
+use WP_Rewrite;
 
 /**
  * Brings back what a request keeps in its memory. After each test the suite of WordPress takes back what was written to the database, but
@@ -16,9 +18,25 @@ use PHPUnit\Runner\AfterTestHook;
  *
  * - The lock is held until the end of a request if WordPress stops before a change, such as for a name that exists.
  * - `WP_Roles` keeps roles that are no longer stored. Without the object, `WP_User_Query` fails for a capability on a network.
+ * - The abilities of WordPress know the content types there were when somebody first asked for one of them.
+ * - `WP_Rewrite` collects the rules for addresses. Those of a content type that stood below none before come first, and an address with two parts leads nowhere then.
  * - The address in `$_SERVER` stays, and the list of a screen looks for a page with that name if there are permalinks.
  */
-final class Clean_State implements AfterTestHook {
+final class Clean_State implements AfterTestHook, BeforeFirstTestHook {
+
+	/**
+	 * Rules for addresses as they are before the first test.
+	 *
+	 * @var WP_Rewrite
+	 */
+	private WP_Rewrite $rewrite;
+
+	/**
+	 * Runs once.
+	 */
+	public function executeBeforeFirstTest(): void {
+		$this->rewrite = clone $GLOBALS['wp_rewrite'];
+	}
 
 	/**
 	 * Runs after `tear_down()`.
@@ -31,6 +49,10 @@ final class Clean_State implements AfterTestHook {
 		wp_cache_flush();
 		unset( $GLOBALS['wp_roles'] );
 		wp_roles();
+		if ( class_exists( \WP_Abilities_Registry::class, false ) ) {
+			( new \ReflectionProperty( \WP_Abilities_Registry::class, 'instance' ) )->setValue( null, null );
+		}
+		$GLOBALS['wp_rewrite'] = clone $this->rewrite; // phpcs:ignore WordPress.WP.GlobalVariablesOverride.Prohibited -- As before.
 		tests_reset__SERVER();
 	}
 }

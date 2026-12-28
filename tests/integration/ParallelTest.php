@@ -86,14 +86,9 @@ final class ParallelTest extends WP_UnitTestCase {
 		foreach ( array_diff( array_map( 'intval', $wpdb->get_col( $wpdb->prepare( 'SELECT id FROM %i', Schema::table( 'grants' ) ) ) ), $this->grants ) as $id ) {
 			$wpdb->delete( Schema::table( 'grants' ), array( 'id' => $id ) );
 		}
-		foreach ( get_posts(
-			array(
-				'post_type'   => array( Notices::TYPE, Post_Type::NAME ),
-				'post_status' => 'any',
-				'numberposts' => -1,
-			)
-		) as $post ) {
-			wp_delete_post( $post->ID, true );
+		// Nobody is logged in here, so a query of WordPress finds no contents.
+		foreach ( $wpdb->get_col( $wpdb->prepare( 'SELECT ID FROM %i WHERE post_type IN ( %s, %s )', $wpdb->posts, Notices::TYPE, Post_Type::NAME ) ) as $id ) {
+			wp_delete_post( (int) $id, true );
 		}
 		delete_option( Options::AUDIENCE_REGIONS );
 		foreach ( array( Audiences::TAXONOMY, Post_Type::REGION, Type::NAME, Positions::NAME ) as $taxonomy ) {

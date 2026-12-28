@@ -68,7 +68,11 @@ When you activate the plugin or update from a version without roles, everybody w
 
 An audience says for whom a content is meant: the whole organization, a department with or without its sub-departments, a location, a position, or several of these together, such as Sales in Hamburg. A content can have several such rules, and one of them is enough. Without a rule it is for nobody. Who changes department or location gets the contents of the new place on that day, and no longer those of the old one. Authors choose from the areas for which they may write, and see how many people that reaches.
 
-Regions can be an audience as well. Switch that on under **Settings > IntraPress**. The first contents with an audience, news, come with a later version; the rules and the field to choose them are ready for that. More in [docs/audiences.md](docs/audiences.md).
+Regions can be an audience as well. Switch that on under **Settings > IntraPress**. More in [docs/audiences.md](docs/audiences.md).
+
+A content is seen by its audience, by whoever wrote it, and by those with a right for all areas it names, such as the head of the department. For everybody else it does not exist: it is in no list, search, number, feed, menu or answer of the REST API, and its address says "not found". That holds for administrators of WordPress as well, and what is meant for a committee is closed to intranet administrators too. A test asks on every way WordPress has, with and without the content, and expects the same answer. What a plugin cannot prevent, and what a theme has to do, stands in [docs/visibility.md](docs/visibility.md).
+
+The first contents with an audience, news, come with a later version; all of this is ready for them.
 
 ## Audit log
 
@@ -87,7 +91,7 @@ The source is in English, and a German translation (informal "du") comes with th
 | `includes/` | Classes in the namespace `IntraPress` |
 | `assets/` | Scripts for the browser, without a build step |
 | `languages/` | Translations, written by `npm run i18n` |
-| `docs/` | [Data model](docs/data-model.md), [locations](docs/locations.md), [departments](docs/departments.md), [assignments](docs/assignments.md), [permissions](docs/permissions.md), [audiences](docs/audiences.md), [audit log](docs/audit-log.md), [hooks](docs/hooks.md) and the [review matrix](docs/review.md) |
+| `docs/` | [Data model](docs/data-model.md), [locations](docs/locations.md), [departments](docs/departments.md), [assignments](docs/assignments.md), [permissions](docs/permissions.md), [audiences](docs/audiences.md), [who sees a content](docs/visibility.md), [audit log](docs/audit-log.md), [hooks](docs/hooks.md) and the [review matrix](docs/review.md) |
 | `tests/support/` | Shared code of the guards |
 | `tests/unit/` | Tests without WordPress |
 | `tests/integration/` | Tests with the WordPress test suite |
@@ -114,15 +118,15 @@ npm install
 | `composer analyse` | PHPStan at the strictest level |
 | `composer test:unit` | Unit tests |
 | `npm run env:start` | Start the development site (http://localhost:8890) and the test site (http://localhost:8891) |
-| `npm run test:php` | Integration tests; they reset the database of the test site |
-| `npm run test:php:multisite` | Integration tests on a multisite |
+| `npm run test:php` | Integration tests; they reset the database of the test site. The leak test takes some minutes of it, `-- --exclude-group leak,ms-required` leaves it out while you work. With `INTRAPRESS_LEAK_TEST=all` in the environment of PHPUnit everybody asks on every way, which takes about half as long again |
+| `npm run test:php:multisite` | Integration tests on a multisite, without the leak test with `-- --exclude-group leak,ms-excluded` |
 | `npm run plugin-check` | Plugin Check on the release archive of the last commit |
 | `npm run i18n` | Update the translation files in `languages` after texts have changed. Then translate what is new in the PO file and run it again. |
 | `npm run measure` | Compare tables with the structures of WordPress on the development site, about two minutes; see [docs/data-model.md](docs/data-model.md#measurement) |
 | `npm run measure:audit-log` | The same for the audit log, about three minutes with `-- 100000 1000000` |
 | `npm run measure:assignments` | Ask who works where with 5,000 people, less than a minute |
 | `npm run measure:grants` | Compare ways to store the granted roles, about two minutes with `-- 2000 20000` |
-| `npm run measure:audiences` | Ask who gets what with 50,000 contents, less than a minute |
+| `npm run measure:audiences` | Ask who sees what with 50,000 contents, about four minutes |
 | `npm run env:stop` | Stop both sites |
 
 ## Help and contributing

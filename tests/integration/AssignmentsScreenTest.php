@@ -643,7 +643,7 @@ final class AssignmentsScreenTest extends WP_UnitTestCase {
 	}
 
 	/**
-	 * A Team Lead has no list before step 11. They assign people in their team, and get to what they have done.
+	 * A Team Lead has no list yet. They assign people in their team, and get to what they have done.
 	 */
 	public function test_a_team_lead_assigns_people_in_their_team(): void {
 		$field   = Departments::add( 'Field Sales', $this->sales );

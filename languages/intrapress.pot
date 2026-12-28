@@ -8,7 +8,7 @@ msgstr ""
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "MIME-Version: 1.0\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
-"POT-Creation-Date: 2026-12-26T15:59:20+00:00\n"
+"POT-Creation-Date: 2026-12-26T20:31:44+00:00\n"
 "Project-Id-Version: IntraPress 0.1.0\n"
 "Report-Msgid-Bugs-To: https://wordpress.org/support/plugin/intrapress\n"
 "X-Domain: intrapress\n"
@@ -2680,6 +2680,9 @@ msgid "The text is longer than %s characters."
 msgstr ""
 
 msgid "Sort by the name of the person or by the first day."
+msgstr ""
+
+msgid "The export stopped, because it would have contained something you may not see."
 msgstr ""
 
 #. translators: %s: rule of an audience, such as "Sales, Hamburg".
