@@ -202,6 +202,6 @@ final class Table_Audit {
 	 * @return string
 	 */
 	public static function break_reading( string $query ): string {
-		return 1 === preg_match( '/^\s*SELECT\b.*intrapress_(assignments|audit_log)\b/s', $query ) ? 'SELECT NOTHING FROM' : $query;
+		return 1 === preg_match( '/^\s*SELECT\b.*intrapress_(assignments|audit_log|grants)\b/s', $query ) ? 'SELECT NOTHING FROM' : $query;
 	}
 }

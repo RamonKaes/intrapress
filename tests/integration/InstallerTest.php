@@ -120,6 +120,8 @@ final class InstallerTest extends WP_UnitTestCase {
 		delete_option( Options::DB_VERSION );
 		$this->assertFalse( get_option( Options::DB_VERSION ) );
 		// The other request writes; the options in the memory of this one stay as they were.
+		Schema::install();
+		$this->runs = 0;
 		$wpdb->insert(
 			$wpdb->options,
 			array(
@@ -180,6 +182,8 @@ final class InstallerTest extends WP_UnitTestCase {
 	}
 
 	public function test_going_back_to_older_code_changes_nothing(): void {
+		Schema::install();
+		$this->runs = 0;
 		update_option( Options::DB_VERSION, Schema::VERSION + 1 );
 
 		Installer::maybe_upgrade();

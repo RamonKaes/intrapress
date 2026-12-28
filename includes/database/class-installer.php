@@ -8,7 +8,9 @@
 
 namespace IntraPress\Database;
 
+use IntraPress\Audit\Log;
 use IntraPress\Options;
+use IntraPress\Permissions\Administrators;
 use WP_Upgrader;
 
 defined( 'ABSPATH' ) || exit;
@@ -73,7 +75,8 @@ final class Installer {
 	}
 
 	/**
-	 * Upgrades the current site, also right after a failure. Runs when the plugin is activated.
+	 * Upgrades the current site, also right after a failure. Runs when the plugin is activated, and then makes sure as well that
+	 * there is an administrator: the last one can have been deleted while the plugin was off.
 	 *
 	 * When it is activated for a network, this is the main site; the others follow on their next
 	 * request.
@@ -94,15 +97,33 @@ final class Installer {
 			// Noted first, so that the tables of an upgrade that dies are found as well.
 			Network::add_site( get_current_blog_id() );
 
-			if ( Schema::install() ) {
+			if ( Schema::install() && self::appoint_administrators() ) {
 				update_option( Options::DB_VERSION, Schema::VERSION, true );
 				delete_option( Options::DB_UPGRADE_FAILED );
 			} else {
 				update_option( Options::DB_UPGRADE_FAILED, time(), false );
 			}
+		} else {
+			Administrators::appoint();
 		}
 
 		WP_Upgrader::release_lock( $lock );
+	}
+
+	/**
+	 * Makes sure that there is an administrator before the version is recorded. If the request dies in between, the next one tries both again.
+	 *
+	 * @since 0.1.0
+	 *
+	 * @return bool
+	 */
+	private static function appoint_administrators(): bool {
+		if ( ! Log::exists() ) {
+			// On a new site the log has to count as there for its first entries.
+			update_option( Options::DB_VERSION, Schema::SINCE_GRANTS - 1, true );
+		}
+
+		return Administrators::appoint();
 	}
 
 	/**

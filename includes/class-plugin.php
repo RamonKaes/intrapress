@@ -27,6 +27,8 @@ final class Plugin {
 		Database\Installer::register();
 		Database\Network::register();
 		Capabilities::register();
+		Permissions\Last_Administrator::register();
+		Permissions\Privacy::register();
 		Audit\WordPress_Changes::register();
 		Audit\Retention::register();
 		Audit\Privacy::register();
@@ -43,6 +45,7 @@ final class Plugin {
 		Assignments\Upkeep::register();
 		Assignments\Privacy::register();
 		REST\Null_Parameters::register();
+		REST\Unreadable_Rights::register();
 		REST\Audit_Log_Controller::register();
 		REST\Assignments_Controller::register();
 		Admin\Settings_Screen::register();

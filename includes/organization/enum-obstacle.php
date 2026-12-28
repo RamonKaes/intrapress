@@ -32,6 +32,13 @@ enum Obstacle {
 	case Assignments;
 
 	/**
+	 * Somebody has or had a role in the intranet for it.
+	 *
+	 * @since 0.1.0
+	 */
+	case Grants;
+
+	/**
 	 * The database does not answer. That is no proof that nothing refers to it.
 	 *
 	 * @since 0.1.0
@@ -56,6 +63,7 @@ enum Obstacle {
 		return match ( $this ) {
 			self::Children    => __( 'Has sub-departments', 'intrapress' ),
 			self::Assignments => __( 'People are or were assigned', 'intrapress' ),
+			self::Grants      => __( 'Somebody has or had a role for it', 'intrapress' ),
 			self::Unknown,
 			self::Locked      => __( 'Cannot be deleted now', 'intrapress' ),
 		};
@@ -75,7 +83,8 @@ enum Obstacle {
 			self::Assignments => Positions::NAME === $taxonomy
 				? __( 'A position cannot be deleted while people are or were assigned to it.', 'intrapress' )
 				: __( 'A department cannot be deleted while people are or were assigned to it.', 'intrapress' ),
-			self::Unknown     => __( 'The assignments could not be read, so nothing was deleted.', 'intrapress' ),
+			self::Grants      => __( 'A department cannot be deleted while somebody has or had a role for it.', 'intrapress' ),
+			self::Unknown     => __( 'The assignments or roles could not be read, so nothing was deleted.', 'intrapress' ),
 			self::Locked      => __( 'Somebody else is changing the organization right now, so nothing was deleted. Please try again.', 'intrapress' ),
 		};
 	}

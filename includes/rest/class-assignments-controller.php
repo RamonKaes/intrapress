@@ -14,6 +14,7 @@ use IntraPress\Assignments\Editor;
 use IntraPress\Assignments\Query;
 use IntraPress\Assignments\Status;
 use IntraPress\Capabilities;
+use IntraPress\Permissions\Scope;
 use WP_Error;
 use WP_REST_Controller;
 use WP_REST_Request;
@@ -174,7 +175,20 @@ final class Assignments_Controller extends WP_REST_Controller {
 	}
 
 	/**
-	 * Checks a right for the person of an assignment.
+	 * Returns the question whether the current user has a right for an assignment or a person. The editor asks it again while nobody else
+	 * can change the assignment.
+	 *
+	 * @since 0.1.0
+	 *
+	 * @param string $right Right.
+	 * @return callable(Assignment|int): bool
+	 */
+	private static function may( string $right ): callable {
+		return static fn ( Assignment|int $about ): bool => current_user_can( $right, $about );
+	}
+
+	/**
+	 * Checks a right for an assignment, which is one for its place or for its person.
 	 *
 	 * Whoever has the right for everybody learns that an assignment does not exist. Others are refused in the same way then.
 	 *
@@ -198,7 +212,7 @@ final class Assignments_Controller extends WP_REST_Controller {
 			return $found;
 		}
 
-		return null !== $found && current_user_can( $right, $found->user_id ) ? true : self::forbidden();
+		return null !== $found && current_user_can( $right, $found ) ? true : self::forbidden();
 	}
 
 	/**
@@ -232,7 +246,7 @@ final class Assignments_Controller extends WP_REST_Controller {
 	}
 
 	/**
-	 * Checks whether somebody may be assigned.
+	 * Checks whether somebody may be assigned: there, and with a transfer also taken from where they are.
 	 *
 	 * @since 0.1.0
 	 *
@@ -242,7 +256,18 @@ final class Assignments_Controller extends WP_REST_Controller {
 	 * @phpstan-param WP_REST_Request<array<string, mixed>> $request
 	 */
 	public function create_item_permissions_check( $request ) {
-		return current_user_can( Capabilities::EDIT_ASSIGNMENTS, self::int( $request['user'] ) ) ? true : self::forbidden();
+		$replaced = self::int( $request['replaces'] );
+		$before   = $replaced > 0 ? Assignments::get( $replaced ) : null;
+		if ( $before instanceof WP_Error ) {
+			return current_user_can( Capabilities::EDIT_ASSIGNMENTS ) ? $before : self::forbidden();
+		}
+		if ( $replaced > 0 && ! current_user_can( Capabilities::EDIT_ASSIGNMENTS, $before ) ) {
+			return self::forbidden();
+		}
+		// Only the place counts here; whether the rest is possible is said later.
+		$place = Scope::of_place( self::int( $request['department'] ?? $before?->department_id ), self::int( $request['location'] ?? $before?->location_id ) );
+
+		return current_user_can( Capabilities::EDIT_ASSIGNMENTS, $place ) ? true : self::forbidden();
 	}
 
 	/**
@@ -390,7 +415,7 @@ final class Assignments_Controller extends WP_REST_Controller {
 				return new WP_Error( 'rest_invalid_param', __( 'The person has no assignment with this ID that could be replaced.', 'intrapress' ), array( 'status' => 400 ) );
 			}
 		}
-		$new = $old > 0 ? Editor::transfer( $old, self::values( $request ) ) : Editor::add( self::values( $request ) );
+		$new = $old > 0 ? Editor::transfer( $old, self::values( $request ), '', self::may( Capabilities::EDIT_ASSIGNMENTS ) ) : Editor::add( self::values( $request ), self::may( Capabilities::EDIT_ASSIGNMENTS ) );
 		if ( $new instanceof WP_Error ) {
 			return $new;
 		}
@@ -421,7 +446,7 @@ final class Assignments_Controller extends WP_REST_Controller {
 				return new WP_Error( 'rest_invalid_param', __( 'An assignment stays with its person. Delete it and add a new one.', 'intrapress' ), array( 'status' => 400 ) );
 			}
 		}
-		$after = Editor::change( $id, $values );
+		$after = Editor::change( $id, $values, '', self::may( Capabilities::EDIT_ASSIGNMENTS ) );
 		if ( $after instanceof WP_Error ) {
 			return $after;
 		}
@@ -445,7 +470,7 @@ final class Assignments_Controller extends WP_REST_Controller {
 			/* translators: %s: force=true. */
 			return new WP_Error( 'rest_trash_not_supported', sprintf( __( "Assignments do not support trashing. Set '%s' to delete, or set the last day to end one.", 'intrapress' ), 'force=true' ), array( 'status' => 501 ) );
 		}
-		$deleted = Editor::delete( self::int( $request['id'] ) );
+		$deleted = Editor::delete( self::int( $request['id'] ), '', self::may( Capabilities::DELETE_ASSIGNMENTS ) );
 		if ( $deleted instanceof WP_Error ) {
 			return $deleted;
 		}

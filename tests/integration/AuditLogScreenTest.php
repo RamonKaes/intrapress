@@ -16,8 +16,11 @@ use IntraPress\Assignments\Labels;
 use IntraPress\Audit\Retention;
 use IntraPress\Capabilities;
 use IntraPress\Options;
+use IntraPress\Permissions\Roles;
+use IntraPress\Permissions\Scope;
 use IntraPress\Tests\Support\Assignments;
 use IntraPress\Tests\Support\Departments;
+use IntraPress\Tests\Support\Grants;
 use IntraPress\Tests\Support\Locations;
 use IntraPress\Tests\Support\Log_Data;
 use IntraPress\Tests\Support\Query_Count;
@@ -47,12 +50,7 @@ final class AuditLogScreenTest extends WP_UnitTestCase {
 	public function set_up(): void {
 		parent::set_up();
 		require_once ABSPATH . 'wp-admin/includes/admin.php';
-		$this->reader = self::factory()->user->create(
-			array(
-				'role'         => 'administrator',
-				'display_name' => 'Rita Reader',
-			)
-		);
+		$this->reader = Grants::administrator( array( 'display_name' => 'Rita Reader' ) );
 		wp_set_current_user( $this->reader );
 		Log_Data::clear();
 		$GLOBALS['wp_settings_errors'] = array(); // phpcs:ignore WordPress.WP.GlobalVariablesOverride.Prohibited -- Those of other tests.
@@ -113,7 +111,7 @@ final class AuditLogScreenTest extends WP_UnitTestCase {
 		if ( null === $screens ) {
 			global $menu, $submenu, $_wp_last_object_menu, $_wp_last_utility_menu, $_wp_submenu_nopriv, $_wp_menu_nopriv, $pagenow, $plugin_page, $self, $_registered_pages, $_parent_pages, $compare_operator, $admin_page_hooks, $_wp_real_parent_file, $update_data;
 			$user = get_current_user_id();
-			wp_set_current_user( self::factory()->user->create( array( 'role' => 'administrator' ) ) );
+			wp_set_current_user( Grants::administrator() );
 			$menu    = array(); // phpcs:ignore WordPress.WP.GlobalVariablesOverride.Prohibited -- As wp-admin/admin.php does.
 			$submenu = array(); // phpcs:ignore WordPress.WP.GlobalVariablesOverride.Prohibited -- As wp-admin/admin.php does.
 			$pagenow = 'index.php'; // phpcs:ignore WordPress.WP.GlobalVariablesOverride.Prohibited -- As wp-admin/admin.php sets it.
@@ -141,9 +139,9 @@ final class AuditLogScreenTest extends WP_UnitTestCase {
 	}
 
 	public function test_each_role_has_only_its_screens_in_the_menu(): void {
-		$expected = array(
+		$settings = array( Settings_Screen::PAGE => 'manage_options' );
+		$all      = array(
 			Audit_Log_Screen::PAGE                       => Capabilities::READ_AUDIT_LOG,
-			Settings_Screen::PAGE                        => 'manage_options',
 			Assignments_Screen::PAGE                     => Capabilities::READ_ASSIGNMENTS,
 			'edit.php?post_type=intrapress_location'     => Capabilities::EDIT_LOCATIONS,
 			'post-new.php?post_type=intrapress_location' => Capabilities::CREATE_LOCATIONS,
@@ -153,7 +151,21 @@ final class AuditLogScreenTest extends WP_UnitTestCase {
 		);
 		foreach ( array( '', ...array_keys( wp_roles()->roles ) ) as $role ) {
 			wp_set_current_user( self::factory()->user->create( array( 'role' => $role ) ) );
-			$this->assertEquals( 'administrator' === $role ? $expected : array(), $this->screens(), "Role: $role" );
+			$this->assertEquals( 'administrator' === $role ? $settings : array(), $this->screens(), "Role of WordPress: $role" );
+		}
+		// The others work on single objects, or in a list that comes with step 11.
+		$expected = array(
+			'administrator'   => $all,
+			'human_resources' => array( Assignments_Screen::PAGE => Capabilities::READ_ASSIGNMENTS ),
+			'auditor'         => array( Audit_Log_Screen::PAGE => Capabilities::READ_AUDIT_LOG ),
+		);
+		$areas    = array( Scope::organization(), Scope::location( Locations::add() ), Scope::department( Departments::add( 'Menu' ) ) );
+		foreach ( Roles::all() as $key => $role ) {
+			$fitting = array_filter( $areas, array( $role, 'fits' ) );
+			if ( array() !== $fitting ) {
+				wp_set_current_user( Grants::person( $key, reset( $fitting ) ) );
+				$this->assertEquals( $expected[ $key ] ?? array(), $this->screens(), "Role: $key" );
+			}
 		}
 	}
 
@@ -529,5 +541,31 @@ final class AuditLogScreenTest extends WP_UnitTestCase {
 		Log_Data::clear();
 		grant_super_admin( $this->reader );
 		$this->assertStringContainsString( 'Changes about: Sam Stranger', $this->show( array( 'about' => (string) $stranger ) ) );
+	}
+
+	public function test_a_granted_role_is_shown_with_its_names(): void {
+		$anna  = Grants::person( '', null, array( 'display_name' => 'Anna' ) );
+		$sales = Departments::add( 'Sales & Service' );
+		$there = Locations::add( array(), array( 'post_title' => 'Hamburg' ) );
+		wp_set_current_user( Grants::person( 'auditor' ) );
+		Log_Data::clear();
+		$grant = Grants::add( $anna, 'team_lead', Scope::team( $sales, $there ) );
+		\IntraPress\Permissions\Editor::change( $grant->id, '2020-01-01', '2020-12-31' );
+		get_role( 'editor' )->add_cap( 'edit_files' );
+		( new \WP_User( $anna ) )->add_cap( 'edit_files', false );
+
+		$html  = $this->show( array( 'order' => 'asc' ) );
+		$cells = $this->cells( $html, 'change' );
+		$this->assertStringStartsWith( 'Intranet role granted | ', $cells[0] );
+		foreach ( array( 'Role: Team Lead', 'Area: Department at one location', 'Department: Sales &amp; Service', 'Location: Hamburg', '2020' ) as $words ) {
+			$this->assertStringContainsString( $words, $cells[0] );
+		}
+		$this->assertStringStartsWith( 'Days of an intranet role changed | ', $cells[1] );
+		$this->assertStringContainsString( 'December 31, 2020', $cells[1] );
+		$this->assertStringContainsString( 'Role: Editor', $cells[2] );
+		$this->assertStringContainsString( 'edit_files', $cells[2] );
+		$this->assertStringContainsString( 'Denied capabilities: edit_files', $cells[3] );
+		$this->assertStringContainsString( 'Anna', $this->cells( $html, 'about' )[0] );
+		unset( $GLOBALS['wp_roles'] );
 	}
 }

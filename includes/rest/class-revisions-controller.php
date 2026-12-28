@@ -8,6 +8,9 @@
 
 namespace IntraPress\REST;
 
+use IntraPress\Permissions\Scope;
+use WP_Error;
+use WP_REST_Request;
 use WP_REST_Revisions_Controller;
 
 defined( 'ABSPATH' ) || exit;
@@ -41,6 +44,34 @@ class Revisions_Controller extends WP_REST_Revisions_Controller {
 		parent::__construct( $parent_post_type );
 		// WordPress keeps it to itself.
 		$this->type = $parent_post_type;
+	}
+
+	/**
+	 * Returns the location a request is about.
+	 *
+	 * @since 0.1.0
+	 *
+	 * @param WP_REST_Request $request Request.
+	 * @return Scope
+	 *
+	 * @phpstan-param WP_REST_Request<array<string, mixed>> $request
+	 */
+	protected function area( WP_REST_Request $request ): Scope {
+		return Scope::location( is_numeric( $request['parent'] ) ? (int) $request['parent'] : 0 );
+	}
+
+	/**
+	 * Checks who may read the list. It belongs to a single location, unlike that of the other routes.
+	 *
+	 * @since 0.1.0
+	 *
+	 * @param WP_REST_Request $request Request.
+	 * @return bool|WP_Error
+	 *
+	 * @phpstan-param WP_REST_Request<array<string, mixed>> $request
+	 */
+	public function get_items_permissions_check( $request ) {
+		return $this->refuse( $this->area( $request ) ) ?? parent::get_items_permissions_check( $request );
 	}
 
 	/**

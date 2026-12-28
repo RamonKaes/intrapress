@@ -10,8 +10,11 @@ namespace IntraPress\Tests\Integration;
 use IntraPress\Database\Schema;
 use IntraPress\Locations\Field;
 use IntraPress\Locations\Post_Type;
+use IntraPress\Permissions\Roles;
+use IntraPress\Permissions\Scope;
 use IntraPress\Tests\Support\Assignments;
 use IntraPress\Tests\Support\Departments;
+use IntraPress\Tests\Support\Grants;
 use IntraPress\Tests\Support\Locations;
 use IntraPress\Tests\Support\Log_Data;
 use IntraPress\Tests\Support\Rest_Audit;
@@ -33,11 +36,11 @@ final class RestGuardTest extends WP_UnitTestCase {
 	private const FIXTURE = 'intrapress-fixture/v1';
 
 	/**
-	 * Every endpoint with the roles of WordPress it lets through. A new one is missing here, and the
-	 * guard is red until somebody has decided who may use it.
+	 * Every endpoint with the roles it lets through, each granted where the objects behind the routes are. A new endpoint is missing here,
+	 * and the guard is red until somebody has decided who may use it.
 	 */
 	private const ROLES = array(
-		'DELETE /intrapress/v1/assignments/(?P<id>[\d]+)' => array( 'administrator' ),
+		'DELETE /intrapress/v1/assignments/(?P<id>[\d]+)' => array( 'human_resources', 'administrator' ),
 		'DELETE /intrapress/v1/departments/(?P<id>[\d]+)' => array( 'administrator' ),
 		'DELETE /intrapress/v1/locations/(?P<id>[\d]+)'   => array( 'administrator' ),
 		// WordPress lets nobody delete a single revision.
@@ -45,41 +48,48 @@ final class RestGuardTest extends WP_UnitTestCase {
 		'DELETE /intrapress/v1/positions/(?P<id>[\d]+)'   => array( 'administrator' ),
 		'DELETE /intrapress/v1/regions/(?P<id>[\d]+)'     => array( 'administrator' ),
 		// Those of others. That everybody may read their own holds AssignmentsControllerTest.
-		'GET /intrapress/v1/assignments'                  => array( 'administrator' ),
-		'GET /intrapress/v1/assignments/(?P<id>[\d]+)'    => array( 'administrator' ),
-		'GET /intrapress/v1/audit-log'                    => array( 'administrator' ),
-		'GET /intrapress/v1/audit-log/(?P<id>[\d]+)'      => array( 'administrator' ),
-		'GET /intrapress/v1/departments'                  => array( 'administrator' ),
-		'GET /intrapress/v1/departments/(?P<id>[\d]+)'    => array( 'administrator' ),
-		'GET /intrapress/v1/locations'                    => array( 'administrator' ),
-		'GET /intrapress/v1/locations/(?P<id>[\d]+)'      => array( 'administrator' ),
-		'GET /intrapress/v1/locations/(?P<parent>[\d]+)/revisions' => array( 'administrator' ),
-		'GET /intrapress/v1/locations/(?P<parent>[\d]+)/revisions/(?P<id>[\d]+)' => array( 'administrator' ),
-		'GET /intrapress/v1/positions'                    => array( 'administrator' ),
-		'GET /intrapress/v1/positions/(?P<id>[\d]+)'      => array( 'administrator' ),
-		'GET /intrapress/v1/regions'                      => array( 'administrator' ),
-		'GET /intrapress/v1/regions/(?P<id>[\d]+)'        => array( 'administrator' ),
-		'PATCH /intrapress/v1/assignments/(?P<id>[\d]+)'  => array( 'administrator' ),
-		'PATCH /intrapress/v1/departments/(?P<id>[\d]+)'  => array( 'administrator' ),
-		'PATCH /intrapress/v1/locations/(?P<id>[\d]+)'    => array( 'administrator' ),
+		'GET /intrapress/v1/assignments'                  => array( 'human_resources', 'administrator' ),
+		'GET /intrapress/v1/assignments/(?P<id>[\d]+)'    => array( 'team_lead', 'head_of_department', 'human_resources', 'administrator' ),
+		'GET /intrapress/v1/audit-log'                    => array( 'auditor', 'administrator' ),
+		'GET /intrapress/v1/audit-log/(?P<id>[\d]+)'      => array( 'auditor', 'administrator' ),
+		'GET /intrapress/v1/departments'                  => array( 'human_resources', 'auditor', 'administrator' ),
+		'GET /intrapress/v1/departments/(?P<id>[\d]+)'    => array( 'head_of_department', 'human_resources', 'auditor', 'administrator' ),
+		'GET /intrapress/v1/locations'                    => array( 'human_resources', 'auditor', 'administrator' ),
+		'GET /intrapress/v1/locations/(?P<id>[\d]+)'      => array( 'head_of_location', 'human_resources', 'auditor', 'administrator' ),
+		'GET /intrapress/v1/locations/(?P<parent>[\d]+)/revisions' => array( 'head_of_location', 'administrator' ),
+		'GET /intrapress/v1/locations/(?P<parent>[\d]+)/revisions/(?P<id>[\d]+)' => array( 'head_of_location', 'administrator' ),
+		'GET /intrapress/v1/positions'                    => array( 'human_resources', 'auditor', 'administrator' ),
+		'GET /intrapress/v1/positions/(?P<id>[\d]+)'      => array( 'human_resources', 'auditor', 'administrator' ),
+		'GET /intrapress/v1/regions'                      => array( 'human_resources', 'auditor', 'administrator' ),
+		'GET /intrapress/v1/regions/(?P<id>[\d]+)'        => array( 'human_resources', 'auditor', 'administrator' ),
+		'PATCH /intrapress/v1/assignments/(?P<id>[\d]+)'  => array( 'team_lead', 'head_of_department', 'human_resources', 'administrator' ),
+		'PATCH /intrapress/v1/departments/(?P<id>[\d]+)'  => array( 'head_of_department', 'administrator' ),
+		'PATCH /intrapress/v1/locations/(?P<id>[\d]+)'    => array( 'head_of_location', 'administrator' ),
 		'PATCH /intrapress/v1/positions/(?P<id>[\d]+)'    => array( 'administrator' ),
 		'PATCH /intrapress/v1/regions/(?P<id>[\d]+)'      => array( 'administrator' ),
-		'POST /intrapress/v1/assignments'                 => array( 'administrator' ),
-		'POST /intrapress/v1/assignments/(?P<id>[\d]+)'   => array( 'administrator' ),
+		'POST /intrapress/v1/assignments'                 => array( 'human_resources', 'administrator' ),
+		'POST /intrapress/v1/assignments/(?P<id>[\d]+)'   => array( 'team_lead', 'head_of_department', 'human_resources', 'administrator' ),
 		'POST /intrapress/v1/departments'                 => array( 'administrator' ),
-		'POST /intrapress/v1/departments/(?P<id>[\d]+)'   => array( 'administrator' ),
+		'POST /intrapress/v1/departments/(?P<id>[\d]+)'   => array( 'head_of_department', 'administrator' ),
 		'POST /intrapress/v1/locations'                   => array( 'administrator' ),
-		'POST /intrapress/v1/locations/(?P<id>[\d]+)'     => array( 'administrator' ),
+		'POST /intrapress/v1/locations/(?P<id>[\d]+)'     => array( 'head_of_location', 'administrator' ),
 		'POST /intrapress/v1/positions'                   => array( 'administrator' ),
 		'POST /intrapress/v1/positions/(?P<id>[\d]+)'     => array( 'administrator' ),
 		'POST /intrapress/v1/regions'                     => array( 'administrator' ),
 		'POST /intrapress/v1/regions/(?P<id>[\d]+)'       => array( 'administrator' ),
-		'PUT /intrapress/v1/assignments/(?P<id>[\d]+)'    => array( 'administrator' ),
-		'PUT /intrapress/v1/departments/(?P<id>[\d]+)'    => array( 'administrator' ),
-		'PUT /intrapress/v1/locations/(?P<id>[\d]+)'      => array( 'administrator' ),
+		'PUT /intrapress/v1/assignments/(?P<id>[\d]+)'    => array( 'team_lead', 'head_of_department', 'human_resources', 'administrator' ),
+		'PUT /intrapress/v1/departments/(?P<id>[\d]+)'    => array( 'head_of_department', 'administrator' ),
+		'PUT /intrapress/v1/locations/(?P<id>[\d]+)'      => array( 'head_of_location', 'administrator' ),
 		'PUT /intrapress/v1/positions/(?P<id>[\d]+)'      => array( 'administrator' ),
 		'PUT /intrapress/v1/regions/(?P<id>[\d]+)'        => array( 'administrator' ),
 	);
+
+	/**
+	 * Areas of the objects behind the routes, by the kind of area.
+	 *
+	 * @var array<string, Scope[]>
+	 */
+	private array $areas = array();
 
 	public function set_up(): void {
 		parent::set_up();
@@ -112,11 +122,12 @@ final class RestGuardTest extends WP_UnitTestCase {
 		$position = Departments::add_position();
 		// With a department above it, so that no field is empty.
 		$department = Departments::add( 'Field Sales', Departments::add(), array( 'locations' => array( $location ) ) );
+		$place      = array( Departments::add( 'IT' ), Locations::add() );
 		$assignment = Assignments::add(
 			1,
 			array(
-				'department' => Departments::add( 'IT' ),
-				'location'   => Locations::add(),
+				'department' => $place[0],
+				'location'   => $place[1],
 				'position'   => Departments::add_position( 'Deputy' ),
 				'main_task'  => true,
 				'last_day'   => '2199-12-31',
@@ -126,7 +137,13 @@ final class RestGuardTest extends WP_UnitTestCase {
 			Locations::assign( $location );
 			Departments::assign( $department, $position );
 		}
-		$audit = new Rest_Audit(
+		$this->areas = array(
+			'organization' => array( Scope::organization() ),
+			'location'     => array( Scope::location( $location ) ),
+			'department'   => array( Scope::department( $department ), Scope::department( $place[0] ) ),
+			'team'         => array( Scope::team( ...$place ) ),
+		);
+		$audit       = new Rest_Audit(
 			rest_get_server(),
 			'intrapress/',
 			array(
@@ -295,7 +312,7 @@ final class RestGuardTest extends WP_UnitTestCase {
 	 */
 	public function test_no_refusal_tells_what_exists( bool $in_use ): void {
 		$audit = $this->audit( $in_use );
-		foreach ( array( 0, self::factory()->user->create( array( 'role' => 'editor' ) ) ) as $user_id ) {
+		foreach ( array( 0, self::factory()->user->create( array( 'role' => 'editor' ) ), Grants::person( 'head_of_location', Scope::location( Locations::add() ) ) ) as $user_id ) {
 			wp_set_current_user( $user_id );
 			$this->assertSame( array(), $audit->tell_what_exists() );
 		}
@@ -318,19 +335,21 @@ final class RestGuardTest extends WP_UnitTestCase {
 	}
 
 	/**
-	 * Finds endpoints that let somebody through, for each role.
+	 * Finds endpoints that let somebody through.
 	 *
-	 * @param Rest_Audit $audit Audit.
-	 * @return array<string, string[]> Endpoint to roles, sorted.
+	 * @param Rest_Audit         $audit  Audit.
+	 * @param array<string, int> $people Names, such as those of their roles, to IDs.
+	 * @return array<string, string[]> Endpoint to names, sorted.
 	 */
-	private function roles_let_through( Rest_Audit $audit ): array {
+	private function let_through( Rest_Audit $audit, array $people ): array {
 		$through = array_fill_keys( array_keys( $audit->endpoints() ), array() );
-		foreach ( array( '', ...array_keys( wp_roles()->roles ) ) as $role ) {
-			wp_set_current_user( self::factory()->user->create( array( 'role' => $role ) ) );
+		foreach ( $people as $name => $user_id ) {
+			wp_set_current_user( $user_id );
 			foreach ( $audit->not_refused( 403 ) as $breach ) {
-				$endpoint = preg_replace( '/: let through$/', '', $breach );
+				// What is in use because of the roles granted there is refused after the rights were checked.
+				$endpoint = preg_replace( '/: (let through|409)$/', '', $breach );
 				// Any other status than a refusal stands there as well and matches no endpoint.
-				$through[ $endpoint ][] = '' === $role ? 'no role' : $role;
+				$through[ $endpoint ][] = $name;
 			}
 		}
 		ksort( $through );
@@ -338,8 +357,62 @@ final class RestGuardTest extends WP_UnitTestCase {
 		return $through;
 	}
 
+	/**
+	 * Returns a person for each role of WordPress, and one without.
+	 *
+	 * @return array<string, int>
+	 */
+	private function people_of_wordpress(): array {
+		$people = array( 'no role' => self::factory()->user->create( array( 'role' => '' ) ) );
+		foreach ( array_keys( wp_roles()->roles ) as $role ) {
+			$people[ $role ] = self::factory()->user->create( array( 'role' => $role ) );
+		}
+
+		return $people;
+	}
+
+	/**
+	 * Returns a person for each role that can be granted.
+	 *
+	 * @param array<string, Scope[]> $areas Areas by kind. A role is granted in all it can have.
+	 * @return array<string, int>
+	 */
+	private function people( array $areas ): array {
+		$people = array();
+		foreach ( Roles::all() as $key => $role ) {
+			$user_id = Grants::person();
+			foreach ( array_merge( array(), ...array_values( $areas ) ) as $area ) {
+				if ( $role->fits( $area ) ) {
+					Grants::add( $user_id, $key, $area );
+					$people[ $key ] = $user_id;
+				}
+			}
+		}
+
+		return $people;
+	}
+
 	public function test_each_role_is_let_through_or_refused_as_decided(): void {
-		$this->assertSame( self::ROLES, $this->roles_let_through( $this->audit() ) );
+		$audit  = $this->audit();
+		$people = $this->people( $this->areas );
+		$this->assertSame( array( 'editor', 'team_lead', 'head_of_department', 'head_of_location', 'human_resources', 'auditor', 'administrator' ), array_keys( $people ), 'Each role that can be granted.' );
+
+		$this->assertSame( self::ROLES, $this->let_through( $audit, $people ) );
+	}
+
+	public function test_nobody_is_let_through_without_a_role_there(): void {
+		$audit     = $this->audit();
+		$elsewhere = array( Departments::add( 'Elsewhere' ), Locations::add() );
+		$people    = $this->people(
+			array(
+				array( Scope::location( $elsewhere[1] ), Scope::department( $elsewhere[0] ), Scope::team( ...$elsewhere ) ),
+			)
+		);
+		$this->assertSame( array( 'editor', 'team_lead', 'head_of_department', 'head_of_location' ), array_keys( $people ) );
+
+		// Also not the administrator of WordPress.
+		$people += $this->people_of_wordpress();
+		$this->assertSame( array_fill_keys( array_keys( self::ROLES ), array() ), $this->let_through( $audit, $people ) );
 	}
 
 	public function test_the_guard_sees_a_route_open_to_other_roles(): void {
@@ -361,18 +434,18 @@ final class RestGuardTest extends WP_UnitTestCase {
 				'GET /' . self::FIXTURE . '/editors' => array( 'administrator', 'editor' ),
 				'GET /' . self::FIXTURE . '/members' => array( 'no role', 'administrator', 'editor', 'author', 'contributor', 'subscriber' ),
 			),
-			$this->roles_let_through( $audit )
+			$this->let_through( $audit, $this->people_of_wordpress() )
 		);
 	}
 
 	public function test_every_answer_is_as_its_schema_says(): void {
-		wp_set_current_user( self::factory()->user->create( array( 'role' => 'administrator' ) ) );
+		wp_set_current_user( Grants::administrator() );
 
 		$this->assertSame( array(), $this->audit()->mismatches() );
 	}
 
 	public function test_the_guard_sees_answers_that_differ_from_their_schema(): void {
-		wp_set_current_user( self::factory()->user->create( array( 'role' => 'administrator' ) ) );
+		wp_set_current_user( Grants::administrator() );
 		$route = static fn ( mixed $answer ): array => array(
 			array(
 				'callback'            => static fn (): mixed => $answer,
@@ -412,7 +485,7 @@ final class RestGuardTest extends WP_UnitTestCase {
 	}
 
 	public function test_the_guard_looks_at_every_context(): void {
-		wp_set_current_user( self::factory()->user->create( array( 'role' => 'administrator' ) ) );
+		wp_set_current_user( Grants::administrator() );
 		$audit = $this->fixture(
 			array(
 				'/contexts' => array(
@@ -439,7 +512,7 @@ final class RestGuardTest extends WP_UnitTestCase {
 	}
 
 	public function test_the_guard_takes_back_what_a_request_changes(): void {
-		wp_set_current_user( self::factory()->user->create( array( 'role' => 'administrator' ) ) );
+		wp_set_current_user( Grants::administrator() );
 		$post_id = self::factory()->post->create();
 		$seen    = 0;
 		$audit   = $this->fixture(
@@ -461,13 +534,13 @@ final class RestGuardTest extends WP_UnitTestCase {
 	}
 
 	public function test_no_route_fails_on_malformed_values(): void {
-		wp_set_current_user( self::factory()->user->create( array( 'role' => 'administrator' ) ) );
+		wp_set_current_user( Grants::administrator() );
 
 		$this->assertSame( array(), $this->audit()->crashes() );
 	}
 
 	public function test_the_guard_sees_routes_that_fail_on_malformed_values(): void {
-		wp_set_current_user( self::factory()->user->create( array( 'role' => 'administrator' ) ) );
+		wp_set_current_user( Grants::administrator() );
 		$audit = $this->fixture(
 			array(
 				'/safe'                => array(
@@ -510,13 +583,13 @@ final class RestGuardTest extends WP_UnitTestCase {
 	}
 
 	public function test_no_route_hides_that_the_database_does_not_answer(): void {
-		wp_set_current_user( self::factory()->user->create( array( 'role' => 'administrator' ) ) );
+		wp_set_current_user( Grants::administrator() );
 
 		$this->assertSame( array(), $this->audit()->silent() );
 	}
 
 	public function test_the_guard_sees_a_route_that_hides_an_error_of_the_database(): void {
-		wp_set_current_user( self::factory()->user->create( array( 'role' => 'administrator' ) ) );
+		wp_set_current_user( Grants::administrator() );
 		$count = static fn (): int => (int) $GLOBALS['wpdb']->get_var( 'SELECT COUNT(*) FROM ' . Schema::table( 'audit_log' ) );
 		$route = static fn ( callable $callback ): array => array(
 			'callback'            => $callback,
@@ -535,6 +608,6 @@ final class RestGuardTest extends WP_UnitTestCase {
 			)
 		);
 
-		$this->assertSame( array( 'GET /' . self::FIXTURE . '/silent: 200' ), $audit->silent() );
+		$this->assertSame( array( 'GET /' . self::FIXTURE . '/silent, rights known: 200', 'GET /' . self::FIXTURE . '/silent, rights not known: 200' ), $audit->silent() );
 	}
 }

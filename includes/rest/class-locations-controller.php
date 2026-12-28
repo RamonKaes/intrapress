@@ -13,6 +13,7 @@ use IntraPress\Locations\Deletion;
 use IntraPress\Locations\Field;
 use IntraPress\Locations\Headquarters;
 use IntraPress\Locations\Post_Type;
+use IntraPress\Permissions\Scope;
 use stdClass;
 use WP_Error;
 use WP_REST_Request;
@@ -38,6 +39,20 @@ final class Locations_Controller extends Posts_Controller {
 	 * @var int
 	 */
 	private const NAME_LENGTH = 16383;
+
+	/**
+	 * Returns the location a request is about.
+	 *
+	 * @since 0.1.0
+	 *
+	 * @param WP_REST_Request $request Request.
+	 * @return Scope
+	 *
+	 * @phpstan-param WP_REST_Request<array<string, mixed>> $request
+	 */
+	protected function area( WP_REST_Request $request ): Scope {
+		return Scope::location( is_numeric( $request['id'] ) ? (int) $request['id'] : 0 );
+	}
 
 	/**
 	 * Returns the schema of WordPress without what a location does not have: it is active or a draft, and
@@ -90,6 +105,12 @@ final class Locations_Controller extends Posts_Controller {
 			if ( is_array( $values ) && isset( $values[ $field->value ] ) && null === $field->normalize( $values[ $field->value ] ) ) {
 				return self::invalid( "meta.{$field->value}", $field->refusal() );
 			}
+		}
+
+		// WordPress asks only for the right to publish, and not to withdraw what is published.
+		$status = $request['status'];
+		if ( is_string( $status ) && isset( $post->ID ) && is_numeric( $post->ID ) && get_post_status( (int) $post->ID ) !== $status && ! current_user_can( Capabilities::CREATE_LOCATIONS ) ) {
+			return new WP_Error( 'rest_cannot_publish', __( 'Sorry, you are not allowed to change the status of a location.', 'intrapress' ), array( 'status' => rest_authorization_required_code() ) );
 		}
 
 		$is = $request[ Headquarters::NAME ];

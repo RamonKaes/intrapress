@@ -20,6 +20,7 @@ use IntraPress\Organization\Departments as Type;
 use IntraPress\Organization\Positions;
 use IntraPress\Tests\Support\Assignments;
 use IntraPress\Tests\Support\Departments;
+use IntraPress\Tests\Support\Grants;
 use IntraPress\Tests\Support\Locations;
 use IntraPress\Tests\Support\Log_Data;
 use IntraPress\Tests\Support\Table_Audit;
@@ -334,7 +335,7 @@ final class AssignmentUpkeepTest extends WP_UnitTestCase {
 	}
 
 	public function test_a_department_or_position_is_archived_and_taken_back(): void {
-		wp_set_current_user( self::factory()->user->create( array( 'role' => 'administrator' ) ) );
+		wp_set_current_user( Grants::administrator() );
 		foreach ( array(
 			Type::NAME      => array( Departments::add(), 'departments' ),
 			Positions::NAME => array( Departments::add_position(), 'positions' ),

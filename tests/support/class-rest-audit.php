@@ -7,6 +7,7 @@
 
 namespace IntraPress\Tests\Support;
 
+use IntraPress\Permissions\Grants;
 use Throwable;
 use WP_REST_Request;
 use WP_REST_Response;
@@ -298,8 +299,8 @@ final class Rest_Audit {
 	/**
 	 * Returns the routes that hide it if the tables of the plugin cannot be read.
 	 *
-	 * An answer without entries would say that there are none. The guard does not see what a route
-	 * reads through other tables.
+	 * An answer without entries would say that there are none, and a refusal that somebody has no right. So each route is asked twice, with the
+	 * rights of the current user in the cache and without. The guard does not see what a route reads through other tables.
 	 *
 	 * @return string[]
 	 */
@@ -309,13 +310,22 @@ final class Rest_Audit {
 		$suppress = $wpdb->suppress_errors();
 		add_filter( 'query', array( Table_Audit::class, 'break_reading' ) );
 		foreach ( $this->endpoints() as $name => $endpoint ) {
-			$errors = count( (array) $GLOBALS['EZSQL_ERROR'] );
-			$status = $this->send( self::request( $endpoint ) )->get_status();
-			if ( $status < 500 && count( (array) $GLOBALS['EZSQL_ERROR'] ) > $errors ) {
-				$found[] = "$name: $status";
+			foreach ( array( 'rights known', 'rights not known' ) as $state ) {
+				Grants::forget();
+				if ( 'rights known' === $state ) {
+					remove_filter( 'query', array( Table_Audit::class, 'break_reading' ) );
+					Grants::of( get_current_user_id() );
+					add_filter( 'query', array( Table_Audit::class, 'break_reading' ) );
+				}
+				$errors = count( (array) $GLOBALS['EZSQL_ERROR'] );
+				$status = $this->send( self::request( $endpoint ) )->get_status();
+				if ( $status < 500 && count( (array) $GLOBALS['EZSQL_ERROR'] ) > $errors ) {
+					$found[] = "$name, $state: $status";
+				}
 			}
 		}
 		remove_filter( 'query', array( Table_Audit::class, 'break_reading' ) );
+		Grants::forget();
 		$wpdb->suppress_errors( $suppress );
 
 		return $found;

@@ -105,7 +105,7 @@ class Terms_Controller extends WP_REST_Terms_Controller {
 	 */
 	public function get_items( $request ) {
 		if ( ! Term_Deletion::prime( $this->taxonomy ) ) {
-			return new WP_Error( 'intrapress_assignments_unreadable', __( 'The assignments could not be read.', 'intrapress' ), array( 'status' => 500 ) );
+			return new WP_Error( 'intrapress_assignments_unreadable', __( 'The assignments or roles could not be read.', 'intrapress' ), array( 'status' => 500 ) );
 		}
 		$response = parent::get_items( $request );
 		Term_Deletion::forget();
@@ -200,13 +200,14 @@ class Terms_Controller extends WP_REST_Terms_Controller {
 	public function delete_item_permissions_check( $request ) {
 		$taxonomy = get_taxonomy( $this->taxonomy );
 		$right    = false === $taxonomy ? null : $taxonomy->cap->delete_terms;
-		if ( is_string( $right ) && current_user_can( $this->read_capability() ) && current_user_can( $right ) ) {
+		$area     = $this->area( $request );
+		if ( is_string( $right ) && current_user_can( $this->read_capability(), $area ) && current_user_can( $right, $area ) ) {
 			$refusal = $this->refuse_deletion( $request );
 			if ( null !== $refusal ) {
 				return $refusal;
 			}
 		}
 
-		return $this->refuse() ?? parent::delete_item_permissions_check( $request );
+		return $this->refuse( $area ) ?? parent::delete_item_permissions_check( $request );
 	}
 }

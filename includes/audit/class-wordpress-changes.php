@@ -9,6 +9,7 @@
 namespace IntraPress\Audit;
 
 use IntraPress\Database\DB;
+use IntraPress\Database\Network;
 use IntraPress\Options;
 use IntraPress\Uninstaller;
 
@@ -24,7 +25,7 @@ defined( 'ABSPATH' ) || exit;
  * site, and do not fire if all roles go at once: `WP_User::remove_all_caps()`, a deleted user, or one
  * who is removed from a site.
  *
- * Not recorded: a single capability somebody gives a user in code, and a change of what a role may do.
+ * Single capabilities stand in the same user meta. What a role may do is an option of each site.
  *
  * @since 0.1.0
  */
@@ -40,6 +41,16 @@ final class WordPress_Changes {
 	private static array $before = array();
 
 	/**
+	 * Number of capabilities in one entry. The column has room for as many with names of 191 characters in any script, of which JSON makes up to 12
+	 * bytes each.
+	 *
+	 * @since 0.1.0
+	 *
+	 * @var int
+	 */
+	private const PER_ENTRY = 25;
+
+	/**
 	 * Registers the hooks.
 	 *
 	 * @since 0.1.0
@@ -52,6 +63,11 @@ final class WordPress_Changes {
 		add_action( 'deleted_user_meta', array( self::class, 'capabilities_deleted' ), 10, 3 );
 		add_action( 'granted_super_admin', array( self::class, 'super_admin_granted' ) );
 		add_action( 'revoked_super_admin', array( self::class, 'super_admin_revoked' ) );
+
+		// The option with the roles has another name on each site.
+		add_action( 'added_option', array( self::class, 'role_option_added' ), 10, 2 );
+		add_action( 'updated_option', array( self::class, 'role_option_updated' ), 10, 3 );
+		add_action( 'delete_option', array( self::class, 'role_option_deleted' ) );
 
 		foreach ( self::settings() as $option => $field ) {
 			add_action( "add_option_$option", array( self::class, 'setting_added' ), 10, 2 );
@@ -84,7 +100,7 @@ final class WordPress_Changes {
 	 * @param string $meta_key Key of the meta.
 	 */
 	public static function capabilities_will_change( mixed $meta_id, int $user_id, string $meta_key ): void {
-		if ( null !== self::site_of( $meta_key ) ) {
+		if ( null !== Network::site_of_roles( $meta_key ) ) {
 			self::$before[ "$user_id $meta_key" ] = get_user_meta( $user_id, $meta_key, true );
 		}
 	}
@@ -135,7 +151,7 @@ final class WordPress_Changes {
 	}
 
 	/**
-	 * Records each role that went or came, in the log of the site it is for.
+	 * Records each role and all single capabilities that went or came, in the log of the site they are for.
 	 *
 	 * @since 0.1.0
 	 *
@@ -145,7 +161,7 @@ final class WordPress_Changes {
 	 * @param mixed  $after    Value after.
 	 */
 	private static function roles_changed( int $user_id, string $meta_key, mixed $before, mixed $after ): void {
-		$site_id = self::site_of( $meta_key );
+		$site_id = Network::site_of_roles( $meta_key );
 		if ( null === $site_id ) {
 			return;
 		}
@@ -162,30 +178,11 @@ final class WordPress_Changes {
 		foreach ( array_diff( $new, $old ) as $role ) {
 			Log::record( Action::User_Role_Added, $user_id, array(), array( Field::Role->value => $role ) );
 		}
+		$single = static fn ( mixed $value ): array => array_diff_key( self::capabilities( $value ), array_flip( array( ...$old, ...$new ) ) );
+		self::record_capabilities( Action::User_Capabilities_Removed, Action::User_Capabilities_Added, $user_id, $single( $before ), $single( $after ) );
 		if ( $is_other_site ) {
 			restore_current_blog();
 		}
-	}
-
-	/**
-	 * Returns the site whose roles a user meta holds.
-	 *
-	 * @since 0.1.0
-	 *
-	 * @param string $meta_key Key of the meta.
-	 * @return ?int Site ID, or null if the meta is another one, or the site is gone.
-	 */
-	private static function site_of( string $meta_key ): ?int {
-		$wpdb = DB::wpdb();
-		if ( $wpdb->get_blog_prefix() . 'capabilities' === $meta_key ) {
-			return get_current_blog_id();
-		}
-		if ( ! is_multisite() || 1 !== preg_match( '/^' . preg_quote( $wpdb->base_prefix, '/' ) . '(?:(\d+)_)?capabilities$/', $meta_key, $part ) ) {
-			return null;
-		}
-		$site_id = (int) ( $part[1] ?? 1 );
-
-		return null === get_site( $site_id ) ? null : $site_id;
 	}
 
 	/**
@@ -198,6 +195,129 @@ final class WordPress_Changes {
 	 */
 	private static function roles( mixed $capabilities ): array {
 		return is_array( $capabilities ) ? array_filter( array_map( 'strval', array_keys( $capabilities ) ), array( wp_roles(), 'is_role' ) ) : array();
+	}
+
+	/**
+	 * Returns the capabilities in a user meta or a role, roles included, with whether they are given or denied.
+	 *
+	 * @since 0.1.0
+	 *
+	 * @param mixed $value Stored value.
+	 * @return array<string, bool>
+	 */
+	private static function capabilities( mixed $value ): array {
+		$found = array();
+		foreach ( is_array( $value ) ? $value : array() as $name => $is_given ) {
+			if ( '' !== (string) $name ) {
+				$found[ (string) $name ] = (bool) $is_given;
+			}
+		}
+
+		return $found;
+	}
+
+	/**
+	 * Records the difference between two sets of capabilities.
+	 *
+	 * @since 0.1.0
+	 *
+	 * @param Action                $removed Action for what went.
+	 * @param Action                $added   Action for what came.
+	 * @param int                   $user_id ID of the user, 0 for a role.
+	 * @param array<string, bool>   $before  Capabilities before.
+	 * @param array<string, bool>   $after   Capabilities after.
+	 * @param array<string, string> $about Values that say what it is about.
+	 */
+	private static function record_capabilities( Action $removed, Action $added, int $user_id, array $before, array $after, array $about = array() ): void {
+		foreach ( array_chunk( array_diff_assoc( $before, $after ), self::PER_ENTRY, true ) as $part ) {
+			Log::record( $removed, $user_id, $about + self::names( $part ), array() );
+		}
+		foreach ( array_chunk( array_diff_assoc( $after, $before ), self::PER_ENTRY, true ) as $part ) {
+			Log::record( $added, $user_id, array(), $about + self::names( $part ) );
+		}
+	}
+
+	/**
+	 * Returns the values for the log.
+	 *
+	 * @since 0.1.0
+	 *
+	 * @param array<string, bool> $capabilities Capabilities.
+	 * @return array<string, string>
+	 */
+	private static function names( array $capabilities ): array {
+		$values = array();
+		foreach ( array(
+			Field::Capabilities->value        => true,
+			Field::Denied_Capabilities->value => false,
+		) as $field => $is_given ) {
+			$names = array_map( static fn ( int|string $name ): string => mb_substr( (string) $name, 0, 191 ), array_keys( $capabilities, $is_given, true ) );
+			sort( $names );
+			if ( array() !== $names ) {
+				$values[ $field ] = implode( ', ', $names );
+			}
+		}
+
+		return $values;
+	}
+
+	/**
+	 * Tells whether an option holds the roles of the current site.
+	 *
+	 * @since 0.1.0
+	 *
+	 * @param string $option Option.
+	 * @return bool
+	 */
+	private static function is_role_option( string $option ): bool {
+		return DB::wpdb()->get_blog_prefix() . 'user_roles' === $option;
+	}
+
+	/**
+	 * Records the first roles of a site.
+	 *
+	 * @since 0.1.0
+	 *
+	 * @param string $option Option.
+	 * @param mixed  $value  Value.
+	 */
+	public static function role_option_added( string $option, mixed $value ): void {
+		self::role_option_updated( $option, array(), $value );
+	}
+
+	/**
+	 * Records what the roles of WordPress may do now and could not before, and the other way around.
+	 *
+	 * @since 0.1.0
+	 *
+	 * @param string $option Option.
+	 * @param mixed  $before Value before.
+	 * @param mixed  $after  Value after.
+	 */
+	public static function role_option_updated( string $option, mixed $before, mixed $after ): void {
+		if ( ! self::is_role_option( $option ) ) {
+			return;
+		}
+		$before = is_array( $before ) ? $before : array();
+		$after  = is_array( $after ) ? $after : array();
+		foreach ( array_keys( $before + $after ) as $role ) {
+			$old = is_array( $before[ $role ] ?? null ) ? $before[ $role ]['capabilities'] ?? array() : array();
+			$new = is_array( $after[ $role ] ?? null ) ? $after[ $role ]['capabilities'] ?? array() : array();
+			self::record_capabilities( Action::Role_Capabilities_Removed, Action::Role_Capabilities_Added, 0, self::capabilities( $old ), self::capabilities( $new ), array( Field::Role->value => (string) $role ) );
+		}
+	}
+
+	/**
+	 * Records that a site loses all roles. Fires for every option, before it is deleted.
+	 *
+	 * @since 0.1.0
+	 *
+	 * @param string $option Option.
+	 */
+	public static function role_option_deleted( string $option ): void {
+		if ( self::is_role_option( $option ) ) {
+			self::role_option_updated( $option, wp_roles()->roles, array() );
+		}
 	}
 
 	/**

@@ -14,7 +14,7 @@ defined( 'ABSPATH' ) || exit;
  * Lists what a change in the audit log can be about.
  *
  * Every kind has to answer in `is_protected()`; there is no default, so that nobody can add a
- * committee and forget it.
+ * committee and forget it. If only some objects of a kind are in such an area, whoever records the change says so.
  *
  * @since 0.1.0
  */
@@ -63,6 +63,20 @@ enum Object_Type: string {
 	case Assignment = 'assignment';
 
 	/**
+	 * A role of WordPress. It has no ID; the field says which one.
+	 *
+	 * @since 0.1.0
+	 */
+	case Role = 'role';
+
+	/**
+	 * Role of a person in the intranet. One in a protected area says so by itself, see `Grant_Changes`.
+	 *
+	 * @since 0.1.0
+	 */
+	case Grant = 'grant';
+
+	/**
 	 * Tells whether an object is in a protected area, such as that of a committee. The log then says
 	 * that something changed, but not what.
 	 *
@@ -72,7 +86,7 @@ enum Object_Type: string {
 	 */
 	public function is_protected(): bool {
 		return match ( $this ) {
-			self::User, self::Setting, self::Location, self::Department, self::Position, self::Assignment => false,
+			self::User, self::Setting, self::Location, self::Department, self::Position, self::Assignment, self::Role, self::Grant => false,
 		};
 	}
 
@@ -91,6 +105,8 @@ enum Object_Type: string {
 			self::Department => __( 'Department', 'intrapress' ),
 			self::Position => __( 'Position', 'intrapress' ),
 			self::Assignment => __( 'Assignment', 'intrapress' ),
+			self::Role => __( 'Role of WordPress', 'intrapress' ),
+			self::Grant => __( 'Intranet role', 'intrapress' ),
 		};
 	}
 }

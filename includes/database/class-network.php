@@ -122,6 +122,27 @@ final class Network {
 	}
 
 	/**
+	 * Returns the site whose roles a user meta holds. Whoever has it is a member of that site.
+	 *
+	 * @since 0.1.0
+	 *
+	 * @param string $meta_key Key of the meta.
+	 * @return ?int Site ID, or null if the meta is another one, or the site is gone.
+	 */
+	public static function site_of_roles( string $meta_key ): ?int {
+		$wpdb = DB::wpdb();
+		if ( $wpdb->get_blog_prefix() . 'capabilities' === $meta_key ) {
+			return get_current_blog_id();
+		}
+		if ( ! is_multisite() || 1 !== preg_match( '/^' . preg_quote( $wpdb->base_prefix, '/' ) . '(?:(\d+)_)?capabilities$/', $meta_key, $part ) ) {
+			return null;
+		}
+		$site_id = (int) ( $part[1] ?? 1 );
+
+		return null === get_site( $site_id ) ? null : $site_id;
+	}
+
+	/**
 	 * Notes that a site has tables.
 	 *
 	 * @since 0.1.0

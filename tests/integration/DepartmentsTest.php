@@ -15,6 +15,7 @@ use IntraPress\Organization\Hidden_Terms;
 use IntraPress\Organization\Positions;
 use IntraPress\Organization\Term_Deletion;
 use IntraPress\Tests\Support\Departments;
+use IntraPress\Tests\Support\Grants;
 use IntraPress\Tests\Support\Locations;
 use IntraPress\Tests\Support\Log_Data;
 use IntraPress\Tests\Support\Table_Audit;
@@ -154,7 +155,7 @@ final class DepartmentsTest extends WP_UnitTestCase {
 
 	public function test_what_is_in_use_is_not_deleted(): void {
 		global $wpdb;
-		wp_set_current_user( self::factory()->user->create( array( 'role' => 'administrator' ) ) );
+		wp_set_current_user( Grants::administrator() );
 		$sales    = Departments::add( 'Sales' );
 		$field    = Departments::add( 'Field Sales', $sales );
 		$it       = Departments::add( 'IT' );
@@ -245,19 +246,6 @@ final class DepartmentsTest extends WP_UnitTestCase {
 		wp_delete_term( $category, 'category' );
 		Organization_Changes::department_changed( $sales );
 		$this->assertSame( array(), Log_Data::lines(), 'Nothing of other terms, and nothing without a change.' );
-	}
-
-	public function test_only_administrators_have_the_rights(): void {
-		$terms = array( Departments::add(), Departments::add_position() );
-		foreach ( array( '', ...array_keys( wp_roles()->roles ) ) as $role ) {
-			$user = self::factory()->user->create( array( 'role' => $role ) );
-			foreach ( $terms as $term_id ) {
-				foreach ( array( 'edit_term', 'delete_term' ) as $cap ) {
-					$this->assertSame( 'administrator' === $role, user_can( $user, $cap, $term_id ), "$role, $cap" );
-				}
-			}
-			$this->assertFalse( user_can( $user, 'assign_term', $terms[0] ), 'There is nothing to assign it to.' );
-		}
 	}
 
 	public function test_blocks_of_others_are_left_alone(): void {

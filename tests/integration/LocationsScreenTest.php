@@ -11,6 +11,8 @@ use IntraPress\Admin\Location_Form;
 use IntraPress\Admin\Locations_Screen;
 use IntraPress\Locations\Field;
 use IntraPress\Locations\Post_Type;
+use IntraPress\Permissions\Scope;
+use IntraPress\Tests\Support\Grants;
 use IntraPress\Tests\Support\Locations;
 use IntraPress\Tests\Support\Query_Count;
 use IntraPress\User_Options;
@@ -32,7 +34,7 @@ final class LocationsScreenTest extends WP_UnitTestCase {
 		parent::set_up();
 		Locations::restore_fields();
 		require_once ABSPATH . 'wp-admin/includes/admin.php';
-		wp_set_current_user( self::factory()->user->create( array( 'role' => 'administrator' ) ) );
+		wp_set_current_user( Grants::administrator() );
 	}
 
 	public function tear_down(): void {
@@ -306,7 +308,7 @@ final class LocationsScreenTest extends WP_UnitTestCase {
 		$this->assertSame( 'http://example.org/edit.php?deleted=1&intrapress_kept=1', $next );
 		$this->assertSame( array( true, false ), array( null !== get_post( $used ), null !== get_post( $unused ) ) );
 
-		$this->assertStringContainsString( '1 location was not deleted. A location cannot be deleted while people are or were assigned to it or a department exists there.', $this->show_list( array( 'intrapress_kept' => '1' ) ) );
+		$this->assertStringContainsString( '1 location was not deleted. A location cannot be deleted while people are or were assigned to it, somebody has or had a role for it, or a department exists there.', $this->show_list( array( 'intrapress_kept' => '1' ) ) );
 		$this->assertStringNotContainsString( 'not deleted', $this->show_list( array( 'intrapress_kept' => 'x' ) ) );
 		$this->assertContains( 'intrapress_kept', wp_removable_query_args() );
 	}
@@ -317,7 +319,7 @@ final class LocationsScreenTest extends WP_UnitTestCase {
 		Locations_Screen::explain_refusals();
 
 		$this->expectException( \WPDieException::class );
-		$this->expectExceptionMessage( 'Test Location: A location cannot be deleted while people are or were assigned to it or a department exists there.' );
+		$this->expectExceptionMessage( 'Test Location: A location cannot be deleted while people are or were assigned to it, somebody has or had a role for it, or a department exists there.' );
 		wp_delete_post( $post_id, true );
 	}
 
@@ -372,5 +374,41 @@ final class LocationsScreenTest extends WP_UnitTestCase {
 		$this->assertFalse( Locations_Screen::explain_refusal( false, $post ) );
 		$this->assertSame( array( false, true ), array( Locations_Screen::is_disabled( false, 'post' ), Locations_Screen::is_enabled( true, 'post' ) ) );
 		$this->assertSame( 'Add title', Location_Form::title_placeholder( 'Add title', $post ) );
+	}
+
+	public function test_somebody_who_may_only_edit_sees_the_status_and_keeps_it(): void {
+		$active = Locations::add( array(), array( 'post_title' => 'Hamburg' ) );
+		$draft  = Locations::add( array(), array( 'post_title' => 'Kiel' ) + array( 'post_status' => 'draft' ) );
+		$head   = Grants::person( 'head_of_location', Scope::location( $active ) );
+		Grants::add( $head, 'head_of_location', Scope::location( $draft ) );
+		$this->assertStringContainsString( '<select name="post_status"', $this->show_form( $active ) );
+		wp_set_current_user( $head );
+		$html = $this->show_form( $active );
+		$this->assertStringNotContainsString( 'name="post_status"', $html );
+		$this->assertStringContainsString( 'Status: Active', $html );
+		$this->assertStringContainsString( 'Status: Draft', $this->show_form( $draft ) );
+		$this->assertStringNotContainsString( 'submitdelete', $html );
+
+		$this->save( $active, 'Hamburg 2', array( 'country' => 'DE' ), array( 'post_status' => 'draft' ) );
+		$this->save( $draft, 'Kiel 2', array( 'country' => 'DE' ), array( 'post_status' => 'publish' ) );
+		$this->assertSame( array( 'Hamburg 2', 'publish', 'Kiel 2', 'draft' ), array( get_the_title( $active ), get_post_status( $active ), get_post( $draft )->post_title, get_post_status( $draft ) ) );
+		// As Quick Edit and code do it.
+		wp_update_post(
+			array(
+				'ID'          => $active,
+				'post_status' => 'private',
+			)
+		);
+		$this->assertSame( 'publish', get_post_status( $active ) );
+
+		wp_set_current_user( 0 );
+		wp_update_post(
+			array(
+				'ID'          => $active,
+				'post_status' => 'draft',
+			)
+		);
+		$this->assertSame( 'draft', get_post_status( $active ), 'Code of the system decides itself.' );
+		$this->assertNull( Post_Type::keep_status( null, null ), 'Another plugin may break the data.' );
 	}
 }

@@ -101,7 +101,7 @@ enum Field: string {
 				'single'            => true,
 				'default'           => $this->none(),
 				'sanitize_callback' => fn ( mixed $value ): string|array => $this->normalize( $value ) ?? $this->none(),
-				'auth_callback'     => static fn ( bool $allowed, string $key, int $post_id ): bool => current_user_can( 'edit_post', $post_id ),
+				'auth_callback'     => static fn ( bool $allowed, string $key, int $post_id, int $user_id ): bool => user_can( $user_id, 'edit_post', $post_id ),
 				'revisions_enabled' => true,
 				'show_in_rest'      => array(
 					'name'   => $this->value,

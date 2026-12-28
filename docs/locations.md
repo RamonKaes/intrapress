@@ -58,7 +58,7 @@ be in several. A region gives nobody rights, and deleting one keeps its location
 | Trash | Not for the headquarters. It is no longer offered where a location is chosen. Assignments stay as they are. | Posts |
 | Another time zone | The first and the last days of its assignments stay, and hold by the new time zone, see [assignments.md](assignments.md#days-and-time-zones). | – |
 | Restored | It has the status it had before. | `wp_untrash_post_set_previous_status()`, as for attachments |
-| Deleted for good | Not for the headquarters, and only if nobody is or was assigned to it and no department exists there. Otherwise nobody could say any more who worked where. A department can be taken off the location first. | – |
+| Deleted for good | Not for the headquarters, and only if nobody is or was assigned to it or has or had a role for it, and no department exists there. Otherwise nobody could say any more who worked where, and who was allowed to do what. A department can be taken off the location first. | – |
 | The account of whoever added it is deleted | None: a location has no author. On a network WordPress would delete it together with the account otherwise. The audit log knows who added it. | `delete_with_user` |
 
 The refusal holds for the screens, the REST API, WP-CLI and the daily `wp_scheduled_delete`, since it is in
@@ -74,16 +74,22 @@ There is no location that stands for "all locations". That is the 0 in the colum
 | Right | For |
 | --- | --- |
 | `intrapress_read_locations` | See locations and regions in the admin and the REST API |
-| `intrapress_create_locations` | Add a location |
-| `intrapress_edit_locations` | Edit locations, make them active, put them into regions |
+| `intrapress_create_locations` | Add a location, and make one active or a draft |
+| `intrapress_edit_locations` | Edit locations. For the whole organization also put them into regions |
 | `intrapress_delete_locations` | Trash, restore and delete |
 | `intrapress_choose_headquarters` | Say which location is the headquarters. A right of its own, since it takes the mark from another location. |
 | `intrapress_manage_regions` | Add, rename and delete regions |
 
-All are meta capabilities that `Capabilities` maps to `manage_options`, so only administrators have them for
-now. For a single location ask with `edit_post`, `read_post` or `delete_post` and its ID, as for any post.
+Who has them, and where, stands in [permissions.md](permissions.md#roles). For a single location ask with `edit_post`, `read_post` or `delete_post` and its
+ID, as for any post.
 
-Nobody else learns of a location or region. Blocks that name the taxonomy of the regions stay empty, see
+**A Head of Location** can change the name and the fields of their location. Its status, regions and the headquarters concern more than that one, so the
+form shows the status as text, the REST API answers 403, and `wp_update_post()` keeps the status for whoever is logged in without the
+right. Code without a login, such as WP-CLI, decides itself. They do not see the list yet, see
+[permissions.md](permissions.md#why-it-is-built-this-way).
+
+Nobody else learns of a location or region, with one exception: whoever may edit a department sees the names of the active locations in its form, to say
+where it exists. Blocks that name the taxonomy of the regions stay empty, see
 [departments.md](departments.md#who-may-do-what). The post type is not public: it has no address in the front end and is in no search, feed,
 sitemap or embed. WordPress takes what is published for public, though: its REST controllers would show
 locations to visitors, and answer 404 or 401 depending on whether an ID exists. Ours ask for the right to read first.
@@ -135,7 +141,7 @@ They work as `/wp/v2/posts` and `/wp/v2/categories`, with these differences:
 - `Field::Country->of( $post_id )` returns the value, `->text( $post_id )` the text for people.
 - `Headquarters::id()` returns the headquarters or 0, `Headquarters::first( $locations )` puts it at the start of a list.
 - Offer only active locations for a new choice, but show the name of a chosen one in any status.
-- `Deletion::is_used()` looks into `intrapress_assignments` and the locations of departments. A step that refers to locations from another place
+- `Deletion::is_used()` looks into `intrapress_assignments`, `intrapress_grants` and the locations of departments. A step that refers to locations from another place
   has to add it there.
 - `REST\Posts_Controller`, `REST\Revisions_Controller` and `REST\Terms_Controller` are for every post type and
   taxonomy of the plugin, not only for these.

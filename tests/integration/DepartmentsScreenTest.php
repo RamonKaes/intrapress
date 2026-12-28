@@ -13,7 +13,9 @@ use IntraPress\Locations\Post_Type;
 use IntraPress\Organization\Department_Field;
 use IntraPress\Organization\Departments as Type;
 use IntraPress\Organization\Positions;
+use IntraPress\Permissions\Scope;
 use IntraPress\Tests\Support\Departments;
+use IntraPress\Tests\Support\Grants;
 use IntraPress\Tests\Support\Locations;
 use IntraPress\Tests\Support\Query_Count;
 use IntraPress\User_Options;
@@ -33,7 +35,7 @@ final class DepartmentsScreenTest extends WP_UnitTestCase {
 		parent::set_up();
 		Departments::restore_fields();
 		require_once ABSPATH . 'wp-admin/includes/admin.php';
-		wp_set_current_user( self::factory()->user->create( array( 'role' => 'administrator' ) ) );
+		wp_set_current_user( Grants::administrator() );
 	}
 
 	public function tear_down(): void {
@@ -323,5 +325,45 @@ final class DepartmentsScreenTest extends WP_UnitTestCase {
 		$this->assertNull( Departments_Screen::row_actions( null, get_term( Departments::add() ) ) );
 		$this->assertSame( 'x', Departments_Screen::add_refused( 'x', get_taxonomy( 'category' ) ) );
 		$this->assertSame( 'x', Departments_Screen::show_column( 'x', 'other', 1 ) );
+	}
+
+	public function test_somebody_who_may_only_edit_cannot_move_a_department(): void {
+		$top   = Departments::add( 'Top' );
+		$sales = Departments::add( 'Sales', $top );
+		$other = Departments::add( 'Other' );
+		$offer = static fn ( int $parent_id ): string => wp_dropdown_categories(
+			apply_filters( // phpcs:ignore WordPress.NamingConventions.PrefixAllGlobals -- A hook of WordPress.
+				'taxonomy_parent_dropdown_args',
+				array(
+					'hide_empty'       => 0,
+					'hide_if_empty'    => false,
+					'taxonomy'         => Type::NAME,
+					'name'             => 'parent',
+					'selected'         => $parent_id,
+					'hierarchical'     => true,
+					'show_option_none' => 'None',
+					'echo'             => 0,
+				),
+				Type::NAME,
+				'edit'
+			)
+		);
+		$this->assertStringContainsString( '>Other<', $offer( $top ) );
+
+		wp_set_current_user( Grants::person( 'head_of_department', Scope::department( $sales ) ) );
+		$this->assertSame( 1, substr_count( $offer( $top ), '<option' ), 'Only the one it has.' );
+		$this->assertStringContainsString( '>Top<', $offer( $top ) );
+		$this->assertMatchesRegularExpression( '#<option[^>]*>None</option>\s*</select>#', $offer( 0 ) );
+
+		$this->fill_in( $sales, array( 'locations' => array( '0' ) ), $other );
+		wp_update_term( $sales, Type::NAME, array( 'parent' => $other ) );
+		$this->assertStringContainsString( 'intrapress_refused=right', $this->next_address() );
+		$this->assertSame( array( $top, array( 0 ), true ), array( get_term( $sales )->parent, Department_Field::Locations->of( $sales ), Department_Field::Inheritance->of( $sales ) ) );
+		$_POST = array();
+
+		wp_set_current_user( 0 );
+		wp_update_term( $sales, Type::NAME, array( 'parent' => $other ) );
+		$this->assertSame( $other, get_term( $sales )->parent, 'Code of the system decides itself.' );
+		$this->assertNull( Departments_Screen::limit_parents( null, Type::NAME, 'edit' ), 'Another plugin may break the arguments.' );
 	}
 }

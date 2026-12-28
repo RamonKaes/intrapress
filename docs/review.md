@@ -59,6 +59,7 @@ WordPress 6.7, PHP 8.3 and MariaDB 5.5, the oldest combination. The unit tests r
 | REST API | ✓ | ✓ | ✓ | partly | partly | partly | partly | – | partly | ✓ |
 | Post types and taxonomies | partly | ✓ | ✓ | partly | partly | ✓ | partly | partly | partly | ✓ |
 | Assignments | partly | ✓ | partly | partly | partly | partly | partly | partly | partly | ✓ |
+| Permissions | partly | ✓ | partly | partly | partly | partly | partly | – | ✓ | ✓ |
 | Admin screens | partly | ✓ | partly | partly | partly | partly | partly | partly | partly | ✓ |
 | Search, feeds, sitemaps | *step 11* | *step 11* | *step 11* | *step 11* | *step 11* | *step 11* | *step 11* | *step 11* | *step 11* | *step 11* |
 | Files | *step 14* | *step 14* | *step 14* | *step 14* | *step 14* | *step 14* | *step 14* | *step 14* | *step 14* | *step 14* |
@@ -85,7 +86,8 @@ An entry that fits no row is a new row.
 - **Tables, install, upgrade, uninstall:** What is stored where, and the counterpart in WordPress
   for each event, stands in [data-model.md](data-model.md).
   - Audience, Display: it shows nothing.
-  - Rights: WordPress checks who may activate and delete plugins and sites. Whether the data goes with the plugin is
+  - Rights: WordPress checks who may activate and delete plugins and sites. `LastAdministratorTest` holds that an upgrade and an
+    activation make those who manage the site intranet administrators, and nobody if there is one. Whether the data goes with the plugin is
     chosen by who may delete plugins: `SettingsScreenTest` has administrators with and without that right, those of
     a site in a network, and the REST API, which does not know the setting.
   - Input: `UninstallGuardTest` stores values that are no choice, and nothing is deleted; `SettingsScreenTest` that
@@ -127,11 +129,12 @@ An entry that fits no row is a new row.
     [data-model.md](data-model.md#the-audit-log). `RetentionTest` holds the batches and that a run
     ends in time. Missing: a real run over many entries that are over at once.
   - State: `AuditLogTest` has a site without the table and a change without a difference,
-    `WordPressChangesTest` deleted users, `AuditQueryTest` entries that are over and an ID that was
-    given again. `AssignmentsTest` has the entries of each way to change an assignment.
-    Missing: a guard that finds a change of rights without an entry; it needs the
-    changes of the later steps. A single capability given to a user and a change of a role have no
-    entry; step 8 has to decide about them.
+    `WordPressChangesTest` deleted users, single capabilities given and denied, and changed, new and deleted roles of WordPress,
+    `AuditQueryTest` entries that are over and an ID that was
+    given again. `AssignmentsTest` has the entries of each way to change an assignment, `GrantsTest` those of a granted role.
+    That fifty capabilities with long names in another script did not fit into the column, so that the entry was lost, was a finding of step 8.
+    Missing: a guard that finds a change of rights without an entry. The only two ways to change them are the editors of the
+    assignments and of the granted roles; that nothing else writes into these tables is held by reading the code only.
   - Failure: `AuditLogTest` holds that the change stays and that the loss is noted, also while the
     table is missing after a failed upgrade. `AuditPrivacyTest` holds that an export or an erasure
     stops if the log cannot be read. Missing: a failed
@@ -149,8 +152,9 @@ An entry that fits no row is a new row.
     object exists, or that it is in use. The audit log has no audience but its readers. `AuditQueryTest` holds that a search tells nothing about the addresses of people
     the reader may not list, nor how many of them there are on other sites. Audiences of contents
     come with step 11.
-  - Rights: each role of WordPress is let through or refused as the guard has it written down; a new
-    route without such a line is red.
+  - Rights: each role of the intranet, in an area that has the object and in another one, is let through or refused as the guard has
+    it written down, and nobody is let through without a role; a new route without such a line is red. The guard showed that the head of a
+    location was refused the revisions of it. That a right is missing and that the rights cannot be read have different answers.
   - Input: wrong types, missing, too long, not UTF-8 and huge values, in parameters and in the path,
     neither fail nor cause an error of the database.
   - At once: `ParallelTest` holds that a department is not added, moved or deleted while somebody else has the lock, and that the
@@ -164,7 +168,7 @@ An entry that fits no row is a new row.
     `LocationsControllerTest` a location that is in use, in the Trash or gone, `DepartmentsControllerTest` departments and
     positions that are in use or gone, and a parent below the department itself.
   - Failure: refused values have a status and a reason, and a route that hides that the tables of the
-    plugin cannot be read is red. Missing: a search for people whose own query fails finds nobody.
+    plugin cannot be read is red, whether the rights are known already or cannot be read either. Missing: a search for people whose own query fails finds nobody.
   - Display: it shows nothing.
   - Multisite: the suite runs on a network as well; `AuditQueryTest` and `WordPressChangesTest` hold
     that a site reads its own log. Missing: a guard that asks each route on two sites.
@@ -182,8 +186,10 @@ An entry that fits no row is a new row.
     read a name with XML-RPC; WordPress decides that alone. Visitors can see the names of the
     types in `/wp/v2/types`, as those of WordPress. Not seen: `admin-ajax.php`, response times, themes and other plugins that
     query without asking for rights.
-  - Rights: types with the rights of posts or outside of `intrapress/v1` are red. `LocationsTest` asks
-    every right of the plugin for each role, `DepartmentsTest` those for a single department and position. Scopes and grants come with step 8.
+  - Rights: types with the rights of posts or outside of `intrapress/v1` are red. `PermissionsTest` asks every right of WordPress and
+    of the plugin for a location, a department, a region and a position. `LocationsControllerTest`, `LocationsScreenTest`, `DepartmentsControllerTest`
+    and `DepartmentsScreenTest` have a head who changes their own and no other one, not its status, regions, parent or inheritance either, also not with
+    `wp_update_post()` and `wp_update_term()`. That a field was allowed for whoever is logged in and not for the person who was asked about was a finding of step 8.
   - Input: one rule for each field, `Field::normalize()` and `Department_Field::normalize()`. `LocationsTest` and
     `DepartmentsTest` hold it for wrong types, unknown, too
     long and not UTF-8, and that everything offered is accepted; `RestGuardTest` tries every parameter.
@@ -197,7 +203,8 @@ An entry that fits no row is a new row.
   - Volume: list and REST API are counted with 54 locations, and with 200 departments on three levels and 5,000 people.
     Missing: more locations than that, and the Trash, which asks for
     each of its locations whether it is in use.
-  - State: `LocationsTest` has drafts, the Trash and back, a location in use, also if that is over, the
+  - State: `GrantsTest` holds that a location or department with a role stays, also if the role is over.
+    `LocationsTest` has drafts, the Trash and back, a location in use, also if that is over, the
     daily deletion, and the deleted account of whoever added it. The log is held against each of these changes.
     `HeadquartersTest` has the headquarters, which cannot go, and an option that names no location.
     `DepartmentsTest` has departments with sub-departments, positions and departments in use, also if that is over, a list that is
@@ -215,8 +222,10 @@ An entry that fits no row is a new row.
   - Audience: `AssignmentsControllerTest` and `AssignmentsScreenTest` hold that everybody reads their own, and learns nothing of those
     of others, not even whether one exists. `People` and `Query` ask for no rights; who calls them has to. Missing: a guard that finds a
     caller that does not. The number of people that a rule reaches can tell something as well; step 10 has to look at it.
-  - Rights: `LocationsTest` asks every right of the plugin for each role, `RestGuardTest` each route, and
-    `AssignmentsScreenTest` each form, without the right and without the nonce. Scopes and grants come with step 8.
+  - Rights: `RestGuardTest` asks each route for each role, and `AssignmentsScreenTest` each form, without the right and without the nonce.
+    `AssignmentsControllerTest` has every way out of an area and into it, with the right for one side and for both, and an assignment that
+    somebody moves between the check and the change. That the new place was not asked for was a gap of step 6; `SourceGuardTest` finds a
+    form or route that does not hand the question over. It does not see whether the question is the right one.
   - Input: `Rules::values()` is the one way in. `AssignmentsTest` has wrong types, days that do not exist, and values that are too
     large, `RestGuardTest` every parameter, `AssignmentsScreenTest` the fields of the form. That a last day that is not
     UTF-8 became an open end was a finding of step 6. Examples, therefore `partly`.
@@ -238,13 +247,38 @@ An entry that fits no row is a new row.
   - Multisite: the suite runs on a network, and `AssignmentUpkeepTest` holds that somebody who leaves a site keeps the assignments of the
     others. Missing: a guard that asks the classes on two sites.
   - Core: the counterparts stand in the document. `DataModelGuardTest` holds that each column, option and user meta is documented.
+- **Permissions:** the core, the granted roles and the last administrator; the rules stand in [permissions.md](permissions.md). It has no screen and no
+  route of its own: grants are changed by `Permissions\Editor`, which nothing but the installation calls until step 9.
+  - Audience: the core tells who has which rights to whoever asks for it in PHP; no answer of it reaches a visitor. `GrantsTest` holds that the log and
+    the privacy tools tell nothing about a role in a committee and name no other people. The list of users says who is the last administrator, to those
+    who may delete users only. Missing: whoever builds the screens of step 9 has to look at this again.
+  - Rights: `PermissionsTest` asks each right of each role in each area, against a table that is written down in the test and in the document,
+    and each kind of area against each target. Grants that are over, have not begun or come from another version give nothing, nor does anything if
+    WordPress knows no role of the person. Committees refuse administrators and super admins. A new capability is red until the test
+    knows about it.
+  - Input: `PermissionsTest` hands what is no area to every right, and broken values of other plugins to the filters. `GrantsTest` has roles, areas,
+    people and days that do not exist. Examples, therefore `partly`.
+  - At once: `ParallelTest` starts processes: two administrators who are deleted, withdrawn or ended at the same moment, of whom one stays; a role that is
+    granted three times at once; and one for a department that is deleted in that moment. Missing: an account that is deleted in the moment in which it gets a role on
+    a cluster of databases; the daily event removes what is left.
+  - Volume: measured with 20,000 grants, see [data-model.md](data-model.md#granted-roles). `PermissionsTest` holds that a person is read once in a
+    request, whatever is asked. Missing: a list of people asks for the rights of each of them one by one; nothing does so yet.
+  - State: `GrantsTest` has deleted accounts, those deleted while the plugin was off, people who leave a site, and time zones that change.
+    `LastAdministratorTest` has each way WordPress offers to delete, remove or weaken the last one. Missing: an account that is
+    marked as spam on a network, see the document.
+  - Failure: if the database does not answer, the answer is no for everybody, nobody is deleted and nothing is granted. Site Health names a missing table and a
+    missing administrator. Missing: on a screen of WordPress somebody then reads that they are not allowed, and not that the rights cannot be read.
+  - Display: it shows nothing but a word in the list of users, see the admin screens.
+  - Multisite: both suites run it. Each site has its own grants and its own last administrator, and nobody can be deleted from the network
+    who is the last one of any site.
+  - Core: the counterparts stand in the document. The names of roles, rights, modules and areas in it are held by `PermissionsTest`.
 - **Admin screens:** the audit log under Tools and the settings in `AuditLogScreenTest`; the choice to delete the data in
   `SettingsScreenTest`; locations and regions in `LocationsScreenTest`, departments and positions in `DepartmentsScreenTest`,
   assignments with the profile and the list of users in `AssignmentsScreenTest`.
   - Audience: as the REST API. The names of people from other sites are not told for an ID in the
     address either; an example, therefore `partly`.
-  - Rights: takes the screens from the menu, for each role of WordPress; WordPress refuses the address
-    of a screen that is not in the menu of a user, and checks who may save settings. Not seen: a
+  - Rights: takes the screens from the menu, for each role of the intranet; WordPress refuses the address
+    of a screen that is not in the menu of a user, and checks who may save settings. The forms of a head are named above. Not seen: a
     screen without a place in the menu.
   - Input: each value of the address as an array, too long, not UTF-8 and huge; wrong values in each field
     of the forms for a location, a department and an assignment.

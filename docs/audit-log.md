@@ -8,7 +8,10 @@ what, and why. The screen is under **Tools > Audit Log**.
 | Change | Recorded as |
 | --- | --- |
 | A user gets or loses a role of WordPress, also as a new user or with WP-CLI | One entry per role, in the log of the site the role is for |
-| A user is deleted or removed from a site of a network | One entry per role they had there |
+| A user gets or loses single capabilities of WordPress, or is denied some, for example with `wp user add-cap` | One entry for what came and one for what went, with the names |
+| A role of WordPress may do more or less, is added or deleted | The same, with the role |
+| A user is deleted or removed from a site of a network | One entry per role they had there, and one for their single capabilities |
+| A person gets a role in the intranet, its days change, or it is withdrawn | One entry about the person, with role, area and days |
 | Super admin granted or revoked | One entry, in the log of the main site |
 | The period after which entries are deleted, and whether deleting the plugin deletes its data | One entry if the effect changes |
 | A location is added, becomes active or a draft, goes to the Trash or comes back, or is deleted | One entry with its status |
@@ -17,7 +20,9 @@ what, and why. The screen is under **Tools > Audit Log**.
 | A position is added or deleted | One entry without values |
 | An assignment is added, changed or deleted | One entry about the person, with department, location, position, main task and days. A transfer has two. |
 
-Later steps add their own changes, such as granted roles and audiences.
+Later steps add their own changes, such as audiences.
+
+An entry has at most 25 capabilities, so that it fits into its column whatever their names are. More of them are several entries.
 
 An entry has the time, the person who made the change, how it was made (on the site, with WP-CLI or
 as a scheduled task), the action, the object, the person it is about, and the values before and
@@ -28,23 +33,28 @@ after.
 - **Reading.** An entry needs a difference between before and after, so there is no way to record
   that somebody opened something. IP addresses and browsers have no column.
 - **What happens in protected areas,** such as those of committees. The log says that something
-  changed and who did it, but not what. This is decided once for each kind of object, in
-  `Object_Type::is_protected()`, and `Log::record()` drops the values whatever it is given.
+  changed, for whom and who did it, but not what. This is decided once for each kind of object, in
+  `Object_Type::is_protected()`, and `Log::record()` drops the values whatever it is given. Of the granted roles only those
+  in a committee are protected, so whoever records one says so.
 - Name, address and the other fields of a location, and its regions. They change nobody's rights, and name and address are free
   text. Who changed them is in the revisions of the location. The log shows its name of today.
 - Names, descriptions and locations of departments, and the names of positions, for the same reason. Terms have
   no revisions.
-- Single capabilities that code or `wp user add-cap` gives a user, and changes of what a role may do.
-  Somebody can become as powerful as an administrator this way without an entry.
-- That an assignment begins or ends by its date: nobody does anything then. The entry has the days that were entered.
+- What code gives somebody for a single request, with the filters `user_has_cap` or `map_meta_cap`. Nothing is stored then.
+- Roles that another plugin adds in memory only, without storing them.
+- That an assignment or a granted role begins or ends by its date: nobody does anything then. The entry has the days that were entered.
 - That a department or position is archived. It changes nobody's rights.
 - Changes before the plugin had its table: the first administrator of a new site is not in its log.
 
 ## Who may read it
 
-The capability is `intrapress_read_audit_log`. It is a meta capability, as `edit_post` is: nobody
-has it stored, and `Capabilities` maps it to `manage_options`. Always ask for the meta capability;
-who gets it changes in one place.
+The Auditor and the Intranet Administrator, see [permissions.md](permissions.md#roles). On a network super admins as well. The
+capability is `intrapress_read_audit_log`. It is a meta capability, as `edit_post` is: nobody has it stored, and
+`current_user_can()` hands on the answer of the permissions.
+
+An administrator of WordPress without one of these roles does not read it. Nor does a head of a location or department, also not for
+their own area: an entry says who did something at which time, and that is a way to watch people. The Auditor changes nothing, so
+somebody can check the rights without having them.
 
 Nobody can write, change or delete an entry, neither on the screen nor with the REST API. Somebody
 with access to the database or to the code can; no plugin can prevent that.
@@ -66,8 +76,8 @@ Log::record(
 );
 ```
 
-If the change concerns a person who is not the object, their ID is the last argument. The time, the
-acting person and the origin are not arguments, so that no caller can get them wrong.
+If the change concerns a person who is not the object, their ID is the next argument. The last one says that this object is in a
+protected area although others of its kind are not. The time, the acting person and the origin are not arguments, so that no caller can get them wrong.
 
 Call it after the change went through, with the state before and after it. Values that did not change
 are left out, and if nothing is left, nothing is recorded.
@@ -77,7 +87,7 @@ For a new kind of change:
 1. Add a case to `Action`, with its object, its fields and its label.
 2. Add missing cases to `Object_Type` and `Field`. PHPStan refuses an object that does not say
    whether it is protected, and a field without a type and a label.
-3. A person is never a value, but the object or the last argument. The privacy tools could not find
+3. A person is never a value, but the object or the argument for the person. The privacy tools could not find
    them otherwise.
 4. Free text is never a value. It could hold what the log must not know.
 

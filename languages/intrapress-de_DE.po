@@ -6,7 +6,7 @@ msgstr ""
 "Language-Team: German\n"
 "Last-Translator: Ramon Kaes\n"
 "MIME-Version: 1.0\n"
-"PO-Revision-Date: 2026-12-22T19:22:04+00:00\n"
+"PO-Revision-Date: 2026-12-25T12:45:35+00:00\n"
 "POT-Creation-Date: 2026-12-22T18:59:36+00:00\n"
 "Plural-Forms: nplurals=2; plural=(n != 1);\n"
 "Project-Id-Version: IntraPress 0.1.0\n"
@@ -531,8 +531,8 @@ msgstr "Abteilung nicht aktualisiert. Sie braucht einen Namen und eine Titelform
 msgid "Departments deleted."
 msgstr "Abteilungen gelöscht."
 
-msgid "Departments are the divisions of your organization by the work they do, such as Sales or IT. Only administrators see this list."
-msgstr "Abteilungen gliedern deine Organisation nach Aufgaben, zum Beispiel Vertrieb oder IT. Nur Administratoren sehen diese Liste."
+msgid "Departments are the divisions of your organization by the work they do, such as Sales or IT. Only intranet administrators see this list."
+msgstr "Abteilungen gliedern deine Organisation nach Aufgaben, zum Beispiel Vertrieb oder IT. Diese Liste sehen nur Intranet-Administratoren."
 
 msgid "A department can exist at one location, at several or at all. Sales in Hamburg and Sales in Munich are not two departments: people are assigned to Sales and to a location, and that is the local team."
 msgstr "Eine Abteilung kann es an einem Standort, an mehreren oder an allen geben. Vertrieb in Hamburg und Vertrieb in München sind nicht zwei Abteilungen: Personen werden dem Vertrieb und einem Standort zugeordnet, und das ist dann das lokale Team."
@@ -552,8 +552,8 @@ msgstr "Mit Vererbung gelten Rechte und Inhalte einer Abteilung auch für ihre U
 msgid "So moving a department can change who may do what in it. The audit log records moves and switched inheritance."
 msgstr "Eine Abteilung zu verschieben kann deshalb ändern, wer darin was darf. Das Änderungsprotokoll hält fest, wenn eine Abteilung verschoben oder die Vererbung umgeschaltet wird."
 
-msgid "Departments have no Trash. One with sub-departments cannot be deleted: move or delete them first. One to which people are or were assigned cannot be deleted either, so that it can still be said later who worked where."
-msgstr "Für Abteilungen gibt es keinen Papierkorb. Eine Abteilung mit Unterabteilungen lässt sich nicht löschen: Verschiebe oder lösche diese zuerst. Auch eine Abteilung, der Personen zugeordnet sind oder waren, lässt sich nicht löschen, damit sich später noch sagen lässt, wer wo gearbeitet hat."
+msgid "Departments have no Trash. One with sub-departments cannot be deleted: move or delete them first. One to which people are or were assigned, or for which somebody has or had a role, cannot be deleted either, so that it can still be said later who worked where and who was allowed to do what."
+msgstr "Für Abteilungen gibt es keinen Papierkorb. Eine Abteilung mit Unterabteilungen lässt sich nicht löschen: Verschiebe oder lösche diese zuerst. Auch eine Abteilung, der Personen zugeordnet sind oder waren oder für die jemand eine Rolle hat oder hatte, lässt sich nicht löschen, damit sich später noch sagen lässt, wer wo gearbeitet hat und wer was durfte."
 
 msgid "Such a department has no link to delete it and no box to select it. If it no longer exists, archive it in its form: then it is not offered for new assignments, and the history stays."
 msgstr "Eine solche Abteilung hat keinen Link zum Löschen und kein Kästchen zum Auswählen. Gibt es sie nicht mehr, archiviere sie in ihrem Formular: Dann wird sie für neue Zuordnungen nicht mehr angeboten, und der Verlauf bleibt erhalten."
@@ -569,6 +569,11 @@ msgstr "Angaben zum Standort"
 
 msgid "Name of the location"
 msgstr "Name des Standorts"
+
+#. translators: %s: status of the location.
+#, php-format
+msgid "Status: %s"
+msgstr "Status: %s"
 
 msgid "Draft"
 msgstr "Entwurf"
@@ -826,6 +831,9 @@ msgstr "Ein kürzerer Zeitraum löscht ältere Einträge endgültig. Die Änderu
 msgid "IntraPress audit log"
 msgstr "Änderungsprotokoll von IntraPress"
 
+msgid "IntraPress administrators"
+msgstr "IntraPress-Administratoren"
+
 msgid "The table of the audit log is missing, so changes of rights are not recorded. IntraPress tries to create it again every hour, and at once if you deactivate and activate the plugin. The log of the server says why it failed."
 msgstr "Die Tabelle des Änderungsprotokolls fehlt, deshalb werden Änderungen von Rechten nicht erfasst. IntraPress versucht jede Stunde, sie neu anzulegen, und sofort, wenn du das Plugin deaktivierst und wieder aktivierst. Warum es fehlgeschlagen ist, steht im Protokoll des Servers."
 
@@ -845,6 +853,21 @@ msgstr "Jede Änderung von Rechten muss erfasst werden, damit sich später beleg
 
 msgid "Open the audit log"
 msgstr "Änderungsprotokoll öffnen"
+
+msgid "The table of the granted roles is missing or cannot be read, so nobody has rights in the intranet. IntraPress tries to create it again every hour, and at once if you deactivate and activate the plugin. The log of the server says why it failed."
+msgstr "Die Tabelle der vergebenen Rollen fehlt oder kann nicht gelesen werden, deshalb hat niemand Rechte im Intranet. IntraPress versucht jede Stunde, sie neu anzulegen, und sofort, wenn du das Plugin deaktivierst und wieder aktivierst. Der Grund steht im Protokoll des Servers."
+
+msgid "Nobody is intranet administrator any more, so nobody can grant a role. That can happen if an account is deleted while the plugin is off. Deactivate the plugin and activate it again: everybody who manages this site becomes intranet administrator then."
+msgstr "Es gibt keinen Intranet-Administrator mehr, deshalb kann niemand eine Rolle vergeben. Das kann passieren, wenn ein Konto gelöscht wird, während das Plugin ausgeschaltet ist. Deaktiviere das Plugin und aktiviere es wieder: Dann wird jeder Intranet-Administrator, der diese Website verwaltet."
+
+msgid "IntraPress has an administrator"
+msgstr "IntraPress hat einen Administrator"
+
+msgid "IntraPress has no administrator"
+msgstr "IntraPress hat keinen Administrator"
+
+msgid "Somebody has to be intranet administrator without a last day. Only they can grant roles."
+msgstr "Jemand muss ohne letzten Tag Intranet-Administrator sein. Nur Intranet-Administratoren können Rollen vergeben."
 
 msgid "Departments, locations and positions in this organization, with the newest first."
 msgstr "Abteilungen, Standorte und Positionen in dieser Organisation, die neuesten zuerst."
@@ -877,6 +900,9 @@ msgstr "Die neue Zuordnung muss nach dem ersten Tag der alten beginnen. War die 
 
 msgid "This assignment is over. Add a new one instead."
 msgstr "Diese Zuordnung ist beendet. Füge stattdessen eine neue hinzu."
+
+msgid "Sorry, you are not allowed to assign people there."
+msgstr "Du bist leider nicht berechtigt, dort Personen zuzuordnen."
 
 msgid "Somebody has changed this assignment in the meantime, so nothing was changed."
 msgstr "Jemand hat diese Zuordnung inzwischen geändert, deshalb wurde nichts geändert."
@@ -976,21 +1002,6 @@ msgstr "Die Person hat an einigen dieser Tage schon einen Hauptstandort: %s. Ver
 msgid "The person already has the same assignment on some of these days: %s."
 msgstr "Die Person hat an einigen dieser Tage schon dieselbe Zuordnung: %s."
 
-#. translators: %s: day in the future.
-#, php-format
-msgid "from %s"
-msgstr "ab %s"
-
-#. translators: %s: day in the past, or today.
-#, php-format
-msgid "since %s"
-msgstr "seit %s"
-
-#. translators: 1: first day, 2: last day.
-#, php-format
-msgid "%1$s to %2$s"
-msgstr "%1$s bis %2$s"
-
 msgid "The department does not exist."
 msgstr "Die Abteilung gibt es nicht."
 
@@ -1014,6 +1025,21 @@ msgstr "Künftig"
 msgctxt "assignment"
 msgid "Ended"
 msgstr "Beendet"
+
+#. translators: %s: day in the future.
+#, php-format
+msgid "from %s"
+msgstr "ab %s"
+
+#. translators: %s: day in the past, or today.
+#, php-format
+msgid "since %s"
+msgstr "seit %s"
+
+#. translators: 1: first day, 2: last day.
+#, php-format
+msgid "%1$s to %2$s"
+msgstr "%1$s bis %2$s"
 
 #. translators: 1: name of a field, such as "Role", 2: its new value, 3: its old value.
 #, php-format
@@ -1125,6 +1151,27 @@ msgstr "Zuordnung geändert"
 msgid "Assignment deleted"
 msgstr "Zuordnung gelöscht"
 
+msgid "Single capabilities added"
+msgstr "Einzelne Berechtigungen hinzugefügt"
+
+msgid "Single capabilities removed"
+msgstr "Einzelne Berechtigungen entfernt"
+
+msgid "Capabilities added to a role of WordPress"
+msgstr "Berechtigungen einer WordPress-Rolle hinzugefügt"
+
+msgid "Capabilities removed from a role of WordPress"
+msgstr "Berechtigungen einer WordPress-Rolle entfernt"
+
+msgid "Intranet role granted"
+msgstr "Intranet-Rolle vergeben"
+
+msgid "Days of an intranet role changed"
+msgstr "Zeitraum einer Intranet-Rolle geändert"
+
+msgid "Intranet role withdrawn"
+msgstr "Intranet-Rolle entzogen"
+
 msgid "Role"
 msgstr "Rolle"
 
@@ -1133,6 +1180,15 @@ msgstr "Super-Admin"
 
 msgid "Parent Department"
 msgstr "Übergeordnete Abteilung"
+
+msgid "Capabilities"
+msgstr "Berechtigungen"
+
+msgid "Denied capabilities"
+msgstr "Verweigerte Berechtigungen"
+
+msgid "Area"
+msgstr "Bereich"
 
 msgid "Delete all data with the plugin"
 msgstr "Alle Daten mit dem Plugin löschen"
@@ -1154,6 +1210,12 @@ msgstr "Benutzer"
 msgid "Setting"
 msgstr "Einstellung"
 
+msgid "Role of WordPress"
+msgstr "WordPress-Rolle"
+
+msgid "Intranet role"
+msgstr "Intranet-Rolle"
+
 msgid "Not logged in"
 msgstr "Nicht angemeldet"
 
@@ -1166,8 +1228,8 @@ msgstr "Geplante Aufgabe"
 msgid "Somebody else is changing the organization right now, so nothing was changed. Please try again."
 msgstr "Jemand anderes ändert gerade die Organisation, deshalb wurde nichts geändert. Bitte versuche es noch einmal."
 
-msgid "A location cannot be deleted while people are or were assigned to it or a department exists there. It can stay in the Trash."
-msgstr "Ein Standort lässt sich nicht löschen, solange ihm Personen zugeordnet sind oder waren oder es dort eine Abteilung gibt. Er kann im Papierkorb bleiben."
+msgid "A location cannot be deleted while people are or were assigned to it, somebody has or had a role for it, or a department exists there. It can stay in the Trash."
+msgstr "Ein Standort lässt sich nicht löschen, solange ihm Personen zugeordnet sind oder waren, jemand eine Rolle für ihn hat oder hatte oder es dort eine Abteilung gibt. Er kann im Papierkorb bleiben."
 
 #. translators: %s: name of a location.
 #, php-format
@@ -1424,6 +1486,9 @@ msgstr "&larr; Zu den Abteilungen"
 msgid "A department cannot be put under itself, one of its sub-departments or a department that does not exist."
 msgstr "Eine Abteilung lässt sich nicht sich selbst, einer ihrer Unterabteilungen oder einer Abteilung unterordnen, die es nicht gibt."
 
+msgid "Sorry, you are not allowed to move a department or to change its inheritance. That decides who gets the rights of others."
+msgstr "Du bist leider nicht berechtigt, eine Abteilung zu verschieben oder ihre Vererbung zu ändern. Davon hängt ab, wer die Rechte anderer bekommt."
+
 msgid "The department was not moved, because somebody else is changing the organization right now. Please try again."
 msgstr "Die Abteilung wurde nicht verschoben, weil gerade jemand anderes die Organisation ändert. Bitte versuche es noch einmal."
 
@@ -1498,6 +1563,9 @@ msgstr "Hat Unterabteilungen"
 msgid "People are or were assigned"
 msgstr "Personen sind oder waren zugeordnet"
 
+msgid "Somebody has or had a role for it"
+msgstr "Jemand hat oder hatte eine Rolle dafür"
+
 msgid "Cannot be deleted now"
 msgstr "Lässt sich gerade nicht löschen"
 
@@ -1510,11 +1578,127 @@ msgstr "Eine Position lässt sich nicht löschen, wenn ihr Personen zugeordnet s
 msgid "A department cannot be deleted while people are or were assigned to it."
 msgstr "Eine Abteilung lässt sich nicht löschen, wenn ihr Personen zugeordnet sind oder waren."
 
-msgid "The assignments could not be read, so nothing was deleted."
-msgstr "Die Zuordnungen konnten nicht gelesen werden, deshalb wurde nichts gelöscht."
+msgid "A department cannot be deleted while somebody has or had a role for it."
+msgstr "Eine Abteilung lässt sich nicht löschen, solange jemand eine Rolle für sie hat oder hatte."
+
+msgid "The assignments or roles could not be read, so nothing was deleted."
+msgstr "Die Zuordnungen oder Rollen konnten nicht gelesen werden, deshalb wurde nichts gelöscht."
 
 msgid "Somebody else is changing the organization right now, so nothing was deleted. Please try again."
 msgstr "Jemand anderes ändert gerade die Organisation, deshalb wurde nichts gelöscht. Bitte versuche es noch einmal."
+
+msgid "This is the last intranet administrator. Without one nobody could grant a role any more. Make somebody else intranet administrator first, without a last day."
+msgstr "Das ist der letzte Intranet-Administrator. Ohne einen könnte niemand mehr eine Rolle vergeben. Mach zuerst jemand anderen zum Intranet-Administrator, ohne letzten Tag."
+
+msgid "This version of IntraPress does not know the area of this role."
+msgstr "Diese Version von IntraPress kennt den Bereich dieser Rolle nicht."
+
+msgid "This role was withdrawn in the meantime."
+msgstr "Diese Rolle wurde inzwischen entzogen."
+
+msgid "The role could not be stored. The log of the server says why."
+msgstr "Die Rolle konnte nicht gespeichert werden. Der Grund steht im Protokoll des Servers."
+
+msgid "The granted roles could not be read. The log of the server says why."
+msgstr "Die vergebenen Rollen konnten nicht gelesen werden. Der Grund steht im Protokoll des Servers."
+
+msgid "Last intranet administrator"
+msgstr "Letzter Intranet-Administrator"
+
+msgid "IntraPress roles"
+msgstr "IntraPress-Rollen"
+
+msgid "Intranet roles"
+msgstr "Intranet-Rollen"
+
+msgid "Roles that give the person rights in the intranet, or gave them."
+msgstr "Rollen, die der Person Rechte im Intranet geben oder gegeben haben."
+
+#. translators: %s: number of roles.
+#, php-format
+msgid "%s role in IntraPress was kept, because it gives rights now or later. It is deleted with the account."
+msgid_plural "%s roles in IntraPress were kept, because they give rights now or later. They are deleted with the account."
+msgstr[0] "%s Rolle in IntraPress wurde behalten, weil sie jetzt oder später Rechte gibt. Sie wird mit dem Konto gelöscht."
+msgstr[1] "%s Rollen in IntraPress wurden behalten, weil sie jetzt oder später Rechte geben. Sie werden mit dem Konto gelöscht."
+
+msgid "IntraPress stores who has which role in which area of the intranet, from when to when, and who granted it. Ended roles stay as long as the account exists, so that you can say later who was allowed to do what. If you have to delete them earlier, use the tool to erase personal data."
+msgstr "IntraPress speichert, wer welche Rolle in welchem Bereich des Intranets hat, von wann bis wann, und wer sie vergeben hat. Beendete Rollen bleiben, solange das Konto besteht, damit du später sagen kannst, wer was durfte. Musst du sie früher löschen, nimm das Werkzeug zum Löschen personenbezogener Daten."
+
+msgid "We store which roles you have and have had in the intranet, for which department or location, with the first and the last day and the person who granted them. They decide what you can do in the intranet. They are deleted together with your account."
+msgstr "Wir speichern, welche Rollen du im Intranet hast und hattest, für welche Abteilung oder welchen Standort, mit dem ersten und dem letzten Tag und der Person, die sie vergeben hat. Davon hängt ab, was du im Intranet tun kannst. Sie werden zusammen mit deinem Konto gelöscht."
+
+msgid "IntraPress: Roles"
+msgstr "IntraPress: Rollen"
+
+msgctxt "intranet role"
+msgid "Editor"
+msgstr "Redaktion"
+
+msgctxt "intranet role"
+msgid "Team Lead"
+msgstr "Teamleitung"
+
+msgctxt "intranet role"
+msgid "Head of Department"
+msgstr "Abteilungsleitung"
+
+msgctxt "intranet role"
+msgid "Head of Location"
+msgstr "Standortleitung"
+
+msgctxt "intranet role"
+msgid "Human Resources"
+msgstr "Personalabteilung"
+
+msgctxt "intranet role"
+msgid "Committee Chair"
+msgstr "Gremiumsvorsitz"
+
+msgctxt "intranet role"
+msgid "Auditor"
+msgstr "Revision"
+
+msgctxt "intranet role"
+msgid "Intranet Administrator"
+msgstr "Intranet-Administrator"
+
+msgctxt "intranet role"
+msgid "Employee"
+msgstr "Mitarbeitende"
+
+msgid "There is no such role that could be granted."
+msgstr "Eine solche Rolle, die sich vergeben ließe, gibt es nicht."
+
+#. translators: %s: name of a role.
+#, php-format
+msgid "The role %s cannot be granted for this kind of area."
+msgstr "Die Rolle %s lässt sich für diese Art von Bereich nicht vergeben."
+
+#. translators: %s: period, such as "since January 1, 2027".
+#, php-format
+msgid "The person already has this role in this area on some of these days: %s."
+msgstr "Die Person hat diese Rolle in diesem Bereich an einigen dieser Tage schon: %s."
+
+msgid "The department does not exist at this location."
+msgstr "Diese Abteilung gibt es an diesem Standort nicht."
+
+msgid "The committee does not exist."
+msgstr "Dieses Gremium gibt es nicht."
+
+msgid "Everybody has the rights for their own data. They cannot be granted."
+msgstr "Die Rechte für die eigenen Daten hat jeder. Sie lassen sich nicht vergeben."
+
+msgid "Whole organization"
+msgstr "Ganze Organisation"
+
+msgid "Department at one location"
+msgstr "Abteilung an einem Standort"
+
+msgid "Committee"
+msgstr "Gremium"
+
+msgid "Own data"
+msgstr "Eigene Daten"
 
 msgid "The ID of the assignment that ends on the day before this one begins, if it does not end earlier. Fields that are not given are taken from it."
 msgstr "Die ID der Zuordnung, die am Tag vor Beginn dieser endet, falls sie nicht früher endet. Nicht angegebene Felder werden von ihr übernommen."
@@ -1671,6 +1855,9 @@ msgstr "Ergebnisse auf Änderungen vor einem Datum gemäß ISO 8601 beschränken
 msgid "A location needs a name."
 msgstr "Ein Standort braucht einen Namen."
 
+msgid "Sorry, you are not allowed to change the status of a location."
+msgstr "Du bist leider nicht berechtigt, den Status eines Standorts zu ändern."
+
 msgid "Sorry, you are not allowed to choose the headquarters."
 msgstr "Du bist leider nicht berechtigt, die Hauptstelle festzulegen."
 
@@ -1680,8 +1867,8 @@ msgstr "Es ließ sich nicht feststellen, ob der Standort in Benutzung ist, desha
 msgid "A name is required."
 msgstr "Ein Name ist erforderlich."
 
-msgid "The assignments could not be read."
-msgstr "Die Zuordnungen konnten nicht gelesen werden."
+msgid "The assignments or roles could not be read."
+msgstr "Die Zuordnungen oder Rollen konnten nicht gelesen werden."
 
 msgid "The text is not valid UTF-8."
 msgstr "Der Text ist kein gültiges UTF-8."

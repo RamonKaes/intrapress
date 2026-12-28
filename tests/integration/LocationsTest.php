@@ -14,6 +14,7 @@ use IntraPress\Locations\Field;
 use IntraPress\Locations\Languages;
 use IntraPress\Locations\Post_Type;
 use IntraPress\Locations\Time_Zones;
+use IntraPress\Tests\Support\Grants;
 use IntraPress\Tests\Support\Locations;
 use IntraPress\Tests\Support\Log_Data;
 use IntraPress\Tests\Support\Table_Audit;
@@ -37,7 +38,7 @@ final class LocationsTest extends WP_UnitTestCase {
 	public function set_up(): void {
 		parent::set_up();
 		Locations::restore_fields();
-		wp_set_current_user( self::factory()->user->create( array( 'role' => 'administrator' ) ) );
+		wp_set_current_user( Grants::administrator() );
 	}
 
 	/**
@@ -308,27 +309,6 @@ final class LocationsTest extends WP_UnitTestCase {
 		wp_delete_post( self::factory()->post->create(), true );
 		wp_delete_post( get_default_post_to_edit( Post_Type::NAME, true )->ID, true );
 		$this->assertSame( array(), Log_Data::lines() );
-	}
-
-	public function test_only_administrators_have_the_rights(): void {
-		$post_id = Locations::add();
-		$term_id = self::factory()->term->create( array( 'taxonomy' => Post_Type::REGION ) );
-		foreach ( array( '', ...array_keys( wp_roles()->roles ) ) as $role ) {
-			$user  = self::factory()->user->create( array( 'role' => $role ) );
-			$is_ok = 'administrator' === $role;
-			foreach ( array( 'read_post', 'edit_post', 'delete_post', 'publish_post' ) as $cap ) {
-				$this->assertSame( $is_ok, user_can( $user, $cap, $post_id ), "$role, $cap" );
-			}
-			foreach ( array( 'edit_term', 'delete_term', 'assign_term' ) as $cap ) {
-				$this->assertSame( $is_ok, user_can( $user, $cap, $term_id ), "$role, $cap" );
-			}
-			$rights = ( new \ReflectionClass( Capabilities::class ) )->getConstants( \ReflectionClassConstant::IS_PUBLIC );
-			$this->assertCount( 15, $rights );
-			foreach ( $rights as $right ) {
-				$this->assertSame( $is_ok, user_can( $user, $right ), "$role, $right" );
-			}
-		}
-		$this->assertNull( Capabilities::map( null ), 'Another plugin may break the list.' );
 	}
 
 	public function test_broken_values_of_other_plugins_do_no_harm(): void {

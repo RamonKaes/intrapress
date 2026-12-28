@@ -12,7 +12,7 @@ also has to be measurably faster, otherwise there is none.
 | Who works where (assignments) | Table `intrapress_assignments` | Measured: four to ten times faster than the best form in WordPress structures, see below. Each assignment has a start and an end, which a term relationship cannot hold, so WordPress structures would keep every assignment four times: as user meta with the dates, and as three terms to search by. A unique key that rules out doubles is not possible there. |
 | Members of committees | Table, with step 13 | The same kind of data as assignments, with the same questions. |
 | Audience rules of a content | **No table.** Hidden taxonomy, with step 10 | Measured: a taxonomy is as fast as a table if it is asked the same way. A term stands for a whole rule, such as "department 12 at location 3". |
-| Granted roles | Decided and measured with step 8 | Like assignments, a grant has a person, a scope, a start and an end, so a table is likely. The audience query does not need it, so it was not measured here. |
+| Granted roles | Table `intrapress_grants` | Like an assignment, a grant has a person, an area, a start and an end. What WordPress asks in each request, the rights of one person, is as fast in user meta. The questions about many people are not: measured with 20,000 grants, the list takes 107 to 135 ms instead of 41, and no form of user meta is good at all of them, see [below](#granted-roles). |
 | Audit log | Table `intrapress_audit_log` | It is no content and no property of one: entries are only added, never edited, have no page and no revisions, are searched by time, person and object, and are deleted by age. Measured: a question about a person or an object is 200 to 300 times faster than with posts and post metas, writing an entry 19 times, see [below](#the-audit-log). |
 | Locations and regions | Post type `intrapress_location`, taxonomy `intrapress_region` | WordPress has a structure for them, and there are few: an organization of 5,000 people has about 50. See [locations.md](locations.md). |
 | Departments and positions | Taxonomies `intrapress_department` and `intrapress_position` | They are names, the departments in a tree. Measured with 200 departments. See [departments.md](departments.md#why-it-is-built-this-way). |
@@ -147,6 +147,35 @@ soon, and one in a hundred works at all locations.
 The units of a question are asked one by one and joined with `UNION`, so each uses its own key. For the last row, days that
 follow each other and are wrong in the same way are changed with one statement. One statement per day took 12 seconds.
 
+### Granted roles
+
+`npm run measure:grants -- 2000 20000` compares the table with two forms of user meta. Method and environment are the same as above, on
+2026-12-25.
+
+- **One key:** all grants of a person under one key, with days, role and area in the value.
+- **By place:** the area is a part of the key, so that a place can be searched by the index of the keys.
+
+**Data:** 5,000 people with 15 other user metas, 200 departments on three levels, 50 locations, 20 committees. 2,000 grants are what
+an organization of that size should have; 20,000 are ten times that. Six in ten hold now.
+
+| Question, median / 95 % | Table, 2,000 | One key | By place | Table, 20,000 | One key | By place |
+| --- | --- | --- | --- | --- | --- | --- |
+| Load a person and what they may do | 0.3 / 0.7 ms | 0.2 / 0.4 | 0.2 / 0.3 | 0.3 / 0.5 ms | 0.2 / 0.3 | 0.2 / 0.4 |
+| Who is administrator | 0.1 / 0.2 ms | 2.7 / 2.8 | 0.4 / 0.4 | 1.1 / 1.1 ms | 36.6 / 37.1 | 3.7 / 6.1 |
+| Who may approve something of a team | 0.5 / 0.5 ms | 2.8 / 3.5 | 0.5 / 0.6 | 3.1 / 3.2 ms | 43.2 / 44.4 | 3.9 / 4.1 |
+| Was anything granted for this department | 0.1 / 0.1 ms | 0.6 / 2.3 | 0.1 / 0.1 | 0.1 / 0.1 ms | 0.8 / 2.9 | 0.1 / 0.1 |
+| What ends within 14 days | 0.4 / 0.4 ms | 2.5 / 2.6 | 10.5 / 11.3 | 2.9 / 3.0 ms | 37.7 / 38.8 | 46.9 / 49.0 |
+| List: a page of all by name, with the total | 5.2 / 5.4 ms | 8.7 / 9.1 | 23.1 / 23.7 | 40.7 / 43.2 ms | 106.6 / 123.6 | 135.4 / 140.6 |
+| List: a role | 2.8 / 3.6 ms | 6.8 / 7.4 | 22.2 / 22.9 | 18.5 / 18.9 ms | 89.0 / 92.7 | 115.7 / 119.5 |
+| List: a division with all below it | 1.2 / 1.3 ms | 5.6 / 5.7 | 1.0 / 1.1 | 4.5 / 4.8 ms | 75.0 / 77.2 | 5.0 / 5.3 |
+| Add a grant, without lock and log | 1.2 / 1.6 ms | 2.0 / 2.6 | 2.3 / 2.8 | 1.4 / 1.7 ms | 2.0 / 2.6 | 1.9 / 2.4 |
+
+- **Speed alone is no reason at 2,000 grants.** There each question stays below 25 ms in every form. The table is ahead because it
+  is good at all questions, while each form of user meta has some at which it reads every row.
+- **What a value cannot do** decides with it: a unique key that rules out the same grant twice, a date to compare, and an ID in a column
+  that says whether a department may be deleted.
+- User meta is loaded with every person of a list. The table is read only for those whose rights are asked for.
+
 ### What step 10 and 11 have to keep
 
 - **The form of the query decides, not the place.** The condition is
@@ -199,6 +228,42 @@ again; see [assignments.md](assignments.md#days-and-time-zones).
 
 That a person has only one main task and one main location at a time is not held by the database. `Rules` checks it while
 one request alone may change assignments, see [assignments.md](assignments.md#one-change-at-a-time).
+
+### `intrapress_grants`
+
+Who has which role in which area, and when. What a role may do is in the code and not in the database, see
+[permissions.md](permissions.md#roles).
+
+| Column | Content |
+| --- | --- |
+| `id` | ID |
+| `user_id` | Person, ID of the WordPress user |
+| `role` | Key of the role, see `Roles` |
+| `scope` | Kind of the area, a key of `Scope_Type` |
+| `scope_id` | Department or committee, or 0 |
+| `location_id` | Location, or 0 |
+| `first_day` | First day |
+| `last_day` | Last day, which still counts, or `NULL` for open |
+| `starts_at` | First moment, worked out from the first day |
+| `ends_at` | Moment from which it no longer holds, worked out from the last day, or `NULL` for open |
+| `granted_by` | Who granted it, ID of the WordPress user, or 0 if nobody was logged in. It stays after that account is deleted. |
+
+| Area | Kind | ID | Location |
+| --- | --- | --- | --- |
+| The whole organization | `organization` | 0 | 0 |
+| A location | `location` | 0 | Its ID |
+| A department | `department` | Its ID | 0 |
+| A department at one location | `team` | ID of the department | ID of the location |
+| A committee | `committee` | Its ID | 0 |
+
+| Key | For |
+| --- | --- |
+| `granted`, unique: person, role, area, start | The grants of a person; the same one cannot be stored twice |
+| `scope`: kind, ID, location | Who has a role in an area, and whether anybody has |
+| `role`: role | Who has a role |
+
+That the days of the same grant do not overlap and that there is always an administrator is not held by the database. `Permissions\Editor`
+checks it under the [lock](assignments.md#one-change-at-a-time).
 
 ### `intrapress_audit_log`
 
@@ -274,7 +339,7 @@ Fields of a department are term meta. The rules are in [departments.md](departme
 | `intrapress_headquarters` | ID of the location that is the headquarters | Yes |
 | `intrapress_region_children` | Regions with the regions in them, which WordPress keeps for every hierarchical taxonomy | Yes |
 | `intrapress_department_children` | The same for the departments | Yes |
-| `intrapress_organization.lock` | Lock of the request that changes assignments, moves departments, or deletes a location, department or position; `0` while nobody does | No |
+| `intrapress_organization.lock` | Lock of the request that changes assignments or granted roles, moves departments, or deletes a location, department, position or intranet administrator; `0` while nobody does | No |
 | `intrapress_site_` | On a network, with the site ID behind it: network option of the main network that notes a site with tables | No |
 
 ## User meta
@@ -307,15 +372,16 @@ What users choose for a screen. It holds on all sites of a network, as WordPress
 | Activation | The tables of the current site are created. | `register_activation_hook()`, `dbDelta()` |
 | Activation for a network | The same on the main site. Every other site follows on its own next request, so that the size of the network does not matter. | Sites are upgraded one by one (`wp-admin/network/upgrade.php`) |
 | Update of the plugin | The next request of a site compares the versions and upgrades, without a new activation. | `db_version` and `$wp_db_version` |
+| The table of the granted roles is new, or the plugin is activated while nobody is intranet administrator | Everybody with `manage_options` on the site becomes intranet administrator. If that fails, the upgrade is not done. | `populate_roles()` |
 | Two requests at once | One takes a lock and upgrades, the other goes on. A lock whose request died is taken over after 15 minutes. | `WP_Upgrader::create_lock()` |
 | `dbDelta()` fails | The version is not recorded. The next try comes after an hour, or at once with a new activation. | – |
 | New site | It gets its tables at once if the plugin is active for the network. | `wp_initialize_site` |
 | Deleted site | WordPress drops our tables together with its own. If the plugin was not loaded, because it is active on other sites only, the daily cleaning of any site with the plugin does it, once the database confirms that the site is gone. | `wpmu_drop_tables`, `wp_scheduled_delete` |
 | Every day | Entries of the audit log whose time is over are deleted, 1,000 per statement. If 20 seconds are not enough, the next run comes a minute later. | `wp_scheduled_delete` |
-| A location is deleted | Refused while an assignment refers to it, also one that is over, or a department exists there. Otherwise WordPress deletes fields and revisions with it. | `pre_delete_post` |
-| An account is deleted, or on a network leaves the site | Its assignments are deleted with it, whoever inherits the contents. What was missed, for example while the plugin was off, is made up for once a day. | `wp_delete_user()` deletes the user meta |
-| A location or the site gets another time zone | The days of the assignments stay, and their moments are worked out again; once a day as well, in case a country changes its clocks. | – |
-| A department or position is deleted | Refused while an assignment refers to it or a department is below it. Otherwise WordPress deletes the fields with it. | `map_meta_cap`, `pre_delete_term` |
+| A location is deleted | Refused while an assignment or a granted role refers to it, also one that is over, or a department exists there. Otherwise WordPress deletes fields and revisions with it. | `pre_delete_post` |
+| An account is deleted, or on a network leaves the site | Refused for the last intranet administrator. Otherwise its assignments and granted roles are deleted with it, whoever inherits the contents. What was missed, for example while the plugin was off, is made up for once a day. | `wp_delete_user()` deletes the user meta |
+| A location or the site gets another time zone | The days of the assignments and granted roles stay, and their moments are worked out again; once a day as well, in case a country changes its clocks. | – |
+| A department or position is deleted | Refused while an assignment or a granted role refers to it or a department is below it. Otherwise WordPress deletes the fields with it. | `map_meta_cap`, `pre_delete_term` |
 | Every day | Locations that are in the Trash for 30 days and in use stay there; WordPress deletes the others. | `wp_scheduled_delete` |
 | Deactivation | Nothing is deleted. The daily events of the site end; on a network that is the main site, and on the others they do nothing. | `wp_clear_scheduled_hook()` |
 | Deleting the plugin | Everything but the daily events stays, unless the site chose otherwise with `intrapress_delete_data_on_uninstall`. On a network each site decides for itself, and the user meta goes once no site keeps its data. | `uninstall.php` |

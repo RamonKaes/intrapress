@@ -122,10 +122,15 @@ final class Location_Form {
 		$is_active = in_array( $post->post_status, array( 'publish', 'auto-draft' ), true );
 
 		echo '<div class="submitbox" id="submitpost"><div id="minor-publishing"><div id="misc-publishing-actions"><div class="misc-pub-section">';
-		echo '<label for="post_status">' . esc_html__( 'Status', 'intrapress' ) . '</label> <select name="post_status" id="post_status" aria-describedby="intrapress-status-description">';
-		echo '<option value="publish"' . selected( $is_active, true, false ) . '>' . esc_html__( 'Active', 'intrapress' ) . '</option>';
-		echo '<option value="draft"' . selected( $is_active, false, false ) . '>' . esc_html__( 'Draft', 'intrapress' ) . '</option></select>';
-		echo '<p class="description" id="intrapress-status-description">' . esc_html__( 'A draft is a location in preparation.', 'intrapress' ) . '</p>';
+		if ( ! current_user_can( Capabilities::CREATE_LOCATIONS ) ) {
+			/* translators: %s: status of the location. */
+			echo esc_html( sprintf( __( 'Status: %s', 'intrapress' ), $is_active ? __( 'Active', 'intrapress' ) : __( 'Draft', 'intrapress' ) ) );
+		} else {
+			echo '<label for="post_status">' . esc_html__( 'Status', 'intrapress' ) . '</label> <select name="post_status" id="post_status" aria-describedby="intrapress-status-description">';
+			echo '<option value="publish"' . selected( $is_active, true, false ) . '>' . esc_html__( 'Active', 'intrapress' ) . '</option>';
+			echo '<option value="draft"' . selected( $is_active, false, false ) . '>' . esc_html__( 'Draft', 'intrapress' ) . '</option></select>';
+			echo '<p class="description" id="intrapress-status-description">' . esc_html__( 'A draft is a location in preparation.', 'intrapress' ) . '</p>';
+		}
 		echo '</div></div><div class="clear"></div></div><div id="major-publishing-actions"><div id="delete-action">';
 		if ( 'auto-draft' !== $post->post_status && ! Headquarters::is( $post->ID ) && current_user_can( 'delete_post', $post->ID ) ) {
 			printf( '<a class="submitdelete deletion" href="%1$s">%2$s</a>', esc_url( (string) get_delete_post_link( $post->ID ) ), esc_html( EMPTY_TRASH_DAYS ? __( 'Move to Trash', 'intrapress' ) : __( 'Delete permanently', 'intrapress' ) ) );

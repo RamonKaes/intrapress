@@ -11,7 +11,7 @@
 
 IntraPress turns WordPress into an intranet in which everyone sees exactly the content of their locations, departments and committees.
 
-> **Status:** early development. Version 0.1.0 is the foundation, with locations, regions, departments, positions, assignments of people and an audit log of rights. Contents for certain locations are not there yet. IntraPress is a working title.
+> **Status:** early development. Version 0.1.0 is the foundation, with locations, regions, departments, positions, assignments of people, roles with rights in an area, and an audit log of rights. Roles cannot be granted on a screen yet. Contents for certain locations are not there yet. IntraPress is a working title.
 
 ## Requirements
 
@@ -41,21 +41,27 @@ What is stored where is described in [docs/data-model.md](docs/data-model.md).
 
 ## Locations and regions
 
-Under **Organization > Locations**, administrators enter the places at which people work, with address, country, time zone and languages. One of them can be the headquarters. **Regions** group them, for example by country or sales area. Nobody else sees them so far. A location to which people were ever assigned, or at which a department exists, can be moved to the Trash but not deleted permanently, so that it can still be said who worked where. More in [docs/locations.md](docs/locations.md).
+Under **Organization > Locations**, intranet administrators enter the places at which people work, with address, country, time zone and languages. One of them can be the headquarters. **Regions** group them, for example by country or sales area. A location to which people were ever assigned, for which somebody ever had a role, or at which a department exists, can be moved to the Trash but not deleted permanently, so that it can still be said who worked where. More in [docs/locations.md](docs/locations.md).
 
 The names of countries and languages come from the PHP extension `intl`, which WordPress recommends as well. Without it you see codes such as `DE`.
 
 ## Departments and positions
 
-Under **Organization > Departments**, administrators enter the divisions of the organization, with sub-departments. Each department exists at one location, at several or at all. A local team such as Sales in Hamburg is no department of its own, but the department Sales together with the location Hamburg. **Positions** are what people are in a department, such as team lead. Nobody else sees departments and positions so far, and one to which people were ever assigned cannot be deleted, but archived. More in [docs/departments.md](docs/departments.md).
+Under **Organization > Departments**, intranet administrators enter the divisions of the organization, with sub-departments. Each department exists at one location, at several or at all. A local team such as Sales in Hamburg is no department of its own, but the department Sales together with the location Hamburg. **Positions** are what people are in a department, such as team lead. One to which people were ever assigned cannot be deleted, but archived. More in [docs/departments.md](docs/departments.md).
 
 ## Assignments
 
-Under **Organization > Assignments**, administrators say who works in which department, at which location and in which position, from when to when. Somebody can have several assignments at the same time, such as Team Lead in Sales in Hamburg and Deputy in Sales in Munich, and one of them is the main task. You can enter a transfer in advance: the old assignment ends on the day before the new one begins, and stays readable. The days hold by the time zone of the location. Everybody sees their own assignments in their profile, and nobody else's. They are deleted together with the account. More in [docs/assignments.md](docs/assignments.md).
+Under **Organization > Assignments**, intranet administrators and human resources say who works in which department, at which location and in which position, from when to when. Somebody can have several assignments at the same time, such as Team Lead in Sales in Hamburg and Deputy in Sales in Munich, and one of them is the main task. You can enter a transfer in advance: the old assignment ends on the day before the new one begins, and stays readable. The days hold by the time zone of the location. Everybody sees their own assignments in their profile; those of others need a role. They are deleted together with the account. More in [docs/assignments.md](docs/assignments.md).
+
+## Roles and rights
+
+What somebody may do in the intranet is said by roles such as Editor, Head of Department or Auditor. A role holds in an area, from a first day to a last day or an open end: Anna can be Team Lead of Sales in Hamburg until the end of the year and have no rights in Munich. Roles add up, and nothing is allowed without one. They are separate from the roles of WordPress, which know neither areas nor days.
+
+When you activate the plugin or update from a version without roles, everybody who manages the site becomes intranet administrator. The last one cannot be deleted. The screens for granting roles are not there yet. More in [docs/permissions.md](docs/permissions.md).
 
 ## Audit log
 
-Under **Tools > Audit Log**, administrators see who gave or took which role, added or deleted a location, department or position, moved a department, changed an assignment or a setting, and when. Reading is never recorded, nor are IP addresses or browsers. Entries are deleted after a year; you can choose another period under **Settings > IntraPress**. More in [docs/audit-log.md](docs/audit-log.md).
+Under **Tools > Audit Log**, intranet administrators and auditors see who gave or took which role or capability, added or deleted a location, department or position, moved a department, changed an assignment or a setting, and when. Reading is never recorded, nor are IP addresses or browsers. Entries are deleted after a year; you can choose another period under **Settings > IntraPress**. More in [docs/audit-log.md](docs/audit-log.md).
 
 ## Languages
 
@@ -69,7 +75,7 @@ The source is in English, and a German translation (informal "du") comes with th
 | `uninstall.php` | Runs when the plugin is deleted |
 | `includes/` | Classes in the namespace `IntraPress` |
 | `languages/` | Translations, written by `npm run i18n` |
-| `docs/` | [Data model](docs/data-model.md), [locations](docs/locations.md), [departments](docs/departments.md), [assignments](docs/assignments.md), [audit log](docs/audit-log.md), [hooks](docs/hooks.md) and the [review matrix](docs/review.md) |
+| `docs/` | [Data model](docs/data-model.md), [locations](docs/locations.md), [departments](docs/departments.md), [assignments](docs/assignments.md), [permissions](docs/permissions.md), [audit log](docs/audit-log.md), [hooks](docs/hooks.md) and the [review matrix](docs/review.md) |
 | `tests/support/` | Shared code of the guards |
 | `tests/unit/` | Tests without WordPress |
 | `tests/integration/` | Tests with the WordPress test suite |
@@ -103,6 +109,7 @@ npm install
 | `npm run measure` | Compare tables with the structures of WordPress on the development site, about two minutes; see [docs/data-model.md](docs/data-model.md#measurement) |
 | `npm run measure:audit-log` | The same for the audit log, about three minutes with `-- 100000 1000000` |
 | `npm run measure:assignments` | Ask who works where with 5,000 people, less than a minute |
+| `npm run measure:grants` | Compare ways to store the granted roles, about two minutes with `-- 2000 20000` |
 | `npm run env:stop` | Stop both sites |
 
 ## Help and contributing

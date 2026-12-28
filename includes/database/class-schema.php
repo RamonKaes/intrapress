@@ -31,7 +31,7 @@ final class Schema {
 	 *
 	 * @var int
 	 */
-	public const VERSION = 3;
+	public const VERSION = 4;
 
 	/**
 	 * Version since which assignments have their days and not only their moments.
@@ -41,6 +41,15 @@ final class Schema {
 	 * @var int
 	 */
 	public const SINCE_DAYS = 3;
+
+	/**
+	 * Version since which there is the table of the granted roles.
+	 *
+	 * @since 0.1.0
+	 *
+	 * @var int
+	 */
+	public const SINCE_GRANTS = 4;
 
 	/**
 	 * Returns the full name of a table of the current site.
@@ -91,6 +100,21 @@ PRIMARY KEY  (id),
 UNIQUE KEY assignment (user_id,department_id,location_id,position_id,starts_at),
 KEY department_location (department_id,location_id),
 KEY location_id (location_id)",
+			'grants'      => "id bigint(20) unsigned NOT NULL auto_increment,
+user_id bigint(20) unsigned NOT NULL default '0',
+role varchar(50) NOT NULL default '',
+scope varchar(20) NOT NULL default '',
+scope_id bigint(20) unsigned NOT NULL default '0',
+location_id bigint(20) unsigned NOT NULL default '0',
+first_day date NOT NULL,
+last_day date default NULL,
+starts_at datetime NOT NULL,
+ends_at datetime default NULL,
+granted_by bigint(20) unsigned NOT NULL default '0',
+PRIMARY KEY  (id),
+UNIQUE KEY granted (user_id,role,scope,scope_id,location_id,starts_at),
+KEY scope (scope,scope_id,location_id),
+KEY role (role)",
 			'audit_log'   => "id bigint(20) unsigned NOT NULL auto_increment,
 created_at datetime NOT NULL,
 actor_id bigint(20) unsigned NOT NULL default '0',
