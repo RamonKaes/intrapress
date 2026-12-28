@@ -169,4 +169,38 @@ final class NetworkTest extends WP_UnitTestCase {
 		Uninstaller::run();
 		$this->assertSame( array(), Table_Audit::options() );
 	}
+
+	public function test_no_live_site_loses_its_tables_because_it_was_not_found(): void {
+		global $wpdb;
+		$site_id = $this->site_with_tables();
+
+		// An object cache that still holds the answer from before the site existed.
+		wp_cache_set( $site_id, -1, 'sites' );
+		Network::drop_tables_of_deleted_sites();
+		$this->assertNotEmpty( $this->tables( $site_id ) );
+
+		// A database that does not answer for a moment.
+		wp_cache_delete( $site_id, 'sites' );
+		$break    = static fn ( string $query ): string => str_contains( $query, $wpdb->blogs ) ? 'SELECT NOTHING FROM' : $query;
+		$suppress = $wpdb->suppress_errors();
+		add_filter( 'query', $break );
+		Network::drop_tables_of_deleted_sites();
+		remove_filter( 'query', $break );
+		$wpdb->suppress_errors( $suppress );
+		wp_cache_delete( $site_id, 'sites' );
+		$this->assertNotEmpty( $this->tables( $site_id ) );
+		$this->assertContains( $site_id, Network::sites() );
+	}
+
+	public function test_a_main_site_without_the_plugin_keeps_nothing(): void {
+		foreach ( Options::names() as $name ) {
+			delete_option( $name );
+		}
+		Network::remove_site( get_main_site_id() );
+		$this->site_with_tables( true );
+		update_user_meta( 1, User_Options::AUDIT_LOG_PER_PAGE, 5 );
+
+		Uninstaller::run();
+		$this->assertSame( array(), Table_Audit::user_meta() );
+	}
 }

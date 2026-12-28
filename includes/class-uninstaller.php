@@ -46,7 +46,9 @@ final class Uninstaller {
 		$kept  = 0;
 		foreach ( array_unique( $sites ) as $site_id ) {
 			switch_to_blog( $site_id );
-			$kept += self::remove_data_if_chosen() ? 0 : 1;
+			// Asked first, since the removal deletes the version. A site that never had the plugin keeps nothing.
+			$has_data = false !== get_option( Options::DB_VERSION );
+			$kept    += self::remove_data_if_chosen() || ! $has_data ? 0 : 1;
 			restore_current_blog();
 		}
 		// These belong to the users of all sites.

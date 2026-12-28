@@ -51,7 +51,7 @@ Rules:
 | Audit log | – | – | partly | partly | partly | partly | partly | – | ✓ | ✓ |
 | REST API | ✓ | ✓ | ✓ | – | partly | partly | partly | – | partly | ✓ |
 | Post types and taxonomies | *step 4* | *step 4* | *step 4* | *step 4* | *step 4* | *step 4* | *step 4* | *step 4* | *step 4* | *step 4* |
-| Admin screens | – | partly | partly | – | partly | partly | partly | partly | partly | ✓ |
+| Admin screens | partly | ✓ | partly | – | partly | partly | partly | partly | partly | ✓ |
 | Search, feeds, sitemaps | *step 11* | *step 11* | *step 11* | *step 11* | *step 11* | *step 11* | *step 11* | *step 11* | *step 11* | *step 11* |
 | Files | *step 14* | *step 14* | *step 14* | *step 14* | *step 14* | *step 14* | *step 14* | *step 14* | *step 14* | *step 14* |
 | Emails | *step 18* | *step 18* | *step 18* | *step 18* | *step 18* | *step 18* | *step 18* | *step 18* | *step 18* | *step 18* |
@@ -90,8 +90,9 @@ An entry that fits no row is a new row.
     otherwise.
   - Failure: `InstallerTest` holds that a failed upgrade is not recorded as done and is tried
     again. Missing: nobody is told; the error stands in the log of the server only.
-  - Multisite: `NetworkTest` has new sites, deleted sites with and without the plugin loaded, and an
-    uninstall in which only some sites chose to delete. Missing: several networks in one
+  - Multisite: `NetworkTest` has new sites, deleted sites with and without the plugin loaded, a live
+    site that the database or the object cache does not find for a moment, and an uninstall in which
+    only some sites chose to delete or have the plugin. Missing: several networks in one
     installation.
   - Core: `DataModelGuardTest` holds that the document names every table, column and option, and
     `SourceGuardTest` that no option is stored outside of the list the uninstall uses.
@@ -110,17 +111,24 @@ An entry that fits no row is a new row.
   - State: `AuditLogTest` has a site without the table and a change without a difference,
     `WordPressChangesTest` deleted users, `AuditQueryTest` entries that are over and an ID that was
     given again. Missing: a guard that finds a change of rights without an entry; it needs the
-    changes of the later steps.
-  - Failure: `AuditLogTest` holds that the change stays and that the loss is noted. Missing: a failed
+    changes of the later steps. A single capability given to a user and a change of a role have no
+    entry; step 8 has to decide about them.
+  - Failure: `AuditLogTest` holds that the change stays and that the loss is noted, also while the
+    table is missing after a failed upgrade. `AuditPrivacyTest` holds that an export or an erasure
+    stops if the log cannot be read. Missing: a failed
     deletion is in the log of the server only, and is tried again a day later.
   - Multisite: `WordPressChangesTest`, `RetentionTest` and `UninstallGuardTest` have a log, a period
-    and an uninstall for each site, and super admins in the log of the main site.
+    and an uninstall for each site, roles that are given on another site than that of the request, and
+    super admins in the log of the main site.
   - Core: roles are recorded on the hooks of WordPress, the values in the table are held by
     `DataModelGuardTest`, and `AuditLogTest` that each key fits its column and has a label.
-- **REST API:** `RestGuardTest` takes the routes, their parameters and their schemas from the
-  server. So far they are those of the audit log.
+- **REST API:** `RestGuardTest` takes the routes of all versions, their parameters and their schemas
+  from the server. So far they are those of the audit log. It does not see `admin-ajax.php` and
+  `admin-post.php`: the plugin uses neither, and an action there would be a new row.
   - Audience: no route answers a visitor, not even with a count, and the audit log has no audience
-    but its readers. Audiences of contents come with step 11.
+    but its readers. `AuditQueryTest` holds that a search tells nothing about the addresses of people
+    the reader may not list, nor how many of them there are on other sites. Audiences of contents
+    come with step 11.
   - Rights: each role of WordPress is let through or refused as the guard has it written down; a new
     route without such a line is red.
   - Input: wrong types, missing, too long, not UTF-8 and huge values, in parameters and in the path,
@@ -129,17 +137,19 @@ An entry that fits no row is a new row.
   - Volume: `AuditLogControllerTest` counts queries with more entries. Missing: a guard for all
     routes.
   - State: `AuditLogControllerTest` has entries that are over and deleted accounts.
-  - Failure: refused values have a status and a reason. Missing: a database that does not answer
-    looks like an empty log.
+  - Failure: refused values have a status and a reason, and a route that hides that the tables of the
+    plugin cannot be read is red. Missing: a search for people whose own query fails finds nobody.
   - Display: it shows nothing.
   - Multisite: the suite runs on a network as well; `AuditQueryTest` and `WordPressChangesTest` hold
     that a site reads its own log. Missing: a guard that asks each route on two sites.
   - Core: routes without a schema, a description, a permission check or a true answer to their own
     schema are red.
 - **Admin screens:** the audit log under Tools and the settings, both in `AuditLogScreenTest`.
-  - Audience: as the REST API.
-  - Rights: the menu and the screen of the audit log for a role that may and one that may not.
-    WordPress checks the settings. Missing: a guard that takes all screens from the menu.
+  - Audience: as the REST API. The names of people from other sites are not told for an ID in the
+    address either; an example, therefore `partly`.
+  - Rights: takes the screens from the menu, for each role of WordPress; WordPress refuses the address
+    of a screen that is not in the menu of a user, and checks who may save settings. Not seen: a
+    screen without a place in the menu.
   - Input: each value of the address as an array, too long, not UTF-8 and huge.
   - At once: the audit log only reads, and settings are single values as in WordPress.
   - Volume: the number of queries is the same with more entries. Missing: the time with many of them
@@ -147,7 +157,8 @@ An entry that fits no row is a new row.
   - State: deleted accounts and unknown keys are shown. Missing: a page that no longer exists because
     entries were deleted.
   - Failure: a wrong period is refused with a reason and the old one stays. As in all settings of
-    WordPress the typed value is gone. Missing entries and a search with too many matches are said.
+    WordPress the typed value is gone. Missing entries, a log that cannot be read and a search with too many
+    matches are said.
   - Display: tried by hand on 2026-12-22 with WordPress 7.2 in Chromium: 1,280 and 320 pixels without
     scrolling sideways, all of it with the keyboard, and right to left. Missing: a test in a browser,
     a screen reader, WordPress 6.7.

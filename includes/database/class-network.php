@@ -97,11 +97,28 @@ final class Network {
 	 */
 	public static function drop_tables_of_deleted_sites(): void {
 		foreach ( self::sites() as $site_id ) {
-			if ( null === get_site( $site_id ) ) {
+			if ( self::is_deleted( $site_id ) ) {
 				Schema::drop( DB::wpdb()->get_blog_prefix( $site_id ) );
 				self::remove_site( $site_id );
 			}
 		}
+	}
+
+	/**
+	 * Tells whether a site is deleted.
+	 *
+	 * Dropped tables are gone for good, and get_site() also finds nothing if the database does not
+	 * answer or the object cache is out of date. Only a count of 0 from the database is a proof.
+	 *
+	 * @since 0.1.0
+	 *
+	 * @param int $site_id Site ID.
+	 * @return bool
+	 */
+	private static function is_deleted( int $site_id ): bool {
+		$wpdb = DB::wpdb();
+		// phpcs:ignore WordPress.DB.DirectDatabaseQuery -- See above.
+		return '0' === $wpdb->get_var( $wpdb->prepare( 'SELECT COUNT(*) FROM %i WHERE blog_id = %d', $wpdb->blogs, $site_id ) );
 	}
 
 	/**

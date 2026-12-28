@@ -8,6 +8,7 @@
 
 namespace IntraPress\Audit;
 
+use WP_Error;
 use WP_User;
 
 defined( 'ABSPATH' ) || exit;
@@ -93,9 +94,9 @@ final class Privacy {
 	 *
 	 * @param WP_User $user User.
 	 * @param int     $page Page.
-	 * @return array{entries: Entry[], total: int}
+	 * @return array{entries: Entry[], total: int}|WP_Error
 	 */
-	private static function entries( WP_User $user, int $page ): array {
+	private static function entries( WP_User $user, int $page ): array|WP_Error {
 		// Older entries with this ID are about a deleted user, see People::find().
 		return Query::find(
 			array(
@@ -115,9 +116,9 @@ final class Privacy {
 	 *
 	 * @param string $email Email address.
 	 * @param int    $page  Page.
-	 * @return array{data: array<int, array<string, mixed>>, done: bool}
+	 * @return array{data: array<int, array<string, mixed>>, done: bool}|WP_Error
 	 */
-	public static function export( string $email, int $page = 1 ): array {
+	public static function export( string $email, int $page = 1 ): array|WP_Error {
 		$data = array();
 		$user = get_user_by( 'email', $email );
 		if ( ! $user instanceof WP_User ) {
@@ -128,6 +129,10 @@ final class Privacy {
 		}
 
 		$found = self::entries( $user, $page );
+		if ( $found instanceof WP_Error ) {
+			return $found;
+		}
+
 		foreach ( $found['entries'] as $entry ) {
 			$part = $entry->user_id === $user->ID ? __( 'The change is about this person', 'intrapress' ) : __( 'This person made the change', 'intrapress' );
 			if ( $entry->user_id === $entry->actor_id ) {
@@ -174,11 +179,15 @@ final class Privacy {
 	 * @since 0.1.0
 	 *
 	 * @param string $email Email address.
-	 * @return array{items_removed: bool, items_retained: bool, messages: string[], done: bool}
+	 * @return array{items_removed: bool, items_retained: bool, messages: string[], done: bool}|WP_Error
 	 */
-	public static function erase( string $email ): array {
+	public static function erase( string $email ): array|WP_Error {
 		$user  = get_user_by( 'email', $email );
-		$total = $user instanceof WP_User ? self::entries( $user, 1 )['total'] : 0;
+		$found = $user instanceof WP_User ? self::entries( $user, 1 ) : array( 'total' => 0 );
+		if ( $found instanceof WP_Error ) {
+			return $found;
+		}
+		$total = $found['total'];
 
 		return array(
 			'items_removed'  => false,

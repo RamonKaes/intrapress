@@ -119,4 +119,52 @@ final class WordPressChangesTest extends WP_UnitTestCase {
 			Log_Data::lines()
 		);
 	}
+
+	public function test_roles_that_go_all_at_once_are_recorded(): void {
+		$user = self::factory()->user->create_and_get( array( 'role' => 'author' ) );
+		$user->add_role( 'editor' );
+		Log_Data::clear();
+
+		// As `wp user remove-role` without a role does; WordPress fires no hook for roles here.
+		$user->remove_all_caps();
+		$this->assertSame( array( "user_role_removed {$user->ID} {\"role\":\"author\"}>", "user_role_removed {$user->ID} {\"role\":\"editor\"}>" ), Log_Data::lines() );
+	}
+
+	public function test_a_single_capability_is_no_role(): void {
+		$user = self::factory()->user->create_and_get( array( 'role' => 'author' ) );
+		Log_Data::clear();
+
+		$user->add_cap( 'read_private_posts' );
+		update_user_meta( $user->ID, 'other_capabilities', array( 'editor' => true ) );
+		$this->assertSame( array(), Log_Data::lines() );
+	}
+
+	/**
+	 * Needs several sites.
+	 *
+	 * @group ms-required
+	 */
+	public function test_a_role_on_another_site_goes_to_the_log_of_that_site(): void {
+		$user_id = self::factory()->user->create( array( 'role' => 'author' ) );
+		$site_id = self::factory()->blog->create();
+		switch_to_blog( $site_id );
+		Installer::maybe_upgrade();
+		Log_Data::clear();
+		restore_current_blog();
+		Log_Data::clear();
+
+		( new \WP_User( $user_id, '', $site_id ) )->set_role( 'editor' );
+		$this->assertSame( array(), Log_Data::lines() );
+		$this->assertTrue( is_main_site(), 'Back on the site of the request.' );
+
+		// WordPress does not take a deleted user from an archived site, but deletes the role there.
+		update_blog_status( $site_id, 'archived', '1' );
+		wpmu_delete_user( $user_id );
+		$this->assertSame( array( "user_role_removed $user_id {\"role\":\"author\"}>" ), Log_Data::lines() );
+
+		switch_to_blog( $site_id );
+		$lines = Log_Data::lines();
+		restore_current_blog();
+		$this->assertSame( array( "user_role_added $user_id >{\"role\":\"editor\"}", "user_role_removed $user_id {\"role\":\"editor\"}>" ), $lines );
+	}
 }

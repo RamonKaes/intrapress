@@ -15,6 +15,7 @@ use IntraPress\Audit\Origin;
 use IntraPress\Audit\People;
 use IntraPress\Audit\Query;
 use IntraPress\User_Options;
+use WP_Error;
 use WP_List_Table;
 
 defined( 'ABSPATH' ) || exit;
@@ -36,13 +37,13 @@ final class Audit_Log_List_Table extends WP_List_Table {
 	private array $asked;
 
 	/**
-	 * Whether the search matches too many people.
+	 * Why the list has no entries, if the reason is not that there are none.
 	 *
 	 * @since 0.1.0
 	 *
-	 * @var bool
+	 * @var string
 	 */
-	private bool $search_too_wide = false;
+	private string $error = '';
 
 	/**
 	 * Sets up the list.
@@ -131,17 +132,31 @@ final class Audit_Log_List_Table extends WP_List_Table {
 			$filters['from'] = get_gmt_from_date( $this->asked['from'] . ' 00:00:00' );
 		}
 		if ( '' !== $this->asked['to'] ) {
-			$filters['until'] = get_gmt_from_date( gmdate( 'Y-m-d', (int) strtotime( $this->asked['to'] . ' UTC' ) + DAY_IN_SECONDS ) . ' 00:00:00' );
+			$next = gmdate( 'Y-m-d', (int) strtotime( $this->asked['to'] . ' UTC' ) + DAY_IN_SECONDS );
+			// No date can be read after the year 9999, and there is nothing to leave out.
+			if ( 10 === strlen( $next ) ) {
+				$filters['until'] = get_gmt_from_date( $next . ' 00:00:00' );
+			}
 		}
 		if ( '' !== $this->asked['s'] ) {
-			$people                = People::search( $this->asked['s'] );
-			$this->search_too_wide = null === $people;
-			$filters['people']     = $people ?? array();
+			$people            = People::search( $this->asked['s'] );
+			$filters['people'] = $people ?? array();
+			if ( null === $people ) {
+				/* translators: %s: number of people. */
+				$this->error = sprintf( __( 'The search matches more than %s people. Please enter more of the name.', 'intrapress' ), number_format_i18n( People::SEARCH_LIMIT ) );
+			}
 		}
 
-		$per_page    = $this->get_items_per_page( User_Options::AUDIT_LOG_PER_PAGE );
-		$oldest      = 'asc' === self::parameter( 'order' );
-		$found       = Query::find( $filters, $this->get_pagenum(), $per_page, ! $oldest );
+		$per_page = $this->get_items_per_page( User_Options::AUDIT_LOG_PER_PAGE );
+		$oldest   = 'asc' === self::parameter( 'order' );
+		$found    = Query::find( $filters, $this->get_pagenum(), $per_page, ! $oldest );
+		if ( $found instanceof WP_Error ) {
+			$this->error = $found->get_error_message();
+			$found       = array(
+				'entries' => array(),
+				'total'   => 0,
+			);
+		}
 		$this->items = $found['entries'];
 		People::prime( $found['entries'] );
 		$this->set_pagination_args(
@@ -166,31 +181,28 @@ final class Audit_Log_List_Table extends WP_List_Table {
 			$parts[] = sprintf( __( 'Search results for: %s', 'intrapress' ), $this->asked['s'] );
 		}
 		// By name only if somebody has the ID now, whoever had it before.
-		$now = current_time( 'mysql', true );
+		$is_in_log = array() !== $this->items;
 		if ( null !== $this->asked['by'] ) {
 			/* translators: %s: name of a user. */
-			$parts[] = sprintf( __( 'Changes made by: %s', 'intrapress' ), People::name( $this->asked['by'], $now ) );
+			$parts[] = sprintf( __( 'Changes made by: %s', 'intrapress' ), People::name_of_id( $this->asked['by'], $is_in_log ) );
 		}
 		if ( null !== $this->asked['about'] ) {
 			/* translators: %s: name of a user. */
-			$parts[] = sprintf( __( 'Changes about: %s', 'intrapress' ), People::name( $this->asked['about'], $now ) );
+			$parts[] = sprintf( __( 'Changes about: %s', 'intrapress' ), People::name_of_id( $this->asked['about'], $is_in_log ) );
 		}
 
 		return implode( wp_get_list_item_separator(), $parts );
 	}
 
 	/**
-	 * Says what is wrong with the search.
+	 * Says why the entries cannot be shown.
 	 *
 	 * @since 0.1.0
 	 *
 	 * @return string Empty if all is well.
 	 */
-	public function search_error(): string {
-		return $this->search_too_wide
-			/* translators: %s: number of people. */
-			? sprintf( __( 'The search matches more than %s people. Please enter more of the name.', 'intrapress' ), number_format_i18n( People::SEARCH_LIMIT ) )
-			: '';
+	public function error(): string {
+		return $this->error;
 	}
 
 	/**
@@ -223,12 +235,12 @@ final class Audit_Log_List_Table extends WP_List_Table {
 	}
 
 	/**
-	 * Says that there is nothing to show.
+	 * Says that there is nothing to show, or why nothing can be shown.
 	 *
 	 * @since 0.1.0
 	 */
 	public function no_items(): void {
-		esc_html_e( 'No entries found.', 'intrapress' );
+		echo esc_html( '' === $this->error ? __( 'No entries found.', 'intrapress' ) : $this->error );
 	}
 
 	/**

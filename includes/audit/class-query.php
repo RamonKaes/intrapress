@@ -10,6 +10,7 @@ namespace IntraPress\Audit;
 
 use IntraPress\Database\DB;
 use IntraPress\Database\Schema;
+use WP_Error;
 
 defined( 'ABSPATH' ) || exit;
 
@@ -47,11 +48,12 @@ final class Query {
 	 * @param int   $page     Page, from 1.
 	 * @param int   $per_page Entries per page.
 	 * @param bool  $newest_first Order.
-	 * @return array{entries: Entry[], total: int}
+	 * @return array{entries: Entry[], total: int}|WP_Error Error if the database does not answer: that must
+	 *                                                      not look as if there were no entries.
 	 *
 	 * @phpstan-param Filters $filters
 	 */
-	public static function find( array $filters, int $page, int $per_page, bool $newest_first = true ): array {
+	public static function find( array $filters, int $page, int $per_page, bool $newest_first = true ): array|WP_Error {
 		$found = array(
 			'entries' => array(),
 			'total'   => 0,
@@ -66,7 +68,11 @@ final class Query {
 		$source = self::from( $filters );
 
 		// phpcs:disable WordPress.DB.DirectDatabaseQuery, WordPress.DB.PreparedSQL.InterpolatedNotPrepared, WordPress.DB.PreparedSQL.NotPrepared, PluginCheck.Security.DirectDB.UnescapedDBParameter -- A table of the plugin; from() is prepared, and the order is one of two words.
-		$found['total'] = (int) $wpdb->get_var( 'SELECT COUNT(*) FROM ' . $source );
+		$total = $wpdb->get_var( 'SELECT COUNT(*) FROM ' . $source );
+		if ( null === $total ) {
+			return self::unreadable();
+		}
+		$found['total'] = (int) $total;
 		// Compared before it becomes part of a statement: the number of a page can be larger than any the database knows.
 		$offset = ( $page - 1 ) * $per_page;
 		if ( $offset >= $found['total'] ) {
@@ -81,8 +87,11 @@ final class Query {
 			ARRAY_A
 		);
 		// phpcs:enable
+		if ( ! is_array( $rows ) || '' !== $wpdb->last_error ) {
+			return self::unreadable();
+		}
 
-		$found['entries'] = array_map( array( Entry::class, 'from_row' ), is_array( $rows ) ? $rows : array() );
+		$found['entries'] = array_map( array( Entry::class, 'from_row' ), $rows );
 
 		return $found;
 	}
@@ -93,9 +102,9 @@ final class Query {
 	 * @since 0.1.0
 	 *
 	 * @param int $id ID.
-	 * @return ?Entry Null if there is none, or none any more.
+	 * @return Entry|WP_Error|null Null if there is none, or none any more; an error if the database does not answer.
 	 */
-	public static function get( int $id ): ?Entry {
+	public static function get( int $id ): Entry|WP_Error|null {
 		if ( ! Log::exists() ) {
 			return null;
 		}
@@ -104,7 +113,22 @@ final class Query {
 		// phpcs:ignore WordPress.DB.DirectDatabaseQuery -- A table of the plugin.
 		$row = $wpdb->get_row( $wpdb->prepare( 'SELECT * FROM %i WHERE id = %d AND created_at >= %s', Schema::table( 'audit_log' ), $id, gmdate( 'Y-m-d H:i:s', Retention::cutoff() ) ), ARRAY_A );
 
+		if ( '' !== $wpdb->last_error ) {
+			return self::unreadable();
+		}
+
 		return is_array( $row ) ? Entry::from_row( $row ) : null;
+	}
+
+	/**
+	 * Returns the error for a database that does not answer.
+	 *
+	 * @since 0.1.0
+	 *
+	 * @return WP_Error
+	 */
+	private static function unreadable(): WP_Error {
+		return new WP_Error( 'intrapress_audit_log_unreadable', __( 'The audit log could not be read. The log of the server says why.', 'intrapress' ), array( 'status' => 500 ) );
 	}
 
 	/**

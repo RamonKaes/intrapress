@@ -102,4 +102,14 @@ final class Table_Audit {
 
 		return $structure;
 	}
+
+	/**
+	 * Breaks every statement that reads a table of the plugin, as filter of `query`.
+	 *
+	 * @param string $query Statement.
+	 * @return string
+	 */
+	public static function break_reading( string $query ): string {
+		return 1 === preg_match( '/^\s*SELECT\b.*intrapress_(assignments|audit_log)\b/s', $query ) ? 'SELECT NOTHING FROM' : $query;
+	}
 }
