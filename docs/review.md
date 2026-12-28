@@ -47,7 +47,7 @@ Rules:
 | Source files | – | ✓ | – | – | – | – | – | – | – | ✓ |
 | Hooks for others | – | – | – | – | – | – | – | – | – | ✓ |
 | Requests to other servers | – | ✓ | – | – | – | – | – | – | – | – |
-| Tables, install, upgrade, uninstall | *step 2* | *step 2* | *step 2* | *step 2* | *step 2* | *step 2* | *step 2* | *step 2* | *step 2* | *step 2* |
+| Tables, install, upgrade, uninstall | – | – | partly | partly | partly | ✓ | partly | – | partly | ✓ |
 | Audit log | *step 3* | *step 3* | *step 3* | *step 3* | *step 3* | *step 3* | *step 3* | *step 3* | *step 3* | *step 3* |
 | REST API | *step 4* | *step 4* | *step 4* | *step 4* | *step 4* | *step 4* | *step 4* | *step 4* | *step 4* | *step 4* |
 | Post types and taxonomies | *step 4* | *step 4* | *step 4* | *step 4* | *step 4* | *step 4* | *step 4* | *step 4* | *step 4* | *step 4* |
@@ -67,6 +67,34 @@ An entry that fits no row is a new row.
   not documented where they fire or in [hooks.md](hooks.md). The only hook hands on no value, so
   there is nothing yet that could be wrong in it.
 - **Requests to other servers:** `SourceGuardTest`. There are none, so no other question applies.
+- **Tables, install, upgrade, uninstall:** What is stored where, and the counterpart in WordPress
+  for each event, stands in [data-model.md](data-model.md).
+  - Audience, Display: it shows nothing.
+  - Rights: it has no way in of its own. WordPress checks who may activate and delete plugins and
+    sites.
+  - Input: `UninstallGuardTest` stores values that are no choice, and nothing is deleted. Missing:
+    malformed values of the other options.
+  - At once: `InstallerTest` holds the lock and the second look at the version. Twenty requests at
+    the same time to a site without tables were tried by hand, three times, without an error.
+    Missing: two requests that take over the same dead lock both upgrade, a weakness of
+    `WP_Upgrader::create_lock()`. dbDelta() can be repeated; later changes of rows have to be as
+    well.
+  - Volume: `InstallerTest` holds that a current site costs nothing, `NetworkTest` that an
+    activation does not walk through the network. The audience query was measured with 50,000 and
+    100,000 contents. Missing: the uninstall visits all sites with tables in one request; if that
+    takes too long, deleting the plugin again goes on. Not tried with thousands of sites.
+  - State: `SchemaGuardTest` takes each older version from `tests/fixtures/schema.php` and compares
+    the result with a new installation, `DataModelGuardTest` refuses a changed table without a new
+    version. `InstallerTest` has the failed upgrade, the dead lock and the way back to older code.
+    `UninstallGuardTest` takes tables and options from the plugin: all gone if chosen, all there
+    otherwise.
+  - Failure: `InstallerTest` holds that a failed upgrade is not recorded as done and is tried
+    again. Missing: nobody is told; the error stands in the log of the server only.
+  - Multisite: `NetworkTest` has new sites, deleted sites with and without the plugin loaded, and an
+    uninstall in which only some sites chose to delete. Missing: several networks in one
+    installation.
+  - Core: `DataModelGuardTest` holds that the document names every table, column and option, and
+    `SourceGuardTest` that no option is stored outside of the list the uninstall uses.
 - **Version numbers:** `PluginTest` compares the header, the constant, `readme.txt` and
   `package.json`.
 

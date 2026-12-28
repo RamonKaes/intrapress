@@ -31,16 +31,30 @@ Lege diesen Ordner unter dem Namen `intrapress` in `wp-content/plugins/` ab und 
 wp plugin activate intrapress
 ```
 
+## Aktualisieren, deaktivieren und löschen
+
+Nach einem Update bringt IntraPress seine Tabellen beim nächsten Seitenaufruf auf den neuen Stand. Beim Deaktivieren wird nichts gelöscht.
+
+Auch wenn du das Plugin löschst, bleiben die Daten erhalten, obwohl WordPress ankündigt, „Dateien und Daten“ zu löschen: Installierst du es wieder, ist alles da. Gelöscht werden die Daten nur, wenn du das vorher gewählt hast. Bis es dafür eine Einstellung gibt, geht das mit WP-CLI; auf einer Multisite entscheidet jede Website für sich:
+
+```bash
+wp option update intrapress_delete_data_on_uninstall 1
+```
+
+Was wo gespeichert ist, steht in [docs/data-model.md](docs/data-model.md) (auf Englisch).
+
 ## Aufbau
 
 | Pfad | Inhalt |
 | --- | --- |
 | `intrapress.php` | Plugin-Header, Konstanten und Start |
+| `uninstall.php` | Läuft, wenn das Plugin gelöscht wird |
 | `includes/` | Klassen im Namensraum `IntraPress` |
-| `docs/` | [Hooks](docs/hooks.md) und die [Prüfmatrix](docs/review.md), beide auf Englisch |
+| `docs/` | [Datenmodell](docs/data-model.md), [Hooks](docs/hooks.md) und die [Prüfmatrix](docs/review.md), alle auf Englisch |
 | `tests/support/` | Gemeinsamer Code der Wachen |
 | `tests/unit/` | Tests ohne WordPress |
 | `tests/integration/` | Tests mit der WordPress-Testsuite |
+| `tests/measure/` | Messung der Tabellen gegen die Strukturen von WordPress |
 | `.github/workflows/` | Continuous Integration |
 
 Der Autoloader folgt den Dateinamen von WordPress: `IntraPress\Audience\Rule_Set` liegt in `includes/audience/class-rule-set.php`.
@@ -66,6 +80,7 @@ npm install
 | `npm run test:php` | Integrationstests; sie setzen die Datenbank der Testsite zurück |
 | `npm run test:php:multisite` | Integrationstests auf einer Multisite |
 | `npm run plugin-check` | Plugin Check auf dem Release-Archiv des letzten Commits |
+| `npm run measure` | Vergleicht auf der Entwicklungssite Tabellen mit den Strukturen von WordPress, etwa zwei Minuten; siehe [docs/data-model.md](docs/data-model.md#measurement) |
 | `npm run env:stop` | Stoppt beide Sites |
 
 ## Hilfe und Mitarbeit

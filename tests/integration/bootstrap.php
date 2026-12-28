@@ -23,9 +23,17 @@ require_once $intrapress_tests_dir . '/includes/functions.php';
 tests_add_filter(
 	'muplugins_loaded',
 	static function (): void {
+		global $wpdb;
+		// The test suite sets up the tables of WordPress anew, but knows nothing of ours: those of the
+		// last run would hide that an installation no longer creates them.
+		foreach ( $wpdb->get_col( $wpdb->prepare( 'SHOW TABLES LIKE %s', $wpdb->esc_like( $wpdb->base_prefix ) . '%' . $wpdb->esc_like( 'intrapress_' ) . '%' ) ) as $table ) {
+			$wpdb->query( $wpdb->prepare( 'DROP TABLE %i', $table ) );
+		}
+
 		require dirname( __DIR__, 2 ) . '/intrapress.php';
 	}
 );
 
 require $intrapress_tests_dir . '/includes/bootstrap.php';
 require_once dirname( __DIR__ ) . '/support/class-rest-audit.php';
+require_once dirname( __DIR__ ) . '/support/class-table-audit.php';

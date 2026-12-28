@@ -52,4 +52,18 @@
 	<rule ref="WordPress.WP.AlternativeFunctions">
 		<exclude-pattern>/tests/*</exclude-pattern>
 	</rule>
+
+	<!-- Tests look at the database itself, past caches and functions of WordPress. -->
+	<rule ref="WordPress.DB.DirectDatabaseQuery">
+		<exclude-pattern>/tests/*</exclude-pattern>
+	</rule>
+
+	<!-- The measurement compares SQL written by hand, from numbers it made itself, and it needs the
+		same random numbers every time. It never runs on a site with data. -->
+	<rule ref="WordPress.DB">
+		<exclude-pattern>/tests/measure/*</exclude-pattern>
+	</rule>
+	<rule ref="WordPress.WP.AlternativeFunctions.rand">
+		<exclude-pattern>/tests/measure/*</exclude-pattern>
+	</rule>
 </ruleset>

@@ -82,6 +82,17 @@ final class SourceGuardTest extends TestCase {
 		);
 	}
 
+	public function test_every_option_is_named_in_the_list_the_uninstall_uses(): void {
+		$this->assertSame( array(), $this->breaches( static fn ( string $source ): array => Source_Audit::unnamed_options( $source ) ) );
+	}
+
+	public function test_the_guard_sees_options_outside_of_the_list(): void {
+		$this->assertSame(
+			array( 'update_option, line 1', 'set_transient, line 2', 'update_network_option, line 3', 'add_option, line 4' ),
+			Source_Audit::unnamed_options( "<?php update_option( 'intrapress_a', 1 );\nset_transient( \"intrapress_\$a\", 1 );\nupdate_network_option( 1, \$b, 1 );\nadd_option( \$name );\nget_option( 'active_plugins' );\nadd_option( Options::A, 1 );\nadd_network_option( 1, Options::A . \$id, 1 );\ndelete_option( \$name );" )
+		);
+	}
+
 	public function test_every_declaration_says_since_when(): void {
 		$this->assertSame( array(), $this->breaches( static fn ( string $source ): array => Source_Audit::without_since( $source ) ) );
 	}

@@ -1,0 +1,162 @@
+# Data model
+
+What IntraPress stores, where, and why there. The rule comes from the
+[plugin handbook](https://developer.wordpress.org/plugins/creating-tables-with-plugins/): use the
+structures of WordPress, and create a table only where they do not fit. IntraPress adds: a table
+also has to be measurably faster, otherwise there is none.
+
+## Decision
+
+| Data | Place | Reason |
+| --- | --- | --- |
+| Who works where (assignments) | Table `intrapress_assignments` | Measured: four to ten times faster than the best form in WordPress structures, see below. Each assignment has a start and an end, which a term relationship cannot hold, so WordPress structures would keep every assignment four times: as user meta with the dates, and as three terms to search by. A unique key that rules out doubles is not possible there. |
+| Members of committees | Table, with step 13 | The same kind of data as assignments, with the same questions. |
+| Audience rules of a content | **No table.** Hidden taxonomy, with step 10 | Measured: a taxonomy is as fast as a table if it is asked the same way. A term stands for a whole rule, such as "department 12 at location 3". |
+| Granted roles | Decided and measured with step 8 | Like assignments, a grant has a person, a scope, a start and an end, so a table is likely. The audience query does not need it, so it was not measured here. |
+| Audit log | Table, with step 3 | It is no content and no property of one: entries are only added, never edited, have no page and no revisions, are searched by time, person and object, and are deleted by age. As posts they would fill `wp_posts`, which every list reads, and as metadata they could not be searched by several fields at once. |
+| Everything else | Post types, taxonomies, user meta, options | WordPress has a structure for it. |
+
+A table is created with the step that uses it, not in advance: its columns are settled together
+with its rules, and every such step runs the upgrade that sites will run. `intrapress_assignments`
+is there earlier than step 6 needs it, because the measurement reads its definition from the
+plugin and because the installation has to be tested with a real table.
+
+## Measurement
+
+The code is in `tests/measure/`; `npm run measure -- 50000 100000` repeats it. It works in tables
+with a prefix of its own in the development site and removes them afterwards.
+
+**Data:** 5,000 people, 50 locations, 200 departments on three levels, 20 committees, 15
+positions; 50,000 contents with 79,185 rules, then grown to 100,000 with 158,863. Three in ten
+contents have two to four rules. Some assignments are over, some have not begun. A content is 3 kB
+long, a person has 15 other user metas, a content three other post metas.
+
+**Method:** Every variant answers the same questions for the same 100 people. A question includes
+reading the assignments of the person, with an empty object cache. Each variant has the database
+to itself, ten rounds to warm up and 50 that count, and later the same again in the opposite order;
+a variant that takes more than 100 ms is asked 20 times altogether. "Rows" are the rows the server
+read (`Handler_read_*`). All variants must return the same contents and totals, and for ten people
+also those of a reference in plain PHP.
+
+**Environment:** 2026-12-22, MariaDB 12.3.4 with its default settings (128 MB buffer pool),
+WordPress 7.2, PHP 8.4, wp-env on a laptop with 8 threads and an SSD. The times hold for this
+computer; the rows and the ratios are what carries over.
+
+### Which contents may this person see?
+
+The target is 50 ms for 95 % of the queries with 50,000 contents.
+
+| Question | Variant | 50,000: median / 95 % | Rows (95 %) | 100,000: median / 95 % |
+| --- | --- | --- | --- | --- |
+| Newest 10 news | Table for the rules | 3.4 / 3.9 ms | 5,970 | 5.8 / 7.1 ms |
+| | **Taxonomy, own condition** | 3.5 / 4.7 ms | 6,167 | 5.3 / 7.0 ms |
+| | Taxonomy, `tax_query` | 751 / 846 ms | 14,382 | 1,532 / 1,735 ms |
+| | Post meta, `meta_query` | 346 / 357 ms | 248,920 | 830 / 979 ms |
+| Page 1 of the news, with the total | Table for the rules | 24.7 / 25.8 ms | 75,901 | 48.8 / 72.6 ms |
+| | **Taxonomy, own condition** | 24.4 / 28.6 ms | 76,077 | 48.2 / 57.9 ms |
+| | Taxonomy, `tax_query` | 724 / 807 ms | 18,010 | 1,490 / 1,747 ms |
+| | Post meta, `meta_query` | 352 / 372 ms | 252,548 | 842 / 987 ms |
+| Documents, with the total | Table for the rules | 9.5 / 11.7 ms | 25,901 | 18.4 / 21.1 ms |
+| | **Taxonomy, own condition** | 9.6 / 10.8 ms | 26,077 | 17.9 / 20.4 ms |
+| | Taxonomy, `tax_query` | 684 / 807 ms | 12,835 | 1,481 / 1,709 ms |
+| | Post meta, `meta_query` | 63 / 89 ms | 68,291 | 149 / 160 ms |
+| One content | Table for the rules | 1.4 / 2.3 ms | 40 | 1.3 / 1.7 ms |
+| | **Taxonomy, own condition** | 3.1 / 8.3 ms | 279 | 1.9 / 3.3 ms |
+| | Taxonomy, `tax_query` | 2.7 / 7.4 ms | 286 | 1.6 / 2.9 ms |
+| | Post meta, `meta_query` | 1.8 / 4.6 ms | 37 | 1.2 / 2.0 ms |
+
+The first two variants take the assignments of the person from the table, the others from user
+meta. The table for the rules is a little ahead for a single content only, by less than 2 ms in
+the median; that does not justify a table.
+
+### Which people are meant?
+
+| Question | Variant | Median / 95 % | Rows (95 %) |
+| --- | --- | --- | --- |
+| Reach of a content (number of people) | **Table** | 0.4 / 2.2 ms | 10,976 |
+| | User meta with three terms per assignment | 3.5 / 18.1 ms | 15,313 |
+| | User meta | 32.7 / 132.2 ms | 345,410 |
+| First 20 people of a department at a location by name, with the total | **Table** | 0.3 / 0.5 ms | 243 |
+| | User meta with three terms per assignment | 1.4 / 6.8 ms | 5,706 |
+| | User meta | 40.7 / 41.5 ms | 101,228 |
+
+### What step 10 and 11 have to keep
+
+- **The form of the query decides, not the place.** The condition is
+  `ID IN ( SELECT object_id FROM wp_term_relationships WHERE term_taxonomy_id IN (…) )`, added in
+  `posts_where`, with `STRAIGHT_JOIN` from `posts_distinct`. The database then walks along the
+  index of type, status and date and never touches the long rows of `wp_posts`. Without the fixed
+  order MariaDB 12.3 chose the other way around and needed 700 ms for the same rows, because the
+  contents do not fit into the memory of a default installation; MariaDB 10.11 chose well by
+  itself. With a buffer pool of 1 GB that way took 10 ms.
+- **`tax_query` alone would be a leak.** `WP_Query` leaves it out when it asks for a single post
+  (`p`, `name`). A condition in `posts_where` holds there as well.
+- A list with a total grows with the number of contents: at 100,000 it is over the target.
+
+Not measured: MySQL, and databases older than MariaDB 10.11. MySQL before 5.6 runs such a condition
+once per row.
+
+## Tables
+
+Each site has its own tables, with its table prefix. Dates are in UTC. A reference to nothing is
+0, as in the tables of WordPress, because a unique key lets any number of `NULL` through. There
+are no foreign keys, as WordPress has none.
+
+### `intrapress_assignments`
+
+Who works where, and when. The main location of a person is an assignment without a department.
+
+| Column | Content |
+| --- | --- |
+| `id` | ID |
+| `user_id` | Person, ID of the WordPress user |
+| `department_id` | Department, or 0 |
+| `location_id` | Location, or 0 for all locations |
+| `position_id` | Position, or 0 |
+| `is_primary` | 1 for the main task of the person |
+| `starts_at` | First moment |
+| `ends_at` | Moment from which it no longer holds, or `NULL` for open |
+
+| Key | For |
+| --- | --- |
+| `assignment`, unique: person, department, location, position, start | The assignments of a person; the same one cannot be stored twice, not even by a double click |
+| `department_location`: department, location | The people of a department, also at one location |
+| `location_id`: location | The people of a location |
+
+That a person has only one main task and one main location at a time is not held by the database;
+step 6 has to do it.
+
+## Options
+
+| Option | Content | Loaded on every request |
+| --- | --- | --- |
+| `intrapress_db_version` | Version of the tables | Yes |
+| `intrapress_db_upgrade_failed` | Time of the last upgrade that could not be finished | No |
+| `intrapress_db_upgrade.lock` | Lock of a running upgrade | No |
+| `intrapress_delete_data_on_uninstall` | `1` if deleting the plugin deletes the data of the site; its screen comes later | No |
+| `intrapress_site_` | On a network, with the site ID behind it: network option of the main network that notes a site with tables | No |
+
+## Life of the data
+
+| Event | What happens | Counterpart in WordPress |
+| --- | --- | --- |
+| Activation | The tables of the current site are created. | `register_activation_hook()`, `dbDelta()` |
+| Activation for a network | The same on the main site. Every other site follows on its own next request, so that the size of the network does not matter. | Sites are upgraded one by one (`wp-admin/network/upgrade.php`) |
+| Update of the plugin | The next request of a site compares the versions and upgrades, without a new activation. | `db_version` and `$wp_db_version` |
+| Two requests at once | One takes a lock and upgrades, the other goes on. A lock whose request died is taken over after 15 minutes. | `WP_Upgrader::create_lock()` |
+| `dbDelta()` fails | The version is not recorded. The next try comes after an hour, or at once with a new activation. | – |
+| New site | It gets its tables at once if the plugin is active for the network. | `wp_initialize_site` |
+| Deleted site | WordPress drops our tables together with its own. If the plugin was not loaded, because it is active on other sites only, the daily cleaning of any site with the plugin does it. | `wpmu_drop_tables`, `wp_scheduled_delete` |
+| Deactivation | Nothing is deleted. | – |
+| Deleting the plugin | Everything stays, unless the site chose otherwise with `intrapress_delete_data_on_uninstall`. On a network each site decides for itself. | `uninstall.php` |
+
+Until a site has chosen, for example with
+`wp option update intrapress_delete_data_on_uninstall 1`, its data survives the plugin.
+
+### Changing a table
+
+1. Change the definition in `includes/database/class-schema.php` and raise `Schema::VERSION`.
+2. Add the new definitions to `tests/fixtures/schema.php`. Never change an older entry.
+3. `dbDelta()` adds tables, columns and keys. It does not remove or rename any, and does not change
+   rows; that needs a statement of its own in `Installer::upgrade()` that can be repeated, because
+   two requests that take over the same dead lock can both run it.

@@ -177,6 +177,35 @@ final class Source_Audit {
 	}
 
 	/**
+	 * Finds options that are not named by a constant of `Options`, so that the uninstall does not
+	 * know them. Options of WordPress are written out and do not start with our prefix.
+	 *
+	 * @param string $source PHP source.
+	 * @return string[] Function and line.
+	 */
+	public static function unnamed_options( string $source ): array {
+		$found = array();
+		foreach ( self::calls( $source ) as $call ) {
+			if ( 1 !== preg_match( '/^(add|update|delete|get|set)_(network_|site_|blog_)?(option|transient)$/', $call['name'] ) ) {
+				continue;
+			}
+			// The name follows the ID of the network or the site where there is one.
+			$place = preg_match( '/_(network|blog)_/', $call['name'] );
+			$name  = $call['arguments'][ $place ] ?? array();
+			$text  = implode( '', array_map( static fn ( PhpToken $token ): string => $token->text, $name ) );
+			$ours  = 1 === preg_match( '/^Options::[A-Z_]+(\.\$\w+)?$/', $text );
+			$wp    = 1 === preg_match( '/^([\'"])(?!intrapress)\w+\1$/', $text );
+			// Removing the options of a list cannot leave one behind that the list does not have.
+			$loops = 'delete_option' === $call['name'] && in_array( $text, array( '$name' ), true );
+			if ( ! $ours && ! $wp && ! $loops ) {
+				$found[] = $call['name'] . ', line ' . $call['line'];
+			}
+		}
+
+		return $found;
+	}
+
+	/**
 	 * Finds the hooks a source fires.
 	 *
 	 * @param string $source PHP source.

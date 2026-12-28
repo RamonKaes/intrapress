@@ -1,0 +1,126 @@
+<?php
+/**
+ * Tables of the plugin.
+ *
+ * @package IntraPress
+ * @since 0.1.0
+ */
+
+namespace IntraPress\Database;
+
+defined( 'ABSPATH' ) || exit;
+
+/**
+ * Defines, creates and drops the tables. Why there are tables, and which, stands in
+ * docs/data-model.md.
+ *
+ * The definitions are written the way dbDelta() needs them: a line per column and key, types in
+ * lower case, two spaces after `PRIMARY KEY`. A reference to nothing is 0 and not NULL, as in the
+ * tables of WordPress (`post_parent`), because a unique key lets any number of NULLs through.
+ * Dates are in UTC.
+ *
+ * @since 0.1.0
+ */
+final class Schema {
+
+	/**
+	 * Version of the tables. Raise it with every change of a definition, and add the new definitions
+	 * to `tests/fixtures/schema.php`.
+	 *
+	 * @since 0.1.0
+	 *
+	 * @var int
+	 */
+	public const VERSION = 1;
+
+	/**
+	 * Returns the full name of a table of the current site.
+	 *
+	 * @since 0.1.0
+	 *
+	 * @param string $name Name without prefixes, such as `assignments`.
+	 * @return string
+	 */
+	public static function table( string $name ): string {
+		return DB::wpdb()->prefix . 'intrapress_' . $name;
+	}
+
+	/**
+	 * Returns the full names of all tables of a site.
+	 *
+	 * @since 0.1.0
+	 *
+	 * @param string $prefix Table prefix of the site.
+	 * @return string[]
+	 */
+	public static function table_names( string $prefix ): array {
+		return array_keys( self::definitions( $prefix, '' ) );
+	}
+
+	/**
+	 * Returns the statements that create the tables of a site.
+	 *
+	 * @since 0.1.0
+	 *
+	 * @param string $prefix          Table prefix of the site.
+	 * @param string $charset_collate Character set and collation, see wpdb::get_charset_collate().
+	 * @return array<string, string> Full name of the table to its statement.
+	 */
+	public static function definitions( string $prefix, string $charset_collate ): array {
+		$columns = array(
+			'assignments' => "id bigint(20) unsigned NOT NULL auto_increment,
+user_id bigint(20) unsigned NOT NULL default '0',
+department_id bigint(20) unsigned NOT NULL default '0',
+location_id bigint(20) unsigned NOT NULL default '0',
+position_id bigint(20) unsigned NOT NULL default '0',
+is_primary tinyint(1) NOT NULL default '0',
+starts_at datetime NOT NULL,
+ends_at datetime default NULL,
+PRIMARY KEY  (id),
+UNIQUE KEY assignment (user_id,department_id,location_id,position_id,starts_at),
+KEY department_location (department_id,location_id),
+KEY location_id (location_id)",
+		);
+
+		$definitions = array();
+		foreach ( $columns as $name => $lines ) {
+			$table                 = $prefix . 'intrapress_' . $name;
+			$definitions[ $table ] = "CREATE TABLE $table (\n$lines\n) $charset_collate;";
+		}
+
+		return $definitions;
+	}
+
+	/**
+	 * Creates the tables of the current site, or changes them to the current definitions.
+	 *
+	 * @since 0.1.0
+	 *
+	 * @return bool Whether all tables are now as defined. dbDelta() does not say if a statement
+	 *              failed, so it is asked a second time what it would still change.
+	 */
+	public static function install(): bool {
+		require_once ABSPATH . 'wp-admin/includes/upgrade.php';
+
+		$wpdb        = DB::wpdb();
+		$definitions = array_values( self::definitions( $wpdb->prefix, $wpdb->get_charset_collate() ) );
+		dbDelta( $definitions );
+
+		return array() === dbDelta( $definitions, false );
+	}
+
+	/**
+	 * Drops the tables of a site.
+	 *
+	 * @since 0.1.0
+	 *
+	 * @param string $prefix Table prefix of the site.
+	 */
+	public static function drop( string $prefix ): void {
+		$wpdb = DB::wpdb();
+		foreach ( self::table_names( $prefix ) as $table ) {
+			// phpcs:ignore WordPress.DB.DirectDatabaseQuery -- WordPress has no function that drops a table.
+			$wpdb->query( (string) $wpdb->prepare( 'DROP TABLE IF EXISTS %i', $table ) );
+		}
+	}
+}
