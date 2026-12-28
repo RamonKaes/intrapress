@@ -112,6 +112,67 @@ final class Source_Audit {
 	}
 
 	/**
+	 * Finds the texts for people in the text domain of the plugin. `composer lint` finds texts without it.
+	 *
+	 * @param string $source PHP source.
+	 * @return string[] Texts as in an MO file: context, "\4", text, "\0", plural. Or `line n: not written out` for a text that no tool can find.
+	 */
+	public static function texts( string $source ): array {
+		// Position of the plural and of the context among the arguments.
+		$functions = array();
+		foreach ( array( '__', '_e', 'esc_html__', 'esc_html_e', 'esc_attr__', 'esc_attr_e' ) as $name ) {
+			$functions[ $name ] = array( null, null );
+		}
+		foreach ( array( '_x', '_ex', 'esc_html_x', 'esc_attr_x' ) as $name ) {
+			$functions[ $name ] = array( null, 1 );
+		}
+		$functions['_n']       = array( 1, null );
+		$functions['_n_noop']  = array( 1, null );
+		$functions['_nx']      = array( 1, 3 );
+		$functions['_nx_noop'] = array( 1, 2 );
+
+		$texts = array();
+		foreach ( self::calls( $source ) as $call ) {
+			if ( ! isset( $functions[ $call['name'] ] ) || "'intrapress'" !== ( end( $call['arguments'] )[0]->text ?? '' ) ) {
+				continue;
+			}
+			list( $plural, $context ) = $functions[ $call['name'] ];
+
+			$parts = array();
+			foreach ( array_filter( array( $context, 0, $plural ), 'is_int' ) as $at ) {
+				$tokens  = $call['arguments'][ $at ] ?? array();
+				$parts[] = 1 === count( $tokens ) && $tokens[0]->is( T_CONSTANT_ENCAPSED_STRING ) ? self::text_of( $tokens[0]->text ) : null;
+			}
+			if ( in_array( null, $parts, true ) ) {
+				$texts[] = "line {$call['line']}: not written out";
+				continue;
+			}
+			$before  = null === $context ? '' : array_shift( $parts ) . "\4";
+			$texts[] = $before . implode( "\0", $parts );
+		}
+
+		return $texts;
+	}
+
+	/**
+	 * Returns the text of a literal.
+	 *
+	 * @param string $literal Literal with its quotes.
+	 * @return string
+	 */
+	private static function text_of( string $literal ): string {
+		$text = substr( $literal, 1, -1 );
+
+		return "'" === $literal[0] ? strtr(
+			$text,
+			array(
+				"\\'"  => "'",
+				'\\\\' => '\\',
+			)
+		) : stripcslashes( $text );
+	}
+
+	/**
 	 * Tells whether a file does something before it checks that WordPress runs.
 	 *
 	 * @param string $source PHP source.

@@ -23,6 +23,7 @@ final class Plugin {
 	 * @since 0.1.0
 	 */
 	public function register(): void {
+		Translations::register();
 		Database\Installer::register();
 		Database\Network::register();
 		Capabilities::register();

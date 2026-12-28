@@ -232,8 +232,11 @@ final class Location_Form {
 		for ( $row = 0; $row < $rows; $row++ ) {
 			$id = self::FORM . "-language-$row";
 			/* translators: %s: number, 2 or higher. */
-			$label = 0 === $row ? __( 'Main language', 'intrapress' ) : sprintf( __( 'Language %s', 'intrapress' ), number_format_i18n( $row + 1 ) );
-			$tag   = $chosen[ $row ] ?? '';
+			$label = sprintf( __( 'Language %s', 'intrapress' ), number_format_i18n( $row + 1 ) );
+			if ( 0 === $row ) {
+				$label = __( 'Main language', 'intrapress' );
+			}
+			$tag = $chosen[ $row ] ?? '';
 			echo '<p><label for="' . esc_attr( $id ) . '">' . esc_html( $label ) . '</label><br />';
 			self::show_choices( 'languages][]', $id, __( '&mdash; None &mdash;', 'intrapress' ), $choices, Languages::name( $tag ), $tag );
 			echo '</p>';
