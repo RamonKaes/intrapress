@@ -41,7 +41,7 @@ What is stored where is described in [docs/data-model.md](docs/data-model.md).
 
 ## Locations and regions
 
-Under **Organization > Locations**, administrators enter the places at which people work, with address, country, time zone and languages. **Regions** group them, for example by country or sales area. Nobody else sees them so far. A location to which people were ever assigned, or at which a department exists, can be moved to the Trash but not deleted permanently, so that it can still be said who worked where. More in [docs/locations.md](docs/locations.md).
+Under **Organization > Locations**, administrators enter the places at which people work, with address, country, time zone and languages. One of them can be the headquarters. **Regions** group them, for example by country or sales area. Nobody else sees them so far. A location to which people were ever assigned, or at which a department exists, can be moved to the Trash but not deleted permanently, so that it can still be said who worked where. More in [docs/locations.md](docs/locations.md).
 
 The names of countries and languages come from the PHP extension `intl`, which WordPress recommends as well. Without it you see codes such as `DE`.
 

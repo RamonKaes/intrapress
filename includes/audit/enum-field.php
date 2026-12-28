@@ -59,6 +59,13 @@ enum Field: string {
 	case Status = 'status';
 
 	/**
+	 * Whether a location is the headquarters.
+	 *
+	 * @since 0.1.0
+	 */
+	case Headquarters = 'headquarters';
+
+	/**
 	 * ID of the department another one belongs to, 0 for none.
 	 *
 	 * @since 0.1.0
@@ -126,7 +133,7 @@ enum Field: string {
 		return match ( $this ) {
 			// WordPress does not limit the names of roles, but nothing longer than the key of a meta is one. A status of a post has at most 20 characters.
 			self::Role, self::Status             => is_string( $value ) && '' !== $value ? mb_substr( $value, 0, 191 ) : null,
-			self::Super_Admin, self::Delete_Data, self::Inheritance, self::Main_Task => is_bool( $value ) ? $value : null,
+			self::Super_Admin, self::Delete_Data, self::Headquarters, self::Inheritance, self::Main_Task => is_bool( $value ) ? $value : null,
 			self::Retention_Days, self::Parent_Department, self::Department, self::Location, self::Position => is_int( $value ) ? $value : null,
 			self::First_Day, self::Last_Day => '' === $value || Days::is_valid( $value ) ? $value : null,
 		};
@@ -145,6 +152,7 @@ enum Field: string {
 			self::Super_Admin    => __( 'Super Admin', 'intrapress' ),
 			self::Retention_Days => __( 'Days to keep entries of the audit log', 'intrapress' ),
 			self::Status         => __( 'Status', 'intrapress' ),
+			self::Headquarters => __( 'Headquarters', 'intrapress' ),
 			self::Parent_Department => __( 'Parent Department', 'intrapress' ),
 			self::Inheritance => __( 'Inheritance', 'intrapress' ),
 			self::Department => __( 'Department', 'intrapress' ),

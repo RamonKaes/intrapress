@@ -192,11 +192,14 @@ An entry that fits no row is a new row.
     that would make a loop. Without the lock each of them went wrong. WordPress warns if somebody else has the form of a location open. It does not for
     terms: the later of two changes wins. Missing: a location that goes to the Trash, a department that is archived or taken off a
     location in the moment in which somebody is assigned; the assignment then stays, as one from before would.
+    The headquarters is a single option: there are never two, and the later choice wins. Missing: a location that goes to the Trash
+    in the moment in which it is chosen; there is no headquarters then.
   - Volume: list and REST API are counted with 54 locations, and with 200 departments on three levels and 5,000 people.
     Missing: more locations than that, and the Trash, which asks for
     each of its locations whether it is in use.
   - State: `LocationsTest` has drafts, the Trash and back, a location in use, also if that is over, the
     daily deletion, and the deleted account of whoever added it. The log is held against each of these changes.
+    `HeadquartersTest` has the headquarters, which cannot go, and an option that names no location.
     `DepartmentsTest` has departments with sub-departments, positions and departments in use, also if that is over, a list that is
     out of date, and broken stored values.
   - Failure: if the database does not answer, nothing is deleted. Missing: WordPress does not notice a post meta or term meta that could
@@ -246,7 +249,8 @@ An entry that fits no row is a new row.
   - Input: each value of the address as an array, too long, not UTF-8 and huge; wrong values in each field
     of the forms for a location, a department and an assignment.
   - At once: the audit log only reads, and settings are single values as in WordPress. The form for a location has the
-    lock of WordPress; no test opens it twice. Those for terms have none. A form for an assignment that is out of date changes
+    lock of WordPress; no test opens it twice. Those for terms have none. `HeadquartersTest` has a
+    form that is out of date and would take the mark of the headquarters back. A form for an assignment that is out of date changes
     nothing and says what has changed.
   - Volume: the number of queries is the same with more entries. The list of 200 departments with 5,000
     people took 71 ms by hand. A page of 14,000 assignments takes the database 20 ms. Missing: the time of the

@@ -41,7 +41,7 @@ Was wo gespeichert ist, steht in [docs/data-model.md](docs/data-model.md) (auf E
 
 ## Standorte und Regionen
 
-Unter **Organisation > Standorte** erfassen Administratoren die Orte, an denen gearbeitet wird, mit Adresse, Land, Zeitzone und Sprachen. **Regionen** fassen sie zusammen, zum Beispiel nach Land oder Vertriebsgebiet. Alle anderen sehen davon bisher nichts. Ein Standort, dem jemals Personen zugeordnet waren oder an dem es eine Abteilung gibt, kann in den Papierkorb, aber nicht endgültig gelöscht werden. So lässt sich auch später sagen, wer wo gearbeitet hat. Mehr dazu in [docs/locations.md](docs/locations.md) (auf Englisch).
+Unter **Organisation > Standorte** erfassen Administratoren die Orte, an denen gearbeitet wird, mit Adresse, Land, Zeitzone und Sprachen. Einer davon kann die Hauptstelle sein. **Regionen** fassen die Standorte zusammen, zum Beispiel nach Land oder Vertriebsgebiet. Alle anderen sehen davon bisher nichts. Ein Standort, dem jemals Personen zugeordnet waren oder an dem es eine Abteilung gibt, kann in den Papierkorb, aber nicht endgültig gelöscht werden. So lässt sich auch später sagen, wer wo gearbeitet hat. Mehr dazu in [docs/locations.md](docs/locations.md) (auf Englisch).
 
 Die Namen der Länder und Sprachen kommen aus der PHP-Erweiterung `intl`, die auch WordPress empfiehlt. Ohne sie siehst du Kürzel wie `DE`.
 

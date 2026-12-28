@@ -70,6 +70,13 @@ enum Action: string {
 	case Location_Status_Changed = 'location_status_changed';
 
 	/**
+	 * A location became the headquarters, or no longer is.
+	 *
+	 * @since 0.1.0
+	 */
+	case Location_Headquarters_Changed = 'location_headquarters_changed';
+
+	/**
 	 * A location was deleted for good.
 	 *
 	 * @since 0.1.0
@@ -143,7 +150,7 @@ enum Action: string {
 		return match ( $this ) {
 			self::User_Role_Added, self::User_Role_Removed, self::Super_Admin_Granted, self::Super_Admin_Revoked => Object_Type::User,
 			self::Setting_Changed => Object_Type::Setting,
-			self::Location_Added, self::Location_Status_Changed, self::Location_Deleted => Object_Type::Location,
+			self::Location_Added, self::Location_Status_Changed, self::Location_Headquarters_Changed, self::Location_Deleted => Object_Type::Location,
 			self::Department_Added, self::Department_Changed, self::Department_Deleted => Object_Type::Department,
 			self::Position_Added, self::Position_Deleted => Object_Type::Position,
 			self::Assignment_Added, self::Assignment_Changed, self::Assignment_Deleted => Object_Type::Assignment,
@@ -163,6 +170,7 @@ enum Action: string {
 			self::Super_Admin_Granted, self::Super_Admin_Revoked => array( Field::Super_Admin ),
 			self::Setting_Changed                                => array( Field::Retention_Days, Field::Delete_Data ),
 			self::Location_Added, self::Location_Status_Changed, self::Location_Deleted => array( Field::Status ),
+			self::Location_Headquarters_Changed                  => array( Field::Headquarters ),
 			self::Department_Added, self::Department_Changed, self::Department_Deleted => array( Field::Parent_Department, Field::Inheritance ),
 			// A position is there or not; its name is free text.
 			self::Position_Added, self::Position_Deleted => array(),
@@ -186,6 +194,7 @@ enum Action: string {
 			self::Setting_Changed     => __( 'Setting changed', 'intrapress' ),
 			self::Location_Added      => __( 'Location added', 'intrapress' ),
 			self::Location_Status_Changed => __( 'Status of a location changed', 'intrapress' ),
+			self::Location_Headquarters_Changed => __( 'Headquarters changed', 'intrapress' ),
 			self::Location_Deleted    => __( 'Location deleted', 'intrapress' ),
 			self::Department_Added => __( 'Department added', 'intrapress' ),
 			self::Department_Changed => __( 'Department changed', 'intrapress' ),

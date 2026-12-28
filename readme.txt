@@ -12,7 +12,7 @@ An intranet in which everyone sees exactly the content of their locations, depar
 
 == Description ==
 
-IntraPress is in early development. This version is the foundation. Administrators can enter locations, with address, country, time zone and languages, and group them into regions, and departments with sub-departments and positions. They assign people to them, from a first to a last day, and everybody sees their own assignments in their profile. An audit log shows who gave or took which role, and when. It does not record what anyone reads.
+IntraPress is in early development. This version is the foundation. Administrators can enter locations, with address, country, time zone and languages, mark one as the headquarters and group them into regions, and departments with sub-departments and positions. They assign people to them, from a first to a last day, and everybody sees their own assignments in their profile. An audit log shows who gave or took which role, and when. It does not record what anyone reads.
 
 The goal is an intranet for organizations with one or many locations that keep their data on their own site: news, people, documents and emergency information, each shown to the audience it is meant for.
 

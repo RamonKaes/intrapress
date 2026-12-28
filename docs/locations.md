@@ -16,6 +16,7 @@ Only the name is required.
 | Time zone | `meta.time_zone` | Name such as `Europe/Berlin`. Without one, that of the site holds. Offsets such as UTC+2 are refused: they know no daylight saving time. |
 | Languages | `meta.languages` | Language tags such as `de` or `zh-Hans`, at most 20, the main one first |
 | Regions | `regions` | Any number |
+| Headquarters | `headquarters` | `true` for one location at most, see [below](#the-headquarters) |
 
 `Field::normalize()` has the rule for every field, and the form, the REST API and the database use it. The
 form keeps the old value and says why, the REST API answers with 400 and names the parameter, and
@@ -30,6 +31,20 @@ date:
 - Languages, and the names of languages and countries in the language of the user: the PHP extension intl. Without it
   codes are shown instead of names, and only the languages WordPress is installed in are offered.
 
+## The headquarters
+
+One location can be the headquarters of the organization: a box in its form, `headquarters` in the REST API, or
+`wp option update intrapress_headquarters <id>`. It is an option with the ID of the location, as `page_on_front` is for the
+front page. So there are never two, and a location that gets the mark takes it from the one that had it.
+
+- It gives nobody rights and changes no audience. Who sees what is said by assignments.
+- The list names it, and it comes first where a location is chosen.
+- It cannot go to the Trash or be deleted, on any way, until another location is chosen or the mark is removed.
+  If code stores the status `trash` all the same, there is no headquarters as long as the location is in the Trash.
+- A form that was open while somebody else chose another location does not take the mark back.
+- It has nothing to do with the main location of a person, see [assignments.md](assignments.md).
+- The export of WordPress does not contain it, as it contains no options.
+
 ## Regions
 
 Regions group locations, for example by country or sales area, and can contain other regions. A location can
@@ -40,10 +55,10 @@ be in several. A region gives nobody rights, and deleting one keeps its location
 | Event | Effect | Counterpart in WordPress |
 | --- | --- | --- |
 | Renamed | None for its people: everything refers to the ID. | A renamed term |
-| Trash | It is no longer offered where a location is chosen. Assignments stay as they are. | Posts |
+| Trash | Not for the headquarters. It is no longer offered where a location is chosen. Assignments stay as they are. | Posts |
 | Another time zone | The first and the last days of its assignments stay, and hold by the new time zone, see [assignments.md](assignments.md#days-and-time-zones). | – |
 | Restored | It has the status it had before. | `wp_untrash_post_set_previous_status()`, as for attachments |
-| Deleted for good | Only if nobody is or was assigned to it and no department exists there. Otherwise nobody could say any more who worked where. A department can be taken off the location first. | – |
+| Deleted for good | Not for the headquarters, and only if nobody is or was assigned to it and no department exists there. Otherwise nobody could say any more who worked where. A department can be taken off the location first. | – |
 | The account of whoever added it is deleted | None: a location has no author. On a network WordPress would delete it together with the account otherwise. The audit log knows who added it. | `delete_with_user` |
 
 The refusal holds for the screens, the REST API, WP-CLI and the daily `wp_scheduled_delete`, since it is in
@@ -62,6 +77,7 @@ There is no location that stands for "all locations". That is the 0 in the colum
 | `intrapress_create_locations` | Add a location |
 | `intrapress_edit_locations` | Edit locations, make them active, put them into regions |
 | `intrapress_delete_locations` | Trash, restore and delete |
+| `intrapress_choose_headquarters` | Say which location is the headquarters. A right of its own, since it takes the mark from another location. |
 | `intrapress_manage_regions` | Add, rename and delete regions |
 
 All are meta capabilities that `Capabilities` maps to `manage_options`, so only administrators have them for
@@ -79,7 +95,7 @@ can read its name with XML-RPC, because WordPress takes the rights of posts for 
 ## History
 
 The revisions of a location have its name and fields, and the screen that compares them shows both. The audit log
-records when a location is added, changes its status or is deleted, see [audit-log.md](audit-log.md).
+records when a location is added, changes its status, becomes the headquarters or is deleted, see [audit-log.md](audit-log.md).
 
 ## REST API
 
@@ -94,6 +110,7 @@ records when a location is added, changes its status or is deleted, see [audit-l
 
 They work as `/wp/v2/posts` and `/wp/v2/categories`, with these differences:
 
+- `DELETE` answers 409 for the headquarters.
 - `DELETE` with `force` answers 409 for a location that is in use, and 500 if that cannot be found out.
 - A location has neither `password` nor `template`.
 - A parameter that is `null` counts as not given. WordPress leaves it unchecked and can fail over it.
@@ -116,6 +133,7 @@ They work as `/wp/v2/posts` and `/wp/v2/categories`, with these differences:
 - `Time_Zones::of( $post_id )` returns the time zone of a location or that of the site. Store UTC and show
   it with `wp_date( $format, $timestamp, $zone )`.
 - `Field::Country->of( $post_id )` returns the value, `->text( $post_id )` the text for people.
+- `Headquarters::id()` returns the headquarters or 0, `Headquarters::first( $locations )` puts it at the start of a list.
 - Offer only active locations for a new choice, but show the name of a chosen one in any status.
 - `Deletion::is_used()` looks into `intrapress_assignments` and the locations of departments. A step that refers to locations from another place
   has to add it there.

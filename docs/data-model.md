@@ -271,6 +271,7 @@ Fields of a department are term meta. The rules are in [departments.md](departme
 | `intrapress_delete_data_on_uninstall` | `1` if deleting the plugin deletes the data of the site; under Settings > IntraPress | Yes |
 | `intrapress_audit_log_retention_days` | Days after which entries of the audit log are deleted, 30 to 3,650; 365 if there is none | Yes |
 | `intrapress_audit_log_failed` | Time at which an entry of the audit log could last not be written | No |
+| `intrapress_headquarters` | ID of the location that is the headquarters | Yes |
 | `intrapress_region_children` | Regions with the regions in them, which WordPress keeps for every hierarchical taxonomy | Yes |
 | `intrapress_department_children` | The same for the departments | Yes |
 | `intrapress_organization.lock` | Lock of the request that changes assignments, moves departments, or deletes a location, department or position; `0` while nobody does | No |

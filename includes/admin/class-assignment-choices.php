@@ -9,6 +9,7 @@
 namespace IntraPress\Admin;
 
 use IntraPress\Assignments\Labels;
+use IntraPress\Locations\Headquarters;
 use IntraPress\Locations\Post_Type;
 use IntraPress\Organization\Archive;
 use IntraPress\Organization\Departments;
@@ -132,7 +133,7 @@ final class Assignment_Choices {
 			)
 		);
 		$html      = '';
-		foreach ( $locations as $location ) {
+		foreach ( Headquarters::first( $locations ) as $location ) {
 			if ( $is_all || 'publish' === $location->post_status || $chosen === $location->ID ) {
 				$html .= self::option( $location->ID, self::location( $location ), $chosen );
 			}
@@ -157,7 +158,7 @@ final class Assignment_Choices {
 			'draft' => sprintf( __( '%s (Draft)', 'intrapress' ), $name ),
 			/* translators: %s: name of a location. */
 			'trash' => sprintf( __( '%s (Trash)', 'intrapress' ), $name ),
-			default => $name,
+			default => Headquarters::with_mark( $location->ID, $name ),
 		};
 	}
 

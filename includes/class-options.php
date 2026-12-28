@@ -84,6 +84,15 @@ final class Options {
 	public const AUDIT_LOG_FAILED = 'intrapress_audit_log_failed';
 
 	/**
+	 * ID of the location that is the headquarters, see `Locations\Headquarters`.
+	 *
+	 * @since 0.1.0
+	 *
+	 * @var string
+	 */
+	public const HEADQUARTERS = 'intrapress_headquarters';
+
+	/**
 	 * Which regions contain which, made by WordPress for every hierarchical taxonomy.
 	 *
 	 * @since 0.1.0
@@ -118,6 +127,6 @@ final class Options {
 	 * @return string[]
 	 */
 	public static function names(): array {
-		return array( self::DB_VERSION, self::DB_UPGRADE_FAILED, self::DB_UPGRADE_LOCK, self::ORGANIZATION_LOCK, self::DELETE_DATA, self::AUDIT_LOG_RETENTION_DAYS, self::AUDIT_LOG_FAILED, self::REGION_CHILDREN, self::DEPARTMENT_CHILDREN );
+		return array( self::DB_VERSION, self::DB_UPGRADE_FAILED, self::DB_UPGRADE_LOCK, self::ORGANIZATION_LOCK, self::DELETE_DATA, self::AUDIT_LOG_RETENTION_DAYS, self::AUDIT_LOG_FAILED, self::HEADQUARTERS, self::REGION_CHILDREN, self::DEPARTMENT_CHILDREN );
 	}
 }
