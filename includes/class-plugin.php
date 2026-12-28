@@ -26,6 +26,7 @@ final class Plugin {
 		Translations::register();
 		Database\Installer::register();
 		Database\Network::register();
+		Rewrite_Rules::register();
 		Capabilities::register();
 		Permissions\Last_Administrator::register();
 		Permissions\Privacy::register();
@@ -46,6 +47,8 @@ final class Plugin {
 		Organization\Hidden_Terms::register();
 		Audience\Term_Store::register();
 		Audience\Field::register();
+		Audience\Publication::register();
+		News\Post_Type::register();
 		Visibility\Queries::register();
 		Visibility\Single::register();
 		Visibility\REST_Requests::register();

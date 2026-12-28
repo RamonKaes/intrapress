@@ -6,7 +6,7 @@ msgstr ""
 "Language-Team: German\n"
 "Last-Translator: Ramon Kaes\n"
 "MIME-Version: 1.0\n"
-"PO-Revision-Date: 2026-12-28T11:15:34+00:00\n"
+"PO-Revision-Date: 2026-12-28T12:50:26+00:00\n"
 "POT-Creation-Date: 2026-12-22T18:59:36+00:00\n"
 "Plural-Forms: nplurals=2; plural=(n != 1);\n"
 "Project-Id-Version: IntraPress 0.1.0\n"
@@ -260,7 +260,7 @@ msgid "Role %1$s: %2$s"
 msgstr "Rolle %1$s: %2$s"
 
 msgid "End"
-msgstr "Beenden"
+msgstr "Ende"
 
 msgid "Correct"
 msgstr "Korrigieren"
@@ -1607,6 +1607,24 @@ msgstr "Die Regel als Text."
 msgid "It has to name a department, a location or region, or a position, or be the whole organization and nothing else."
 msgstr "Sie muss eine Abteilung, einen Standort oder eine Region oder eine Position nennen, oder die ganze Organisation und sonst nichts."
 
+msgid "Add a title before you publish. Lists and links show nothing else."
+msgstr "Gib einen Titel ein, bevor du veröffentlichst. Listen und Links zeigen nichts anderes."
+
+msgid "Choose in whose name you write before you publish."
+msgstr "Wähle, in wessen Namen du schreibst, bevor du veröffentlichst."
+
+msgid "Choose for whom it is meant before you publish. Without an audience nobody sees it."
+msgstr "Wähle, für wen es bestimmt ist, bevor du veröffentlichst. Ohne Zielgruppe sieht es niemand."
+
+msgid "Sorry, you are not allowed to publish this in the name of its sender for everybody it is meant for."
+msgstr "Du darfst dies nicht im Namen des Absenders für alle veröffentlichen, für die es bestimmt ist."
+
+msgid "Sorry, you are not allowed to move this to the Trash or out of it."
+msgstr "Du darfst dies nicht in den Papierkorb verschieben oder daraus wiederherstellen."
+
+msgid "Sorry, you are not allowed to withdraw this."
+msgstr "Du darfst dies nicht zurückziehen."
+
 msgid "You are not allowed to know how many people this audience has."
 msgstr "Du darfst nicht wissen, wie viele Personen zu dieser Zielgruppe gehören."
 
@@ -2138,6 +2156,108 @@ msgstr "Die Zeitzone ist nicht bekannt."
 #, php-format
 msgid "One of the languages is not known, or there are more than %s."
 msgstr "Eine der Sprachen ist nicht bekannt, oder es sind mehr als %s."
+
+msgid "Choose an end for the urgent news item. Until then it stands in front of all others."
+msgstr "Wähle ein Ende für den dringenden News-Beitrag. Bis dahin steht er vor allen anderen."
+
+msgid "Choose an end that is later than the moment of publishing. Otherwise nobody finds the news item in a list."
+msgstr "Wähle ein Ende, das nach dem Zeitpunkt der Veröffentlichung liegt. Sonst findet niemand den News-Beitrag in einer Liste."
+
+msgid "News of the organization, a location, a department or human resources, each for the people it is meant for."
+msgstr "News der Organisation, eines Standorts, einer Abteilung oder der Personalabteilung, jeweils für die Menschen, für die sie bestimmt sind."
+
+msgctxt "post type general name"
+msgid "News"
+msgstr "News"
+
+msgctxt "post type singular name"
+msgid "News Item"
+msgstr "News-Beitrag"
+
+msgctxt "admin menu"
+msgid "News"
+msgstr "News"
+
+msgctxt "add new from admin bar"
+msgid "News Item"
+msgstr "News-Beitrag"
+
+msgid "Add News Item"
+msgstr "News-Beitrag hinzufügen"
+
+msgid "Edit News Item"
+msgstr "News-Beitrag bearbeiten"
+
+msgid "New News Item"
+msgstr "Neuer News-Beitrag"
+
+msgid "View News Item"
+msgstr "News-Beitrag ansehen"
+
+msgid "View News"
+msgstr "News ansehen"
+
+msgid "Search News"
+msgstr "News durchsuchen"
+
+msgid "No news found."
+msgstr "Keine News gefunden."
+
+msgid "No news found in Trash."
+msgstr "Keine News im Papierkorb gefunden."
+
+msgid "All News"
+msgstr "Alle News"
+
+msgid "News Item Attributes"
+msgstr "Attribute des News-Beitrags"
+
+msgid "Insert into news item"
+msgstr "In den News-Beitrag einfügen"
+
+msgid "Uploaded to this news item"
+msgstr "Zu diesem News-Beitrag hochgeladen"
+
+msgid "Filter news list"
+msgstr "Liste der News filtern"
+
+msgid "News list navigation"
+msgstr "Navigation der News-Liste"
+
+msgid "News list"
+msgstr "Liste der News"
+
+msgid "News item published."
+msgstr "News-Beitrag veröffentlicht."
+
+msgid "News item published privately."
+msgstr "News-Beitrag privat veröffentlicht."
+
+msgid "News item reverted to draft."
+msgstr "News-Beitrag auf Entwurf zurückgesetzt."
+
+msgid "News item moved to the Trash."
+msgstr "News-Beitrag in den Papierkorb verschoben."
+
+msgid "News item scheduled."
+msgstr "News-Beitrag geplant."
+
+msgid "News item updated."
+msgstr "News-Beitrag aktualisiert."
+
+msgctxt "navigation link block title"
+msgid "News Item Link"
+msgstr "Link zu einem News-Beitrag"
+
+msgctxt "navigation link block description"
+msgid "A link to a news item."
+msgstr "Ein Link zu einem News-Beitrag."
+
+msgid "Urgent"
+msgstr "Dringend"
+
+msgid "Pinned"
+msgstr "Angeheftet"
 
 msgid "Whether nobody new can be assigned."
 msgstr "Ob niemand mehr neu zugeordnet werden kann."

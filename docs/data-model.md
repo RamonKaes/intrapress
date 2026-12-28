@@ -446,6 +446,7 @@ would have made an entry two statements, of which the second can fail.
 | Name | Content |
 | --- | --- |
 | `intrapress_location` | Post type for the locations, with revisions |
+| `intrapress_news` | Post type for the news, with revisions |
 | `intrapress_region` | Taxonomy for the regions, hierarchical |
 | `intrapress_department` | Taxonomy for the departments, hierarchical, without a post type |
 | `intrapress_position` | Taxonomy for the positions, without a post type |
@@ -460,6 +461,14 @@ Fields of a location are post meta. The rules are in [locations.md](locations.md
 | `_intrapress_country` | Code such as `DE` |
 | `_intrapress_time_zone` | Name such as `Europe/Berlin` |
 | `_intrapress_languages` | List of language tags, the main language first |
+
+Fields of a news item are post meta too. The rules are in [news.md](news.md#urgent-pinned-end). There is a row only for what is set.
+
+| Post meta | Content |
+| --- | --- |
+| `_intrapress_urgent` | `1` if it is urgent |
+| `_intrapress_pinned` | `1` if it is pinned |
+| `_intrapress_end` | Moment at which it leaves the lists, in UTC as `2026-12-31 22:59:00`, a whole minute |
 
 A file has one field as well, if the content it was attached to is deleted, see [visibility.md](visibility.md#one-place-decides).
 
@@ -515,6 +524,12 @@ What users choose for a screen or a notice. It holds on all sites of a network, 
 | `metaboxhidden_intrapress_location` | Boxes of the form that are hidden |
 | `meta-box-order_intrapress_location` | Order of the boxes |
 | `screen_layout_intrapress_location` | Columns of the form |
+| `edit_intrapress_news_per_page` | News per page |
+| `manageedit-intrapress_newscolumnshidden` | Columns of the list of news that are hidden |
+| `closedpostboxes_intrapress_news` | Boxes of the form that are closed |
+| `metaboxhidden_intrapress_news` | Boxes of the form that are hidden |
+| `meta-box-order_intrapress_news` | Order of the boxes |
+| `screen_layout_intrapress_news` | Columns of the form |
 | `edit_intrapress_region_per_page` | Regions per page |
 | `manageedit-intrapress_regioncolumnshidden` | Columns of the list of regions that are hidden |
 | `edit_intrapress_department_per_page` | Departments per page |

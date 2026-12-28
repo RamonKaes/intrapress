@@ -25,13 +25,15 @@ final class Schema {
 
 	/**
 	 * Version of the tables. Raise it with every change of a definition, and add the new definitions
-	 * to `tests/fixtures/schema.php`.
+	 * to `tests/fixtures/schema.php`. Raise it as well if the plugin gets a new kind of address, since WordPress
+	 * learns of it only then, see `Rewrite_Rules`. Such a version has the tables of the one
+	 * before. Version 6 came with the addresses of the news.
 	 *
 	 * @since 0.1.0
 	 *
 	 * @var int
 	 */
-	public const VERSION = 5;
+	public const VERSION = 6;
 
 	/**
 	 * Version since which assignments have their days and not only their moments.

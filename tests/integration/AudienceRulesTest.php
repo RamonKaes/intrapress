@@ -17,6 +17,7 @@ use IntraPress\Audience\Rule_Type;
 use IntraPress\Capabilities;
 use IntraPress\Database\Schema;
 use IntraPress\Locations\Post_Type;
+use IntraPress\News\Post_Type as News;
 use IntraPress\Options;
 use IntraPress\Organization\Archive;
 use IntraPress\Organization\Department_Field;
@@ -237,7 +238,7 @@ final class AudienceRulesTest extends WP_UnitTestCase {
 		foreach ( array( $post, 0, 999999, (int) $revision ) as $id ) {
 			$this->assertSame( 'intrapress_audience_unknown', Editor::set( $id, array( Rule::organization() ) )->get_error_code() );
 		}
-		$this->assertSame( array( Notices::TYPE ), Audiences::types() );
+		$this->assertSame( array( News::NAME, Notices::TYPE ), Audiences::types() );
 	}
 
 	public function test_nothing_in_wordpress_writes_an_audience_or_a_sender(): void {

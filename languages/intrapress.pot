@@ -8,7 +8,7 @@ msgstr ""
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "MIME-Version: 1.0\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
-"POT-Creation-Date: 2026-12-28T11:15:33+00:00\n"
+"POT-Creation-Date: 2026-12-28T12:50:25+00:00\n"
 "Project-Id-Version: IntraPress 0.1.0\n"
 "Report-Msgid-Bugs-To: https://wordpress.org/support/plugin/intrapress\n"
 "X-Domain: intrapress\n"
@@ -1607,6 +1607,24 @@ msgstr ""
 msgid "It has to name a department, a location or region, or a position, or be the whole organization and nothing else."
 msgstr ""
 
+msgid "Add a title before you publish. Lists and links show nothing else."
+msgstr ""
+
+msgid "Choose in whose name you write before you publish."
+msgstr ""
+
+msgid "Choose for whom it is meant before you publish. Without an audience nobody sees it."
+msgstr ""
+
+msgid "Sorry, you are not allowed to publish this in the name of its sender for everybody it is meant for."
+msgstr ""
+
+msgid "Sorry, you are not allowed to move this to the Trash or out of it."
+msgstr ""
+
+msgid "Sorry, you are not allowed to withdraw this."
+msgstr ""
+
 msgid "You are not allowed to know how many people this audience has."
 msgstr ""
 
@@ -2137,6 +2155,108 @@ msgstr ""
 #. translators: %s: number of languages.
 #, php-format
 msgid "One of the languages is not known, or there are more than %s."
+msgstr ""
+
+msgid "Choose an end for the urgent news item. Until then it stands in front of all others."
+msgstr ""
+
+msgid "Choose an end that is later than the moment of publishing. Otherwise nobody finds the news item in a list."
+msgstr ""
+
+msgid "News of the organization, a location, a department or human resources, each for the people it is meant for."
+msgstr ""
+
+msgctxt "post type general name"
+msgid "News"
+msgstr ""
+
+msgctxt "post type singular name"
+msgid "News Item"
+msgstr ""
+
+msgctxt "admin menu"
+msgid "News"
+msgstr ""
+
+msgctxt "add new from admin bar"
+msgid "News Item"
+msgstr ""
+
+msgid "Add News Item"
+msgstr ""
+
+msgid "Edit News Item"
+msgstr ""
+
+msgid "New News Item"
+msgstr ""
+
+msgid "View News Item"
+msgstr ""
+
+msgid "View News"
+msgstr ""
+
+msgid "Search News"
+msgstr ""
+
+msgid "No news found."
+msgstr ""
+
+msgid "No news found in Trash."
+msgstr ""
+
+msgid "All News"
+msgstr ""
+
+msgid "News Item Attributes"
+msgstr ""
+
+msgid "Insert into news item"
+msgstr ""
+
+msgid "Uploaded to this news item"
+msgstr ""
+
+msgid "Filter news list"
+msgstr ""
+
+msgid "News list navigation"
+msgstr ""
+
+msgid "News list"
+msgstr ""
+
+msgid "News item published."
+msgstr ""
+
+msgid "News item published privately."
+msgstr ""
+
+msgid "News item reverted to draft."
+msgstr ""
+
+msgid "News item moved to the Trash."
+msgstr ""
+
+msgid "News item scheduled."
+msgstr ""
+
+msgid "News item updated."
+msgstr ""
+
+msgctxt "navigation link block title"
+msgid "News Item Link"
+msgstr ""
+
+msgctxt "navigation link block description"
+msgid "A link to a news item."
+msgstr ""
+
+msgid "Urgent"
+msgstr ""
+
+msgid "Pinned"
 msgstr ""
 
 msgid "Whether nobody new can be assigned."

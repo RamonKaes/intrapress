@@ -7,7 +7,7 @@
  * @package IntraPress
  */
 
-return array(
+$versions = array(
 	1 => array(
 		'assignments' => "id bigint(20) unsigned NOT NULL auto_increment,
 user_id bigint(20) unsigned NOT NULL default '0',
@@ -184,3 +184,8 @@ KEY object (object_type,object_id,created_at,id),
 KEY action (action,created_at,id)",
 	),
 );
+
+// Came with new addresses and has the same tables.
+$versions[6] = $versions[5];
+
+return $versions;

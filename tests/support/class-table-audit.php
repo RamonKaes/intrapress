@@ -8,6 +8,7 @@
 namespace IntraPress\Tests\Support;
 
 use IntraPress\Database\Schema;
+use IntraPress\News\Field;
 use IntraPress\Visibility\Files;
 
 /**
@@ -38,6 +39,7 @@ final class Table_Audit {
 	public static function add_content(): void {
 		Locations::restore_fields();
 		Departments::restore_fields();
+		Field::register_all();
 		foreach ( get_post_types() as $type ) {
 			if ( ! str_starts_with( $type, 'intrapress_' ) ) {
 				continue;

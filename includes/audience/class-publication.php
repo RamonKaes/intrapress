@@ -1,0 +1,319 @@
+<?php
+/**
+ * What a content needs to go live.
+ *
+ * @package IntraPress
+ * @since 0.1.0
+ */
+
+namespace IntraPress\Audience;
+
+use Closure;
+use IntraPress\Capabilities;
+use IntraPress\Permissions\Scope;
+use WP_Error;
+use WP_Post;
+
+defined( 'ABSPATH' ) || exit;
+
+/**
+ * Holds that nothing goes live without a title, a sender, an audience and the right for all of them, on every way WordPress saves a post.
+ *
+ * What counts is what is stored at that moment. So whoever saves sender and audience together with the content stores all of it while it still is a draft, and changes the status last, with
+ * `finish()`. Otherwise other plugins would hear that something was published which nobody may see yet, and if the request died in between, it would be out without an end, or for the wrong people.
+ *
+ * What is refused stays as it was, or is a draft if it is new. `wp_update_post()` can give no reason, so `refusal_of()` does.
+ *
+ * Changes without a person, such as those of cron or WP-CLI without `--user`, are not asked, as everywhere in the plugin.
+ *
+ * @since 0.1.0
+ */
+final class Publication {
+
+	/**
+	 * Argument of `register_post_type()`. Its value is a function that says what else a content of this type needs. It gets the ID of the content and the moment at which it goes live, and returns a
+	 * `WP_Error` or null.
+	 *
+	 * @since 0.1.0
+	 *
+	 * @var string
+	 */
+	public const ARGUMENT = 'intrapress_publication';
+
+	/**
+	 * Statuses in which nobody but those who write it see a content. Every other one counts as out, also one of another plugin.
+	 *
+	 * @since 0.1.0
+	 *
+	 * @var list<string>
+	 */
+	private const NOT_OUT = array( 'new', 'auto-draft', 'draft', 'pending', 'trash' );
+
+	/**
+	 * Why a content was not saved with the status somebody wanted, by its ID.
+	 *
+	 * @since 0.1.0
+	 *
+	 * @var array<int, WP_Error>
+	 */
+	private static array $refused = array();
+
+	/**
+	 * Registers the hook. It comes last, so that nobody changes the status after it was checked.
+	 *
+	 * @since 0.1.0
+	 */
+	public static function register(): void {
+		add_filter( 'wp_insert_post_data', array( self::class, 'guard' ), PHP_INT_MAX, 2 );
+	}
+
+	/**
+	 * Tells whether contents of a type are checked before they go live.
+	 *
+	 * @since 0.1.0
+	 *
+	 * @param string $type Name of the post type.
+	 * @return bool
+	 */
+	public static function concerns( string $type ): bool {
+		return null !== self::check_of( $type );
+	}
+
+	/**
+	 * Returns the function a type has named.
+	 *
+	 * @since 0.1.0
+	 *
+	 * @param string $type Name of the post type.
+	 * @return Closure|null
+	 */
+	private static function check_of( string $type ): ?Closure {
+		$check = get_object_vars( get_post_type_object( $type ) ?? new \stdClass() )[ self::ARGUMENT ] ?? null;
+
+		return is_callable( $check ) ? Closure::fromCallable( $check ) : null;
+	}
+
+	/**
+	 * Tells whether a content with a status is out, or will be by itself.
+	 *
+	 * @since 0.1.0
+	 *
+	 * @param string $status Status.
+	 * @return bool
+	 */
+	public static function is_out( string $status ): bool {
+		return ! in_array( $status, self::NOT_OUT, true );
+	}
+
+	/**
+	 * Tells whether a content must not lose its last rule: it is out and would be there for nobody.
+	 *
+	 * @since 0.1.0
+	 *
+	 * @param int $post_id ID of the content.
+	 * @return bool
+	 */
+	public static function needs_audience( int $post_id ): bool {
+		$post = get_post( $post_id );
+
+		return null !== $post && self::concerns( $post->post_type ) && self::is_out( $post->post_status );
+	}
+
+	/**
+	 * Says what is missing for a content to go live, or who may not let it out.
+	 *
+	 * @since 0.1.0
+	 *
+	 * @param string              $type   Name of the post type.
+	 * @param string              $title  Title.
+	 * @param Scope|WP_Error|null $sender Sender, null if there is none, or why it is not known.
+	 * @param Scope[]|WP_Error    $areas  Areas it is meant for, or why they are not known.
+	 * @return WP_Error|null Null if whoever is logged in may publish it.
+	 *
+	 * @phpstan-param list<Scope>|WP_Error $areas
+	 */
+	public static function refusal( string $type, string $title, Scope|WP_Error|null $sender, array|WP_Error $areas ): ?WP_Error {
+		return match ( true ) {
+			! self::is_title( $title )  => self::missing( 'title', __( 'Add a title before you publish. Lists and links show nothing else.', 'intrapress' ) ),
+			$sender instanceof WP_Error => $sender,
+			null === $sender            => self::missing( 'sender', __( 'Choose in whose name you write before you publish.', 'intrapress' ) ),
+			$areas instanceof WP_Error  => $areas,
+			array() === $areas          => self::missing( 'audience', __( 'Choose for whom it is meant before you publish. Without an audience nobody sees it.', 'intrapress' ) ),
+			! Capabilities::may_address( Audiences::module( $type ), $sender )( $areas ) => new WP_Error( 'intrapress_cannot_publish', __( 'Sorry, you are not allowed to publish this in the name of its sender for everybody it is meant for.', 'intrapress' ), array( 'status' => rest_authorization_required_code() ) ),
+			default                     => null,
+		};
+	}
+
+	/**
+	 * Tells whether a text is a title: something is left without tags and spaces.
+	 *
+	 * @since 0.1.0
+	 *
+	 * @param string $title Text.
+	 * @return bool
+	 */
+	private static function is_title( string $title ): bool {
+		return '' !== trim( html_entity_decode( wp_strip_all_tags( $title ), ENT_QUOTES | ENT_HTML5, 'UTF-8' ), " \n\r\t\v\0\u{A0}\u{200B}" );
+	}
+
+	/**
+	 * Returns the refusal of a content that lacks something.
+	 *
+	 * @since 0.1.0
+	 *
+	 * @param string $name   Name of the field in the REST API.
+	 * @param string $reason Reason, a whole sentence.
+	 * @return WP_Error
+	 */
+	public static function missing( string $name, string $reason ): WP_Error {
+		return new WP_Error(
+			'intrapress_cannot_publish',
+			$reason,
+			array(
+				'status' => 400,
+				'params' => array( $name => $reason ),
+			)
+		);
+	}
+
+	/**
+	 * Checks a change of the status with what is stored about the content.
+	 *
+	 * WordPress asks its callers for the right to publish, but not to withdraw what is published. It does not ask either who writes the Trash into a form as status. That needs the right to delete, as
+	 * the way out of it does.
+	 *
+	 * @since 0.1.0
+	 *
+	 * @param mixed $data    Slashed data of the post; another plugin may have made something else of it.
+	 * @param mixed $postarr Slashed data as it was handed to WordPress.
+	 * @return mixed
+	 */
+	public static function guard( mixed $data, mixed $postarr ): mixed {
+		$type = is_array( $data ) && is_string( $data['post_type'] ?? null ) ? $data['post_type'] : '';
+		if ( ! is_array( $data ) || ! self::concerns( $type ) || ! is_user_logged_in() ) {
+			return $data;
+		}
+		$postarr = is_array( $postarr ) ? $postarr : array();
+		$id      = is_numeric( $postarr['ID'] ?? null ) ? (int) $postarr['ID'] : 0;
+		$old     = $id > 0 ? get_post( $id ) : null;
+		$was     = $old->post_status ?? 'new';
+		$new     = is_string( $data['post_status'] ?? null ) ? $data['post_status'] : '';
+		$title   = is_string( $data['post_title'] ?? null ) ? wp_unslash( $data['post_title'] ) : '';
+		unset( self::$refused[ $id ] );
+		if ( $was === $new ) {
+			if ( null !== $old && self::is_out( $new ) && ! self::is_title( $title ) && self::is_title( $old->post_title ) ) {
+				$data['post_title'] = wp_slash( $old->post_title );
+			}
+
+			return $data;
+		}
+
+		$error = self::check( $old, $type, $title, $was, $new, is_string( $data['post_date_gmt'] ?? null ) ? $data['post_date_gmt'] : '' );
+		if ( null === $error ) {
+			return $data;
+		}
+		self::$refused[ $id ] = $error;
+
+		return self::with_status( $data, $postarr, $old );
+	}
+
+	/**
+	 * Says why a content may not get another status.
+	 *
+	 * @since 0.1.0
+	 *
+	 * @param WP_Post|null $old    Content as it is stored, or null for a new one.
+	 * @param string       $type   Name of the post type.
+	 * @param string       $title  Title it will have.
+	 * @param string       $was    Status it has.
+	 * @param string       $status Status it would get.
+	 * @param string       $start  Date it would get, in UTC.
+	 * @return WP_Error|null
+	 */
+	private static function check( ?WP_Post $old, string $type, string $title, string $was, string $status, string $start ): ?WP_Error {
+		$id = $old->ID ?? 0;
+		if ( $id > 0 && in_array( 'trash', array( $was, $status ), true ) && ! current_user_can( 'delete_post', $id ) ) {
+			return self::not_allowed( __( 'Sorry, you are not allowed to move this to the Trash or out of it.', 'intrapress' ) );
+		}
+		if ( ! self::is_out( $status ) ) {
+			return 0 === $id || ! self::is_out( $was ) || 'trash' === $status || current_user_can( 'edit_post', $id ) ? null : self::not_allowed( __( 'Sorry, you are not allowed to withdraw this.', 'intrapress' ) );
+		}
+		$error = self::refusal( $type, $title, $id > 0 ? Senders::of( $id, true ) : null, $id > 0 ? Areas::of_content( $id ) : array() );
+		if ( null !== $error ) {
+			return $error;
+		}
+		$more = self::check_of( $type )?->__invoke( $id, max( time(), (int) strtotime( "$start UTC" ) ) );
+
+		return $more instanceof WP_Error ? $more : null;
+	}
+
+	/**
+	 * Returns the refusal of somebody without the right.
+	 *
+	 * @since 0.1.0
+	 *
+	 * @param string $reason Reason, a whole sentence.
+	 * @return WP_Error
+	 */
+	private static function not_allowed( string $reason ): WP_Error {
+		return new WP_Error( 'intrapress_cannot_change_status', $reason, array( 'status' => rest_authorization_required_code() ) );
+	}
+
+	/**
+	 * Returns the data with the status the content had, and with a draft instead of a new one.
+	 *
+	 * The date goes back with it. A draft has none until it is published, and WordPress has filled in that of now; a content that is scheduled would go live at once with it.
+	 *
+	 * @since 0.1.0
+	 *
+	 * @param mixed[]      $data    Slashed data of the post.
+	 * @param mixed[]      $postarr Slashed data as it was handed to WordPress.
+	 * @param WP_Post|null $old     Content as it is stored, or null for a new one.
+	 * @return mixed[]
+	 */
+	public static function with_status( array $data, array $postarr, ?WP_Post $old ): array {
+		$is_new              = null === $old || 'auto-draft' === $old->post_status;
+		$data['post_status'] = $is_new ? 'draft' : $old->post_status;
+		if ( ! $is_new && self::is_out( $old->post_status ) ) {
+			$data['post_date']     = $old->post_date;
+			$data['post_date_gmt'] = $old->post_date_gmt;
+		} elseif ( empty( $postarr['edit_date'] ) && ( null === $old ? empty( $postarr['post_date'] ) && empty( $postarr['post_date_gmt'] ) : '0000-00-00 00:00:00' === $old->post_date_gmt ) ) {
+			$data['post_date_gmt'] = '0000-00-00 00:00:00';
+		}
+
+		return $data;
+	}
+
+	/**
+	 * Says why the last change of the status of a content was refused in this request.
+	 *
+	 * @since 0.1.0
+	 *
+	 * @param int $post_id ID of the content.
+	 * @return WP_Error|null Null if it was not.
+	 */
+	public static function refusal_of( int $post_id ): ?WP_Error {
+		return self::$refused[ $post_id ] ?? null;
+	}
+
+	/**
+	 * Lets a content out after everything about it is stored. It is the last step of whoever saves it.
+	 *
+	 * @since 0.1.0
+	 *
+	 * @param int    $post_id ID of the content.
+	 * @param string $status  Status it gets.
+	 * @return WP_Error|null Null if it is out.
+	 */
+	public static function finish( int $post_id, string $status ): ?WP_Error {
+		$saved = wp_update_post(
+			array(
+				'ID'          => $post_id,
+				'post_status' => $status,
+			),
+			true
+		);
+
+		return $saved instanceof WP_Error ? $saved : self::refusal_of( $post_id );
+	}
+}

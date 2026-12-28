@@ -10,6 +10,7 @@ namespace IntraPress\Tests\Integration;
 use IntraPress\Admin\Settings_Screen;
 use IntraPress\Audience\Audiences;
 use IntraPress\Capabilities;
+use IntraPress\News\Post_Type;
 use IntraPress\Options;
 use IntraPress\Permissions\Access;
 use IntraPress\Permissions\Module;
@@ -45,8 +46,7 @@ final class ModulesTest extends WP_UnitTestCase {
 			unregister_post_type( self::TYPE );
 		}
 		Notices::unregister();
-		// WordPress keeps it for the next test.
-		unregister_setting( Settings_Screen::PAGE, Options::MODULE_NEWS );
+		$this->forget_settings();
 		parent::tear_down();
 	}
 
@@ -189,11 +189,19 @@ final class ModulesTest extends WP_UnitTestCase {
 	}
 
 	/**
+	 * Forgets the setting. WordPress keeps it for the next test, and as often as it was registered.
+	 */
+	private function forget_settings(): void {
+		unregister_setting( Settings_Screen::PAGE, Options::MODULE_NEWS );
+		unset( $GLOBALS['new_allowed_options'][ Settings_Screen::PAGE ] );
+	}
+
+	/**
 	 * Registers the settings again, as at the beginning of a request.
 	 */
 	private function register_settings(): void {
 		require_once ABSPATH . 'wp-admin/includes/admin.php';
-		unregister_setting( Settings_Screen::PAGE, Options::MODULE_NEWS );
+		$this->forget_settings();
 		$GLOBALS['wp_settings_sections'] = array(); // phpcs:ignore WordPress.WP.GlobalVariablesOverride.Prohibited -- A new request.
 		$GLOBALS['wp_settings_fields']   = array(); // phpcs:ignore WordPress.WP.GlobalVariablesOverride.Prohibited -- A new request.
 		Settings_Screen::register_settings();
@@ -217,12 +225,13 @@ final class ModulesTest extends WP_UnitTestCase {
 	 */
 	public function test_a_module_that_is_not_there_yet_has_no_switch(): void {
 		wp_set_current_user( Grants::administrator() );
+		unregister_post_type( Post_Type::NAME );
 		$this->register_settings();
 		$this->assertStringNotContainsString( Options::MODULE_NEWS, $this->screen() );
 		$this->assertStringNotContainsString( 'Modules', $this->screen() );
 		$this->assertNotContains( Options::MODULE_NEWS, apply_filters( 'allowed_options', array() )[ Settings_Screen::PAGE ] ); // phpcs:ignore WordPress.NamingConventions.PrefixAllGlobals -- A hook of WordPress.
 
-		Notices::register();
+		Post_Type::register_type();
 		$this->register_settings();
 		$this->assertStringContainsString( '>Modules</h2>', $this->screen() );
 		$this->assertContains( Options::MODULE_NEWS, apply_filters( 'allowed_options', array() )[ Settings_Screen::PAGE ] ); // phpcs:ignore WordPress.NamingConventions.PrefixAllGlobals -- A hook of WordPress.
