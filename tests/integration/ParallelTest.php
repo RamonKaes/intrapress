@@ -8,6 +8,7 @@
 namespace IntraPress\Tests\Integration;
 
 use IntraPress\Assignments\Editor;
+use IntraPress\Audience\Audiences;
 use IntraPress\Database\Schema;
 use IntraPress\Locations\Post_Type;
 use IntraPress\Options;
@@ -22,6 +23,7 @@ use IntraPress\Tests\Support\Assignments;
 use IntraPress\Tests\Support\Departments;
 use IntraPress\Tests\Support\Grants;
 use IntraPress\Tests\Support\Locations;
+use IntraPress\Tests\Support\Notices;
 use IntraPress\Tests\Support\Parallel;
 use WP_UnitTestCase;
 
@@ -32,6 +34,7 @@ use WP_UnitTestCase;
  *
  * @covers \IntraPress\Database\Lock
  * @covers \IntraPress\Assignments\Editor
+ * @covers \IntraPress\Audience\Editor
  * @covers \IntraPress\Permissions\Editor
  * @covers \IntraPress\Permissions\Last_Administrator
  * @covers \IntraPress\Locations\Deletion
@@ -85,14 +88,15 @@ final class ParallelTest extends WP_UnitTestCase {
 		}
 		foreach ( get_posts(
 			array(
-				'post_type'   => Post_Type::NAME,
+				'post_type'   => array( Notices::TYPE, Post_Type::NAME ),
 				'post_status' => 'any',
 				'numberposts' => -1,
 			)
 		) as $post ) {
 			wp_delete_post( $post->ID, true );
 		}
-		foreach ( array( Type::NAME, Positions::NAME ) as $taxonomy ) {
+		delete_option( Options::AUDIENCE_REGIONS );
+		foreach ( array( Audiences::TAXONOMY, Post_Type::REGION, Type::NAME, Positions::NAME ) as $taxonomy ) {
 			$ids = get_terms(
 				array(
 					'taxonomy'   => $taxonomy,
@@ -114,6 +118,7 @@ final class ParallelTest extends WP_UnitTestCase {
 		$wpdb->delete( $wpdb->options, array( 'option_name' => Options::ORGANIZATION_LOCK ) );
 		$wpdb->query( $wpdb->prepare( 'DELETE FROM %i', Schema::table( 'audit_log' ) ) );
 		self::commit_transaction();
+		Notices::unregister();
 		parent::tear_down();
 	}
 
@@ -305,6 +310,64 @@ final class ParallelTest extends WP_UnitTestCase {
 		$this->assertCount( 'ok' === $added ? 1 : 0, Assignments::of( $person ) );
 		$left = 'location' === $kind ? get_post( $id ) : get_term( $id );
 		$this->assertSame( 'ok' === $added, is_object( $left ) );
+	}
+
+	/**
+	 * Returns what a content can be meant for.
+	 *
+	 * @return array<string, array{string}>
+	 */
+	public function data_audiences(): array {
+		return $this->data_kinds() + array( 'region' => array( 'region' ) );
+	}
+
+	/**
+	 * One of both has to be refused. Otherwise the content would have a rule that names nothing any more.
+	 *
+	 * @dataProvider data_audiences
+	 *
+	 * @param string $kind What is deleted.
+	 */
+	public function test_no_content_is_meant_for_what_is_deleted_in_that_moment( string $kind ): void {
+		Notices::register();
+		update_option( Options::AUDIENCE_REGIONS, '1' );
+		$content = Notices::add();
+		$id      = match ( $kind ) {
+			'department' => Departments::add( 'Gone' ),
+			'position'   => Departments::add_position(),
+			'region'     => wp_insert_term( 'Gone', Post_Type::REGION )['term_id'],
+			default      => Locations::add(),
+		};
+		$delete = match ( $kind ) {
+			'department' => array( 'wp_delete_term', array( $id, Type::NAME ) ),
+			'position'   => array( 'wp_delete_term', array( $id, Positions::NAME ) ),
+			'region'     => array( 'wp_delete_term', array( $id, Post_Type::REGION ) ),
+			default      => array( 'wp_delete_post', array( $id, true ) ),
+		};
+
+		list( $deleted, $chosen ) = $this->run_at_once( array( $delete, array( array( Parallel::class, 'choose_audience' ), array( $content, array( "$kind-$id" ) ) ) ) );
+
+		$this->assertNotSame( 'ok' === $deleted, 'ok' === $chosen, "One of both, not: $deleted, $chosen" );
+		$this->assertSame( 'ok' === $chosen ? array( "$kind-$id" ) : array(), Notices::keys( $content ) );
+		$left = 'location' === $kind ? get_post( $id ) : get_term( $id );
+		$this->assertSame( 'ok' === $chosen, is_object( $left ) );
+	}
+
+	/**
+	 * Otherwise the content would reach the people of all of them, which nobody has chosen.
+	 */
+	public function test_audiences_chosen_at_once_are_not_mixed(): void {
+		Notices::register();
+		$content = Notices::add();
+		$keys    = array();
+		for ( $i = 0; $i < self::MANY; $i++ ) {
+			$keys[] = 'location-' . Locations::add();
+		}
+		$answers = $this->run_at_once( array_map( static fn ( string $key ): array => array( array( Parallel::class, 'choose_audience' ), array( $content, array( $key ) ) ), $keys ) );
+
+		$this->assertSame( array_fill( 0, self::MANY, 'ok' ), $answers );
+		$this->assertCount( 1, Notices::keys( $content ) );
+		$this->assertContains( Notices::keys( $content )[0], $keys );
 	}
 
 	public function test_departments_moved_at_once_make_no_loop(): void {

@@ -11,7 +11,7 @@ namespace IntraPress\Organization;
 defined( 'ABSPATH' ) || exit;
 
 /**
- * Lists why a department or position cannot be deleted.
+ * Lists why a department, position or region cannot be deleted.
  *
  * @since 0.1.0
  */
@@ -39,6 +39,13 @@ enum Obstacle {
 	case Grants;
 
 	/**
+	 * A content is meant for it, also one in the Trash.
+	 *
+	 * @since 0.1.0
+	 */
+	case Audiences;
+
+	/**
 	 * The database does not answer. That is no proof that nothing refers to it.
 	 *
 	 * @since 0.1.0
@@ -64,6 +71,7 @@ enum Obstacle {
 			self::Children    => __( 'Has sub-departments', 'intrapress' ),
 			self::Assignments => __( 'People are or were assigned', 'intrapress' ),
 			self::Grants      => __( 'Somebody has or had a role for it', 'intrapress' ),
+			self::Audiences   => __( 'Contents are meant for it', 'intrapress' ),
 			self::Unknown,
 			self::Locked      => __( 'Cannot be deleted now', 'intrapress' ),
 		};
@@ -84,7 +92,12 @@ enum Obstacle {
 				? __( 'A position cannot be deleted while people are or were assigned to it.', 'intrapress' )
 				: __( 'A department cannot be deleted while people are or were assigned to it.', 'intrapress' ),
 			self::Grants      => __( 'A department cannot be deleted while somebody has or had a role for it.', 'intrapress' ),
-			self::Unknown     => __( 'The assignments or roles could not be read, so nothing was deleted.', 'intrapress' ),
+			self::Audiences   => match ( $taxonomy ) {
+				Positions::NAME   => __( 'A position cannot be deleted while a content is meant for it, also one in the Trash. Choose another audience for the content first.', 'intrapress' ),
+				Departments::NAME => __( 'A department cannot be deleted while a content is meant for it, also one in the Trash. Choose another audience for the content first.', 'intrapress' ),
+				default           => __( 'A region cannot be deleted while a content is meant for it, also one in the Trash. Choose another audience for the content first.', 'intrapress' ),
+			},
+			self::Unknown     => __( 'The assignments, roles or audiences could not be read, so nothing was deleted.', 'intrapress' ),
 			self::Locked      => __( 'Somebody else is changing the organization right now, so nothing was deleted. Please try again.', 'intrapress' ),
 		};
 	}

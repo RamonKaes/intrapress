@@ -21,8 +21,9 @@
 		"measure": "wp-env run cli --env-cwd=wp-content/plugins/intrapress wp eval-file tests/measure/measure.php",
 		"measure:audit-log": "wp-env run cli --env-cwd=wp-content/plugins/intrapress wp eval-file tests/measure/audit-log.php",
 		"measure:assignments": "wp-env run cli --env-cwd=wp-content/plugins/intrapress wp eval-file tests/measure/assignments.php",
+		"measure:audiences": "wp-env run cli --env-cwd=wp-content/plugins/intrapress wp eval-file tests/measure/audiences.php",
 		"measure:grants": "wp-env run cli --env-cwd=wp-content/plugins/intrapress wp eval-file tests/measure/grants.php",
-		"i18n": "wp-env run cli --env-cwd=wp-content/plugins/intrapress bash -c 'wp i18n make-pot . languages/intrapress.pot --exclude=dist,docs,tests --no-location && wp i18n update-po languages/intrapress.pot languages && wp i18n make-php languages'",
+		"i18n": "wp-env run cli --env-cwd=wp-content/plugins/intrapress bash -c 'wp i18n make-pot . languages/intrapress.pot --exclude=dist,docs,tests --no-location && wp i18n update-po languages/intrapress.pot languages && wp i18n make-php languages && rm -rf /tmp/i18n languages/*.json && mkdir /tmp/i18n && wp i18n make-pot . /tmp/i18n/intrapress.pot --include=assets --skip-php && cp languages/*.po /tmp/i18n && wp i18n update-po /tmp/i18n/intrapress.pot /tmp/i18n && wp i18n make-json /tmp/i18n languages'",
 		"build:archive": "rm -rf dist && mkdir dist && git archive --format=tar --prefix=intrapress/ HEAD | tar -x -C dist",
 		"plugin-check": "npm run build:archive && wp-env run cli wp plugin check /var/www/html/wp-content/plugins/intrapress/dist/intrapress --include-experimental"
 	},

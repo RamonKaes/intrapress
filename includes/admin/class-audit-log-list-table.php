@@ -11,6 +11,8 @@ namespace IntraPress\Admin;
 use IntraPress\Assignments\Assignment;
 use IntraPress\Assignments\Assignments;
 use IntraPress\Assignments\Labels;
+use IntraPress\Audience\Audiences;
+use IntraPress\Audience\Rule;
 use IntraPress\Audit\Action;
 use IntraPress\Audit\Entry;
 use IntraPress\Audit\Field;
@@ -36,6 +38,19 @@ defined( 'ABSPATH' ) || exit;
  * @since 0.1.0
  */
 final class Audit_Log_List_Table extends WP_List_Table {
+
+	/**
+	 * Right to see the names of a taxonomy.
+	 *
+	 * @since 0.1.0
+	 *
+	 * @var array<string, string>
+	 */
+	private const READ = array(
+		Departments::NAME => Capabilities::READ_DEPARTMENTS,
+		Positions::NAME   => Capabilities::READ_POSITIONS,
+		Post_Type::REGION => Capabilities::READ_LOCATIONS,
+	);
 
 	/**
 	 * What the address asks for.
@@ -74,13 +89,22 @@ final class Audit_Log_List_Table extends WP_List_Table {
 	private array $assignments = array();
 
 	/**
-	 * Departments and positions of the page that still exist and may be seen.
+	 * Departments, positions and regions of the page that still exist and may be seen.
 	 *
 	 * @since 0.1.0
 	 *
 	 * @var array<string, array<int, WP_Term>> Taxonomy to ID to term.
 	 */
 	private array $terms = array();
+
+	/**
+	 * Audiences of the page as text, for those who may see everything they can name.
+	 *
+	 * @since 0.1.0
+	 *
+	 * @var array<int|string, string> By the value in the log.
+	 */
+	private array $audiences = array();
 
 	/**
 	 * Sets up the list.
@@ -199,6 +223,7 @@ final class Audit_Log_List_Table extends WP_List_Table {
 		$this->load_locations( $found['entries'] );
 		$this->load_terms( $found['entries'] );
 		$this->load_assignments( $found['entries'] );
+		$this->load_audiences( $found['entries'] );
 		$this->set_pagination_args(
 			array(
 				'total_items' => $found['total'],
@@ -239,7 +264,7 @@ final class Audit_Log_List_Table extends WP_List_Table {
 	}
 
 	/**
-	 * Loads the departments and positions of the page at once, also those that are only a value.
+	 * Loads the departments, positions and regions of the page at once, also those that are only a value.
 	 *
 	 * @since 0.1.0
 	 *
@@ -249,12 +274,12 @@ final class Audit_Log_List_Table extends WP_List_Table {
 		$ids = array();
 		foreach ( $entries as $entry ) {
 			$ids[] = null === self::taxonomy( $entry ) ? 0 : $entry->object_id;
-			array_push( $ids, ...self::ids( $entry, Field::Parent_Department ), ...self::ids( $entry, Field::Department ), ...self::ids( $entry, Field::Position ) );
+			array_push( $ids, ...self::ids( $entry, Field::Parent_Department ), ...self::ids( $entry, Field::Department ), ...self::ids( $entry, Field::Position ), ...self::ids( $entry, Field::Region ), ...self::ids( $entry, Field::Parent_Region ) );
 		}
 		$ids         = array_unique( array_filter( $ids ) );
 		$found       = array() === $ids ? array() : get_terms(
 			array(
-				'taxonomy'               => array( Departments::NAME, Positions::NAME ),
+				'taxonomy'               => array_keys( self::READ ),
 				'include'                => $ids,
 				'hide_empty'             => false,
 				'update_term_meta_cache' => false,
@@ -262,7 +287,7 @@ final class Audit_Log_List_Table extends WP_List_Table {
 		);
 		$this->terms = array();
 		foreach ( is_array( $found ) ? $found : array() as $term ) {
-			if ( $term instanceof WP_Term && current_user_can( Departments::NAME === $term->taxonomy ? Capabilities::READ_DEPARTMENTS : Capabilities::READ_POSITIONS ) ) {
+			if ( $term instanceof WP_Term && current_user_can( self::READ[ $term->taxonomy ] ?? 'do_not_allow' ) ) {
 				$this->terms[ $term->taxonomy ][ $term->term_id ] = $term;
 			}
 		}
@@ -303,19 +328,64 @@ final class Audit_Log_List_Table extends WP_List_Table {
 	}
 
 	/**
+	 * Loads the contents of the page and what their audiences name at once.
+	 *
+	 * @since 0.1.0
+	 *
+	 * @param Entry[] $entries Entries.
+	 */
+	private function load_audiences( array $entries ): void {
+		$this->audiences = array();
+		$contents        = array();
+		$values          = array();
+		foreach ( $entries as $entry ) {
+			if ( Object_Type::Content->value === $entry->object_type ) {
+				$contents[] = $entry->object_id;
+				array_push( $values, $entry->before[ Field::Audience->value ] ?? '', $entry->after[ Field::Audience->value ] ?? '' );
+			}
+		}
+		if ( array() === $contents ) {
+			return;
+		}
+		_prime_post_caches( $contents, false, false );
+		foreach ( self::READ as $capability ) {
+			if ( ! current_user_can( $capability ) ) {
+				return;
+			}
+		}
+
+		$lists = array();
+		$parts = array();
+		foreach ( array_unique( array_filter( $values, 'is_string' ) ) as $value ) {
+			$lists[ $value ] = array_map( static fn ( string $key ): Rule|string => Rule::from_key( $key ) ?? $key, array_filter( explode( ', ', $value ) ) );
+			foreach ( $lists[ $value ] as $rule ) {
+				$parts[] = $rule instanceof Rule ? $rule->parts() : array();
+			}
+		}
+		Labels::load( array_column( $parts, 'department' ), array_column( $parts, 'location' ), array( ...array_column( $parts, 'position' ), ...array_column( $parts, 'region' ) ) );
+		foreach ( array_filter( $lists ) as $value => $rules ) {
+			$this->audiences[ $value ] = implode( ' ' . _x( 'or', 'between the rules of an audience', 'intrapress' ) . ' ', array_map( static fn ( Rule|string $rule ): string => $rule instanceof Rule ? $rule->label() : $rule, $rules ) );
+		}
+	}
+
+	/**
 	 * Returns the names of what the values refer to, as far as the reader may see them.
 	 *
 	 * @since 0.1.0
 	 *
-	 * @return array<string, array<int, string>> Names by field and ID.
+	 * @return array<string, array<int|string, string>> Names by field and ID.
 	 */
 	private function names(): array {
 		$of_terms    = static fn( WP_Term $term ): string => $term->name;
 		$departments = array_map( $of_terms, $this->terms[ Departments::NAME ] ?? array() );
+		$regions     = array_map( $of_terms, $this->terms[ Post_Type::REGION ] ?? array() );
 
 		return array(
 			Field::Parent_Department->value => $departments,
 			Field::Department->value        => $departments,
+			Field::Region->value            => $regions,
+			Field::Parent_Region->value     => $regions,
+			Field::Audience->value          => $this->audiences,
 			Field::Position->value          => array_map( $of_terms, $this->terms[ Positions::NAME ] ?? array() ),
 			Field::Location->value          => current_user_can( Capabilities::READ_LOCATIONS ) ? array_map( static fn( WP_Post $post ): string => Labels::location( $post->ID ), $this->locations ) : array(),
 		);
@@ -333,12 +403,13 @@ final class Audit_Log_List_Table extends WP_List_Table {
 		return match ( $entry->object_type ) {
 			Object_Type::Department->value => Departments::NAME,
 			Object_Type::Position->value   => Positions::NAME,
+			Object_Type::Region->value     => Post_Type::REGION,
 			default                        => null,
 		};
 	}
 
 	/**
-	 * Returns a department or position with a link, for those who may see it.
+	 * Returns a department, position or region with a link, for those who may see it.
 	 *
 	 * @since 0.1.0
 	 *
@@ -357,7 +428,26 @@ final class Audit_Log_List_Table extends WP_List_Table {
 	}
 
 	/**
-	 * Returns what a change is about, if it is not a person. Locations, departments and positions have their name of
+	 * Returns a content with a link, for those who may edit it. Whoever reads the log need not belong to its audience, and its title can say a lot.
+	 *
+	 * @since 0.1.0
+	 *
+	 * @param Entry $entry Entry.
+	 * @return ?string HTML, null if there is none or it may not be seen.
+	 */
+	private function content( Entry $entry ): ?string {
+		$post = Object_Type::Content->value === $entry->object_type ? get_post( $entry->object_id ) : null;
+		if ( ! $post instanceof WP_Post || ! in_array( $post->post_type, Audiences::types(), true ) || ! current_user_can( 'edit_post', $post->ID ) ) {
+			return null;
+		}
+		$name = '' === $post->post_title ? __( '(no title)', 'intrapress' ) : $post->post_title;
+		$link = 'trash' === $post->post_status ? null : get_edit_post_link( $post, 'raw' );
+
+		return null === $link ? esc_html( $name ) : sprintf( '<a href="%1$s">%2$s</a>', esc_url( $link ), esc_html( $name ) );
+	}
+
+	/**
+	 * Returns what a change is about, if it is not a person. Locations, departments, positions and regions have their name of
 	 * today, for those who may see it.
 	 *
 	 * @since 0.1.0
@@ -374,7 +464,7 @@ final class Audit_Log_List_Table extends WP_List_Table {
 			$name = null === $link ? esc_html( $name ) : sprintf( '<a href="%1$s">%2$s</a>', esc_url( $link ), esc_html( $name ) );
 		} else {
 			$assignment = Object_Type::Assignment->value === $entry->object_type ? $this->assignments[ $entry->object_id ] ?? null : null;
-			$name       = null === $assignment ? $this->term( $entry ) : esc_html( Labels::text( $assignment ) );
+			$name       = null === $assignment ? $this->term( $entry ) ?? $this->content( $entry ) : esc_html( Labels::text( $assignment ) );
 		}
 		if ( null !== $name ) {
 			/* translators: 1: kind of object, such as "Location", 2: its name. */

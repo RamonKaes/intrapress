@@ -72,7 +72,7 @@ final class Person_Table {
 
 		// The stamp is taken before the table is read. If somebody changes a row in between, what was read
 		// is stored under the old stamp, for which nobody asks any more.
-		$stamp = wp_cache_get_last_changed( $this->group() );
+		$stamp = $this->stamp();
 		$found = $this->rows( 'user_id', $missing );
 		if ( null === $found ) {
 			return false;
@@ -99,7 +99,7 @@ final class Person_Table {
 	 * @return list<array<mixed>>|null Null if they are not there.
 	 */
 	private function cached( int $user_id ): ?array {
-		$rows = wp_cache_get( $user_id . ':' . wp_cache_get_last_changed( $this->group() ), $this->group() );
+		$rows = wp_cache_get( $user_id . ':' . $this->stamp(), $this->group() );
 
 		return is_array( $rows ) ? array_values( array_filter( $rows, 'is_array' ) ) : null;
 	}
@@ -153,7 +153,7 @@ final class Person_Table {
 	 * @return list<array<mixed>>|null
 	 */
 	public function with( array $values ): ?array {
-		$key   = md5( (string) wp_json_encode( $values ) ) . ':' . wp_cache_get_last_changed( $this->group() );
+		$key   = md5( (string) wp_json_encode( $values ) ) . ':' . $this->stamp();
 		$known = wp_cache_get( $key, $this->group() );
 		if ( is_array( $known ) ) {
 			return array_values( array_filter( $known, 'is_array' ) );
@@ -164,6 +164,17 @@ final class Person_Table {
 		}
 
 		return $rows;
+	}
+
+	/**
+	 * Returns a text that is another one after every change of the table.
+	 *
+	 * @since 0.1.0
+	 *
+	 * @return string
+	 */
+	public function stamp(): string {
+		return wp_cache_get_last_changed( $this->group() );
 	}
 
 	/**

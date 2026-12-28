@@ -8,6 +8,7 @@
 
 namespace IntraPress\Locations;
 
+use IntraPress\Audience\Audiences;
 use IntraPress\Database\DB;
 use IntraPress\Database\Lock;
 use IntraPress\Database\Schema;
@@ -20,7 +21,7 @@ defined( 'ABSPATH' ) || exit;
 /**
  * Keeps a location that is in use from being deleted for good, and the headquarters also from the Trash.
  *
- * Assignments and departments refer to a location by its ID. Without the location they would point to nothing, and
+ * Assignments, departments and the audiences of contents refer to a location by its ID. Without the location they would point to nothing, and
  * nobody could say any more what somebody was allowed to see, or why. So it can go to the Trash, which changes
  * no assignment, but not further. That holds for every way: the screens, the REST API, WP-CLI and
  * `wp_scheduled_delete`, which empties the Trash after 30 days without asking anybody.
@@ -96,7 +97,7 @@ final class Deletion {
 	}
 
 	/**
-	 * Tells whether something refers to a location: a department that exists there, a granted role, or an assignment. Those that
+	 * Tells whether something refers to a location: a department that exists there, a granted role, an assignment, or a content that is meant for it. Assignments that
 	 * are over count as well: they say who worked where.
 	 *
 	 * @since 0.1.0
@@ -131,7 +132,7 @@ final class Deletion {
 			}
 		}
 
-		return false;
+		return Audiences::have( 'location', $post_id );
 	}
 
 	/**
@@ -143,6 +144,6 @@ final class Deletion {
 	 * @return string
 	 */
 	public static function refusal( int $post_id = 0 ): string {
-		return Headquarters::is( $post_id ) ? Headquarters::refusal() : __( 'A location cannot be deleted while people are or were assigned to it, somebody has or had a role for it, or a department exists there. It can stay in the Trash.', 'intrapress' );
+		return Headquarters::is( $post_id ) ? Headquarters::refusal() : __( 'A location cannot be deleted while people are or were assigned to it, somebody has or had a role for it, a department exists there, or a content is meant for it. It can stay in the Trash.', 'intrapress' );
 	}
 }

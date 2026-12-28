@@ -1,6 +1,6 @@
 <?php
 /**
- * Deletion of departments and positions.
+ * Deletion of departments, positions and regions.
  *
  * @package IntraPress
  * @since 0.1.0
@@ -8,20 +8,24 @@
 
 namespace IntraPress\Organization;
 
+use IntraPress\Audience\Audiences;
 use IntraPress\Database\DB;
 use IntraPress\Database\Lock;
 use IntraPress\Database\Schema;
+use IntraPress\Locations\Post_Type;
 use IntraPress\Permissions\Grants;
 use WP_Term;
 
 defined( 'ABSPATH' ) || exit;
 
 /**
- * Keeps a department or position that something refers to from being deleted.
+ * Keeps a department, position or region that something refers to from being deleted.
  *
  * WordPress deletes a term at once, without a Trash, and moves its children up to its parent. Rights could then
  * reach sub-departments that a switched off inheritance had kept them from, and assignments would point to
  * nothing. So a department goes only without sub-departments and if nobody has or had a role for it, and both only if nobody is or was assigned.
+ *
+ * All three stay while a content is meant for them. A region goes without one: those below it move up, and stay below all they were below before.
  *
  * WordPress keeps its default category in the same way: nobody has the right `delete_term` for it, so the
  * screens offer no deletion. Code that does not ask for rights, such as WP-CLI, is stopped with the reason
@@ -41,6 +45,19 @@ final class Term_Deletion {
 	private const COLUMNS = array(
 		Departments::NAME => 'department_id',
 		Positions::NAME   => 'position_id',
+	);
+
+	/**
+	 * What a taxonomy is called in the rules of audiences, see `Audience\Rule::parts()`. Only terms of these are looked after here.
+	 *
+	 * @since 0.1.0
+	 *
+	 * @var array<string, string>
+	 */
+	private const PARTS = array(
+		Departments::NAME => 'department',
+		Positions::NAME   => 'position',
+		Post_Type::REGION => 'region',
 	);
 
 	/**
@@ -64,7 +81,7 @@ final class Term_Deletion {
 	}
 
 	/**
-	 * Lets others change the organization again after a department or position is gone.
+	 * Lets others change the organization again after a department, position or region is gone.
 	 *
 	 * @since 0.1.0
 	 *
@@ -73,7 +90,7 @@ final class Term_Deletion {
 	 * @param string $taxonomy Taxonomy.
 	 */
 	public static function unlock( int $term_id, int $tt_id, string $taxonomy ): void {
-		if ( isset( self::COLUMNS[ $taxonomy ] ) ) {
+		if ( isset( self::PARTS[ $taxonomy ] ) ) {
 			Lock::release();
 		}
 	}
@@ -107,7 +124,7 @@ final class Term_Deletion {
 	 * @param string $taxonomy Taxonomy.
 	 */
 	public static function stop( int $term_id, string $taxonomy ): void {
-		if ( ! isset( self::COLUMNS[ $taxonomy ] ) ) {
+		if ( ! isset( self::PARTS[ $taxonomy ] ) ) {
 			return;
 		}
 		self::forget();
@@ -122,7 +139,7 @@ final class Term_Deletion {
 		}
 		$term = get_term( $term_id, $taxonomy );
 		wp_die(
-			/* translators: 1: name of the department or position, 2: reason, a whole sentence. */
+			/* translators: 1: name of the department, position or region, 2: reason, a whole sentence. */
 			esc_html( sprintf( __( '%1$s: %2$s', 'intrapress' ), $term instanceof WP_Term ? $term->name : $term_id, $obstacle->refusal( $taxonomy ) ) ),
 			'',
 			array(
@@ -142,13 +159,37 @@ final class Term_Deletion {
 	 * @return ?Obstacle Null if it can.
 	 */
 	public static function obstacle( int $term_id, string $taxonomy ): ?Obstacle {
-		if ( ! isset( self::COLUMNS[ $taxonomy ] ) ) {
+		if ( ! isset( self::PARTS[ $taxonomy ] ) ) {
 			return null;
 		}
 		if ( isset( self::$known[ $taxonomy ] ) ) {
 			return self::$known[ $taxonomy ][ $term_id ] ?? null;
 		}
 
+		if ( isset( self::COLUMNS[ $taxonomy ] ) ) {
+			$obstacle = self::people( $term_id, $taxonomy );
+			if ( null !== $obstacle ) {
+				return $obstacle;
+			}
+		}
+
+		return match ( Audiences::have( self::PARTS[ $taxonomy ], $term_id ) ) {
+			null  => Obstacle::Unknown,
+			true  => Obstacle::Audiences,
+			false => null,
+		};
+	}
+
+	/**
+	 * Returns what keeps a department or position because of the tree, the assignments and the roles.
+	 *
+	 * @since 0.1.0
+	 *
+	 * @param int    $term_id  ID of the term.
+	 * @param string $taxonomy Taxonomy, one with a column.
+	 * @return ?Obstacle
+	 */
+	private static function people( int $term_id, string $taxonomy ): ?Obstacle {
 		$wpdb = DB::wpdb();
 		// phpcs:ignore WordPress.DB.DirectDatabaseQuery -- The answer has to be current.
 		$children = $wpdb->get_var( $wpdb->prepare( 'SELECT COUNT(*) FROM %i WHERE parent = %d AND taxonomy = %s', $wpdb->term_taxonomy, $term_id, $taxonomy ) );
@@ -183,7 +224,17 @@ final class Term_Deletion {
 	 */
 	public static function prime( string $taxonomy ): bool {
 		self::forget();
+		if ( ! isset( self::PARTS[ $taxonomy ] ) ) {
+			return true;
+		}
+		$named = Audiences::named( self::PARTS[ $taxonomy ] );
+		if ( null === $named ) {
+			return false;
+		}
+		$known = array_fill_keys( $named, Obstacle::Audiences );
 		if ( ! isset( self::COLUMNS[ $taxonomy ] ) ) {
+			self::$known[ $taxonomy ] = $known;
+
 			return true;
 		}
 		$wpdb = DB::wpdb();
@@ -196,7 +247,7 @@ final class Term_Deletion {
 		if ( null === $granted || '' !== $error . $wpdb->last_error ) {
 			return false;
 		}
-		$known                    = array_fill_keys( array_map( 'intval', $parents ), Obstacle::Children ) + array_fill_keys( array_map( 'intval', $used ), Obstacle::Assignments ) + array_fill_keys( $granted, Obstacle::Grants );
+		$known                    = array_fill_keys( array_map( 'intval', $parents ), Obstacle::Children ) + array_fill_keys( array_map( 'intval', $used ), Obstacle::Assignments ) + array_fill_keys( $granted, Obstacle::Grants ) + $known;
 		self::$known[ $taxonomy ] = $known;
 
 		return true;

@@ -245,6 +245,15 @@ final class Capabilities {
 	public const PUBLISH_NEWS = 'intrapress_publish_news';
 
 	/**
+	 * Right to publish in at least one area, or everywhere. It opens the choice of an audience and says nothing about any area.
+	 *
+	 * @since 0.1.0
+	 *
+	 * @var string
+	 */
+	public const PUBLISH_SOME_NEWS = 'intrapress_publish_some_news';
+
+	/**
 	 * Right to approve the news of others, with sender and audiences as well.
 	 *
 	 * @since 0.1.0
@@ -294,6 +303,7 @@ final class Capabilities {
 	private const SOMEWHERE = array(
 		self::EDIT_SOME_ASSIGNMENTS => array( Module::Assignments, Right::Edit ),
 		self::READ_SOME_GRANTS      => array( Module::Grants, Right::Read ),
+		self::PUBLISH_SOME_NEWS     => array( Module::News, Right::Publish ),
 	);
 
 	/**
@@ -412,6 +422,27 @@ final class Capabilities {
 	 */
 	public static function may_grant(): Closure {
 		return static fn ( Grant $grant, Right $right ): bool => current_user_can( Right::Delete === $right ? self::DELETE_GRANTS : self::EDIT_GRANTS, $grant );
+	}
+
+	/**
+	 * Returns the question whether whoever is logged in may write to areas, for the editor of the audiences.
+	 *
+	 * Each area is asked for in its own name, so the sender of a content has no part in it. How a sender counts is not decided yet, see `Publishing`.
+	 *
+	 * @since 0.1.0
+	 *
+	 * @return Closure(list<Scope>): bool
+	 */
+	public static function may_address(): Closure {
+		return static function ( array $areas ): bool {
+			foreach ( $areas as $area ) {
+				if ( ! current_user_can( self::PUBLISH_NEWS, $area, array( $area ) ) ) {
+					return false;
+				}
+			}
+
+			return array() !== $areas;
+		};
 	}
 
 	/**

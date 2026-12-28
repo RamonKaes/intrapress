@@ -8,7 +8,7 @@ msgstr ""
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "MIME-Version: 1.0\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
-"POT-Creation-Date: 2026-12-26T14:17:59+00:00\n"
+"POT-Creation-Date: 2026-12-26T15:59:20+00:00\n"
 "Project-Id-Version: IntraPress 0.1.0\n"
 "Report-Msgid-Bugs-To: https://wordpress.org/support/plugin/intrapress\n"
 "X-Domain: intrapress\n"
@@ -63,7 +63,7 @@ msgstr ""
 msgid "Do not offer for new assignments"
 msgstr ""
 
-msgid "For one that no longer exists. Whoever is assigned stays assigned until you transfer them or end it, and the history stays."
+msgid "For one that no longer exists. New contents cannot be meant for it either. Whoever is assigned stays assigned until you transfer them or end it, and the history stays."
 msgstr ""
 
 msgid "Status"
@@ -378,9 +378,66 @@ msgstr ""
 msgid "Assignments list"
 msgstr ""
 
+msgid "Audience"
+msgstr ""
+
+msgid "Add the whole organization"
+msgstr ""
+
+msgid "Nobody yet. A content reaches only those you choose here."
+msgstr ""
+
+msgid "Chosen audience"
+msgstr ""
+
+msgid "Add people by their work"
+msgstr ""
+
+msgid "What you choose here has to apply together, such as Sales in Hamburg. Add others separately."
+msgstr ""
+
+msgid "Any department"
+msgstr ""
+
+msgid "With all sub-departments, also those that are added later"
+msgstr ""
+
+msgid "Regions"
+msgstr ""
+
+msgid "Locations"
+msgstr ""
+
+msgid "Location or region"
+msgstr ""
+
+msgid "Any position"
+msgstr ""
+
+msgid "Save to add more of them."
+msgstr ""
+
+msgid "Please try again."
+msgstr ""
+
+#. translators: %s: reason, a whole sentence.
+#, php-format
+msgid "The audience was not changed. %s"
+msgstr ""
+
+msgid "You cannot add anybody, since you may not write to any area."
+msgstr ""
+
 #. translators: %s: number of people.
 #, php-format
 msgid "The search matches more than %s people. Please enter more of the name."
+msgstr ""
+
+msgctxt "between the rules of an audience"
+msgid "or"
+msgstr ""
+
+msgid "(no title)"
 msgstr ""
 
 msgid "(no name)"
@@ -389,7 +446,7 @@ msgstr ""
 #. translators: 1: kind of object, such as "Location", 2: its name.
 #. translators: 1: name of a field, such as "Role", or what was done, 2: its value, or what it is about.
 #. translators: 1: name of the location, 2: reason, a whole sentence.
-#. translators: 1: name of the department or position, 2: reason, a whole sentence.
+#. translators: 1: name of the department, position or region, 2: reason, a whole sentence.
 #. translators: 1: name of a role, 2: what became of it, such as "Waiting".
 #, php-format
 msgid "%1$s: %2$s"
@@ -550,10 +607,10 @@ msgstr ""
 msgid "Where this department exists: at one location, such as a warehouse, at several or at all. Leave all boxes empty if you do not know it yet."
 msgstr ""
 
-msgid "Rights and content also hold for sub-departments"
+msgid "Rights also hold for sub-departments"
 msgstr ""
 
-msgid "Whoever leads the department then leads its sub-departments as well, and what is meant for it reaches them too. If you switch it off, nothing reaches them from here, also not from the departments above this one. This department itself still gets what comes from above."
+msgid "Whoever leads the department then leads its sub-departments as well. If you switch it off, no right reaches them from here, also not from the departments above this one. This department itself still gets what comes from above. Who gets a content does not depend on it: that is chosen for each content."
 msgstr ""
 
 #. translators: %s: reason, a whole sentence.
@@ -608,19 +665,22 @@ msgstr ""
 msgid "Inheritance"
 msgstr ""
 
-msgid "With inheritance, rights and content of a department also hold for its sub-departments. Switch it off for a department whose sub-departments work on their own."
+msgid "With inheritance, the rights for a department also hold for its sub-departments. Switch it off for a department whose sub-departments work on their own."
 msgstr ""
 
-msgid "Then nothing reaches the sub-departments from there, also not what comes from the departments above. The department itself still gets that, and so do its local teams."
+msgid "Then no right reaches the sub-departments from there, also none that comes from the departments above. The department itself still gets those, and so do its local teams."
 msgstr ""
 
-msgid "So moving a department can change who may do what in it. The audit log records moves and switched inheritance."
+msgid "Who gets a content does not depend on the inheritance. Its author chooses for each department whether the sub-departments belong to the audience, also those that are added later."
 msgstr ""
 
-msgid "Departments have no Trash. One with sub-departments cannot be deleted: move or delete them first. One to which people are or were assigned, or for which somebody has or had a role, cannot be deleted either, so that it can still be said later who worked where and who was allowed to do what."
+msgid "So moving a department can change who may do what in it, and which contents its people get. The audit log records moves and switched inheritance."
 msgstr ""
 
-msgid "Such a department has no link to delete it and no box to select it. If it no longer exists, archive it in its form: then it is not offered for new assignments, and the history stays."
+msgid "Departments have no Trash. One with sub-departments cannot be deleted: move or delete them first. One to which people are or were assigned, or for which somebody has or had a role, cannot be deleted either, so that it can still be said later who worked where and who was allowed to do what. The same holds as long as a content is meant for it."
+msgstr ""
+
+msgid "Such a department has no link to delete it and no box to select it. If it no longer exists, archive it in its form: then it is not offered for new assignments and contents, and the history stays."
 msgstr ""
 
 msgid "Documentation on departments and positions"
@@ -916,7 +976,10 @@ msgstr[1] ""
 msgid "Regions group locations, for example by country or sales area, and can contain other regions. A location can be in several of them."
 msgstr ""
 
-msgid "A region gives nobody rights. Deleting it keeps its locations."
+msgid "A region gives nobody rights. But if the settings of IntraPress allow it, a content can be meant for a region, and then its locations decide who sees the content."
+msgstr ""
+
+msgid "Deleting a region keeps its locations. It cannot be deleted while a content is meant for it."
 msgstr ""
 
 msgid "Locations are the places at which people of your organization work. Only administrators see this list."
@@ -931,7 +994,7 @@ msgstr ""
 msgid "Moving a location to the Trash changes nothing for the people who are assigned to it. You can restore it with the status it had."
 msgstr ""
 
-msgid "A location to which people are or were assigned cannot be deleted permanently, so that it can still be said later who worked where. The same holds as long as a department exists there."
+msgid "A location to which people are or were assigned cannot be deleted permanently, so that it can still be said later who worked where. The same holds as long as a department exists there or a content is meant for it."
 msgstr ""
 
 msgid "Documentation on locations"
@@ -1093,7 +1156,7 @@ msgstr ""
 msgid "A position can come with a role. It gives nobody rights by itself: somebody who may grant the role has to confirm it for each person, under Roles by Position."
 msgstr ""
 
-msgid "Positions have no Trash. One that somebody has or had cannot be deleted, so that it can still be said later who was what. It has no link to delete it and no box to select it. If it no longer exists, archive it in its form: then it is not offered for new assignments."
+msgid "Positions have no Trash. One that somebody has or had cannot be deleted, so that it can still be said later who was what. The same holds as long as a content is meant for it. It has no link to delete it and no box to select it. If it no longer exists, archive it in its form: then it is not offered for new assignments and contents."
 msgstr ""
 
 #. translators: %s: area, such as "Sales, All locations".
@@ -1102,9 +1165,6 @@ msgid "You see the roles in your area: %s. People can have other roles elsewhere
 msgstr ""
 
 msgid "You see the roles in your areas. People can have other roles elsewhere."
-msgstr ""
-
-msgid "Any department"
 msgstr ""
 
 msgid "Filter by role"
@@ -1124,6 +1184,12 @@ msgstr ""
 msgid "No roles found."
 msgstr ""
 
+msgid "Regions as audience"
+msgstr ""
+
+msgid "Whether a content can be meant for a region."
+msgstr ""
+
 msgid "Days to keep entries of the audit log"
 msgstr ""
 
@@ -1131,6 +1197,9 @@ msgid "Days after which entries of the audit log are deleted."
 msgstr ""
 
 msgid "Delete the data together with the plugin"
+msgstr ""
+
+msgid "Audiences"
 msgstr ""
 
 msgid "Audit log"
@@ -1145,10 +1214,30 @@ msgstr ""
 msgid "Data of this site"
 msgstr ""
 
+msgid "An author can then choose a region, or a department in a region. A location that you put into the region later belongs to it at once."
+msgstr ""
+
+#. translators: %s: number of contents.
+#, php-format
+msgid "%s content is meant for a region. Without this choice, its rule for the region reaches nobody until you make the choice again."
+msgid_plural "%s contents are meant for regions. Without this choice, their rules for regions reach nobody until you make the choice again."
+msgstr[0] ""
+msgstr[1] ""
+
+#. translators: %s: number of contents.
+#, php-format
+msgid "%s content is meant for a region. Its rule for the region reaches nobody now, and the people of the region again with this choice."
+msgid_plural "%s contents are meant for regions. Their rules for regions reach nobody now, and the people of the regions again with this choice."
+msgstr[0] ""
+msgstr[1] ""
+
+msgid "Let authors write to regions"
+msgstr ""
+
 msgid "Delete all data when the plugin is deleted"
 msgstr ""
 
-msgid "This deletes all locations, regions, departments, positions, assignments and granted roles, the audit log and these settings. It cannot be undone."
+msgid "This deletes all locations, regions, departments, positions, assignments, granted roles and audiences, the audit log and these settings. It cannot be undone."
 msgstr ""
 
 msgid "Without it everything stays in the database, and installing the plugin again brings it back. Deactivating the plugin never deletes anything."
@@ -1459,6 +1548,124 @@ msgstr ""
 msgid "%1$s to %2$s"
 msgstr ""
 
+msgctxt "taxonomy general name"
+msgid "Audience"
+msgstr ""
+
+msgid "Rules that say for whom a content is meant."
+msgstr ""
+
+msgid "The audience could not be read. The log of the server says why."
+msgstr ""
+
+msgid "This content does not exist, or its kind has no audience."
+msgstr ""
+
+msgid "The audience could not be stored as a whole. Please look at which rules the content has now."
+msgstr ""
+
+msgid "Rules that say for whom the content is meant. One of them is enough, and without any it is for nobody."
+msgstr ""
+
+msgid "What the rule is about. Everything a place names has to be true in the same assignment."
+msgstr ""
+
+msgid "The ID of a department, or 0 for any."
+msgstr ""
+
+msgid "Whether the departments below it belong to it, also those that are added later."
+msgstr ""
+
+msgid "The ID of a location, or 0 for any."
+msgstr ""
+
+msgid "The ID of a region, or 0 for any."
+msgstr ""
+
+msgid "The ID of a position, or 0 for any."
+msgstr ""
+
+msgid "The ID of a committee, or 0."
+msgstr ""
+
+msgid "The rule as text."
+msgstr ""
+
+msgid "It has to name a department, a location or region, or a position, or be the whole organization and nothing else."
+msgstr ""
+
+msgid "You are not allowed to know how many people this audience has."
+msgstr ""
+
+#. translators: %s: number.
+#, php-format
+msgid "Reaches fewer than %s people now, or nobody."
+msgstr ""
+
+#. translators: %s: number, a multiple of ten.
+#, php-format
+msgid "Reaches at least %s people now."
+msgstr ""
+
+msgid "Reaches nobody now."
+msgstr ""
+
+#. translators: %s: number.
+#, php-format
+msgid "Reaches %s person now."
+msgid_plural "Reaches %s people now."
+msgstr[0] ""
+msgstr[1] ""
+
+#. translators: %d: ID of a region.
+#, php-format
+msgid "Deleted region (ID %d)"
+msgstr ""
+
+msgid "The whole organization"
+msgstr ""
+
+#. translators: %s: name of a department.
+#, js-format,php-format
+msgid "%s with sub-departments"
+msgstr ""
+
+#. translators: %s: name of a department.
+#, js-format,php-format
+msgid "%s without sub-departments"
+msgstr ""
+
+#. translators: %s: number.
+#, php-format
+msgid "An audience can have %s rules at most."
+msgstr ""
+
+msgid "You are not allowed to write to everybody this rule reaches."
+msgstr ""
+
+msgid "The department is archived, so no new content can be meant for it."
+msgstr ""
+
+msgid "The position is archived, so no new content can be meant for it."
+msgstr ""
+
+msgid "The region does not exist."
+msgstr ""
+
+msgid "Regions are not used as audience on this site. The settings of IntraPress say so."
+msgstr ""
+
+msgid "There are no committees yet."
+msgstr ""
+
+msgid "The location is a draft or in the Trash. No new content can be meant for it until it is active."
+msgstr ""
+
+#. translators: 1: place of the rule in the list, from 1. 2: reason, a whole sentence.
+#, php-format
+msgid "Rule %1$s of the audience: %2$s"
+msgstr ""
+
 #. translators: 1: name of a field, such as "Role", 2: its new value, 3: its old value.
 #, php-format
 msgid "%1$s: %2$s (before: %3$s)"
@@ -1608,6 +1815,24 @@ msgstr ""
 msgid "Role by position withdrawn"
 msgstr ""
 
+msgid "Location added to a region"
+msgstr ""
+
+msgid "Location removed from a region"
+msgstr ""
+
+msgid "Region added"
+msgstr ""
+
+msgid "Region moved"
+msgstr ""
+
+msgid "Region deleted"
+msgstr ""
+
+msgid "Audience changed"
+msgstr ""
+
 msgid "Super Admin"
 msgstr ""
 
@@ -1623,15 +1848,24 @@ msgstr ""
 msgid "Denied capabilities"
 msgstr ""
 
+msgid "Region"
+msgstr ""
+
+msgid "Parent Region"
+msgstr ""
+
 msgid "Delete all data with the plugin"
 msgstr ""
 
 msgid "Trash"
 msgstr ""
 
-#. translators: %d: ID of a department, location or position.
+#. translators: %d: ID of a department, location, region or position.
 #, php-format
 msgid "ID %d"
+msgstr ""
+
+msgid "Nobody"
 msgstr ""
 
 msgid "Same as the site"
@@ -1652,6 +1886,9 @@ msgstr ""
 msgid "Intranet role"
 msgstr ""
 
+msgid "Content"
+msgstr ""
+
 msgid "Not logged in"
 msgstr ""
 
@@ -1664,7 +1901,7 @@ msgstr ""
 msgid "Somebody else is changing the organization right now, so nothing was changed. Please try again."
 msgstr ""
 
-msgid "A location cannot be deleted while people are or were assigned to it, somebody has or had a role for it, or a department exists there. It can stay in the Trash."
+msgid "A location cannot be deleted while people are or were assigned to it, somebody has or had a role for it, a department exists there, or a content is meant for it. It can stay in the Trash."
 msgstr ""
 
 #. translators: %s: name of a location.
@@ -1724,9 +1961,6 @@ msgstr ""
 msgid "No locations found in Trash."
 msgstr ""
 
-msgid "Locations"
-msgstr ""
-
 msgid "Filter locations list"
 msgstr ""
 
@@ -1763,9 +1997,6 @@ msgid "Popular Regions"
 msgstr ""
 
 msgid "All Regions"
-msgstr ""
-
-msgid "Parent Region"
 msgstr ""
 
 msgid "Parent Region:"
@@ -1987,7 +2218,7 @@ msgstr ""
 msgid "IDs of the locations the department exists at. Only 0 for all locations, also future ones; an empty list as long as it is not known."
 msgstr ""
 
-msgid "Whether rights and content of the department also hold for its sub-departments. If not, those of the departments above it do not reach them either."
+msgid "Whether the rights for the department also hold for its sub-departments. If not, those for the departments above it do not reach them either. Who gets a content does not depend on it."
 msgstr ""
 
 msgid "One of the locations does not exist."
@@ -2005,6 +2236,9 @@ msgstr ""
 msgid "Somebody has or had a role for it"
 msgstr ""
 
+msgid "Contents are meant for it"
+msgstr ""
+
 msgid "Cannot be deleted now"
 msgstr ""
 
@@ -2020,7 +2254,16 @@ msgstr ""
 msgid "A department cannot be deleted while somebody has or had a role for it."
 msgstr ""
 
-msgid "The assignments or roles could not be read, so nothing was deleted."
+msgid "A position cannot be deleted while a content is meant for it, also one in the Trash. Choose another audience for the content first."
+msgstr ""
+
+msgid "A department cannot be deleted while a content is meant for it, also one in the Trash. Choose another audience for the content first."
+msgstr ""
+
+msgid "A region cannot be deleted while a content is meant for it, also one in the Trash. Choose another audience for the content first."
+msgstr ""
+
+msgid "The assignments, roles or audiences could not be read, so nothing was deleted."
 msgstr ""
 
 msgid "Somebody else is changing the organization right now, so nothing was deleted. Please try again."
@@ -2246,6 +2489,18 @@ msgstr ""
 msgid "Limit results to assignments that hold now, later or no longer."
 msgstr ""
 
+msgid "Sorry, you are not allowed to know how many people an audience has."
+msgstr ""
+
+msgid "The number of people who belong to the audience now, each counted once. If it is not exact, it is rounded down to tens."
+msgstr ""
+
+msgid "Whether the number is exact. It is for those who may see the assignments there."
+msgstr ""
+
+msgid "The number as a sentence."
+msgstr ""
+
 msgid "Unique identifier for the entry."
 msgstr ""
 
@@ -2413,7 +2668,7 @@ msgstr ""
 msgid "A name is required."
 msgstr ""
 
-msgid "The assignments or roles could not be read."
+msgid "The assignments, roles or audiences could not be read."
 msgstr ""
 
 msgid "The text is not valid UTF-8."
@@ -2425,4 +2680,39 @@ msgid "The text is longer than %s characters."
 msgstr ""
 
 msgid "Sort by the name of the person or by the first day."
+msgstr ""
+
+#. translators: %s: rule of an audience, such as "Sales, Hamburg".
+#, js-format
+msgid "Remove: %s"
+msgstr ""
+
+msgid "Remove"
+msgstr ""
+
+msgid "With all sub-departments"
+msgstr ""
+
+msgid "Also those that are added later."
+msgstr ""
+
+msgid "Add"
+msgstr ""
+
+#. translators: %s: rule of an audience, such as "Sales, Hamburg".
+#, js-format
+msgid "Already chosen: %s"
+msgstr ""
+
+#. translators: %s: rule of an audience, such as "Sales, Hamburg".
+#, js-format
+msgid "Added: %s"
+msgstr ""
+
+#. translators: %s: rule of an audience, such as "Sales, Hamburg".
+#, js-format
+msgid "Removed: %s"
+msgstr ""
+
+msgid "The audience could not be read. Reload the page before you change it."
 msgstr ""

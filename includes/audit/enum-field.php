@@ -27,6 +27,15 @@ defined( 'ABSPATH' ) || exit;
 enum Field: string {
 
 	/**
+	 * Pattern of the key of a rule: fixed words and numbers. A later version can have words of its own.
+	 *
+	 * @since 0.1.0
+	 *
+	 * @var string
+	 */
+	private const RULE = '[a-z]{1,20}(-[a-z0-9]{1,20}){0,11}';
+
+	/**
 	 * Role of a user in WordPress.
 	 *
 	 * @since 0.1.0
@@ -83,7 +92,7 @@ enum Field: string {
 	case Parent_Department = 'parent_department';
 
 	/**
-	 * Whether rights and content of a department also hold for its sub-departments.
+	 * Whether the rights for a department also hold for its sub-departments.
 	 *
 	 * @since 0.1.0
 	 */
@@ -160,6 +169,34 @@ enum Field: string {
 	case Scope = 'scope';
 
 	/**
+	 * ID of a region of a location.
+	 *
+	 * @since 0.1.0
+	 */
+	case Region = 'region';
+
+	/**
+	 * ID of the region another one belongs to, 0 for none.
+	 *
+	 * @since 0.1.0
+	 */
+	case Parent_Region = 'parent_region';
+
+	/**
+	 * Whether a content can be meant for a region.
+	 *
+	 * @since 0.1.0
+	 */
+	case Audience_Regions = 'audience_regions';
+
+	/**
+	 * Keys of the rules that say for whom a content is meant, joined by a comma. Empty for nobody. They have numbers and fixed words only.
+	 *
+	 * @since 0.1.0
+	 */
+	case Audience = 'audience';
+
+	/**
 	 * Brings a value into the form the log keeps.
 	 *
 	 * @since 0.1.0
@@ -174,11 +211,24 @@ enum Field: string {
 			self::Granted_Role => is_string( $value ) ? mb_substr( $value, 0, 191 ) : null,
 			// `WordPress_Changes` limits how many there are in an entry.
 			self::Capabilities, self::Denied_Capabilities => is_string( $value ) && '' !== $value ? $value : null,
-			self::Super_Admin, self::Delete_Data, self::Headquarters, self::Inheritance, self::Main_Task => is_bool( $value ) ? $value : null,
-			self::Retention_Days, self::Parent_Department, self::Department, self::Location, self::Position => is_int( $value ) ? $value : null,
+			self::Super_Admin, self::Delete_Data, self::Headquarters, self::Inheritance, self::Main_Task, self::Audience_Regions => is_bool( $value ) ? $value : null,
+			self::Retention_Days, self::Parent_Department, self::Department, self::Location, self::Position, self::Region, self::Parent_Region => is_int( $value ) ? $value : null,
 			self::First_Day, self::Last_Day => '' === $value || Days::is_valid( $value ) ? $value : null,
+			self::Audience => self::rules( $value ),
 			self::Time_Zone => is_string( $value ) && ( '' === $value || Time_Zones::is_valid( $value ) || 1 === preg_match( '/^[+-]\d\d:\d\d$/D', $value ) ) ? $value : null,
 		};
+	}
+
+	/**
+	 * Returns the rules of an audience if they are nothing else.
+	 *
+	 * @since 0.1.0
+	 *
+	 * @param mixed $value Value.
+	 * @return string|null
+	 */
+	private static function rules( mixed $value ): ?string {
+		return is_string( $value ) && 1 === preg_match( '/^(' . self::RULE . '(, ' . self::RULE . ')*)?$/D', $value ) ? $value : null;
 	}
 
 	/**
@@ -208,6 +258,10 @@ enum Field: string {
 			self::Denied_Capabilities => __( 'Denied capabilities', 'intrapress' ),
 			self::Granted_Role => __( 'Role', 'intrapress' ),
 			self::Scope => __( 'Area', 'intrapress' ),
+			self::Region => __( 'Region', 'intrapress' ),
+			self::Parent_Region => __( 'Parent Region', 'intrapress' ),
+			self::Audience_Regions => __( 'Regions as audience', 'intrapress' ),
+			self::Audience => __( 'Audience', 'intrapress' ),
 			self::Delete_Data    => __( 'Delete all data with the plugin', 'intrapress' ),
 		};
 	}
@@ -241,16 +295,19 @@ enum Field: string {
 				default   => (string) $value,
 			};
 		}
-		if ( in_array( $this, array( self::Parent_Department, self::Department, self::Location, self::Position ), true ) ) {
+		if ( in_array( $this, array( self::Parent_Department, self::Department, self::Location, self::Position, self::Region, self::Parent_Region ), true ) ) {
 			if ( 0 === $value ) {
 				return self::Location === $this ? __( 'All locations', 'intrapress' ) : __( 'None', 'intrapress' );
 			}
 
-			/* translators: %d: ID of a department, location or position. */
+			/* translators: %d: ID of a department, location, region or position. */
 			return sprintf( __( 'ID %d', 'intrapress' ), $value );
 		}
 		if ( in_array( $this, array( self::First_Day, self::Last_Day ), true ) ) {
 			return '' === $value ? __( 'Open', 'intrapress' ) : Days::text( (string) $value );
+		}
+		if ( self::Audience === $this && '' === $value ) {
+			return __( 'Nobody', 'intrapress' );
 		}
 		if ( self::Time_Zone === $this ) {
 			return '' === $value ? __( 'Same as the site', 'intrapress' ) : Time_Zones::text( (string) $value );

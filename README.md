@@ -11,7 +11,7 @@
 
 IntraPress turns WordPress into an intranet in which everyone sees exactly the content of their locations, departments and committees.
 
-> **Status:** early development. Version 0.1.0 is the foundation, with locations, regions, departments, positions, assignments of people, roles with rights in an area, and an audit log of rights. Contents for certain locations are not there yet. IntraPress is a working title.
+> **Status:** early development. Version 0.1.0 is the foundation, with locations, regions, departments, positions, assignments of people, roles with rights in an area, rules for audiences, and an audit log of rights. Contents that use these rules are not there yet. IntraPress is a working title.
 
 ## Requirements
 
@@ -41,13 +41,13 @@ What is stored where is described in [docs/data-model.md](docs/data-model.md).
 
 ## Locations and regions
 
-Under **Organization > Locations**, intranet administrators enter the places at which people work, with address, country, time zone and languages. One of them can be the headquarters. **Regions** group them, for example by country or sales area. Only they change the time zone, because it says when roles and assignments at the location begin and end. A location to which people were ever assigned, for which somebody ever had a role, or at which a department exists, can be moved to the Trash but not deleted permanently, so that it can still be said who worked where. More in [docs/locations.md](docs/locations.md).
+Under **Organization > Locations**, intranet administrators enter the places at which people work, with address, country, time zone and languages. One of them can be the headquarters. **Regions** group them, for example by country or sales area. Only they change the time zone, because it says when roles and assignments at the location begin and end. A location to which people were ever assigned, for which somebody ever had a role, at which a department exists or for which a content is meant, can be moved to the Trash but not deleted permanently, so that it can still be said who worked where. More in [docs/locations.md](docs/locations.md).
 
 The names of countries and languages come from the PHP extension `intl`, which WordPress recommends as well. Without it you see codes such as `DE`.
 
 ## Departments and positions
 
-Under **Organization > Departments**, intranet administrators enter the divisions of the organization, with sub-departments. Each department exists at one location, at several or at all. A local team such as Sales in Hamburg is no department of its own, but the department Sales together with the location Hamburg. **Positions** are what people are in a department, such as team lead. A role can come with a position. One to which people were ever assigned cannot be deleted, but archived. More in [docs/departments.md](docs/departments.md).
+Under **Organization > Departments**, intranet administrators enter the divisions of the organization, with sub-departments. Each department exists at one location, at several or at all. A local team such as Sales in Hamburg is no department of its own, but the department Sales together with the location Hamburg. **Positions** are what people are in a department, such as team lead. A role can come with a position. One to which people were ever assigned or for which a content is meant cannot be deleted, but archived. More in [docs/departments.md](docs/departments.md).
 
 ## Assignments
 
@@ -64,9 +64,15 @@ There are two ways to get a role:
 
 When you activate the plugin or update from a version without roles, everybody who manages the site becomes intranet administrator. The last one cannot be deleted. Who becomes administrator of WordPress later is not intranet administrator by that, but can take the role under **Settings > IntraPress**, with an entry in the audit log. If nobody can sign in as intranet administrator any more, [this is the way back](docs/permissions.md#locked-out). More in [docs/permissions.md](docs/permissions.md).
 
+## Audiences
+
+An audience says for whom a content is meant: the whole organization, a department with or without its sub-departments, a location, a position, or several of these together, such as Sales in Hamburg. A content can have several such rules, and one of them is enough. Without a rule it is for nobody. Who changes department or location gets the contents of the new place on that day, and no longer those of the old one. Authors choose from the areas for which they may write, and see how many people that reaches.
+
+Regions can be an audience as well. Switch that on under **Settings > IntraPress**. The first contents with an audience, news, come with a later version; the rules and the field to choose them are ready for that. More in [docs/audiences.md](docs/audiences.md).
+
 ## Audit log
 
-Under **Tools > Audit Log**, intranet administrators and auditors see who gave or took which role or capability, added or deleted a location, department or position, moved a department, changed an assignment, a time zone or a setting, confirmed a role by position or took the role of the intranet administrator, and when. Reading is never recorded, nor are IP addresses or browsers. Entries are deleted after a year; you can choose another period under **Settings > IntraPress**. More in [docs/audit-log.md](docs/audit-log.md).
+Under **Tools > Audit Log**, intranet administrators and auditors see who gave or took which role or capability, added or deleted a location, department or position, moved a department, changed an assignment, an audience, a region, a time zone or a setting, confirmed a role by position or took the role of the intranet administrator, and when. Reading is never recorded, nor are IP addresses or browsers. Entries are deleted after a year; you can choose another period under **Settings > IntraPress**. More in [docs/audit-log.md](docs/audit-log.md).
 
 ## Languages
 
@@ -79,15 +85,16 @@ The source is in English, and a German translation (informal "du") comes with th
 | `intrapress.php` | Plugin header, constants and start |
 | `uninstall.php` | Runs when the plugin is deleted |
 | `includes/` | Classes in the namespace `IntraPress` |
+| `assets/` | Scripts for the browser, without a build step |
 | `languages/` | Translations, written by `npm run i18n` |
-| `docs/` | [Data model](docs/data-model.md), [locations](docs/locations.md), [departments](docs/departments.md), [assignments](docs/assignments.md), [permissions](docs/permissions.md), [audit log](docs/audit-log.md), [hooks](docs/hooks.md) and the [review matrix](docs/review.md) |
+| `docs/` | [Data model](docs/data-model.md), [locations](docs/locations.md), [departments](docs/departments.md), [assignments](docs/assignments.md), [permissions](docs/permissions.md), [audiences](docs/audiences.md), [audit log](docs/audit-log.md), [hooks](docs/hooks.md) and the [review matrix](docs/review.md) |
 | `tests/support/` | Shared code of the guards |
 | `tests/unit/` | Tests without WordPress |
 | `tests/integration/` | Tests with the WordPress test suite |
 | `tests/measure/` | Measurement of the tables against the structures of WordPress |
 | `.github/workflows/` | Continuous integration |
 
-The autoloader follows the WordPress file names: `IntraPress\Audience\Rule_Set` is in `includes/audience/class-rule-set.php`.
+The autoloader follows the WordPress file names: `IntraPress\Audience\Rule_Type` is in `includes/audience/enum-rule-type.php`.
 
 ## Hooks
 
@@ -115,6 +122,7 @@ npm install
 | `npm run measure:audit-log` | The same for the audit log, about three minutes with `-- 100000 1000000` |
 | `npm run measure:assignments` | Ask who works where with 5,000 people, less than a minute |
 | `npm run measure:grants` | Compare ways to store the granted roles, about two minutes with `-- 2000 20000` |
+| `npm run measure:audiences` | Ask who gets what with 50,000 contents, less than a minute |
 | `npm run env:stop` | Stop both sites |
 
 ## Help and contributing

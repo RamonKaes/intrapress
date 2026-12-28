@@ -7,6 +7,8 @@
 
 namespace IntraPress\Tests\Support;
 
+use IntraPress\Audience\Audiences;
+use IntraPress\Audience\Editor as Audience_Editor;
 use IntraPress\Database\Lock;
 use IntraPress\Permissions\Editor;
 use IntraPress\Permissions\Scope;
@@ -86,7 +88,7 @@ final class Parallel {
 		add_filter(
 			'query',
 			static function ( string $query ) use ( $wait ): string {
-				if ( 1 === preg_match( '/^\s*(INSERT INTO|UPDATE|DELETE FROM)\s+`?\w*(intrapress_assignments|intrapress_grants|term_taxonomy|posts|users|usermeta)\b/i', $query ) ) {
+				if ( 1 === preg_match( '/^\s*(INSERT INTO|UPDATE|DELETE FROM)\s+`?\w*(intrapress_assignments|intrapress_grants|term_taxonomy|term_relationships|posts|users|usermeta)\b/i', $query ) ) {
 					usleep( $wait );
 				}
 
@@ -131,6 +133,19 @@ final class Parallel {
 	 */
 	public static function grant( int $user_id, string $role, int $department_id = 0 ): mixed {
 		return Editor::add( $user_id, $role, $department_id > 0 ? Scope::department( $department_id ) : Scope::organization(), '2020-01-01' );
+	}
+
+	/**
+	 * Chooses the audience of a content.
+	 *
+	 * @param int      $post_id ID of the content, of the type `Notices::TYPE`.
+	 * @param string[] $keys    Keys of the rules.
+	 * @return mixed Rules, or the error.
+	 */
+	public static function choose_audience( int $post_id, array $keys ): mixed {
+		Notices::register();
+
+		return Audience_Editor::set( $post_id, Audiences::rules( $keys ) );
 	}
 
 	/**

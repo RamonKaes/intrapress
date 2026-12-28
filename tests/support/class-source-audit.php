@@ -51,6 +51,9 @@ final class Source_Audit {
 			'change' => 4,
 			'delete' => 2,
 		),
+		'IntraPress\\Audience\\Editor'    => array(
+			'set' => 2,
+		),
 	);
 
 	/**
@@ -178,6 +181,31 @@ final class Source_Audit {
 		}
 
 		return $texts;
+	}
+
+	/**
+	 * Returns the scripts for the browser that are part of the plugin.
+	 *
+	 * @return array<string, string> Path from the root of the plugin to the source.
+	 */
+	public static function scripts(): array {
+		$root    = dirname( __DIR__, 2 );
+		$scripts = array();
+		foreach ( glob( $root . '/assets/js/*.js' ) as $file ) {
+			$scripts[ substr( $file, strlen( $root ) + 1 ) ] = (string) file_get_contents( $file );
+		}
+
+		return $scripts;
+	}
+
+	/**
+	 * Finds the texts of a script. Calls, literals and comments look the same in JavaScript and PHP. Not seen: a text between backticks.
+	 *
+	 * @param string $source JavaScript source.
+	 * @return string[] As `texts()`.
+	 */
+	public static function script_texts( string $source ): array {
+		return self::texts( "<?php $source" );
 	}
 
 	/**

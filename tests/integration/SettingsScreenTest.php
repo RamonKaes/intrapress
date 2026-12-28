@@ -10,7 +10,6 @@ namespace IntraPress\Tests\Integration;
 use IntraPress\Admin\Settings_Screen;
 use IntraPress\Options;
 use IntraPress\Tests\Support\Log_Data;
-use IntraPress\Uninstaller;
 use WP_REST_Request;
 use WP_UnitTestCase;
 
@@ -68,33 +67,33 @@ final class SettingsScreenTest extends WP_UnitTestCase {
 
 	public function test_the_data_is_kept_until_somebody_chooses_otherwise(): void {
 		$this->log_in( true );
-		$this->assertFalse( Uninstaller::is_chosen( get_option( Options::DELETE_DATA ) ) );
+		$this->assertFalse( Options::is_chosen( get_option( Options::DELETE_DATA ) ) );
 		$this->assertStringNotContainsString( 'checked', $this->field() );
 		$this->assertStringNotContainsString( 'disabled', $this->field() );
 		$this->assertStringContainsString( 'It cannot be undone.', $this->field() );
-		$this->assertSame( array( Options::AUDIT_LOG_RETENTION_DAYS, Options::DELETE_DATA ), $this->saved() );
+		$this->assertSame( array( Options::AUDIENCE_REGIONS, Options::AUDIT_LOG_RETENTION_DAYS, Options::DELETE_DATA ), $this->saved() );
 
 		Log_Data::clear();
 		update_option( Options::DELETE_DATA, '1' );
-		$this->assertTrue( Uninstaller::is_chosen( get_option( Options::DELETE_DATA ) ) );
+		$this->assertTrue( Options::is_chosen( get_option( Options::DELETE_DATA ) ) );
 		$this->assertStringContainsString( "checked='checked'", $this->field() );
 		// An empty box is sent as nothing.
 		update_option( Options::DELETE_DATA, null );
-		$this->assertFalse( Uninstaller::is_chosen( get_option( Options::DELETE_DATA ) ) );
+		$this->assertFalse( Options::is_chosen( get_option( Options::DELETE_DATA ) ) );
 		$this->assertCount( 2, Log_Data::lines() );
 	}
 
 	public function test_only_who_may_delete_plugins_decides(): void {
 		$this->log_in( false );
 		$this->assertTrue( current_user_can( 'manage_options' ) );
-		$this->assertSame( array( Options::AUDIT_LOG_RETENTION_DAYS ), $this->saved() );
+		$this->assertSame( array( Options::AUDIENCE_REGIONS, Options::AUDIT_LOG_RETENTION_DAYS ), $this->saved() );
 		$this->assertStringContainsString( "disabled='disabled'", $this->field() );
 		$this->assertStringContainsString( 'Only users who may delete plugins can change this.', $this->field() );
 	}
 
 	public function test_on_a_network_the_administrator_of_a_site_does_not_decide(): void {
 		wp_set_current_user( self::factory()->user->create( array( 'role' => 'administrator' ) ) );
-		$this->assertSame( is_multisite() ? 1 : 2, count( $this->saved() ) );
+		$this->assertSame( is_multisite() ? 2 : 3, count( $this->saved() ) );
 		$this->assertSame( is_multisite(), str_contains( $this->field(), 'for this site only' ) );
 	}
 
@@ -107,7 +106,7 @@ final class SettingsScreenTest extends WP_UnitTestCase {
 		$request->set_body_params( array( Options::DELETE_DATA => true ) );
 		$response = rest_do_request( $request );
 		$this->assertArrayNotHasKey( Options::DELETE_DATA, $response->get_data() );
-		$this->assertFalse( Uninstaller::is_chosen( get_option( Options::DELETE_DATA ) ) );
+		$this->assertFalse( Options::is_chosen( get_option( Options::DELETE_DATA ) ) );
 	}
 
 	public function test_only_a_clear_yes_is_stored_as_one(): void {

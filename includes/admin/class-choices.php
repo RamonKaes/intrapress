@@ -29,6 +29,8 @@ defined( 'ABSPATH' ) || exit;
  * since the history is searched as well. Whoever may only do something in some areas chooses from what these have, see `Own_Areas`.
  *
  * @since 0.1.0
+ *
+ * @phpstan-type Choice array{value: int, label: string, name: string, disabled: bool}
  */
 final class Choices {
 
@@ -48,6 +50,21 @@ final class Choices {
 	}
 
 	/**
+	 * Returns choices as options.
+	 *
+	 * @since 0.1.0
+	 *
+	 * @param array[]  $choices Choices.
+	 * @param int|null $chosen  Chosen value.
+	 * @return string
+	 *
+	 * @phpstan-param list<Choice> $choices
+	 */
+	private static function options( array $choices, ?int $chosen ): string {
+		return implode( '', array_map( static fn ( array $choice ): string => self::option( $choice['value'], $choice['label'], $chosen, $choice['disabled'] ), $choices ) );
+	}
+
+	/**
 	 * Returns the departments as a tree.
 	 *
 	 * @since 0.1.0
@@ -58,8 +75,25 @@ final class Choices {
 	 * @return string
 	 */
 	public static function departments( ?int $chosen, bool $is_all, ?array $only = null ): string {
+		return self::options( self::tree( Departments::NAME, $chosen, $is_all, $only ), $chosen );
+	}
+
+	/**
+	 * Returns the departments or regions as a tree.
+	 *
+	 * @since 0.1.0
+	 *
+	 * @param string     $taxonomy Taxonomy.
+	 * @param int|null   $chosen   Chosen one.
+	 * @param bool       $is_all   Whether archived ones can be chosen as well.
+	 * @param int[]|null $only     IDs of those that are offered, or null for all.
+	 * @return array[] Those with a level have spaces before their name.
+	 *
+	 * @phpstan-return list<Choice>
+	 */
+	public static function tree( string $taxonomy, ?int $chosen = null, bool $is_all = false, ?array $only = null ): array {
 		$terms = array();
-		foreach ( self::terms( Departments::NAME ) as $term ) {
+		foreach ( self::terms( $taxonomy ) as $term ) {
 			if ( null === $only || in_array( $term->term_id, $only, true ) ) {
 				$terms[ $term->term_id ] = $term;
 			}
@@ -74,31 +108,38 @@ final class Choices {
 	}
 
 	/**
-	 * Returns the departments below one.
+	 * Returns the departments or regions below one.
 	 *
 	 * @since 0.1.0
 	 *
-	 * @param array<int, list<WP_Term>> $children Departments by the ID of their parent.
+	 * @param array<int, list<WP_Term>> $children  Terms by the ID of their parent.
 	 * @param int                       $parent_id ID of the parent.
-	 * @param int                       $depth    Levels above.
-	 * @param int|null                  $chosen   Chosen department.
-	 * @param bool                      $is_all   Whether archived ones can be chosen as well.
-	 * @return string
+	 * @param int                       $depth     Levels above.
+	 * @param int|null                  $chosen    Chosen one.
+	 * @param bool                      $is_all    Whether archived ones can be chosen as well.
+	 * @return array[]
+	 *
+	 * @phpstan-return list<Choice>
 	 */
-	private static function branch( array $children, int $parent_id, int $depth, ?int $chosen, bool $is_all ): string {
-		$html = '';
+	private static function branch( array $children, int $parent_id, int $depth, ?int $chosen, bool $is_all ): array {
+		$choices = array();
 		foreach ( $children[ $parent_id ] ?? array() as $term ) {
 			$below       = self::branch( $children, $term->term_id, $depth + 1, $chosen, $is_all );
 			$is_archived = Archive::has( $term->term_id );
 			$is_disabled = $is_archived && ! $is_all && $chosen !== $term->term_id;
 			// An archived one is only a heading for those below it.
-			if ( ! $is_disabled || '' !== $below ) {
-				$html .= self::option( $term->term_id, str_repeat( "\u{00A0}", 3 * $depth ) . self::with_state( $term->name, $is_archived ), $chosen, $is_disabled );
+			if ( ! $is_disabled || array() !== $below ) {
+				$choices[] = array(
+					'value'    => $term->term_id,
+					'label'    => str_repeat( "\u{00A0}", 3 * $depth ) . self::with_state( $term->name, $is_archived ),
+					'name'     => $term->name,
+					'disabled' => $is_disabled,
+				);
 			}
-			$html .= $below;
+			array_push( $choices, ...$below );
 		}
 
-		return $html;
+		return $choices;
 	}
 
 	/**
@@ -111,18 +152,38 @@ final class Choices {
 	 * @return string
 	 */
 	public static function positions( ?int $chosen, bool $is_all ): string {
-		$html = '';
+		return self::options( self::position_list( $chosen, $is_all ), $chosen );
+	}
+
+	/**
+	 * Returns the positions as a list.
+	 *
+	 * @since 0.1.0
+	 *
+	 * @param int|null $chosen Chosen position.
+	 * @param bool     $is_all Whether archived ones can be chosen as well.
+	 * @return array[]
+	 *
+	 * @phpstan-return list<Choice>
+	 */
+	public static function position_list( ?int $chosen = null, bool $is_all = false ): array {
+		$choices = array();
 		foreach ( self::terms( Positions::NAME ) as $term ) {
 			$is_archived = Archive::has( $term->term_id );
 			if ( $is_all || ! $is_archived || $chosen === $term->term_id ) {
-				$role = Position_Role::of( $term->term_id );
-				$name = self::with_state( $term->name, $is_archived );
-				/* translators: 1: name of a position, 2: name of a role. */
-				$html .= self::option( $term->term_id, null === $role ? $name : sprintf( __( '%1$s (role: %2$s)', 'intrapress' ), $name, $role->label() ), $chosen );
+				$role      = Position_Role::of( $term->term_id );
+				$name      = self::with_state( $term->name, $is_archived );
+				$choices[] = array(
+					'value'    => $term->term_id,
+					/* translators: 1: name of a position, 2: name of a role. */
+					'label'    => null === $role ? $name : sprintf( __( '%1$s (role: %2$s)', 'intrapress' ), $name, $role->label() ),
+					'name'     => $term->name,
+					'disabled' => false,
+				);
 			}
 		}
 
-		return $html;
+		return $choices;
 	}
 
 	/**
@@ -136,6 +197,22 @@ final class Choices {
 	 * @return string
 	 */
 	public static function locations( ?int $chosen, bool $is_all, ?array $only = null ): string {
+		return self::options( self::location_list( $chosen, $is_all, $only ), $chosen );
+	}
+
+	/**
+	 * Returns the locations as a list, the headquarters first.
+	 *
+	 * @since 0.1.0
+	 *
+	 * @param int|null   $chosen Chosen location.
+	 * @param bool       $is_all Whether drafts and those in the Trash can be chosen as well.
+	 * @param int[]|null $only   IDs of those that are offered, or null for all.
+	 * @return array[]
+	 *
+	 * @phpstan-return list<Choice>
+	 */
+	public static function location_list( ?int $chosen = null, bool $is_all = false, ?array $only = null ): array {
 		$locations = get_posts(
 			array(
 				'post_type'              => Post_Type::NAME,
@@ -147,14 +224,19 @@ final class Choices {
 				'update_post_term_cache' => false,
 			)
 		);
-		$html      = '';
+		$choices   = array();
 		foreach ( Headquarters::first( $locations ) as $location ) {
 			if ( ( null === $only || in_array( $location->ID, $only, true ) ) && ( $is_all || 'publish' === $location->post_status || $chosen === $location->ID ) ) {
-				$html .= self::option( $location->ID, self::location( $location ), $chosen );
+				$choices[] = array(
+					'value'    => $location->ID,
+					'label'    => self::location( $location ),
+					'name'     => Labels::location( $location->ID ),
+					'disabled' => false,
+				);
 			}
 		}
 
-		return $html;
+		return $choices;
 	}
 
 	/**

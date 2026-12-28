@@ -179,6 +179,17 @@ final class Assignments {
 	}
 
 	/**
+	 * Returns a text that is another one after every change of the assignments, for whoever keeps an answer that depends on them.
+	 *
+	 * @since 0.1.0
+	 *
+	 * @return string
+	 */
+	public static function stamp(): string {
+		return self::table()->stamp();
+	}
+
+	/**
 	 * Makes everybody read the table again. Has to follow every change of it.
 	 *
 	 * @since 0.1.0

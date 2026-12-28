@@ -13,7 +13,7 @@ Only the name is required.
 | Parent | `parent` | Another department, not the department itself and none below it |
 | Description | `description` | A note for those who manage departments |
 | Locations | `meta.locations` | List of IDs, see below |
-| Inheritance | `meta.inheritance` | Whether rights also hold for its sub-departments; on by default. Switched off, those of the departments above end here as well. What a chain of several levels does stands in [permissions.md](permissions.md#inheritance). Step 10 applies it to audiences. Who changes it needs the right to move departments. |
+| Inheritance | `meta.inheritance` | Whether rights also hold for its sub-departments; on by default. Switched off, those of the departments above end here as well. What a chain of several levels does stands in [permissions.md](permissions.md#inheritance). It has no effect on who gets a content: the author chooses that for each rule, see [audiences.md](audiences.md#rules). Who changes it needs the right to move departments. |
 
 ### Positions
 
@@ -52,12 +52,13 @@ The form offers active locations, and those that are chosen already in any statu
 | Event | Effect | Counterpart in WordPress |
 | --- | --- | --- |
 | Renamed | None for its people: everything refers to the ID. | A renamed category |
-| Moved | What is below goes with it. The rights that come from above are those of the new place at once, see [permissions.md](permissions.md#inheritance). So it is in the audit log. | A category with another parent |
+| Moved | What is below goes with it. The rights that come from above are those of the new place at once, see [permissions.md](permissions.md#inheritance), and so are the contents that are meant for a department with its sub-departments, see [audiences.md](audiences.md#what-happens-when-the-organization-changes). So it is in the audit log. | A category with another parent |
 | Moved under itself, into its own sub-departments or under something that is no department | Refused, and the old parent stays. | `wp_check_term_hierarchy_for_loops()` ends a loop as well, but puts the category at the top without a word. |
 | Deleted with sub-departments | Refused. WordPress would move them up a level, and rights would go with them. | – |
 | Deleted while people are or were assigned, or somebody has or had a role for it | Refused. Otherwise nobody could say any more who worked where and as what, and who was allowed to do what. | The default category cannot be deleted |
+| Deleted while a content is meant for it, also one in the Trash | Refused, since the rule of the content would name nothing any more. Choose another audience for the content first. | – |
 | The database does not answer | Refused | – |
-| Archived | It is no longer offered for new assignments. Whoever is assigned stays assigned, and its sub-departments are not archived with it. | A location in the Trash |
+| Archived | It is no longer offered for new assignments and for new audiences. Contents that are meant for it stay so. Whoever is assigned stays assigned, and its sub-departments are not archived with it. | A location in the Trash |
 | One of its locations goes to the Trash | None. The list shows "(Trash)" behind the name. | – |
 | One of its locations is deleted for good | Refused as long as the department exists there, see [locations.md](locations.md#what-happens-to-a-location). A department at all locations keeps none of them. | – |
 
@@ -150,7 +151,7 @@ site. An import does not translate them.
 - `Department_Field::Locations->of( $term_id )` and `Department_Field::Inheritance->of( $term_id )` return the values.
 - `Position_Role::all()` returns the roles of all positions, and `Inheritance` whose rights reach a department. Nothing but the permission core needs them.
 - `Archive::has( $term_id )` says whether one is archived. Show its name where it is chosen already, but do not offer it.
-- `Term_Deletion::obstacle( $term_id, $taxonomy )` says why a term has to stay. It looks into the tables of assignments and granted roles. A step
+- `Term_Deletion::obstacle( $term_id, $taxonomy )` says why a term has to stay. It looks into the tables of assignments and granted roles, and into the audiences of contents. A step
   that refers to departments or positions from another place has to add it there.
 - `Term_Deletion::prime( $taxonomy )` answers it for a whole list with the same number of queries.
 - `Terms_Controller::refuse_values()` is the place for further checks of a taxonomy.

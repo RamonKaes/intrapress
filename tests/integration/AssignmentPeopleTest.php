@@ -60,12 +60,14 @@ final class AssignmentPeopleTest extends WP_UnitTestCase {
 
 			return $ids;
 		};
-		$this->assertSame( array( $ann, $cem ), $ids( new Unit( array( $sales ), $hamburg ) ) );
+		$this->assertSame( array( $ann, $cem ), $ids( new Unit( array( $sales ), array( $hamburg ) ) ) );
 		$this->assertSame( array( $ann, $ben, $cem ), $ids( new Unit( array( $sales ) ) ) );
-		$this->assertSame( array( $ann, $ben, $dana ), $ids( new Unit( array(), $hamburg ) ), 'Who works for Sales everywhere is not in Hamburg.' );
+		$this->assertSame( array( $ann, $ben, $dana ), $ids( new Unit( null, array( $hamburg ) ) ), 'Who works for Sales everywhere is not in Hamburg.' );
 		$this->assertSame( array( $ann, $ben, $cem ), $ids( new Unit( array( $sales, $it ) ) ), 'Each person once.' );
-		$this->assertSame( array( $ann, $ben, $cem, $dana ), $ids( new Unit( array( $sales ), $munich ), new Unit( array(), $hamburg ) ) );
-		foreach ( array( new Unit( array() ), new Unit( array( 0 ) ), new Unit( array( 0 ), $hamburg ), new Unit( array( 999999 ) ) ) as $nobody ) {
+		$this->assertSame( array( $ann, $ben, $cem, $dana ), $ids( new Unit( array( $sales ), array( $munich ) ), new Unit( null, array( $hamburg ) ) ) );
+		$this->assertSame( array( $ann, $ben, $dana ), $ids( new Unit( null, array( $hamburg, $munich ) ) ) );
+		$this->assertSame( array( $ann, $ben, $cem, $dana ), $ids( Unit::everybody() ) );
+		foreach ( array( new Unit( null ), new Unit( array() ), new Unit( null, array() ), new Unit( null, array( 0 ) ), new Unit( array( $sales ), array() ), new Unit( array( 0 ) ), new Unit( array( 0 ), array( $hamburg ) ), new Unit( array( 999999 ) ) ) as $nobody ) {
 			$this->assertSame( 0, People::count( array( $nobody ) ), 'Nothing means nobody, and never everybody.' );
 		}
 		$this->assertSame( 0, People::count( array() ) );
@@ -88,7 +90,7 @@ final class AssignmentPeopleTest extends WP_UnitTestCase {
 					'user'       => $person,
 					'department' => $department,
 					'location'   => 0 === $department ? $pick( 1, 3 ) : $pick( 0, 3 ),
-					'position'   => $i,
+					'position'   => 0 === $department ? 0 : $i,
 					'main_task'  => false,
 					'first_day'  => $day( $first ),
 					'last_day'   => 0 === $pick( 0, 2 ) ? '' : $day( $first + $pick( 0, 10 ) ),
@@ -96,19 +98,24 @@ final class AssignmentPeopleTest extends WP_UnitTestCase {
 				$wpdb->insert( Schema::table( 'assignments' ), Assignment::make( $values )->to_row() );
 			}
 		}
-		$seen = array();
-		foreach ( array( array(), array( 1 ), array( 2, 3 ), array( 4, 1, 2 ) ) as $departments ) {
-			for ( $location = 0; $location <= 3; $location++ ) {
-				$unit = new Unit( $departments, $location );
-				foreach ( array( 0, 3, 11, 25, 60 ) as $number ) {
-					$time     = strtotime( $day( $number ) . ' 12:00 UTC' );
-					$expected = array_values( array_filter( $people, static fn ( int $person ): bool => array() !== array_filter( Reader::current( $person, $time ), array( $unit, 'has' ) ) ) );
-					$found    = People::find( array( $unit ), 1, 100, $time );
-					sort( $found['ids'] );
-					$this->assertSame( $expected, $found['ids'], wp_json_encode( $unit ) . " on day $number" );
-					$this->assertSame( count( $expected ), People::count( array( $unit ), $time ) );
-					$seen[] = count( $expected );
+		$units = array( Unit::everybody() );
+		foreach ( array( null, array(), array( 1 ), array( 2, 3 ), array( 4, 1, 2 ), array( 0, 4 ) ) as $departments ) {
+			foreach ( array( null, array(), array( 1 ), array( 2, 3 ), array( 0, 1 ) ) as $locations ) {
+				foreach ( array( 0, 1, 3 ) as $position ) {
+					$units[] = new Unit( $departments, $locations, $position );
 				}
+			}
+		}
+		$seen = array();
+		foreach ( $units as $unit ) {
+			foreach ( array( 0, 3, 11, 25, 60 ) as $number ) {
+				$time     = strtotime( $day( $number ) . ' 12:00 UTC' );
+				$expected = array_values( array_filter( $people, static fn ( int $person ): bool => array() !== array_filter( Reader::current( $person, $time ), array( $unit, 'has' ) ) ) );
+				$found    = People::find( array( $unit ), 1, 100, $time );
+				sort( $found['ids'] );
+				$this->assertSame( $expected, $found['ids'], wp_json_encode( $unit ) . " on day $number" );
+				$this->assertSame( count( $expected ), People::count( array( $unit ), $time ) );
+				$seen[] = count( $expected );
 			}
 		}
 		$this->assertGreaterThan( 10, count( array_unique( $seen ) ), 'Data that is always the same shows nothing.' );
@@ -246,7 +253,7 @@ final class AssignmentPeopleTest extends WP_UnitTestCase {
 
 	public function test_the_number_of_queries_does_not_grow(): void {
 		$sales = Departments::add();
-		$units = array( new Unit( array( $sales ) ), new Unit( array( $sales ), 1 ) );
+		$units = array( new Unit( array( $sales ) ), new Unit( array( $sales ), array( 1 ) ) );
 		$ask   = static function () use ( $units ): void {
 			People::find( $units );
 			People::count( $units );

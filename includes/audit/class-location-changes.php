@@ -20,7 +20,7 @@ defined( 'ABSPATH' ) || exit;
  *
  * Rights and audiences refer to locations, so the log has to say which there were. Name, address and the
  * other fields change nobody's rights and are free text; their history is in the revisions of the location.
- * Regions only sort locations and are not recorded.
+ * Its regions are recorded by `Region_Changes`.
  *
  * @since 0.1.0
  */

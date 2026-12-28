@@ -78,6 +78,7 @@ final class RestGuardTest extends WP_UnitTestCase {
 		'PATCH /intrapress/v1/regions/(?P<id>[\d]+)'       => array( 'administrator' ),
 		'POST /intrapress/v1/assignments'                  => array( 'human_resources', 'administrator' ),
 		'POST /intrapress/v1/assignments/(?P<id>[\d]+)'    => array( 'team_lead', 'head_of_department', 'human_resources', 'administrator' ),
+		'POST /intrapress/v1/audience-reach'               => array( 'editor', 'team_lead', 'head_of_department', 'administrator' ),
 		'POST /intrapress/v1/confirmations/(?P<id>[\d]+)'  => array( 'head_of_department', 'administrator' ),
 		'POST /intrapress/v1/departments'                  => array( 'administrator' ),
 		'POST /intrapress/v1/departments/(?P<id>[\d]+)'    => array( 'head_of_department', 'administrator' ),
@@ -163,6 +164,15 @@ final class RestGuardTest extends WP_UnitTestCase {
 			'intrapress/',
 			array(
 				'/intrapress/v1/assignments/(?P<id>[\d]+)' => array( 'id' => $assignment->id ),
+				'/intrapress/v1/audience-reach'            => array(
+					'audience' => array(
+						array(
+							'type'       => 'place',
+							'department' => $place[0],
+							'location'   => $place[1],
+						),
+					),
+				),
 				'/intrapress/v1/audit-log/(?P<id>[\d]+)'   => array( 'id' => $entry ),
 				'/intrapress/v1/confirmations/(?P<id>[\d]+)' => array( 'id' => $assignment->id ),
 				'/intrapress/v1/grants/(?P<id>[\d]+)'      => array( 'id' => $grant->id ),

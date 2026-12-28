@@ -11,7 +11,7 @@
 
 IntraPress macht aus WordPress ein Intranet, in dem alle genau die Inhalte ihrer Standorte, Abteilungen und Gremien sehen.
 
-> **Status:** frühe Entwicklung. Version 0.1.0 ist das Grundgerüst, mit Standorten, Regionen, Abteilungen, Positionen, Zuordnungen von Personen, Rollen mit Rechten in einem Bereich und einem Protokoll der Rechte. Inhalte für bestimmte Standorte gibt es noch nicht. IntraPress ist ein Arbeitstitel.
+> **Status:** frühe Entwicklung. Version 0.1.0 ist das Grundgerüst, mit Standorten, Regionen, Abteilungen, Positionen, Zuordnungen von Personen, Rollen mit Rechten in einem Bereich, Regeln für Zielgruppen und einem Protokoll der Rechte. Inhalte, die diese Regeln nutzen, gibt es noch nicht. IntraPress ist ein Arbeitstitel.
 
 ## Voraussetzungen
 
@@ -41,13 +41,13 @@ Was wo gespeichert ist, steht in [docs/data-model.md](docs/data-model.md) (auf E
 
 ## Standorte und Regionen
 
-Unter **Organisation > Standorte** erfassen Intranet-Administratoren die Orte, an denen gearbeitet wird, mit Adresse, Land, Zeitzone und Sprachen. Einer davon kann die Hauptstelle sein. **Regionen** fassen die Standorte zusammen, zum Beispiel nach Land oder Vertriebsgebiet. Die Zeitzone ändern nur sie, denn sie bestimmt, wann Rollen und Zuordnungen am Standort beginnen und enden. Ein Standort, dem jemals Personen zugeordnet waren, für den jemand eine Rolle hatte oder an dem es eine Abteilung gibt, kann in den Papierkorb, aber nicht endgültig gelöscht werden. So lässt sich auch später sagen, wer wo gearbeitet hat. Mehr dazu in [docs/locations.md](docs/locations.md) (auf Englisch).
+Unter **Organisation > Standorte** erfassen Intranet-Administratoren die Orte, an denen gearbeitet wird, mit Adresse, Land, Zeitzone und Sprachen. Einer davon kann die Hauptstelle sein. **Regionen** fassen die Standorte zusammen, zum Beispiel nach Land oder Vertriebsgebiet. Die Zeitzone ändern nur sie, denn sie bestimmt, wann Rollen und Zuordnungen am Standort beginnen und enden. Ein Standort, dem jemals Personen zugeordnet waren, für den jemand eine Rolle hatte, an dem es eine Abteilung gibt oder für den ein Inhalt bestimmt ist, kann in den Papierkorb, aber nicht endgültig gelöscht werden. So lässt sich auch später sagen, wer wo gearbeitet hat. Mehr dazu in [docs/locations.md](docs/locations.md) (auf Englisch).
 
 Die Namen der Länder und Sprachen kommen aus der PHP-Erweiterung `intl`, die auch WordPress empfiehlt. Ohne sie siehst du Kürzel wie `DE`.
 
 ## Abteilungen und Positionen
 
-Unter **Organisation > Abteilungen** erfassen Intranet-Administratoren die Bereiche der Organisation mit ihren Unterabteilungen. Eine Abteilung gibt es an einem Standort, an mehreren oder an allen. Ein Team vor Ort, etwa der Vertrieb in Hamburg, ist keine eigene Abteilung, sondern die Abteilung Vertrieb zusammen mit dem Standort Hamburg. **Positionen** sagen, was jemand in einer Abteilung ist, zum Beispiel Teamleitung. Zu einer Position kann eine Rolle gehören. Waren jemals Personen zugeordnet, lassen sie sich nicht löschen, aber archivieren. Mehr dazu in [docs/departments.md](docs/departments.md) (auf Englisch).
+Unter **Organisation > Abteilungen** erfassen Intranet-Administratoren die Bereiche der Organisation mit ihren Unterabteilungen. Eine Abteilung gibt es an einem Standort, an mehreren oder an allen. Ein Team vor Ort, etwa der Vertrieb in Hamburg, ist keine eigene Abteilung, sondern die Abteilung Vertrieb zusammen mit dem Standort Hamburg. **Positionen** sagen, was jemand in einer Abteilung ist, zum Beispiel Teamleitung. Zu einer Position kann eine Rolle gehören. Waren jemals Personen zugeordnet oder ist ein Inhalt für sie bestimmt, lassen sie sich nicht löschen, aber archivieren. Mehr dazu in [docs/departments.md](docs/departments.md) (auf Englisch).
 
 ## Zuordnungen
 
@@ -64,9 +64,15 @@ Eine Rolle bekommt man auf zwei Wegen:
 
 Wenn du das Plugin aktivierst oder von einer Version ohne Rollen aktualisierst, werden alle Intranet-Administratoren, die die Website verwalten. Der letzte lässt sich nicht löschen. Wer erst später Administrator von WordPress wird, ist damit noch kein Intranet-Administrator, kann die Rolle aber unter **Einstellungen > IntraPress** übernehmen; das steht dann im Änderungsprotokoll. Kann sich niemand mehr als Intranet-Administrator anmelden, [findest du hier den Weg zurück](docs/permissions.md#locked-out) (auf Englisch). Mehr dazu in [docs/permissions.md](docs/permissions.md) (auf Englisch).
 
+## Zielgruppen
+
+Eine Zielgruppe sagt, für wen ein Inhalt bestimmt ist: für die ganze Organisation, eine Abteilung mit oder ohne ihre Unterabteilungen, einen Standort, eine Position oder mehreres davon zusammen, zum Beispiel den Vertrieb in Hamburg. Ein Inhalt kann mehrere solche Regeln haben, und eine davon genügt. Ohne Regel ist er für niemanden. Wer Abteilung oder Standort wechselt, bekommt ab diesem Tag die Inhalte des neuen Orts und die des alten nicht mehr. Wer schreibt, wählt aus den Bereichen, an die sie oder er schreiben darf, und sieht, wie viele Personen das erreicht.
+
+Auch Regionen können Zielgruppe sein. Das schaltest du unter **Einstellungen > IntraPress** ein. Die ersten Inhalte mit einer Zielgruppe, die News, kommen mit einer späteren Version; die Regeln und das Auswahlfeld dafür sind vorbereitet. Mehr dazu in [docs/audiences.md](docs/audiences.md) (auf Englisch).
+
 ## Änderungsprotokoll
 
-Unter **Werkzeuge > Änderungsprotokoll** sehen Intranet-Administratoren und die Revision, wer wann welche Rolle oder Berechtigung vergeben oder entzogen, einen Standort, eine Abteilung oder eine Position angelegt oder gelöscht, eine Abteilung verschoben, eine Zuordnung, eine Zeitzone oder eine Einstellung geändert, eine Positionsrolle bestätigt oder die Rolle des Intranet-Administrators übernommen hat. Lesen wird nie protokolliert, IP-Adressen und Browser auch nicht. Einträge werden nach einem Jahr gelöscht; einen anderen Zeitraum wählst du unter **Einstellungen > IntraPress**. Mehr dazu in [docs/audit-log.md](docs/audit-log.md) (auf Englisch).
+Unter **Werkzeuge > Änderungsprotokoll** sehen Intranet-Administratoren und die Revision, wer wann welche Rolle oder Berechtigung vergeben oder entzogen, einen Standort, eine Abteilung oder eine Position angelegt oder gelöscht, eine Abteilung verschoben, eine Zuordnung, eine Zielgruppe, eine Region, eine Zeitzone oder eine Einstellung geändert, eine Positionsrolle bestätigt oder die Rolle des Intranet-Administrators übernommen hat. Lesen wird nie protokolliert, IP-Adressen und Browser auch nicht. Einträge werden nach einem Jahr gelöscht; einen anderen Zeitraum wählst du unter **Einstellungen > IntraPress**. Mehr dazu in [docs/audit-log.md](docs/audit-log.md) (auf Englisch).
 
 ## Sprachen
 
@@ -79,15 +85,16 @@ Die Texte im Code sind englisch, eine deutsche Übersetzung mit „du“ liegt d
 | `intrapress.php` | Plugin-Header, Konstanten und Start |
 | `uninstall.php` | Läuft, wenn das Plugin gelöscht wird |
 | `includes/` | Klassen im Namensraum `IntraPress` |
+| `assets/` | Skripte für den Browser, ohne Build-Schritt |
 | `languages/` | Übersetzungen, geschrieben von `npm run i18n` |
-| `docs/` | [Datenmodell](docs/data-model.md), [Standorte](docs/locations.md), [Abteilungen](docs/departments.md), [Zuordnungen](docs/assignments.md), [Rechte](docs/permissions.md), [Protokoll](docs/audit-log.md), [Hooks](docs/hooks.md) und die [Prüfmatrix](docs/review.md), alle auf Englisch |
+| `docs/` | [Datenmodell](docs/data-model.md), [Standorte](docs/locations.md), [Abteilungen](docs/departments.md), [Zuordnungen](docs/assignments.md), [Rechte](docs/permissions.md), [Zielgruppen](docs/audiences.md), [Protokoll](docs/audit-log.md), [Hooks](docs/hooks.md) und die [Prüfmatrix](docs/review.md), alle auf Englisch |
 | `tests/support/` | Gemeinsamer Code der Wachen |
 | `tests/unit/` | Tests ohne WordPress |
 | `tests/integration/` | Tests mit der WordPress-Testsuite |
 | `tests/measure/` | Messung der Tabellen gegen die Strukturen von WordPress |
 | `.github/workflows/` | Continuous Integration |
 
-Der Autoloader folgt den Dateinamen von WordPress: `IntraPress\Audience\Rule_Set` liegt in `includes/audience/class-rule-set.php`.
+Der Autoloader folgt den Dateinamen von WordPress: `IntraPress\Audience\Rule_Type` liegt in `includes/audience/enum-rule-type.php`.
 
 ## Hooks
 
@@ -115,6 +122,7 @@ npm install
 | `npm run measure:audit-log` | Dasselbe für das Protokoll, mit `-- 100000 1000000` etwa drei Minuten |
 | `npm run measure:assignments` | Fragt mit 5.000 Personen ab, wer wo arbeitet, weniger als eine Minute |
 | `npm run measure:grants` | Vergleicht Wege, die vergebenen Rollen zu speichern, mit `-- 2000 20000` etwa zwei Minuten |
+| `npm run measure:audiences` | Fragt mit 50.000 Inhalten ab, wer was bekommt, weniger als eine Minute |
 | `npm run env:stop` | Stoppt beide Sites |
 
 ## Hilfe und Mitarbeit

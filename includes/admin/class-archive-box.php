@@ -62,7 +62,7 @@ final class Archive_Box {
 			esc_attr( self::NAME ),
 			checked( Archive::has( $term->term_id ), true, false ),
 			esc_html__( 'Do not offer for new assignments', 'intrapress' ),
-			esc_html__( 'For one that no longer exists. Whoever is assigned stays assigned until you transfer them or end it, and the history stays.', 'intrapress' )
+			esc_html__( 'For one that no longer exists. New contents cannot be meant for it either. Whoever is assigned stays assigned until you transfer them or end it, and the history stays.', 'intrapress' )
 		);
 	}
 

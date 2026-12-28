@@ -49,9 +49,9 @@ final class Rest_Audit {
 	/**
 	 * Sets up the audit.
 	 *
-	 * @param WP_REST_Server                    $server          Server with the routes.
-	 * @param string                            $route_namespace Start of the namespaces, such as `intrapress/`.
-	 * @param array<string, array<string, int>> $ids             Route to its parameters in the path with IDs that exist.
+	 * @param WP_REST_Server                      $server          Server with the routes.
+	 * @param string                              $route_namespace Start of the namespaces, such as `intrapress/`.
+	 * @param array<string, array<string, mixed>> $ids           Route to its parameters with IDs that exist, in the path or in what is sent.
 	 */
 	public function __construct( private WP_REST_Server $server, private string $route_namespace, private array $ids = array() ) {}
 
@@ -181,11 +181,11 @@ final class Rest_Audit {
 	 * @param array{route: string, method: string, path: string, handler: array<string, mixed>} $endpoint Endpoint.
 	 * @return WP_REST_Request
 	 */
-	private static function request( array $endpoint ): WP_REST_Request {
+	private function request( array $endpoint ): WP_REST_Request {
 		$request = new WP_REST_Request( $endpoint['method'], $endpoint['path'] );
 		foreach ( $endpoint['handler']['args'] as $name => $argument ) {
 			if ( ! empty( $argument['required'] ) && ! str_contains( $endpoint['route'], "?P<$name>" ) ) {
-				$request->set_param( $name, self::accepted( $argument ) );
+				$request->set_param( $name, $this->ids[ $endpoint['route'] ][ $name ] ?? self::accepted( $argument ) );
 			}
 		}
 
@@ -229,7 +229,7 @@ final class Rest_Audit {
 		$stop  = static fn (): WP_REST_Response => new WP_REST_Response( null, 299 );
 		add_filter( 'rest_dispatch_request', $stop, PHP_INT_MAX );
 		foreach ( $this->endpoints() as $name => $endpoint ) {
-			$status = $this->send( self::request( $endpoint ) )->get_status();
+			$status = $this->send( $this->request( $endpoint ) )->get_status();
 			if ( $status !== $expected ) {
 				$found[] = "$name: " . ( 299 === $status ? 'let through' : $status );
 			}
@@ -248,7 +248,7 @@ final class Rest_Audit {
 	public function tell_what_exists(): array {
 		$found  = array();
 		$answer = function ( array $endpoint ): string {
-			$response = $this->send( self::request( $endpoint ) );
+			$response = $this->send( $this->request( $endpoint ) );
 			return $response->get_status() . ' ' . wp_json_encode( $response->get_data() );
 		};
 		foreach ( $this->endpoints() as $name => $endpoint ) {
@@ -281,14 +281,14 @@ final class Rest_Audit {
 					continue;
 				}
 				foreach ( self::malformed() as $kind => $value ) {
-					$request = self::request( $endpoint );
+					$request = $this->request( $endpoint );
 					$request->set_param( $argument, $value );
 					$found[] = $this->failure( $request, "$name: $argument, $kind" );
 				}
 			}
 			foreach ( array( '0', '99999999999999999999' ) as $value ) {
 				foreach ( $this->paths_with( $endpoint['route'], $value ) as $parameter => $path ) {
-					$found[] = $this->failure( self::request( array( 'path' => $path ) + $endpoint ), "$name: $value as $parameter in the path" );
+					$found[] = $this->failure( $this->request( array( 'path' => $path ) + $endpoint ), "$name: $value as $parameter in the path" );
 				}
 			}
 		}
@@ -318,7 +318,7 @@ final class Rest_Audit {
 					add_filter( 'query', array( Table_Audit::class, 'break_reading' ) );
 				}
 				$errors = count( (array) $GLOBALS['EZSQL_ERROR'] );
-				$status = $this->send( self::request( $endpoint ) )->get_status();
+				$status = $this->send( $this->request( $endpoint ) )->get_status();
 				if ( $status < 500 && count( (array) $GLOBALS['EZSQL_ERROR'] ) > $errors ) {
 					$found[] = "$name, $state: $status";
 				}
@@ -370,7 +370,7 @@ final class Rest_Audit {
 			}
 			$schema = call_user_func( $this->server->get_route_options( $endpoint['route'] )['schema'] );
 			foreach ( $endpoint['handler']['args']['context']['enum'] ?? array( '' ) as $context ) {
-				$request = self::request( $endpoint );
+				$request = $this->request( $endpoint );
 				$in      = '';
 				if ( '' !== $context ) {
 					$request->set_param( 'context', $context );
