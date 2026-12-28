@@ -198,7 +198,7 @@ final class Field {
 	 * @since 0.1.0
 	 *
 	 * @param mixed $value Rules in the form of the REST API.
-	 * @return list<Rule>|WP_Error Each rule once.
+	 * @return list<Rule>|WP_Error As they were sent, also if one is there twice: a refusal names the place of a rule in this list.
 	 */
 	public static function parse( mixed $value ): array|WP_Error {
 		$rules = array();
@@ -207,10 +207,10 @@ final class Field {
 			if ( null === $rule ) {
 				return Rules::refuse( $index, __( 'It has to name a department, a location or region, or a position, or be the whole organization and nothing else.', 'intrapress' ) );
 			}
-			$rules[ $rule->key() ] ??= $rule;
+			$rules[] = $rule;
 		}
 
-		return array_values( $rules );
+		return $rules;
 	}
 
 	/**

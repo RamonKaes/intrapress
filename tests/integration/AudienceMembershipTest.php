@@ -217,6 +217,7 @@ final class AudienceMembershipTest extends WP_UnitTestCase {
 		Editor::set( $other, array( Rule::organization() ) );
 		$this->assertSame( array( $id, $other ), $this->found( $user_id ), 'Nor for the same query with one more content.' );
 		wp_delete_post( $other, true );
+		$this->assertSame( array( $id ), $this->found( $user_id ), 'This result is kept now.' );
 		Editor::set( $id, array() );
 		$this->assertSame( array(), $this->found( $user_id ) );
 	}

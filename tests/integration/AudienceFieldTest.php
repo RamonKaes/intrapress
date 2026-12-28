@@ -10,6 +10,7 @@ namespace IntraPress\Tests\Integration;
 use IntraPress\Admin\Audience_Box;
 use IntraPress\Admin\Audience_Choices;
 use IntraPress\Admin\Audience_Panel;
+use IntraPress\Audience\Audiences;
 use IntraPress\Audience\Field;
 use IntraPress\Audience\Rule;
 use IntraPress\Locations\Post_Type;
@@ -21,6 +22,7 @@ use IntraPress\Tests\Support\Assignments;
 use IntraPress\Tests\Support\Departments;
 use IntraPress\Tests\Support\Grants;
 use IntraPress\Tests\Support\Locations;
+use IntraPress\Tests\Support\Meanwhile;
 use IntraPress\Tests\Support\Notices;
 use WP_Error;
 use WP_REST_Request;
@@ -178,18 +180,17 @@ final class AudienceFieldTest extends WP_UnitTestCase {
 		wp_cache_flush();
 		$this->assertSame( $before, (int) wp_count_posts( Notices::TYPE )->publish );
 
-		$id = Notices::add( array( "departments-$sales" ), array( 'post_title' => 'Old' ) );
-		$this->assertSame(
-			403,
-			$this->send(
-				'POST',
-				"/wp/v2/notices/$id",
-				array(
-					'title'    => 'New',
-					'audience' => array( $rule( $it ) ),
-				)
-			)->get_status()
+		$id      = Notices::add( array( "departments-$sales" ), array( 'post_title' => 'Old' ) );
+		$refused = $this->send(
+			'POST',
+			"/wp/v2/notices/$id",
+			array(
+				'title'    => 'New',
+				'audience' => array( $rule( $sales ), $rule( $sales ), $rule( $it ) ),
+			)
 		);
+		$this->assertSame( 403, $refused->get_status() );
+		$this->assertSame( array( 'audience[2]' ), array_keys( $refused->get_data()['data']['params'] ), 'The place in what was sent, also if a rule is there twice.' );
 		$this->assertSame( 'Old', get_post( $id )->post_title );
 		$this->assertSame( array( "departments-$sales" ), Notices::keys( $id ) );
 	}
@@ -603,11 +604,39 @@ final class AudienceFieldTest extends WP_UnitTestCase {
 		$this->assertSame( array( $keys[1], 'organization' ), Notices::keys( $id ) );
 	}
 
+	/**
+	 * Two people save the same content. The second one waits until the first one is done, and what was read before that is old.
+	 */
+	public function test_the_box_keeps_what_somebody_else_changes_while_it_waits(): void {
+		$this->log_in();
+		list( $gone, $kept, $new ) = array_map( static fn ( string $name ): string => 'departments-' . Departments::add( $name ), array( 'Gone', 'Kept', 'New' ) );
+		$id                        = Notices::add( array( $gone, $kept ) );
+		$notice                    = Meanwhile::change(
+			static function () use ( $id, $gone, $new ): void {
+				wp_remove_object_terms( $id, $gone, Audiences::TAXONOMY );
+				Notices::force( $id, $new );
+			},
+			fn (): string => $this->submit(
+				$id,
+				array(
+					'organization' => '1',
+					'shown'        => array( $gone, $kept ),
+					'kept'         => array( $gone, $kept ),
+				)
+			)
+		);
+		$this->assertSame( '', $notice );
+		$this->assertSame( array( $kept, $new, 'organization' ), Notices::keys( $id ) );
+	}
+
 	public function test_the_box_says_why_nothing_was_changed(): void {
 		$sales = Departments::add( 'Sales' );
 		$it    = Departments::add( 'IT' );
 		$id    = Notices::add( array( "departments-$it" ) );
+		$this->log_in();
+		$this->assertStringContainsString( 'Reaches fewer than 10 people now, or nobody.', $this->box( $id ) );
 		$this->log_in( 'head_of_department', Scope::department( $sales ) );
+		$this->assertStringNotContainsString( 'Reaches', $this->box( $id ), 'How many people an audience has is told only to those who may write to it.' );
 		$this->assertSame(
 			'The audience was not changed. You are not allowed to write to everybody this rule reaches.',
 			$this->submit(

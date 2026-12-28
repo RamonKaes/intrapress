@@ -10,6 +10,7 @@ namespace IntraPress\Audience;
 
 use IntraPress\Audit\Audience_Changes;
 use IntraPress\Database\Lock;
+use IntraPress\Permissions\Access;
 use WP_Error;
 
 defined( 'ABSPATH' ) || exit;
@@ -40,37 +41,73 @@ final class Editor {
 	 * @phpstan-return list<Rule>|WP_Error
 	 */
 	public static function set( int $post_id, array $rules, ?callable $may = null ): array|WP_Error {
+		return self::locked( $post_id, static fn (): array => $rules, $may );
+	}
+
+	/**
+	 * Adds rules to a content and removes others. The rest stays as it is at that moment, whatever whoever wants it has seen before.
+	 *
+	 * @since 0.1.0
+	 *
+	 * @param int                                                        $post_id ID of the content.
+	 * @param Rule[]                                                     $added   Rules it gets.
+	 * @param string[]                                                   $gone    Keys of rules that go.
+	 * @param (callable(list<\IntraPress\Permissions\Scope>): bool)|null $may     Whether whoever wants it may write to all of these areas, or null for a change by the system.
+	 * @return Rule[]|WP_Error Rules as they are stored.
+	 *
+	 * @phpstan-param list<Rule> $added
+	 * @phpstan-return list<Rule>|WP_Error
+	 */
+	public static function change( int $post_id, array $added, array $gone, ?callable $may = null ): array|WP_Error {
+		return self::locked( $post_id, static fn ( array $before ): array => array( ...Audiences::rules( array_diff( $before, $gone ) ), ...$added ), $may );
+	}
+
+	/**
+	 * Changes the rules while nobody else can change anything.
+	 *
+	 * @since 0.1.0
+	 *
+	 * @param int                                                        $post_id ID of the content.
+	 * @param callable(string[]): list<Rule>                             $choose  Gets the keys of the rules it has, and returns all rules it has then.
+	 * @param (callable(list<\IntraPress\Permissions\Scope>): bool)|null $may     Whether whoever wants it may write to all of these areas.
+	 * @return Rule[]|WP_Error
+	 *
+	 * @phpstan-return list<Rule>|WP_Error
+	 */
+	private static function locked( int $post_id, callable $choose, ?callable $may ): array|WP_Error {
 		if ( ! in_array( get_post_type( $post_id ), Audiences::types(), true ) ) {
 			return new WP_Error( 'intrapress_audience_unknown', __( 'This content does not exist, or its kind has no audience.', 'intrapress' ), array( 'status' => 400 ) );
 		}
 		if ( ! Lock::take() ) {
 			return Lock::refusal();
 		}
+		// A role that was withdrawn while this request waited must not count, and WordPress keeps what it has read before.
+		Access::forget();
 		try {
-			return self::replace( $post_id, $rules, $may );
+			$before = Audiences::keys( $post_id );
+
+			return $before instanceof WP_Error ? $before : self::replace( $post_id, $before, $choose( $before ), $may );
 		} finally {
 			Lock::release();
 		}
 	}
 
 	/**
-	 * Replaces the rules while nobody else can change anything.
+	 * Replaces the rules under the lock.
 	 *
 	 * @since 0.1.0
 	 *
 	 * @param int                                                        $post_id ID of the content.
+	 * @param string[]                                                   $before  Keys of the rules it has.
 	 * @param Rule[]                                                     $rules   Rules.
 	 * @param (callable(list<\IntraPress\Permissions\Scope>): bool)|null $may     Whether whoever wants it may write to all of these areas.
 	 * @return Rule[]|WP_Error
 	 *
+	 * @phpstan-param list<string> $before
 	 * @phpstan-param list<Rule> $rules
 	 * @phpstan-return list<Rule>|WP_Error
 	 */
-	private static function replace( int $post_id, array $rules, ?callable $may ): array|WP_Error {
-		$before = Audiences::keys( $post_id );
-		if ( $before instanceof WP_Error ) {
-			return $before;
-		}
+	private static function replace( int $post_id, array $before, array $rules, ?callable $may ): array|WP_Error {
 		$wanted = array();
 		foreach ( $rules as $rule ) {
 			$wanted[ $rule->key() ] ??= $rule;

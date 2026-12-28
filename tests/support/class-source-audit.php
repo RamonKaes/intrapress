@@ -52,7 +52,8 @@ final class Source_Audit {
 			'delete' => 2,
 		),
 		'IntraPress\\Audience\\Editor'    => array(
-			'set' => 2,
+			'set'    => 2,
+			'change' => 3,
 		),
 	);
 

@@ -311,16 +311,18 @@ An entry that fits no row is a new row.
   `tests/support/class-notices.php`.
   - Audience: `AudienceFieldTest` holds that readers of a content do not learn who else gets it, and `AudienceMembershipTest` who learns how many people there are: the
     exact number only for those who may see the assignments, tens for authors, nothing for others. `ContentTypeGuardTest` looks for the rules everywhere it looks for other terms.
-    Nothing is filtered yet: that a content does not reach others in a list, a search or a feed comes with step 11. Missing: whoever may write to an area can ask for many combinations and conclude something from
-    where the rounded number jumps.
+    Nothing is filtered yet: that a content does not reach others in a list, a search or a feed comes with step 11. Missing: whoever may write to an area learns with many requests how
+    many people a small group has, although the number is rounded; [audiences.md](audiences.md#how-many-people-a-content-reaches) says how many it takes. And a theme that calls `the_taxonomies()` shows the keys of the
+    rules, such as `department-12`, to whoever reads the content: WordPress does not ask there whether a taxonomy is public, and has no filter.
   - Rights: `AudienceRulesTest` has each kind of rule for each role that may write, in the own area and in another one, sub-departments behind a switched off inheritance included, and that
     neither `tax_input`, XML-RPC, bulk edit nor the form of the classic editor writes an audience, and that the Trash and a restored revision keep it. WordPress gives nobody a right for the taxonomy. `AudienceStructureTest` holds who may change a region that contents use. `SourceGuardTest` finds a caller of the
     editor that does not hand over the question. How the sender counts is an open decision, so `partly`.
   - Input: `AudienceFieldTest` has wrong types, unknown kinds, parts that do not belong to the kind, and negative and huge numbers, `AudienceRulesTest` keys that are nearly right. Examples, therefore
     `partly`.
   - At once: `ParallelTest` starts processes: a department, position, location or region that is deleted in the moment in which a content gets it as audience, and six audiences that are
-    chosen for one content at the same moment. Without the lock both went wrong. In the box of the classic editor a rule that somebody else has added in the meantime
-    stays. Missing: in the block editor the later of two changes wins, as for the categories; WordPress warns that somebody else has the content open.
+    chosen for one content at the same moment. Without the lock both went wrong. `AudienceRulesTest` has a role that is withdrawn and a department that is moved while the request waits for the lock: both still
+    counted, a finding of the cross-check. `AudienceFieldTest` holds that the box of the classic editor leaves alone what somebody else adds or removes in the meantime. While it waited for the lock, it had brought back
+    a rule that somebody else had just removed, a finding as well. Missing: in the block editor the later of two changes wins, as for the categories; WordPress warns that somebody else has the content open.
   - Volume: measured with 50,000 contents and 80,000 rules, see [data-model.md](data-model.md#audiences). `AudienceMembershipTest` holds that the number of queries stays the same with more rules and contents,
     `AuditLogScreenTest` the same for entries with audiences. Missing: MySQL, and a list for many people at once, such as for notifications.
   - State: `AudienceMembershipTest` has assignments that begin and end, by the time zone of the location, moved departments, a region that gets and loses locations, and the option switched off;
@@ -329,9 +331,9 @@ An entry that fits no row is a new row.
   - Failure: if the database does not answer, nobody belongs to an audience, no content is found, nothing is deleted and the field shows no empty audience. What is not known is an error and never a refusal or an empty
     list, and it is not kept for the next request. A refused rule keeps the REST API from saving the content at all. Missing: the box of the classic editor saves the content all the same, since WordPress knows no refusal there; the old audience stays, and the page says so.
   - Display: tried by hand on 2026-12-26 in Chromium, in English and German, with 1,280 and 320 pixels: the panel, the box and the settings with WordPress 7.2 and 6.7. With 7.2 also the
-    panel with the keyboard, and as a head of a department and of a location. Names with `&` come from the REST API as WordPress stores them, and the panel decodes them, which no
+    panel with the keyboard, and as a head of a department and of a location. The cross-check went through the panel and the box again with the keyboard alone at 320 pixels: the order, the focus after a rule is added or removed, and what is spoken. Names with `&` come from the REST API as WordPress stores them, and the panel decodes them, which no
     test holds. The plugin has no styles of its own for them. Missing: a test in a browser, and a screen reader.
-  - Multisite: the suite runs on a network. Each site has its own rules. Missing: a guard that asks the classes on two sites.
+  - Multisite: the suite runs on a network. Each site has its own rules, and `NetworkTest` asks for the same person and the same IDs on two sites.
   - Core: the counterparts stand in the document. `DataModelGuardTest` and `ContentTypeGuardTest` hold that the taxonomy and the option are documented and go with the uninstall.
 - **Actions of `admin-post.php`:** two: a WordPress administrator takes the role of the intranet administrator, and ends the reminder of it.
   `AdministratorOfferTest` takes them from WordPress, so that a third one is red.
