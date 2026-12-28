@@ -106,7 +106,7 @@ final class Locations_Controller extends Posts_Controller {
 		if ( true === $request['force'] ) {
 			$is_used = Deletion::is_used( $id );
 			if ( null === $is_used ) {
-				return new WP_Error( 'intrapress_assignments_unreadable', __( 'The assignments could not be read, so the location was not deleted.', 'intrapress' ), array( 'status' => 500 ) );
+				return new WP_Error( 'intrapress_assignments_unreadable', __( 'It could not be found out whether the location is in use, so it was not deleted.', 'intrapress' ), array( 'status' => 500 ) );
 			}
 			if ( $is_used ) {
 				return new WP_Error( 'intrapress_location_in_use', Deletion::refusal(), array( 'status' => 409 ) );

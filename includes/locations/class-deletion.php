@@ -10,6 +10,7 @@ namespace IntraPress\Locations;
 
 use IntraPress\Database\DB;
 use IntraPress\Database\Schema;
+use IntraPress\Organization\Department_Field;
 use WP_Post;
 
 defined( 'ABSPATH' ) || exit;
@@ -17,7 +18,7 @@ defined( 'ABSPATH' ) || exit;
 /**
  * Keeps a location that is in use from being deleted for good.
  *
- * Assignments refer to a location by its ID. Without the location they would point to nothing, and
+ * Assignments and departments refer to a location by its ID. Without the location they would point to nothing, and
  * nobody could say any more what somebody was allowed to see, or why. So it can go to the Trash, which changes
  * no assignment, but not further. That holds for every way: the screens, the REST API, WP-CLI and
  * `wp_scheduled_delete`, which empties the Trash after 30 days without asking anybody.
@@ -49,8 +50,8 @@ final class Deletion {
 	}
 
 	/**
-	 * Tells whether something refers to a location. Assignments that are over count as well: they
-	 * say who worked where.
+	 * Tells whether something refers to a location: a department that exists there, or an assignment. Those that
+	 * are over count as well: they say who worked where.
 	 *
 	 * @since 0.1.0
 	 *
@@ -62,7 +63,25 @@ final class Deletion {
 		// phpcs:ignore WordPress.DB.DirectDatabaseQuery -- A table of the plugin, and the answer has to be current.
 		$found = $wpdb->get_var( $wpdb->prepare( 'SELECT COUNT(*) FROM ( SELECT 1 FROM %i WHERE location_id = %d LIMIT 1 ) AS found', Schema::table( 'assignments' ), $post_id ) );
 
-		return null === $found ? null : '0' !== $found;
+		if ( '0' !== $found ) {
+			return null === $found ? null : true;
+		}
+
+		// WordPress stores the list as text, in which the number of a place looks like an ID. So what the database
+		// finds is read again.
+		// phpcs:ignore WordPress.DB.DirectDatabaseQuery -- get_terms() does not say whether the database answered.
+		$lists = $wpdb->get_col( (string) $wpdb->prepare( 'SELECT meta_value FROM %i WHERE meta_key = %s AND meta_value LIKE %s', $wpdb->termmeta, Department_Field::Locations->key(), '%' . $wpdb->esc_like( "i:$post_id;" ) . '%' ) );
+		if ( '' !== $wpdb->last_error ) {
+			return null;
+		}
+		foreach ( $lists as $list ) {
+			$ids = maybe_unserialize( (string) $list );
+			if ( is_array( $ids ) && in_array( $post_id, $ids, true ) ) {
+				return true;
+			}
+		}
+
+		return false;
 	}
 
 	/**
@@ -73,6 +92,6 @@ final class Deletion {
 	 * @return string
 	 */
 	public static function refusal(): string {
-		return __( 'A location cannot be deleted while people are or were assigned to it. It can stay in the Trash.', 'intrapress' );
+		return __( 'A location cannot be deleted while people are or were assigned to it or a department exists there. It can stay in the Trash.', 'intrapress' );
 	}
 }

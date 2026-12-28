@@ -11,7 +11,7 @@
 
 IntraPress turns WordPress into an intranet in which everyone sees exactly the content of their locations, departments and committees.
 
-> **Status:** early development. Version 0.1.0 is the foundation, with locations, regions and an audit log of rights. Contents for certain locations are not there yet. IntraPress is a working title.
+> **Status:** early development. Version 0.1.0 is the foundation, with locations, regions, departments, positions and an audit log of rights. Contents for certain locations are not there yet. IntraPress is a working title.
 
 ## Requirements
 
@@ -35,23 +35,23 @@ wp plugin activate intrapress
 
 After an update IntraPress brings its tables up to date with the next page view. Deactivating it deletes nothing.
 
-Deleting the plugin keeps the data as well, although WordPress announces that it deletes "files and data": install it again and everything is back. The data goes only if you chose that before. Until there is a setting for it, use WP-CLI; on a multisite each site chooses for itself:
-
-```bash
-wp option update intrapress_delete_data_on_uninstall 1
-```
+Deleting the plugin keeps the data as well, although WordPress announces that it deletes "files and data": install it again and everything is back. The data goes only if you tick **Delete all data when the plugin is deleted** under **Settings > IntraPress** before. That cannot be undone. Only users who may delete plugins can choose it; on a multisite these are the network administrators, for each site.
 
 What is stored where is described in [docs/data-model.md](docs/data-model.md).
 
 ## Locations and regions
 
-Under **Organization > Locations**, administrators enter the places at which people work, with address, country, time zone and languages. **Regions** group them, for example by country or sales area. Nobody else sees them so far. A location to which people were ever assigned can be moved to the Trash but not deleted permanently, so that it can still be said who worked where. More in [docs/locations.md](docs/locations.md).
+Under **Organization > Locations**, administrators enter the places at which people work, with address, country, time zone and languages. **Regions** group them, for example by country or sales area. Nobody else sees them so far. A location to which people were ever assigned, or at which a department exists, can be moved to the Trash but not deleted permanently, so that it can still be said who worked where. More in [docs/locations.md](docs/locations.md).
 
 The names of countries and languages come from the PHP extension `intl`, which WordPress recommends as well. Without it you see codes such as `DE`.
 
+## Departments and positions
+
+Under **Organization > Departments**, administrators enter the divisions of the organization, with sub-departments. Each department exists at one location, at several or at all. A local team such as Sales in Hamburg is no department of its own, but the department Sales together with the location Hamburg. **Positions** are what people are in a department, such as team lead. Nobody else sees departments and positions so far, and one to which people were ever assigned cannot be deleted. More in [docs/departments.md](docs/departments.md).
+
 ## Audit log
 
-Under **Tools > Audit Log**, administrators see who gave or took which role, added or deleted a location or changed a setting, and when. Reading is never recorded, nor are IP addresses or browsers. Entries are deleted after a year; you can choose another period under **Settings > IntraPress**. More in [docs/audit-log.md](docs/audit-log.md).
+Under **Tools > Audit Log**, administrators see who gave or took which role, added or deleted a location, department or position, moved a department or changed a setting, and when. Reading is never recorded, nor are IP addresses or browsers. Entries are deleted after a year; you can choose another period under **Settings > IntraPress**. More in [docs/audit-log.md](docs/audit-log.md).
 
 ## Structure
 
@@ -60,7 +60,7 @@ Under **Tools > Audit Log**, administrators see who gave or took which role, add
 | `intrapress.php` | Plugin header, constants and start |
 | `uninstall.php` | Runs when the plugin is deleted |
 | `includes/` | Classes in the namespace `IntraPress` |
-| `docs/` | [Data model](docs/data-model.md), [locations](docs/locations.md), [audit log](docs/audit-log.md), [hooks](docs/hooks.md) and the [review matrix](docs/review.md) |
+| `docs/` | [Data model](docs/data-model.md), [locations](docs/locations.md), [departments](docs/departments.md), [audit log](docs/audit-log.md), [hooks](docs/hooks.md) and the [review matrix](docs/review.md) |
 | `tests/support/` | Shared code of the guards |
 | `tests/unit/` | Tests without WordPress |
 | `tests/integration/` | Tests with the WordPress test suite |

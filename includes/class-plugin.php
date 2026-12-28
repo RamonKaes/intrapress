@@ -30,15 +30,22 @@ final class Plugin {
 		Audit\Retention::register();
 		Audit\Privacy::register();
 		Audit\Location_Changes::register();
+		Audit\Organization_Changes::register();
 		Locations\Post_Type::register();
 		Locations\Deletion::register();
 		Locations\Revisions::register();
+		Organization\Departments::register();
+		Organization\Positions::register();
+		Organization\Term_Deletion::register();
+		Organization\Hidden_Terms::register();
 		REST\Null_Parameters::register();
 		REST\Audit_Log_Controller::register();
 		Admin\Settings_Screen::register();
 		Admin\Audit_Log_Screen::register();
 		Admin\Locations_Screen::register();
 		Admin\Location_Form::register();
+		Admin\Departments_Screen::register();
+		Admin\Positions_Screen::register();
 		Admin\Site_Health::register();
 
 		/**

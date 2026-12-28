@@ -323,7 +323,7 @@ final class LocationsTest extends WP_UnitTestCase {
 				$this->assertSame( $is_ok, user_can( $user, $cap, $term_id ), "$role, $cap" );
 			}
 			$rights = ( new \ReflectionClass( Capabilities::class ) )->getConstants( \ReflectionClassConstant::IS_PUBLIC );
-			$this->assertCount( 6, $rights );
+			$this->assertCount( 11, $rights );
 			foreach ( $rights as $right ) {
 				$this->assertSame( $is_ok, user_can( $user, $right ), "$role, $right" );
 			}

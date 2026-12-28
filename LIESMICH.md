@@ -11,7 +11,7 @@
 
 IntraPress macht aus WordPress ein Intranet, in dem alle genau die Inhalte ihrer Standorte, Abteilungen und Gremien sehen.
 
-> **Status:** frühe Entwicklung. Version 0.1.0 ist das Grundgerüst, mit Standorten, Regionen und einem Protokoll der Rechte. Inhalte für bestimmte Standorte gibt es noch nicht. IntraPress ist ein Arbeitstitel.
+> **Status:** frühe Entwicklung. Version 0.1.0 ist das Grundgerüst, mit Standorten, Regionen, Abteilungen, Positionen und einem Protokoll der Rechte. Inhalte für bestimmte Standorte gibt es noch nicht. IntraPress ist ein Arbeitstitel.
 
 ## Voraussetzungen
 
@@ -35,23 +35,23 @@ wp plugin activate intrapress
 
 Nach einem Update bringt IntraPress seine Tabellen beim nächsten Seitenaufruf auf den neuen Stand. Beim Deaktivieren wird nichts gelöscht.
 
-Auch wenn du das Plugin löschst, bleiben die Daten erhalten, obwohl WordPress ankündigt, „Dateien und Daten“ zu löschen: Installierst du es wieder, ist alles da. Gelöscht werden die Daten nur, wenn du das vorher gewählt hast. Bis es dafür eine Einstellung gibt, geht das mit WP-CLI; auf einer Multisite entscheidet jede Website für sich:
-
-```bash
-wp option update intrapress_delete_data_on_uninstall 1
-```
+Auch wenn du das Plugin löschst, bleiben die Daten erhalten, obwohl WordPress ankündigt, „Dateien und Daten“ zu löschen: Installierst du es wieder, ist alles da. Gelöscht werden die Daten nur, wenn du vorher unter **Einstellungen > IntraPress** das Häkchen bei **Delete all data when the plugin is deleted** setzt. Das lässt sich nicht rückgängig machen. Wählen kann das nur, wer Plugins löschen darf; auf einer Multisite sind das die Netzwerk-Administratoren, für jede Website einzeln.
 
 Was wo gespeichert ist, steht in [docs/data-model.md](docs/data-model.md) (auf Englisch).
 
 ## Standorte und Regionen
 
-Unter **Organization > Locations** erfassen Administratoren die Orte, an denen gearbeitet wird, mit Adresse, Land, Zeitzone und Sprachen. **Regions** fassen sie zusammen, zum Beispiel nach Land oder Vertriebsgebiet. Alle anderen sehen davon bisher nichts. Ein Standort, dem jemals Personen zugeordnet waren, kann in den Papierkorb, aber nicht endgültig gelöscht werden. So lässt sich auch später sagen, wer wo gearbeitet hat. Mehr dazu in [docs/locations.md](docs/locations.md) (auf Englisch).
+Unter **Organization > Locations** erfassen Administratoren die Orte, an denen gearbeitet wird, mit Adresse, Land, Zeitzone und Sprachen. **Regions** fassen sie zusammen, zum Beispiel nach Land oder Vertriebsgebiet. Alle anderen sehen davon bisher nichts. Ein Standort, dem jemals Personen zugeordnet waren oder an dem es eine Abteilung gibt, kann in den Papierkorb, aber nicht endgültig gelöscht werden. So lässt sich auch später sagen, wer wo gearbeitet hat. Mehr dazu in [docs/locations.md](docs/locations.md) (auf Englisch).
 
 Die Namen der Länder und Sprachen kommen aus der PHP-Erweiterung `intl`, die auch WordPress empfiehlt. Ohne sie siehst du Kürzel wie `DE`.
 
+## Abteilungen und Positionen
+
+Unter **Organization > Departments** erfassen Administratoren die Bereiche der Organisation mit ihren Unterabteilungen. Eine Abteilung gibt es an einem Standort, an mehreren oder an allen. Ein Team vor Ort, etwa der Vertrieb in Hamburg, ist keine eigene Abteilung, sondern die Abteilung Vertrieb zusammen mit dem Standort Hamburg. **Positions** sagen, was jemand in einer Abteilung ist, zum Beispiel Teamleitung. Alle anderen sehen von Abteilungen und Positionen bisher nichts. Waren jemals Personen zugeordnet, lassen sie sich nicht löschen. Mehr dazu in [docs/departments.md](docs/departments.md) (auf Englisch).
+
 ## Protokoll
 
-Unter **Werkzeuge > Audit Log** sehen Administratoren, wer wann welche Rolle vergeben oder entzogen, einen Standort angelegt oder gelöscht oder eine Einstellung geändert hat. Lesen wird nie protokolliert, IP-Adressen und Browser auch nicht. Einträge werden nach einem Jahr gelöscht; einen anderen Zeitraum wählst du unter **Einstellungen > IntraPress**. Mehr dazu in [docs/audit-log.md](docs/audit-log.md) (auf Englisch).
+Unter **Werkzeuge > Audit Log** sehen Administratoren, wer wann welche Rolle vergeben oder entzogen, einen Standort, eine Abteilung oder eine Position angelegt oder gelöscht, eine Abteilung verschoben oder eine Einstellung geändert hat. Lesen wird nie protokolliert, IP-Adressen und Browser auch nicht. Einträge werden nach einem Jahr gelöscht; einen anderen Zeitraum wählst du unter **Einstellungen > IntraPress**. Mehr dazu in [docs/audit-log.md](docs/audit-log.md) (auf Englisch).
 
 ## Aufbau
 
@@ -60,7 +60,7 @@ Unter **Werkzeuge > Audit Log** sehen Administratoren, wer wann welche Rolle ver
 | `intrapress.php` | Plugin-Header, Konstanten und Start |
 | `uninstall.php` | Läuft, wenn das Plugin gelöscht wird |
 | `includes/` | Klassen im Namensraum `IntraPress` |
-| `docs/` | [Datenmodell](docs/data-model.md), [Standorte](docs/locations.md), [Protokoll](docs/audit-log.md), [Hooks](docs/hooks.md) und die [Prüfmatrix](docs/review.md), alle auf Englisch |
+| `docs/` | [Datenmodell](docs/data-model.md), [Standorte](docs/locations.md), [Abteilungen](docs/departments.md), [Protokoll](docs/audit-log.md), [Hooks](docs/hooks.md) und die [Prüfmatrix](docs/review.md), alle auf Englisch |
 | `tests/support/` | Gemeinsamer Code der Wachen |
 | `tests/unit/` | Tests ohne WordPress |
 | `tests/integration/` | Tests mit der WordPress-Testsuite |

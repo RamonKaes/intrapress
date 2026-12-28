@@ -10,6 +10,7 @@ namespace IntraPress\Admin;
 
 use IntraPress\Audit\Retention;
 use IntraPress\Options;
+use IntraPress\Uninstaller;
 
 defined( 'ABSPATH' ) || exit;
 
@@ -39,6 +40,8 @@ final class Settings_Screen {
 		add_action( 'init', array( self::class, 'register_settings' ) );
 		add_action( 'admin_init', array( self::class, 'add_fields' ) );
 		add_action( 'admin_menu', array( self::class, 'add_page' ) );
+		// After WordPress has added the registered settings.
+		add_filter( 'allowed_options', array( self::class, 'keep_choice' ), 20 );
 	}
 
 	/**
@@ -64,10 +67,21 @@ final class Settings_Screen {
 				),
 			)
 		);
+		// Not in the REST API: its route asks for `manage_options` only, see `keep_choice()`.
+		register_setting(
+			self::PAGE,
+			Options::DELETE_DATA,
+			array(
+				'type'              => 'boolean',
+				'label'             => __( 'Delete the data together with the plugin', 'intrapress' ),
+				'sanitize_callback' => array( self::class, 'sanitize_choice' ),
+				'default'           => false,
+			)
+		);
 	}
 
 	/**
-	 * Adds the section and its field.
+	 * Adds the sections and their fields.
 	 *
 	 * @since 0.1.0
 	 */
@@ -81,6 +95,79 @@ final class Settings_Screen {
 			'audit-log',
 			array( 'label_for' => Options::AUDIT_LOG_RETENTION_DAYS )
 		);
+		add_settings_section( 'uninstall', __( 'Deleting the plugin', 'intrapress' ), '__return_null', self::PAGE );
+		add_settings_field( Options::DELETE_DATA, __( 'Data of this site', 'intrapress' ), array( self::class, 'render_choice' ), self::PAGE, 'uninstall' );
+	}
+
+	/**
+	 * Tells whether the user may decide what happens to the data: whoever may delete plugins. On a network
+	 * these are its administrators, since the plugin is deleted for all sites at once.
+	 *
+	 * @since 0.1.0
+	 *
+	 * @return bool
+	 */
+	private static function can_choose(): bool {
+		return current_user_can( 'delete_plugins' );
+	}
+
+	/**
+	 * Keeps the choice from being saved by users who may not decide it. Otherwise WordPress would take the
+	 * box they cannot tick for an empty one.
+	 *
+	 * @since 0.1.0
+	 *
+	 * @param mixed $options Names of options by group; another plugin may have made something else of them.
+	 * @return mixed
+	 */
+	public static function keep_choice( mixed $options ): mixed {
+		if ( is_array( $options ) && is_array( $options[ self::PAGE ] ?? null ) && ! self::can_choose() ) {
+			$options[ self::PAGE ] = array_filter( $options[ self::PAGE ], static fn( mixed $name ): bool => Options::DELETE_DATA !== $name );
+		}
+
+		return $options;
+	}
+
+	/**
+	 * Brings the choice into the form in which it is stored.
+	 *
+	 * @since 0.1.0
+	 *
+	 * @param mixed $value Value.
+	 * @return string
+	 */
+	public static function sanitize_choice( mixed $value ): string {
+		return Uninstaller::is_chosen( $value ) ? '1' : '0';
+	}
+
+	/**
+	 * Shows the choice, with everything that would be deleted.
+	 *
+	 * @since 0.1.0
+	 */
+	public static function render_choice(): void {
+		$can_choose = self::can_choose();
+		printf(
+			'<label for="%1$s"><input type="checkbox" id="%1$s" name="%1$s" value="1" aria-describedby="%1$s-description"%2$s%3$s /> %4$s</label><div id="%1$s-description">',
+			esc_attr( Options::DELETE_DATA ),
+			checked( Uninstaller::is_chosen( get_option( Options::DELETE_DATA ) ), true, false ),
+			disabled( $can_choose, false, false ),
+			esc_html__( 'Delete all data when the plugin is deleted', 'intrapress' )
+		);
+		$texts = array(
+			__( 'This deletes all locations, regions, departments, positions and assignments, the audit log and these settings. It cannot be undone.', 'intrapress' ),
+			__( 'Without it everything stays in the database, and installing the plugin again brings it back. Deactivating the plugin never deletes anything.', 'intrapress' ),
+		);
+		if ( is_multisite() ) {
+			$texts[] = __( 'The choice holds for this site only. Each site of the network has its own.', 'intrapress' );
+		}
+		if ( ! $can_choose ) {
+			$texts[] = __( 'Only users who may delete plugins can change this.', 'intrapress' );
+		}
+		foreach ( $texts as $text ) {
+			echo '<p class="description">' . esc_html( $text ) . '</p>';
+		}
+		echo '</div>';
 	}
 
 	/**

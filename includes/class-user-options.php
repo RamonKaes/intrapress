@@ -9,6 +9,8 @@
 namespace IntraPress;
 
 use IntraPress\Locations\Post_Type;
+use IntraPress\Organization\Departments;
+use IntraPress\Organization\Positions;
 
 defined( 'ABSPATH' ) || exit;
 
@@ -48,7 +50,7 @@ final class User_Options {
 	 * @return string[]
 	 */
 	public static function names(): array {
-		return array( self::AUDIT_LOG_PER_PAGE, self::AUDIT_LOG_COLUMNS, ...self::of_post_type( Post_Type::NAME ), ...self::of_list( Post_Type::REGION ) );
+		return array( self::AUDIT_LOG_PER_PAGE, self::AUDIT_LOG_COLUMNS, ...self::of_post_type( Post_Type::NAME ), ...self::of_list( Post_Type::REGION ), ...self::of_list( Departments::NAME ), ...self::of_list( Positions::NAME ) );
 	}
 
 	/**

@@ -131,15 +131,22 @@ final class Entry {
 	 *
 	 * @since 0.1.0
 	 *
+	 * @param array<int, string> $departments Names of departments by ID, as far as the reader may see them.
 	 * @return string[] A text per field.
 	 */
-	public function descriptions(): array {
+	public function descriptions( array $departments = array() ): array {
+		$text  = static function ( ?Field $field, string|int|bool|null $value ) use ( $departments ): ?string {
+			if ( Field::Parent_Department === $field && isset( $departments[ (int) $value ] ) ) {
+				return $departments[ (int) $value ];
+			}
+			return null === $value ? null : ( $field?->format( $value ) ?? (string) $value );
+		};
 		$texts = array();
 		foreach ( $this->changes() as $change ) {
 			$field = Field::tryFrom( $change['field'] );
 			$label = $field?->label() ?? $change['field'];
-			$old   = null === $change['before'] ? null : ( $field?->format( $change['before'] ) ?? (string) $change['before'] );
-			$new   = null === $change['after'] ? null : ( $field?->format( $change['after'] ) ?? (string) $change['after'] );
+			$old   = $text( $field, $change['before'] );
+			$new   = $text( $field, $change['after'] );
 
 			if ( null !== $old && null !== $new ) {
 				/* translators: 1: name of a field, such as "Role", 2: its new value, 3: its old value. */

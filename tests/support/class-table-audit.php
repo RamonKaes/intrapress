@@ -27,13 +27,16 @@ final class Table_Audit {
 		'revisions'     => 0,
 		'terms'         => 0,
 		'relationships' => 0,
+		'term meta'     => 0,
 	);
 
 	/**
-	 * Adds a post in each status and with a revision to every post type of the plugin, and a term to every taxonomy.
+	 * Adds a post in each status and with a revision to every post type of the plugin, and a term with another one
+	 * under it and every field to every taxonomy.
 	 */
 	public static function add_content(): void {
 		Locations::restore_fields();
+		Departments::restore_fields();
 		foreach ( get_post_types() as $type ) {
 			if ( ! str_starts_with( $type, 'intrapress_' ) ) {
 				continue;
@@ -64,6 +67,25 @@ final class Table_Audit {
 			// One that may not be deleted while the plugin runs.
 			Locations::assign( $post_id );
 		}
+		foreach ( get_taxonomies() as $taxonomy ) {
+			if ( ! str_starts_with( $taxonomy, 'intrapress_' ) ) {
+				continue;
+			}
+			$parent = is_taxonomy_hierarchical( $taxonomy ) ? wp_insert_term( 'Kept parent', $taxonomy )['term_id'] : 0;
+			$term   = wp_insert_term( 'Kept child', $taxonomy, array( 'parent' => $parent ) )['term_id'];
+			foreach ( array_keys( get_registered_meta_keys( 'term', $taxonomy ) ) as $key ) {
+				$GLOBALS['wpdb']->insert(
+					$GLOBALS['wpdb']->termmeta,
+					array(
+						'term_id'    => $term,
+						'meta_key'   => $key, // phpcs:ignore WordPress.DB.SlowDBQuery -- Written, not searched.
+						'meta_value' => 'x', // phpcs:ignore WordPress.DB.SlowDBQuery -- Written, not searched.
+					)
+				);
+			}
+			// These may not be deleted while the plugin runs either.
+			Departments::assign( $term, $term );
+		}
 	}
 
 	/**
@@ -83,6 +105,7 @@ final class Table_Audit {
 				'revisions'     => $wpdb->get_var( $wpdb->prepare( 'SELECT COUNT(*) FROM %i WHERE post_type = %s', $wpdb->posts, 'revision' ) ),
 				'terms'         => $wpdb->get_var( $wpdb->prepare( 'SELECT COUNT(*) FROM %i WHERE taxonomy LIKE %s', $wpdb->term_taxonomy, $like ) ),
 				'relationships' => $wpdb->get_var( $wpdb->prepare( 'SELECT COUNT(*) FROM %i r LEFT JOIN %i t ON t.term_taxonomy_id = r.term_taxonomy_id WHERE t.taxonomy IS NULL OR t.taxonomy LIKE %s', $wpdb->term_relationships, $wpdb->term_taxonomy, $like ) ),
+				'term meta'     => $wpdb->get_var( $wpdb->prepare( 'SELECT COUNT(*) FROM %i WHERE meta_key LIKE %s', $wpdb->termmeta, '%' . $like ) ),
 			)
 		);
 	}

@@ -57,6 +57,20 @@ enum Field: string {
 	case Status = 'status';
 
 	/**
+	 * ID of the department another one belongs to, 0 for none.
+	 *
+	 * @since 0.1.0
+	 */
+	case Parent_Department = 'parent_department';
+
+	/**
+	 * Whether rights and content of a department also hold for its sub-departments.
+	 *
+	 * @since 0.1.0
+	 */
+	case Inheritance = 'inheritance';
+
+	/**
 	 * Brings a value into the form the log keeps.
 	 *
 	 * @since 0.1.0
@@ -68,8 +82,8 @@ enum Field: string {
 		return match ( $this ) {
 			// WordPress does not limit the names of roles, but nothing longer than the key of a meta is one. A status of a post has at most 20 characters.
 			self::Role, self::Status             => is_string( $value ) && '' !== $value ? mb_substr( $value, 0, 191 ) : null,
-			self::Super_Admin, self::Delete_Data => is_bool( $value ) ? $value : null,
-			self::Retention_Days                 => is_int( $value ) ? $value : null,
+			self::Super_Admin, self::Delete_Data, self::Inheritance => is_bool( $value ) ? $value : null,
+			self::Retention_Days, self::Parent_Department => is_int( $value ) ? $value : null,
 		};
 	}
 
@@ -86,6 +100,8 @@ enum Field: string {
 			self::Super_Admin    => __( 'Super Admin', 'intrapress' ),
 			self::Retention_Days => __( 'Days to keep entries of the audit log', 'intrapress' ),
 			self::Status         => __( 'Status', 'intrapress' ),
+			self::Parent_Department => __( 'Parent Department', 'intrapress' ),
+			self::Inheritance => __( 'Inheritance', 'intrapress' ),
 			self::Delete_Data    => __( 'Delete all data with the plugin', 'intrapress' ),
 		};
 	}
@@ -112,6 +128,10 @@ enum Field: string {
 				'trash'   => __( 'Trash', 'intrapress' ),
 				default   => (string) $value,
 			};
+		}
+		if ( self::Parent_Department === $this ) {
+			/* translators: %d: ID of a department. */
+			return 0 === $value ? __( 'None', 'intrapress' ) : sprintf( __( 'ID %d', 'intrapress' ), $value );
 		}
 		if ( is_bool( $value ) ) {
 			return $value ? __( 'Yes', 'intrapress' ) : __( 'No', 'intrapress' );
