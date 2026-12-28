@@ -6,7 +6,7 @@ msgstr ""
 "Language-Team: German\n"
 "Last-Translator: Ramon Kaes\n"
 "MIME-Version: 1.0\n"
-"PO-Revision-Date: 2026-12-28T09:55:33+00:00\n"
+"PO-Revision-Date: 2026-12-28T10:02:39+00:00\n"
 "POT-Creation-Date: 2026-12-22T18:59:36+00:00\n"
 "Plural-Forms: nplurals=2; plural=(n != 1);\n"
 "Project-Id-Version: IntraPress 0.1.0\n"
@@ -1676,6 +1676,9 @@ msgstr "Der Standort ist ein Entwurf oder liegt im Papierkorb. Neue Inhalte kön
 msgid "Rule %1$s of the audience: %2$s"
 msgstr "Regel %1$s der Zielgruppe: %2$s"
 
+msgid "This content has several senders, or one that this version does not know."
+msgstr "Dieser Inhalt hat mehrere Absender oder einen, den diese Version nicht kennt."
+
 msgid "You are not allowed to write in the name of this sender."
 msgstr "Du darfst nicht im Namen dieses Absenders schreiben."
 
@@ -2546,8 +2549,14 @@ msgstr "Ergebnisse auf eine Position beschränken, oder 0 für die Zuordnungen o
 msgid "Limit results to assignments that hold now, later or no longer."
 msgstr "Ergebnisse auf Zuordnungen beschränken, die jetzt, später oder nicht mehr gelten."
 
+msgid "Area in whose name the content is written, as key. Without it the right for each area is needed."
+msgstr "Bereich, in dessen Namen der Inhalt geschrieben ist, als Schlüssel. Ohne ihn ist das Recht für jeden Bereich nötig."
+
 msgid "Sorry, you are not allowed to know how many people an audience has."
 msgstr "Du darfst leider nicht wissen, wie viele Personen zu einer Zielgruppe gehören."
+
+msgid "It has to be the key of an area."
+msgstr "Es muss der Schlüssel eines Bereichs sein."
 
 msgid "The number of people who belong to the audience now, each counted once. If it is not exact, it is rounded down to tens."
 msgstr "Die Anzahl der Personen, die jetzt zur Zielgruppe gehören, jede einmal gezählt. Ist sie nicht genau, ist sie auf Zehner abgerundet."

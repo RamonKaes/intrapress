@@ -121,8 +121,8 @@ Who may write in whose name, and to whom, stands in [permissions.md](permissions
 
 ## Who may choose an audience
 
-Whoever may publish there: `Publishing` is asked for every area a rule reaches, in the name of that area. **How the sender counts is not decided yet**, see
-[permissions.md](permissions.md); this is only about the audience.
+Whoever may publish there in the name of the sender, see [permissions.md](permissions.md#sender-and-audience): `Publishing` is asked for every area a rule reaches. As long as a content has no sender, each area
+is asked for in its own name.
 
 | Rule | Right needed for |
 | --- | --- |
@@ -179,6 +179,8 @@ A connected content type has the field `audience`, in the context `edit` only: w
 | `people` | Number, exact or rounded down to tens |
 | `is_exact` | Whether it is exact |
 | `text` | The same as a sentence |
+
+With `sender`, the [key](#the-sender) of an area, the right is asked for as for a content in its name. Without it the right for each area is needed.
 
 It changes nothing. It is `POST` because 50 rules are too long for an address, as for the block renderer of WordPress.
 

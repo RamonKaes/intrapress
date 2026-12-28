@@ -20,6 +20,7 @@ use IntraPress\Options;
 use IntraPress\Organization\Archive;
 use IntraPress\Organization\Department_Field;
 use IntraPress\Permissions\Access;
+use IntraPress\Permissions\Module;
 use IntraPress\Permissions\Scope;
 use IntraPress\Tests\Support\Departments;
 use IntraPress\Tests\Support\Grants;
@@ -386,7 +387,7 @@ final class AudienceRulesTest extends WP_UnitTestCase {
 		$hamburg = Locations::add();
 		$id      = Notices::add( array( Rule::place( $sales ) ) );
 		wp_set_current_user( Grants::person( 'editor' ) );
-		$may      = Capabilities::may_address();
+		$may      = Capabilities::may_address( Module::News );
 		$suppress = $wpdb->suppress_errors();
 		$answer   = static function ( string $part, callable $ask, int $times = 0 ): string {
 			$seen  = 0;
@@ -440,7 +441,7 @@ final class AudienceRulesTest extends WP_UnitTestCase {
 
 	public function test_nobody_may_write_to_no_area(): void {
 		wp_set_current_user( Grants::administrator() );
-		$this->assertFalse( Capabilities::may_address()( array() ) );
+		$this->assertFalse( Capabilities::may_address( Module::News )( array() ) );
 	}
 
 	public function test_a_content_for_a_committee_is_recorded_without_saying_what(): void {
@@ -528,7 +529,7 @@ final class AudienceRulesTest extends WP_UnitTestCase {
 			wp_set_current_user( $user_id );
 			$found = array();
 			foreach ( $rules as $name => $rule ) {
-				$result = Editor::set( Notices::add(), array( $rule ), Capabilities::may_address() );
+				$result = Editor::set( Notices::add(), array( $rule ), Capabilities::may_address( Module::News ) );
 				if ( ! $result instanceof WP_Error ) {
 					$found[] = $name;
 				} elseif ( 403 !== $result->get_error_data()['status'] ) {
@@ -550,7 +551,7 @@ final class AudienceRulesTest extends WP_UnitTestCase {
 		update_term_meta( $field, Department_Field::Inheritance->key(), false );
 		$this->assertSame( array(), $allowed( $head ), 'The rules with sub-departments reach North, for which the head has no right.' );
 		wp_set_current_user( $head );
-		$this->assertCount( 1, Editor::set( Notices::add(), array( Rule::place( $field, 0, 0, 0, false ) ), Capabilities::may_address() ) );
+		$this->assertCount( 1, Editor::set( Notices::add(), array( Rule::place( $field, 0, 0, 0, false ) ), Capabilities::may_address( Module::News ) ) );
 		Grants::add( $head, 'head_of_department', Scope::department( $north ) );
 		$this->assertSame( array( 'sales', 'sales lead', 'sales region', 'sales hamburg', 'sales munich', 'field' ), $allowed( $head ) );
 	}
@@ -577,7 +578,7 @@ final class AudienceRulesTest extends WP_UnitTestCase {
 				static fn () => $wpdb->update( $wpdb->term_taxonomy, array( 'parent' => 0 ), array( 'term_id' => $secret ) ),
 			),
 		) as $what => list( $change, $back ) ) {
-			$set    = static fn (): array|WP_Error => Editor::set( Notices::add(), array( Rule::place( $sales ) ), Capabilities::may_address() );
+			$set    = static fn (): array|WP_Error => Editor::set( Notices::add(), array( Rule::place( $sales ) ), Capabilities::may_address( Module::News ) );
 			$this->assertCount( 1, $set(), 'Before it, they may.' );
 			$answer = Meanwhile::change( $change, $set );
 			$this->assertInstanceOf( WP_Error::class, $answer, $what );
@@ -590,7 +591,7 @@ final class AudienceRulesTest extends WP_UnitTestCase {
 	public function test_a_refusal_does_not_tell_what_exists(): void {
 		wp_set_current_user( Grants::person( 'head_of_department', Scope::department( Departments::add( 'Sales' ) ) ) );
 		$id      = Notices::add();
-		$answer  = static fn ( Rule $rule ): array => array( Editor::set( $id, array( $rule ), Capabilities::may_address() )->get_error_message(), Editor::set( $id, array( $rule ), Capabilities::may_address() )->get_error_data() );
+		$answer  = static fn ( Rule $rule ): array => array( Editor::set( $id, array( $rule ), Capabilities::may_address( Module::News ) )->get_error_message(), Editor::set( $id, array( $rule ), Capabilities::may_address( Module::News ) )->get_error_data() );
 		$there   = array( Rule::place( Departments::add( 'Secret plans' ) ), Rule::place( 0, Locations::add() ), Rule::place( 0, 0, 0, Departments::add_position() ), Rule::place( 0, 0, 5 ) );
 		$gone    = array( Rule::place( 999999 ), Rule::place( 0, 999999 ), Rule::place( 0, 0, 0, 999999 ), Rule::committee( 5 ) );
 		$answers = array_map( $answer, array( ...$there, ...$gone ) );
@@ -603,7 +604,7 @@ final class AudienceRulesTest extends WP_UnitTestCase {
 		$it    = Departments::add( 'IT' );
 		$id    = Notices::add( array( Rule::organization(), Rule::place( $it ) ) );
 		wp_set_current_user( Grants::person( 'head_of_department', Scope::department( $sales ) ) );
-		$may = Capabilities::may_address();
+		$may = Capabilities::may_address( Module::News );
 		$this->assertCount( 3, Editor::set( $id, array( Rule::organization(), Rule::place( $it ), Rule::place( $sales ) ), $may ) );
 		$this->assertCount( 2, Editor::set( $id, array( Rule::place( $it ), Rule::place( $sales ) ), $may ) );
 		$this->assertSame( 403, Editor::set( $id, array( Rule::organization(), Rule::place( $sales ) ), $may )->get_error_data()['status'] );

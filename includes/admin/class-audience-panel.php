@@ -9,6 +9,7 @@
 namespace IntraPress\Admin;
 
 use IntraPress\Audience\Audiences;
+use IntraPress\Permissions\Module;
 use WP_Error;
 
 defined( 'ABSPATH' ) || exit;
@@ -57,7 +58,7 @@ final class Audience_Panel {
 			array( 'in_footer' => true )
 		);
 		wp_set_script_translations( self::SCRIPT, 'intrapress', \IntraPress\PLUGIN_DIR . '/languages' );
-		wp_add_inline_script( self::SCRIPT, 'window.intrapressAudience = ' . wp_json_encode( self::settings(), JSON_HEX_TAG | JSON_HEX_AMP | JSON_UNESCAPED_SLASHES ) . ';', 'before' );
+		wp_add_inline_script( self::SCRIPT, 'window.intrapressAudience = ' . wp_json_encode( self::settings( Audiences::module( $screen->post_type ) ), JSON_HEX_TAG | JSON_HEX_AMP | JSON_UNESCAPED_SLASHES ) . ';', 'before' );
 	}
 
 	/**
@@ -65,10 +66,11 @@ final class Audience_Panel {
 	 *
 	 * @since 0.1.0
 	 *
+	 * @param Module|null $module Module of the content.
 	 * @return array<string, mixed>
 	 */
-	private static function settings(): array {
-		$choices = Audience_Choices::of( get_current_user_id() );
+	private static function settings( ?Module $module ): array {
+		$choices = Audience_Choices::of( get_current_user_id(), $module );
 		if ( $choices instanceof WP_Error ) {
 			return array(
 				'canChoose' => false,

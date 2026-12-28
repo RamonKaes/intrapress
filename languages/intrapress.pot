@@ -8,7 +8,7 @@ msgstr ""
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "MIME-Version: 1.0\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
-"POT-Creation-Date: 2026-12-28T09:55:32+00:00\n"
+"POT-Creation-Date: 2026-12-28T10:02:38+00:00\n"
 "Project-Id-Version: IntraPress 0.1.0\n"
 "Report-Msgid-Bugs-To: https://wordpress.org/support/plugin/intrapress\n"
 "X-Domain: intrapress\n"
@@ -1676,6 +1676,9 @@ msgstr ""
 msgid "Rule %1$s of the audience: %2$s"
 msgstr ""
 
+msgid "This content has several senders, or one that this version does not know."
+msgstr ""
+
 msgid "You are not allowed to write in the name of this sender."
 msgstr ""
 
@@ -2546,7 +2549,13 @@ msgstr ""
 msgid "Limit results to assignments that hold now, later or no longer."
 msgstr ""
 
+msgid "Area in whose name the content is written, as key. Without it the right for each area is needed."
+msgstr ""
+
 msgid "Sorry, you are not allowed to know how many people an audience has."
+msgstr ""
+
+msgid "It has to be the key of an area."
 msgstr ""
 
 msgid "The number of people who belong to the audience now, each counted once. If it is not exact, it is rounded down to tens."

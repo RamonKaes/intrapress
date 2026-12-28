@@ -166,11 +166,13 @@ final class Field {
 			return $content;
 		}
 		$rules  = self::parse( $request[ self::NAME ] );
-		$before = isset( $content->ID ) && is_numeric( $content->ID ) ? Audiences::keys( (int) $content->ID ) : array();
+		$id     = isset( $content->ID ) && is_numeric( $content->ID ) ? (int) $content->ID : 0;
+		$before = $id > 0 ? Audiences::keys( $id ) : array();
+		$type   = isset( $content->post_type ) && is_string( $content->post_type ) ? $content->post_type : '';
 		$error  = match ( true ) {
 			$rules instanceof WP_Error  => $rules,
 			$before instanceof WP_Error => $before,
-			default                     => Rules::check( $rules, $before, Capabilities::may_address() ),
+			default                     => Rules::check( $rules, $before, $id > 0 ? Capabilities::may_change_audience( $id ) : Capabilities::may_address( Audiences::module( $type ) ) ),
 		};
 
 		return $error ?? $content;
@@ -187,7 +189,7 @@ final class Field {
 	 */
 	public static function update( mixed $value, WP_Post $post ): bool|WP_Error {
 		$rules  = self::parse( $value );
-		$stored = $rules instanceof WP_Error ? $rules : Editor::set( $post->ID, $rules, Capabilities::may_address() );
+		$stored = $rules instanceof WP_Error ? $rules : Editor::set( $post->ID, $rules, Capabilities::may_change_audience( $post->ID ) );
 
 		return $stored instanceof WP_Error ? $stored : true;
 	}

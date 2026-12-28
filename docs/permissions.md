@@ -42,6 +42,7 @@ A **role** is a set of rights. A **grant** gives a person a role in an **area**,
 | `department` | The department and its teams at all locations |
 | `team` | A department at one location, such as Sales in Hamburg |
 | `committee` | That committee |
+| `human_resources` | What is written in the name of human resources. It has no people and is never granted, see [Sender and audience](#sender-and-audience) |
 
 - An area reaches itself and what is smaller, never what is larger. Who leads Sales in Hamburg has no right that is asked for
   Sales everywhere.
@@ -90,7 +91,7 @@ They stand in `Permissions\Roles` and nowhere else. Names and number can still c
 | Team Lead | `team_lead` | Department, team | As Editor; assignments: read, edit | – |
 | Head of Department | `head_of_department` | Department, team | As Team Lead; news: approve; departments: read, edit; grants: read, edit, delete | Editor, Team Lead |
 | Head of Location | `head_of_location` | Location | As Editor; news: approve; locations: read, edit; grants: read, edit, delete | Editor |
-| Human Resources | `human_resources` | Organization | Assignments: read, edit, delete; locations, departments, positions: read | – |
+| Human Resources | `human_resources` | Organization | Assignments: read, edit, delete; locations, departments, positions: read; news [in their own name](#sender-and-audience): create, edit, publish, approve, delete | – |
 | Committee Chair | `committee_chair` | Committee | News: create, edit, publish, approve, delete | – |
 | Auditor | `auditor` | Organization | Audit log, locations, departments, positions: read | – |
 | Intranet Administrator | `administrator` | Organization | Every right in every module | All but Committee Chair |
@@ -177,19 +178,28 @@ which somebody has a right, for a query that has to find what they may see.
 
 ## Sender and audience
 
-A news item is sent in the name of an area and meant for one or several others. These are two questions, so
+A news item is written in the name of an area, see [audiences.md](audiences.md#the-sender), and meant for one or several others. These are two questions, so
 `Permissions\Publishing` takes both:
 
 ```php
 current_user_can( Capabilities::PUBLISH_NEWS, $sender, $audiences );
 ```
 
-**Open decision.** It is not decided yet whether some senders, such as human resources or a committee, may write to
-everybody in their own name. Until then the strict answer holds: whoever publishes or approves needs the right in the area of the sender **and** in
-every audience, and there is no exception for anybody. A news item without an audience cannot be published. The rule stands in
-`Publishing::parts()` only, so the decision changes one place.
+| Sender | Right needed for |
+| --- | --- |
+| Whole organization, location, department, department at one location | The sender **and** every audience |
+| Human resources, committee | The sender. An audience that is another committee needs a right there as well, so nobody gets into a protected area that way |
 
-While an audience is chosen there may be no sender yet. `Capabilities::may_address()` asks `Publishing` for each area with that area itself as sender, so it says whether somebody may write there at
+- **Whoever writes in the name of an area reaches the people of that area.** The location Hamburg writes to Hamburg, and to Sales only if the author has the right there too.
+- **Human resources and committees write to everybody, in their own name only.** That is what they are for, and everybody sees in whose name it is. It gives them no right for what others write.
+- Without an audience nothing can be published.
+- The rule stands in `Publishing::parts()` only. Which kinds of areas write to everybody says `Scope_Type::writes_to_everybody()`.
+
+**Human resources is an area of its own**, `human_resources`. It has no people and cannot be granted: the area comes with the role, which is granted for the whole organization, and the rights for news
+hold in it alone. With a right for news in the whole organization they could change every news item there is. The right for the whole organization reaches it, as it reaches each department, so the Intranet Administrator and an
+Editor for the whole organization may write in its name.
+
+`Capabilities::may_address( $module, $sender )` is the question of whoever chooses an audience. As long as there is no sender it asks `Publishing` for each area with that area itself as sender, so it says whether somebody may write there at
 all. Which areas a rule needs stands in [audiences.md](audiences.md#who-may-choose-an-audience). Being the audience of a content is no right, and no role makes anybody the audience.
 
 ## Assignments

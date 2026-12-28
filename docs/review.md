@@ -64,7 +64,7 @@ was red without a reason in the code. To repeat an order, take the seed from its
 | Post types and taxonomies | partly | ✓ | ✓ | partly | partly | ✓ | partly | partly | partly | ✓ |
 | Assignments | partly | ✓ | partly | partly | partly | partly | partly | partly | partly | ✓ |
 | Permissions | partly | ✓ | partly | partly | partly | partly | partly | – | ✓ | ✓ |
-| Audiences | partly | partly | partly | partly | partly | partly | partly | partly | partly | ✓ |
+| Audiences | partly | ✓ | partly | partly | partly | partly | partly | partly | partly | ✓ |
 | Switches for modules | ✓ | ✓ | ✓ | ✓ | – | ✓ | – | open | partly | ✓ |
 | Admin screens | partly | ✓ | partly | partly | partly | partly | partly | partly | partly | ✓ |
 | Actions of `admin-post.php` | – | ✓ | – | partly | – | ✓ | ✓ | – | ✓ | ✓ |
@@ -327,7 +327,7 @@ An entry that fits no row is a new row.
     many people a small group has, although the number is rounded; [audiences.md](audiences.md#how-many-people-a-content-reaches) says how many it takes.
   - Rights: `AudienceRulesTest` has each kind of rule for each role that may write, in the own area and in another one, sub-departments behind a switched off inheritance included, and that
     neither `tax_input`, XML-RPC, bulk edit nor the form of the classic editor writes an audience, and that the Trash and a restored revision keep it. WordPress gives nobody a right for the taxonomy. `AudienceStructureTest` holds who may change a region that contents use. `SourceGuardTest` finds a caller of the
-    editor that does not hand over the question. How the sender counts is an open decision, so `partly`.
+    editor that does not hand over the question. `PermissionsTest` has each role with each kind of sender and of audience, compared with a table of its own, and that the question depends on the sender the content has when it is asked.
   - Input: `AudienceFieldTest` has wrong types, unknown kinds, parts that do not belong to the kind, and negative and huge numbers, `AudienceRulesTest` keys that are nearly right. Examples, therefore
     `partly`.
   - At once: `ParallelTest` starts processes: a department, position, location or region that is deleted in the moment in which a content gets it as audience, and six audiences that are

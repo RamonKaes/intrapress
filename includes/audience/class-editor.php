@@ -21,7 +21,7 @@ defined( 'ABSPATH' ) || exit;
  *
  * It decides about no rights; whoever calls it has to, as with `wp_set_object_terms()`. That is not enough though if somebody acts: a department can get
  * other sub-departments between the check and the change, and the right depends on them. So everything that acts for somebody hands over the question, `$may`, and it
- * is asked while nobody else can change the organization. `Capabilities::may_address()` is that question for whoever is logged in and an audience. Whether they may edit the
+ * is asked while nobody else can change the organization. `Capabilities::may_change_audience()` is that question for whoever is logged in and an audience. Whether they may edit the
  * content is asked by the caller alone.
  *
  * @since 0.1.0

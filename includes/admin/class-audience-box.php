@@ -90,7 +90,7 @@ final class Audience_Box {
 	 */
 	public static function show( WP_Post $post ): void {
 		$rules   = Audiences::of( $post->ID );
-		$choices = Audience_Choices::of( get_current_user_id() );
+		$choices = Audience_Choices::of( get_current_user_id(), Audiences::module( $post->post_type ) );
 		if ( $rules instanceof WP_Error || $choices instanceof WP_Error ) {
 			// Without the fields nothing is changed when the content is saved.
 			wp_admin_notice(
@@ -103,7 +103,7 @@ final class Audience_Box {
 			return;
 		}
 		wp_nonce_field( self::FORM . '_' . $post->ID, self::FORM . '_nonce', false );
-		self::show_rules( $rules );
+		self::show_rules( $rules, $post->ID );
 		if ( $choices->is_empty() ) {
 			echo '<p>' . esc_html( Audience_Choices::nothing() ) . '</p>';
 			return;
@@ -119,11 +119,12 @@ final class Audience_Box {
 	 *
 	 * @since 0.1.0
 	 *
-	 * @param Rule[] $rules Rules.
+	 * @param Rule[] $rules   Rules.
+	 * @param int    $post_id ID of the content.
 	 *
 	 * @phpstan-param list<Rule> $rules
 	 */
-	private static function show_rules( array $rules ): void {
+	private static function show_rules( array $rules, int $post_id ): void {
 		if ( array() === $rules ) {
 			echo '<p>' . esc_html__( 'Nobody yet. A content reaches only those you choose here.', 'intrapress' ) . '</p>';
 			return;
@@ -138,7 +139,7 @@ final class Audience_Box {
 			);
 		}
 		echo '</fieldset>';
-		$reach = Reach::for_user( get_current_user_id(), $rules, Capabilities::may_address() );
+		$reach = Reach::for_user( get_current_user_id(), $rules, Capabilities::may_change_audience( $post_id ) );
 		if ( $reach instanceof Reach ) {
 			echo '<p>' . esc_html( $reach->text() ) . '</p>';
 		}
@@ -222,7 +223,7 @@ final class Audience_Box {
 		if ( array() === $added && array() === $gone ) {
 			return;
 		}
-		$result = Editor::change( $post_id, $added, $gone, Capabilities::may_address() );
+		$result = Editor::change( $post_id, $added, $gone, Capabilities::may_change_audience( $post_id ) );
 		if ( $result instanceof WP_Error ) {
 			self::$refused[ $post_id ] = array_map( static fn ( Rule $rule ): string => $rule->key(), $added );
 		}
@@ -311,7 +312,7 @@ final class Audience_Box {
 		if ( is_array( $before ) ) {
 			$known = Audiences::rules( $before );
 			foreach ( Audiences::rules( array_slice( array_diff( explode( ',', $keys ), $before ), 0, 3 ) ) as $rule ) {
-				$error ??= Rules::check( array( ...$known, $rule ), $before, Capabilities::may_address() );
+				$error ??= Rules::check( array( ...$known, $rule ), $before, Capabilities::may_change_audience( $post->ID ) );
 			}
 		}
 		if ( null !== $error ) {

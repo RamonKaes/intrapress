@@ -83,6 +83,20 @@ enum Scope_Type: string {
 	}
 
 	/**
+	 * Tells whether whoever writes in the name of such an area may write to everybody outside of the protected ones. `Publishing` asks for it.
+	 *
+	 * @since 0.1.0
+	 *
+	 * @return bool
+	 */
+	public function writes_to_everybody(): bool {
+		return match ( $this ) {
+			self::Committee, self::Human_Resources => true,
+			self::Organization, self::Location, self::Department, self::Team, self::Person => false,
+		};
+	}
+
+	/**
 	 * Returns the name for people.
 	 *
 	 * @since 0.1.0
@@ -91,13 +105,13 @@ enum Scope_Type: string {
 	 */
 	public function label(): string {
 		return match ( $this ) {
-			self::Organization => __( 'Whole organization', 'intrapress' ),
-			self::Location     => __( 'Location', 'intrapress' ),
-			self::Department   => __( 'Department', 'intrapress' ),
-			self::Team         => __( 'Department at one location', 'intrapress' ),
-			self::Committee    => __( 'Committee', 'intrapress' ),
+			self::Organization    => __( 'Whole organization', 'intrapress' ),
+			self::Location        => __( 'Location', 'intrapress' ),
+			self::Department      => __( 'Department', 'intrapress' ),
+			self::Team            => __( 'Department at one location', 'intrapress' ),
+			self::Committee       => __( 'Committee', 'intrapress' ),
 			self::Human_Resources => __( 'Human Resources', 'intrapress' ),
-			self::Person       => __( 'Own data', 'intrapress' ),
+			self::Person          => __( 'Own data', 'intrapress' ),
 		};
 	}
 }

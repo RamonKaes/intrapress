@@ -96,13 +96,18 @@ final class Senders {
 	 *
 	 * @since 0.1.0
 	 *
-	 * @param int $post_id ID of the content.
-	 * @return Scope|WP_Error|null Null if it has none, or one this version does not know, or several.
+	 * @param int  $post_id   ID of the content.
+	 * @param bool $is_stored Whether to read it past the cache, for a question that is asked under the lock.
+	 * @return Scope|WP_Error|null Null if it has none. An error if it has one this version does not know, or several, so that nobody takes that for none.
 	 */
-	public static function of( int $post_id ): Scope|WP_Error|null {
-		$keys = Term_Store::keys( $post_id, self::TAXONOMY );
+	public static function of( int $post_id, bool $is_stored = false ): Scope|WP_Error|null {
+		$keys = $is_stored ? Term_Store::stored( $post_id, self::TAXONOMY ) : Term_Store::keys( $post_id, self::TAXONOMY );
+		if ( $keys instanceof WP_Error || array() === $keys ) {
+			return $keys instanceof WP_Error ? $keys : null;
+		}
 
-		return $keys instanceof WP_Error ? $keys : ( 1 === count( $keys ) ? self::from_key( $keys[0] ) : null );
+		return ( 1 === count( $keys ) ? self::from_key( $keys[0] ) : null )
+			?? new WP_Error( 'intrapress_sender_unclear', __( 'This content has several senders, or one that this version does not know.', 'intrapress' ), array( 'status' => 500 ) );
 	}
 
 	/**
@@ -206,7 +211,7 @@ final class Senders {
 	 * @param int    $status Status of the REST API.
 	 * @return WP_Error
 	 */
-	private static function refuse( string $reason, int $status = 400 ): WP_Error {
+	public static function refuse( string $reason, int $status = 400 ): WP_Error {
 		return new WP_Error(
 			'intrapress_sender_refused',
 			$reason,

@@ -71,6 +71,11 @@ final class Access {
 		if ( null !== $all && is_multisite() && is_super_admin( $user_id ) ) {
 			$found[] = new Permission( $all, Scope::organization(), Source::Super_Admin );
 		}
+		foreach ( $found as $permission ) {
+			if ( null !== $permission->role->name ) {
+				$found[] = $permission->in( $permission->role->name );
+			}
+		}
 
 		return $found;
 	}
@@ -167,7 +172,7 @@ final class Access {
 	 * @return bool
 	 */
 	private static function allows( Permission $permission, Module $module, Right $right ): bool {
-		return $module->is_on() && $permission->role->allows( $module, $right );
+		return $module->is_on() && $permission->role->allows( $module, $right, $permission->scope );
 	}
 
 	/**

@@ -114,7 +114,10 @@ final class Roles {
 					Module::Locations->value   => $read,
 					Module::Departments->value => $read,
 					Module::Positions->value   => $read,
-				)
+				),
+				// A right for news in the whole organization would open what all others write.
+				name: Scope::human_resources(),
+				name_rights: array( Module::News->value => array( ...$write, Right::Approve ) )
 			),
 			new Role(
 				'committee_chair',

@@ -102,14 +102,14 @@ final class SendersTest extends WP_UnitTestCase {
 		);
 
 		wp_set_object_terms( $id, 'location-3', Senders::TAXONOMY, true );
-		$this->assertNull( Senders::of( $id ), 'Other code gave it a second one.' );
+		$this->assertSame( 'intrapress_sender_unclear', Senders::of( $id )->get_error_code(), 'Other code gave it a second one.' );
 		Editor::send_as( $id, Scope::organization() );
 		$this->assertSame( array( 'organization' ), self::keys( $id ) );
 		Notices::send_as( $id, 'project_group-4' );
-		$this->assertNull( Senders::of( $id ), 'One of a later version.' );
+		$this->assertSame( 'intrapress_sender_unclear', Senders::of( $id )->get_error_code(), 'One of a later version is not none.' );
 		// As in a list, for which WordPress reads the terms of all posts at once.
 		update_object_term_cache( $id, Notices::TYPE );
-		$this->assertNull( Senders::of( $id ) );
+		$this->assertSame( 'intrapress_sender_unclear', Senders::of( $id )->get_error_code() );
 		$this->assertSame( array( 'project_group-4' ), Term_Store::keys( $id, Senders::TAXONOMY ) );
 	}
 

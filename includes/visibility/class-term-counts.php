@@ -9,7 +9,6 @@
 namespace IntraPress\Visibility;
 
 use IntraPress\Audience\Audiences;
-use IntraPress\Audience\Term_Store;
 use IntraPress\Database\DB;
 use WP_Taxonomy;
 
@@ -60,7 +59,7 @@ final class Term_Counts {
 	}
 
 	/**
-	 * Returns the taxonomies that contents have, without the hidden ones.
+	 * Returns the taxonomies that contents have. Nothing changes for the hidden ones of the plugin: they have a function of their own, and nobody sees their numbers.
 	 *
 	 * @since 0.1.0
 	 *
@@ -69,7 +68,7 @@ final class Term_Counts {
 	private static function taxonomies(): array {
 		$types = Audiences::types();
 
-		return array() === $types ? array() : array_values( array_filter( get_taxonomies( array(), 'objects' ), static fn ( WP_Taxonomy $taxonomy ): bool => ! Term_Store::has( $taxonomy->name ) && array() !== array_intersect( $types, $taxonomy->object_type ) ) );
+		return array() === $types ? array() : array_values( array_filter( get_taxonomies( array(), 'objects' ), static fn ( WP_Taxonomy $taxonomy ): bool => array() !== array_intersect( $types, $taxonomy->object_type ) ) );
 	}
 
 	/**
