@@ -58,6 +58,15 @@ final class Departments_Screen {
 	private static array $refused = array();
 
 	/**
+	 * Department whose form is being saved, for the first question of `wp-admin/edit-tags.php`.
+	 *
+	 * @since 0.1.0
+	 *
+	 * @var int
+	 */
+	private static int $saved = 0;
+
+	/**
 	 * Registers the hooks.
 	 *
 	 * @since 0.1.0
@@ -82,6 +91,7 @@ final class Departments_Screen {
 		add_filter( 'taxonomy_parent_dropdown_args', array( self::class, 'limit_parents' ), 10, 3 );
 		add_action( 'load-edit-tags.php', array( self::class, 'load_list' ) );
 		add_action( 'load-term.php', array( self::class, 'load_form' ) );
+		add_action( 'admin_action_editedtag', array( self::class, 'let_form_through' ) );
 	}
 
 	/**
@@ -276,6 +286,53 @@ final class Departments_Screen {
 				update_term_meta( $term_id, $field->key(), $value );
 			}
 		}
+	}
+
+	/**
+	 * Lets somebody save the form of a department who may edit this one, but not see the list.
+	 *
+	 * WordPress shows the form in `term.php` to whoever may edit the term, but saves it in `edit-tags.php`, the file of the list. That one asks first for the right to
+	 * manage the taxonomy, without a term, and only then for the right to edit the term. So for this request the first question gets the answer to the second one.
+	 *
+	 * It runs right before that question. WordPress asks the list what to do, so it is asked here as well: with a filter in the request it would show the list and save
+	 * nothing. `alias_of` is in no form, but `wp_update_term()` would write to another department because of it.
+	 *
+	 * @since 0.1.0
+	 */
+	public static function let_form_through(): void {
+		$screen = get_current_screen();
+		// phpcs:disable WordPress.Security.NonceVerification.Missing, WordPress.Security.ValidatedSanitizedInput -- Nothing is changed here, and WordPress checks its nonce before it saves. Only compared as a number.
+		$term_id = $_POST['tag_ID'] ?? 0;
+		if ( null === $screen || 'edit-tags' !== $screen->base || Departments::NAME !== $screen->taxonomy || ! is_numeric( $term_id ) || isset( $_POST['alias_of'] ) ) {
+			return;
+		}
+		// phpcs:enable
+		$list = _get_list_table( 'WP_Terms_List_Table' );
+		if ( false !== $list && 'editedtag' === $list->current_action() && get_term( (int) $term_id, Departments::NAME ) instanceof WP_Term ) {
+			self::$saved = (int) $term_id;
+			add_filter( 'map_meta_cap', array( self::class, 'answer_for_form' ), 10, 4 );
+		}
+	}
+
+	/**
+	 * Answers the question for the right to edit departments without saying which with the right to edit the one that is being saved. This is done once: whoever asks
+	 * later in the request gets the usual answer.
+	 *
+	 * @since 0.1.0
+	 *
+	 * @param mixed  $caps    Capabilities needed so far; another plugin may have made something else of them.
+	 * @param string $cap     Capability that was asked for.
+	 * @param int    $user_id ID of the user it is about.
+	 * @param mixed  $args    What was given along with it.
+	 * @return mixed
+	 */
+	public static function answer_for_form( mixed $caps, string $cap = '', int $user_id = 0, mixed $args = array() ): mixed {
+		if ( Capabilities::EDIT_DEPARTMENTS !== $cap || array() !== $args ) {
+			return $caps;
+		}
+		remove_filter( 'map_meta_cap', array( self::class, 'answer_for_form' ) );
+
+		return map_meta_cap( 'edit_term', $user_id, self::$saved );
 	}
 
 	/**
