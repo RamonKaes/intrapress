@@ -9,6 +9,7 @@ namespace IntraPress\Tests\Support;
 
 use IntraPress\Audience\Rule;
 use IntraPress\Audience\Term_Store;
+use IntraPress\News\Channels;
 use IntraPress\News\Details;
 use IntraPress\News\Post_Type;
 use IntraPress\Visibility\Files;
@@ -193,7 +194,8 @@ final class Secret {
 			// Written by those it is for.
 			Notices::send_as( $id, str_replace( 'departments-', 'department-', $rule ) );
 			foreach ( array_diff( get_object_taxonomies( $type ), Term_Store::names() ) as $taxonomy ) {
-				wp_set_object_terms( $id, 'Common', $taxonomy );
+				// Terms of two taxonomies with the same name have no order in an export: it depends on the plan of the database, which MySQL changes from one question to the next.
+				wp_set_object_terms( $id, Channels::NAME === $taxonomy ? 'Common channel' : 'Common', $taxonomy );
 			}
 		}
 		if ( Post_Type::NAME === $type ) {
