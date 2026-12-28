@@ -8,8 +8,16 @@
 
 namespace IntraPress\Admin;
 
+use IntraPress\Assignments\Labels;
+use IntraPress\Audience\Audiences;
 use IntraPress\Audience\Authors;
 use IntraPress\Audience\Publication;
+use IntraPress\Audience\Rule;
+use IntraPress\Audience\Senders;
+use IntraPress\Permissions\Scope;
+use WP_Error;
+use WP_Post;
+use WP_Query;
 
 defined( 'ABSPATH' ) || exit;
 
@@ -30,6 +38,33 @@ final class Content_List {
 	private const KEPT = 'intrapress_status_kept';
 
 	/**
+	 * Column with the sender.
+	 *
+	 * @since 0.1.0
+	 *
+	 * @var string
+	 */
+	private const SENDER = 'intrapress_sender';
+
+	/**
+	 * Column with the audience.
+	 *
+	 * @since 0.1.0
+	 *
+	 * @var string
+	 */
+	private const AUDIENCE = 'intrapress_audience';
+
+	/**
+	 * Query for whose contents all names are loaded.
+	 *
+	 * @since 0.1.0
+	 *
+	 * @var WP_Query|null
+	 */
+	private static ?WP_Query $loaded = null;
+
+	/**
 	 * Number of contents that kept their status in this request.
 	 *
 	 * @since 0.1.0
@@ -44,12 +79,96 @@ final class Content_List {
 	 * @since 0.1.0
 	 */
 	public static function register(): void {
+		add_filter( 'manage_posts_columns', array( self::class, 'columns' ), 10, 2 );
+		add_action( 'manage_posts_custom_column', array( self::class, 'show_column' ), 10, 2 );
+		add_action( 'manage_pages_custom_column', array( self::class, 'show_column' ), 10, 2 );
 		// After `Publication`, which has the same priority.
 		add_filter( 'wp_insert_post_data', array( self::class, 'refuse_quick_edit' ), PHP_INT_MAX, 2 );
 		add_filter( 'quick_edit_dropdown_authors_args', array( self::class, 'remove_authors' ) );
 		add_action( 'bulk_edit_posts', array( self::class, 'count' ) );
 		add_filter( 'removable_query_args', array( self::class, 'add_removable' ) );
 		add_action( 'admin_notices', array( self::class, 'show_kept' ) );
+	}
+
+	/**
+	 * Adds sender and audience to the columns, behind the title.
+	 *
+	 * @since 0.1.0
+	 *
+	 * @param mixed  $columns Columns of WordPress; another plugin may have made something else of them.
+	 * @param string $type    Post type.
+	 * @return mixed
+	 */
+	public static function columns( mixed $columns, string $type ): mixed {
+		if ( ! is_array( $columns ) || ! in_array( $type, Audiences::types(), true ) ) {
+			return $columns;
+		}
+		$ours = array(
+			self::SENDER   => __( 'Sender', 'intrapress' ),
+			self::AUDIENCE => __( 'Audience', 'intrapress' ),
+		);
+		if ( ! in_array( $type, Senders::types(), true ) ) {
+			unset( $ours[ self::SENDER ] );
+		}
+		$place = array_search( 'title', array_keys( $columns ), true );
+
+		return false === $place ? $columns + $ours : array_slice( $columns, 0, $place + 1, true ) + $ours + $columns;
+	}
+
+	/**
+	 * Shows a cell of our columns.
+	 *
+	 * @since 0.1.0
+	 *
+	 * @param string $column  Column.
+	 * @param int    $post_id ID of the content.
+	 */
+	public static function show_column( string $column, int $post_id ): void {
+		if ( ! in_array( $column, array( self::SENDER, self::AUDIENCE ), true ) ) {
+			return;
+		}
+		self::load_names();
+		$sender = self::SENDER === $column ? Senders::of( $post_id ) : null;
+		// Who else gets it is only for those who work on it.
+		$is_hidden = self::AUDIENCE === $column && ! current_user_can( 'edit_post', $post_id );
+		$rules     = self::AUDIENCE === $column && ! $is_hidden ? Audiences::of( $post_id ) : array();
+		$texts     = match ( true ) {
+			$sender instanceof WP_Error || $rules instanceof WP_Error => array( __( 'It could not be read.', 'intrapress' ) ),
+			null !== $sender => array( Senders::name( $sender ) ),
+			default          => array_map( static fn ( Rule $rule ): string => $rule->label(), $rules ),
+		};
+		if ( array() === $texts ) {
+			printf( '<span aria-hidden="true">&#8212;</span><span class="screen-reader-text">%s</span>', $is_hidden ? esc_html__( 'Only shown to those who can edit it', 'intrapress' ) : esc_html__( 'None', 'intrapress' ) );
+			return;
+		}
+		echo implode( '<br />', array_map( 'esc_html', $texts ) );
+	}
+
+	/**
+	 * Loads the names for all rows at once.
+	 *
+	 * @since 0.1.0
+	 */
+	private static function load_names(): void {
+		$query = $GLOBALS['wp_query'] ?? null;
+		if ( ! $query instanceof WP_Query || self::$loaded === $query ) {
+			return;
+		}
+		self::$loaded = $query;
+		$parts        = array();
+		foreach ( $query->posts ?? array() as $post ) {
+			$id     = $post instanceof WP_Post ? $post->ID : 0;
+			$rules  = Audiences::of( $id );
+			$sender = Senders::of( $id );
+			array_push( $parts, ...( $rules instanceof WP_Error ? array() : $rules ) );
+			if ( $sender instanceof Scope ) {
+				$parts[] = $sender;
+			}
+		}
+		$departments = array_map( static fn ( Rule|Scope $part ): int => $part instanceof Rule ? $part->department_id : ( $part->is_in_department() ? $part->id : 0 ), $parts );
+		$rules       = array_filter( $parts, static fn ( Rule|Scope $part ): bool => $part instanceof Rule );
+		// Regions are terms as well.
+		Labels::load( $departments, array_column( $parts, 'location_id' ), array( ...array_column( $rules, 'position_id' ), ...array_column( $rules, 'region_id' ) ) );
 	}
 
 	/**

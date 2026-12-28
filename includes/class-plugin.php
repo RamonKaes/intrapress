@@ -50,6 +50,7 @@ final class Plugin {
 		Audience\Authors::register();
 		Audience\Publication::register();
 		News\Post_Type::register();
+		News\Lists::register();
 		Visibility\Queries::register();
 		Visibility\Single::register();
 		Visibility\REST_Requests::register();
@@ -85,6 +86,7 @@ final class Plugin {
 		Admin\Audience_Box::register();
 		Admin\Content_Form::register();
 		Admin\Content_List::register();
+		Admin\News_List::register();
 		Admin\News_Form::register();
 		Admin\People_Page::register();
 		Admin\Assignments_Screen::register();

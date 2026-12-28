@@ -6,7 +6,7 @@ msgstr ""
 "Language-Team: German\n"
 "Last-Translator: Ramon Kaes\n"
 "MIME-Version: 1.0\n"
-"PO-Revision-Date: 2026-12-28T13:30:52+00:00\n"
+"PO-Revision-Date: 2026-12-28T14:13:31+00:00\n"
 "POT-Creation-Date: 2026-12-22T18:59:36+00:00\n"
 "Plural-Forms: nplurals=2; plural=(n != 1);\n"
 "Project-Id-Version: IntraPress 0.1.0\n"
@@ -382,7 +382,7 @@ msgid "Add the whole organization"
 msgstr "Ganze Organisation hinzufügen"
 
 #. translators: %s: name of the area in whose name a content is written.
-#, php-format
+#, js-format,php-format
 msgid "Written in the name of: %s"
 msgstr "Geschrieben im Namen von: %s"
 
@@ -634,6 +634,12 @@ msgstr "Die Zielgruppe wurde nicht geändert. %s"
 #, php-format
 msgid "It was not published. %s"
 msgstr "Es wurde nicht veröffentlicht. %s"
+
+msgid "It could not be read."
+msgstr "Das konnte nicht gelesen werden."
+
+msgid "Only shown to those who can edit it"
+msgstr "Nur für die sichtbar, die ihn bearbeiten können"
 
 msgid "What is published needs a title."
 msgstr "Was veröffentlicht ist, braucht einen Titel."
@@ -1124,6 +1130,18 @@ msgid "%s news item restored from the Trash."
 msgid_plural "%s news items restored from the Trash."
 msgstr[0] "%s News-Beitrag aus dem Papierkorb wiederhergestellt."
 msgstr[1] "%s News-Beiträge aus dem Papierkorb wiederhergestellt."
+
+msgid "Ended"
+msgstr "Beendet"
+
+msgid "Filter by end"
+msgstr "Nach Ende filtern"
+
+msgid "Ended or not"
+msgstr "Beendet oder nicht"
+
+msgid "Not ended"
+msgstr "Nicht beendet"
 
 #. translators: %d: user ID.
 #, php-format
@@ -3083,3 +3101,6 @@ msgstr "Entfernt: %s"
 
 msgid "The audience could not be read. Reload the page before you change it."
 msgstr "Die Zielgruppe konnte nicht gelesen werden. Lade die Seite neu, bevor du sie änderst."
+
+msgid "Meant for:"
+msgstr "Gedacht für:"

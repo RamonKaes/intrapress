@@ -9,6 +9,8 @@ namespace IntraPress\Tests\Support;
 
 use IntraPress\Audience\Rule;
 use IntraPress\Audience\Term_Store;
+use IntraPress\News\Details;
+use IntraPress\News\Post_Type;
 use IntraPress\Visibility\Files;
 
 /**
@@ -193,6 +195,10 @@ final class Secret {
 			foreach ( array_diff( get_object_taxonomies( $type ), Term_Store::names() ) as $taxonomy ) {
 				wp_set_object_terms( $id, 'Common', $taxonomy );
 			}
+		}
+		if ( Post_Type::NAME === $type ) {
+			// It would stand in front of all others.
+			( new Details( true, true, Details::moment( time() + DAY_IN_SECONDS ) ) )->store( self::CONTENT );
 		}
 		wp_cache_flush();
 	}
