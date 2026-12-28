@@ -145,7 +145,7 @@ final class Audience_Box {
 		if ( array() !== $choices->departments && array() !== $choices->places ) {
 			self::show_list( 'sender_place', __( 'Location of the department', 'intrapress' ), Choices::option( '', $choices->has_all_places || Scope_Type::Department === $chosen?->type ? __( 'All locations', 'intrapress' ) : __( '— Select —', 'intrapress' ), $values[1] ) . self::options( $choices->places, '', $values[1] ) );
 		}
-		echo '<p class="description" id="intrapress-audience-sender-help">' . esc_html__( 'Everybody who gets it reads this name above it.', 'intrapress' ) . '</p></fieldset>';
+		echo '<p><span class="description" id="intrapress-audience-sender-help">' . esc_html__( 'Everybody who gets it reads this name above it.', 'intrapress' ) . '</span></p></fieldset>';
 	}
 
 	/**
