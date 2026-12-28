@@ -10,6 +10,7 @@ namespace IntraPress\Audience;
 
 use IntraPress\Capabilities;
 use IntraPress\Database\Lock;
+use IntraPress\Permissions\Scope;
 use WP_Error;
 
 defined( 'ABSPATH' ) || exit;
@@ -33,6 +34,24 @@ final class Exchange {
 	private ?array $before = null;
 
 	/**
+	 * Sender the content had before, or null if it had none.
+	 *
+	 * @since 0.1.0
+	 *
+	 * @var Scope|null
+	 */
+	private ?Scope $sender = null;
+
+	/**
+	 * Texts the content had before, by their columns.
+	 *
+	 * @since 0.1.0
+	 *
+	 * @var array<string, string>
+	 */
+	private array $texts;
+
+	/**
 	 * Whether this change holds the lock.
 	 *
 	 * @since 0.1.0
@@ -48,7 +67,31 @@ final class Exchange {
 	 *
 	 * @param int $post_id ID of the content, or 0 for a new one.
 	 */
-	public function __construct( private readonly int $post_id ) {}
+	public function __construct( private readonly int $post_id ) {
+		$this->texts = $this->texts();
+	}
+
+	/**
+	 * Returns the texts the content has now.
+	 *
+	 * @since 0.1.0
+	 *
+	 * @return array<string, string> By their columns.
+	 */
+	private function texts(): array {
+		return $this->post_id > 0 ? Publication::texts( (array) get_post( $this->post_id ) ) : array();
+	}
+
+	/**
+	 * Tells whether the content has another text than before.
+	 *
+	 * @since 0.1.0
+	 *
+	 * @return bool
+	 */
+	public function has_new_text(): bool {
+		return $this->texts() !== $this->texts;
+	}
 
 	/**
 	 * Returns how many hooks are being carried out inside each other.
@@ -81,6 +124,11 @@ final class Exchange {
 		$this->is_locked = true;
 		$before          = Audiences::keys( $this->post_id );
 		$this->before    = $before instanceof WP_Error ? null : $before;
+		$sender          = Senders::of( $this->post_id, true );
+		$this->sender    = $sender instanceof Scope ? $sender : null;
+		$this->texts     = $this->texts();
+		// Before the lock is released there. Another plugin can stop the request with `wp_die()`.
+		add_action( 'shutdown', array( $this, 'stop' ), 0 );
 
 		return $before instanceof WP_Error ? $before : null;
 	}
@@ -104,6 +152,7 @@ final class Exchange {
 	 */
 	public function release(): void {
 		$this->before = null;
+		remove_action( 'shutdown', array( $this, 'stop' ), 0 );
 		if ( $this->is_locked ) {
 			$this->is_locked = false;
 			Lock::release();
@@ -111,21 +160,33 @@ final class Exchange {
 	}
 
 	/**
-	 * Ends the change, and gives the content back the rules it has lost if the new ones are not stored. It does nothing the second time.
+	 * Ends the change, and gives the content back the sender and the rules it has lost if the new ones are not stored. It does nothing the second time.
 	 *
-	 * Nobody is asked for a right, since these rules were there before. If the new text is out and cannot be taken back, they stay away.
+	 * Nobody is asked for a right, since both were there before. If the new text is out and cannot be taken back, they stay away.
 	 *
 	 * @since 0.1.0
 	 *
 	 * @param bool $is_written Whether the new text is stored.
 	 */
 	public function end( bool $is_written ): void {
-		$after = null === $this->before ? null : Audiences::keys( $this->post_id );
-		$lost  = is_array( $after ) ? array_diff( $this->before ?? array(), $after ) : array();
-		if ( array() !== $lost && ( ! $is_written || $this->is_withdrawn() ) ) {
-			Editor::address( $this->post_id, null, Audiences::chosen( Audiences::rules( $lost ), array() ) );
+		$rules     = null === $this->before ? null : Audiences::keys( $this->post_id );
+		$lost      = is_array( $rules ) ? array_diff( $this->before ?? array(), $rules ) : array();
+		$sender    = null === $this->before ? null : $this->sender;
+		$now       = null === $sender ? null : Senders::of( $this->post_id, true );
+		$is_theirs = null === $sender || $now instanceof WP_Error || true === $now?->equals( $sender );
+		if ( ( array() !== $lost || ! $is_theirs ) && ( ! $is_written || $this->is_withdrawn() ) ) {
+			Editor::address( $this->post_id, $is_theirs ? null : $sender, array() === $lost ? null : Audiences::chosen( Audiences::rules( $lost ), array() ) );
 		}
 		$this->release();
+	}
+
+	/**
+	 * Ends the change if the request does before anybody else could.
+	 *
+	 * @since 0.1.0
+	 */
+	public function stop(): void {
+		$this->end( $this->has_new_text() );
 	}
 
 	/**

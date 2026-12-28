@@ -67,7 +67,7 @@ Two functions of WordPress write into the database without that filter: `wp_publ
 | Block editor, REST API | Nothing is stored. The answer names the field, 400, or 403 without the right. |
 | Classic editor | The text is stored as a draft, since a form cannot give it back. The next page says what is missing. |
 | Quick edit | Nothing is stored. The reason stands below the fields. |
-| Bulk edit | It keeps its status. The next page says how many did. |
+| Bulk edit | It keeps its status. The next page says how many did, and of how many nothing was stored since their type would have changed. |
 | XML-RPC, `wp_insert_post()`, `wp_update_post()` | It keeps its status, a new one is a draft. `Publication::refusal_of()` has the reason. These ways know neither sender nor audience, and publish what has both. |
 | Cron, WP-CLI without `--user` | It is not asked: there is nobody whose right counts. |
 
@@ -75,14 +75,15 @@ Two functions of WordPress write into the database without that filter: `wp_publ
 
 - If it stays out as it is, the rules that go are taken away before the new text is stored, and the new ones come after it. In between it reaches fewer people and never the wrong ones. Nobody else changes an audience until then:
   the [lock](assignments.md#one-change-at-a-time) of the organization is held from the check on.
-- If WordPress cannot store the text after that, the rules come back. If it has stored the text and the new audience fails, the item becomes a draft with its old audience: they must not see the new text. Whoever saved it is told both. If not even that can be stored,
-  the old rules stay away: the item then reaches fewer people and not the wrong ones.
+- If WordPress cannot store the text after that, the rules come back. If it has stored the text and the new sender or audience fails, the item becomes a draft with those it had: they must not see the new text. Whoever saved it is told both. If not even that can be stored,
+  the old rules stay away: the item then reaches fewer people and not the wrong ones. The same happens if another plugin stops the request in between.
+- If its end or its place in the lists cannot be stored, an item that was not out stays a draft. One that was out stays out, and whoever saved it is told to look at it.
 - If it gets another status, such as private instead of published, or another date while it is scheduled, it is a draft until everything is stored. A request that dies in between leaves a draft.
 - Sender, audience and place in the lists are stored right after the text, before anybody asks whether this person may edit the item: with its old audience gone and the new one not there yet, a colleague of the author could not.
   With the REST API, what other plugins add comes after them. If WordPress refuses one of their fields then, the item has its new text and its new audience, and only that field is missing.
 - If sender or audience are refused, nothing is stored. In the classic editor the text becomes an autosave, which WordPress offers on the next page. Only the custom fields are stored all the same if somebody has switched on their box,
   since WordPress does that before it asks anybody.
-- It cannot lose its title or its last rule. To take it back there are the draft and the Trash, for whoever may edit or delete it.
+- It cannot lose its title or its last rule. To take it back there are the draft and the Trash, for whoever may edit or delete it. Making it a draft and taking its audience away can be one step.
 - An item that is scheduled cannot be moved to a moment after its end. WordPress plans by the local date and shows the one in UTC, and code can change one alone, so the later one counts.
 - A private item is seen by nobody it is meant for. So it goes live when it is published, and needs an end that is not over.
 - An item that comes back from the Trash and may not go out is a draft. A site can have WordPress give it its old status.
@@ -92,6 +93,9 @@ nothing at all is stored: the new text may be meant for few people and would sta
 
 **The author** says who typed it and gives no right. Nobody chooses another one: WordPress offers only accounts that may write posts, which people who write news need not be, and readers see the sender. The list in the admin names the author. Other code can
 change them for somebody with the right to edit in the whole organization.
+
+**Other plugins can save the item in between,** or change what is about to be stored. That is not taken for the save of the person: only the form of the classic editor hands `post_ID` to WordPress, and the REST API marks its data. If a plugin lets an item out while it is
+held back, it is a draft until everything is stored. Whoever writes such a plugin saves with `wp_update_post()` and names only what changes.
 
 ## The address
 

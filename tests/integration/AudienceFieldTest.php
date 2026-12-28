@@ -621,7 +621,7 @@ final class AudienceFieldTest extends WP_UnitTestCase {
 			'intrapress_audience'       => wp_slash( $sent ),
 			'intrapress_audience_nonce' => wp_create_nonce( "intrapress_audience_$post_id" ),
 		);
-		wp_update_post( array( 'ID' => $post_id ) );
+		wp_update_post( array( 'ID' => $post_id, 'post_ID' => $post_id ) ); // phpcs:ignore WordPress.Arrays.ArrayDeclarationSpacing -- As the form does.
 		$_POST = array();
 		parse_str( (string) wp_parse_url( apply_filters( 'redirect_post_location', 'http://example.org/?message=1', $post_id ), PHP_URL_QUERY ), $query ); // phpcs:ignore WordPress.NamingConventions.PrefixAllGlobals -- A hook of WordPress.
 		$_GET['intrapress_audience_refused'] = $query['intrapress_audience_refused'] ?? null;
@@ -831,7 +831,7 @@ final class AudienceFieldTest extends WP_UnitTestCase {
 		$id = Notices::add();
 		$this->log_in();
 		$_POST = array( 'intrapress_audience' => array( 'organization' => '1' ) );
-		wp_update_post( array( 'ID' => $id ) );
+		wp_update_post( array( 'ID' => $id, 'post_ID' => $id ) ); // phpcs:ignore WordPress.Arrays.ArrayDeclarationSpacing -- As the form does.
 		$this->assertSame( array(), Notices::keys( $id ) );
 		$user_id = Grants::person( 'editor' );
 		wp_set_current_user( $user_id );

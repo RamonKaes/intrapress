@@ -37,6 +37,15 @@ final class Content_List {
 	private const KEPT = 'intrapress_status_kept';
 
 	/**
+	 * Parameter of the address with the number of contents of which nothing was stored, since another plugin wanted to change their type.
+	 *
+	 * @since 0.1.0
+	 *
+	 * @var string
+	 */
+	private const SAME_TYPE = 'intrapress_type_kept';
+
+	/**
 	 * Column with the sender.
 	 *
 	 * @since 0.1.0
@@ -64,13 +73,13 @@ final class Content_List {
 	private static ?WP_Query $loaded = null;
 
 	/**
-	 * Number of contents that kept their status in this request.
+	 * Numbers of contents that were not changed as somebody wanted in this request, by the parameters of the address.
 	 *
 	 * @since 0.1.0
 	 *
-	 * @var int
+	 * @var array<string, int>
 	 */
-	private static int $kept = 0;
+	private static array $kept = array();
 
 	/**
 	 * Registers the hooks.
@@ -191,6 +200,9 @@ final class Content_List {
 		if ( Publication::has_kept_title( $id ) ) {
 			wp_die( esc_html__( 'What is published needs a title.', 'intrapress' ) );
 		}
+		if ( null !== Publication::text_with_other_type( $id ) ) {
+			wp_die( esc_html__( 'The type was not changed, and nothing else was either: an audience belongs to the type, and without one everybody could read the text.', 'intrapress' ) );
+		}
 
 		return $data;
 	}
@@ -204,8 +216,14 @@ final class Content_List {
 	 */
 	public static function count( mixed $updated ): void {
 		$ids        = is_array( $updated ) ? array_filter( $updated, 'is_int' ) : array();
-		self::$kept = count( array_filter( $ids, static fn ( int $id ): bool => null !== Publication::refusal_of( $id ) ) );
-		if ( self::$kept > 0 ) {
+		$types      = array_filter( $ids, static fn ( int $id ): bool => null !== Publication::text_with_other_type( $id ) );
+		self::$kept = array_filter(
+			array(
+				self::KEPT      => count( array_filter( array_diff( $ids, $types ), static fn ( int $id ): bool => null !== Publication::refusal_of( $id ) ) ),
+				self::SAME_TYPE => count( $types ),
+			)
+		);
+		if ( array() !== self::$kept ) {
 			add_filter( 'wp_redirect', array( self::class, 'add_kept' ) );
 		}
 	}
@@ -226,10 +244,7 @@ final class Content_List {
 		$updated = is_numeric( $query['updated'] ?? null ) ? (int) $query['updated'] : 0;
 
 		return add_query_arg(
-			array(
-				self::KEPT => self::$kept,
-				'updated'  => max( 0, $updated - self::$kept ),
-			),
+			array( 'updated' => max( 0, $updated - array_sum( self::$kept ) ) ) + self::$kept,
 			$location
 		);
 	}
@@ -243,7 +258,7 @@ final class Content_List {
 	 * @return mixed
 	 */
 	public static function add_removable( mixed $names ): mixed {
-		return is_array( $names ) ? array( ...$names, self::KEPT ) : $names;
+		return is_array( $names ) ? array( ...$names, self::KEPT, self::SAME_TYPE ) : $names;
 	}
 
 	/**
@@ -253,13 +268,21 @@ final class Content_List {
 	 */
 	public static function show_kept(): void {
 		$screen = get_current_screen();
-		// phpcs:ignore WordPress.Security.NonceVerification.Recommended, WordPress.Security.ValidatedSanitizedInput -- Nothing is changed; only a number counts.
-		$kept = is_string( $_GET[ self::KEPT ] ?? null ) ? absint( $_GET[ self::KEPT ] ) : 0;
-		if ( $kept < 1 || 'edit' !== $screen?->base || ! Publication::concerns( $screen->post_type ) ) {
+		if ( 'edit' !== $screen?->base || ! Publication::concerns( $screen->post_type ) ) {
 			return;
 		}
-		/* translators: %s: number of contents. */
-		$text = sprintf( _n( '%s kept its status. Open it to see what is missing before it can be published.', '%s kept their status. Open them to see what is missing before they can be published.', $kept, 'intrapress' ), number_format_i18n( $kept ) );
-		wp_admin_notice( esc_html( $text ), array( 'type' => 'warning' ) );
+		foreach ( array( self::KEPT, self::SAME_TYPE ) as $name ) {
+			// phpcs:ignore WordPress.Security.NonceVerification.Recommended, WordPress.Security.ValidatedSanitizedInput -- Nothing is changed; only a number counts.
+			$kept = is_string( $_GET[ $name ] ?? null ) ? absint( $_GET[ $name ] ) : 0;
+			if ( $kept < 1 ) {
+				continue;
+			}
+			$text = self::KEPT === $name
+				/* translators: %s: number of contents. */
+				? _n( '%s kept its status. Open it to see what is missing before it can be published.', '%s kept their status. Open them to see what is missing before they can be published.', $kept, 'intrapress' )
+				/* translators: %s: number of contents. */
+				: _n( '%s was not changed, since its type would have changed: an audience belongs to the type, and without one everybody could read the text.', '%s were not changed, since their type would have changed: an audience belongs to the type, and without one everybody could read the text.', $kept, 'intrapress' );
+			wp_admin_notice( esc_html( sprintf( $text, number_format_i18n( $kept ) ) ), array( 'type' => 'warning' ) );
+		}
 	}
 }

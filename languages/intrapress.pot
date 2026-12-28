@@ -8,7 +8,7 @@ msgstr ""
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "MIME-Version: 1.0\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
-"POT-Creation-Date: 2026-12-28T15:57:12+00:00\n"
+"POT-Creation-Date: 2026-12-28T16:49:00+00:00\n"
 "Project-Id-Version: IntraPress 0.1.0\n"
 "Report-Msgid-Bugs-To: https://wordpress.org/support/plugin/intrapress\n"
 "X-Domain: intrapress\n"
@@ -619,6 +619,12 @@ msgstr ""
 msgid "What is published needs a title. The old one was kept."
 msgstr ""
 
+msgid "Not everything could be stored. Please look at what is here now."
+msgstr ""
+
+msgid "Not everything could be stored. Please look at what is here now before you publish it."
+msgstr ""
+
 msgid "The type was not changed, and nothing else was either: an audience belongs to the type, and without one everybody could read the text. What you have written is kept as an autosave."
 msgstr ""
 
@@ -653,10 +659,18 @@ msgstr ""
 msgid "What is published needs a title."
 msgstr ""
 
-#. translators: %s: number of contents.
+msgid "The type was not changed, and nothing else was either: an audience belongs to the type, and without one everybody could read the text."
+msgstr ""
+
 #, php-format
 msgid "%s kept its status. Open it to see what is missing before it can be published."
 msgid_plural "%s kept their status. Open them to see what is missing before they can be published."
+msgstr[0] ""
+msgstr[1] ""
+
+#, php-format
+msgid "%s was not changed, since its type would have changed: an audience belongs to the type, and without one everybody could read the text."
+msgid_plural "%s were not changed, since their type would have changed: an audience belongs to the type, and without one everybody could read the text."
 msgstr[0] ""
 msgstr[1] ""
 

@@ -63,12 +63,32 @@ final class Content_Form {
 	private const SENDER = 'sender.';
 
 	/**
-	 * What was sent for the contents of this request, by their ID: sender and rules, why they were refused, whether nothing at all is stored because of that, the status that is held back, whether it is out then, the one before, whether WordPress is
-	 * about to store the text, whether it has, the change of the audience, what WordPress was handed, and the level of the hooks in which it saves it, see `Exchange::level()`. Other plugins save it once more in one of these hooks, and that is no new form.
+	 * What stores the fields a type has of its own, by the type. See `add_fields()`.
 	 *
 	 * @since 0.1.0
 	 *
-	 * @var array<int, array{sender: Scope|null, added: list<Rule>, gone: list<string>, error: WP_Error|null, is_stopped: bool, status: string|null, is_out: bool, was: string, is_begun: bool, is_stored: bool, exchange: Exchange, data: mixed[], level: int}>
+	 * @var array<string, callable(int): bool>
+	 */
+	private static array $fields = array();
+
+	/**
+	 * What was sent for the contents of this request, by their ID:
+	 *
+	 * - `sender`, `added`, `gone`: sender, and rules that come and go
+	 * - `error`: why they were refused
+	 * - `is_stopped`: whether nothing at all is stored because of that
+	 * - `is_incomplete`: whether something else of the form could not be stored
+	 * - `was`, `status`: status it had, and the one that is held back until everything is stored
+	 * - `is_out`: whether it would be out then
+	 * - `data`: what WordPress is about to store
+	 * - `is_begun`: whether it stores it now, or has
+	 * - `is_stored`: whether sender and audience had their turn after that
+	 * - `exchange`: change of the audience
+	 * - `level`: level of the hooks in which WordPress saves it, see `Exchange::level()`
+	 *
+	 * @since 0.1.0
+	 *
+	 * @var array<int, array{sender: Scope|null, added: list<Rule>, gone: list<string>, error: WP_Error|null, is_stopped: bool, is_incomplete: bool, was: string, status: string|null, is_out: bool, data: mixed[], is_begun: bool, is_stored: bool, exchange: Exchange, level: int}>
 	 */
 	private static array $sent = array();
 
@@ -81,6 +101,7 @@ final class Content_Form {
 		add_filter( 'wp_insert_post_empty_content', array( self::class, 'check' ), PHP_INT_MAX, 2 );
 		// The last step before `Publication::guard()`.
 		add_filter( 'wp_insert_post_data', array( self::class, 'hold' ), PHP_INT_MAX - 1, 2 );
+		add_action( 'pre_post_update', array( self::class, 'begin' ), PHP_INT_MAX, 2 );
 		// The first hook after the text is stored in which a content can be saved. Whoever stores fields of a box asks later whether somebody may edit the content.
 		add_action( 'post_updated', array( self::class, 'store' ), PHP_INT_MIN );
 		add_action( 'wp_after_insert_post', array( self::class, 'finish' ), PHP_INT_MAX );
@@ -90,7 +111,21 @@ final class Content_Form {
 	}
 
 	/**
+	 * Has the fields of a type stored together with sender and audience. The content does not go live before, nor if they could not be stored.
+	 *
+	 * @since 0.1.0
+	 *
+	 * @param string              $type  Post type.
+	 * @param callable(int): bool $store Gets the ID of a content, stores what the form has sent, and tells whether it is stored.
+	 */
+	public static function add_fields( string $type, callable $store ): void {
+		self::$fields[ $type ] = $store;
+	}
+
+	/**
 	 * Checks what was sent before anything is stored, and stops WordPress if a content that is out would reach people it is not meant for.
+	 *
+	 * Only the form hands over `post_ID`. Other plugins save the content as well while its fields are there, and so does WordPress itself for links to files.
 	 *
 	 * This is the only place at which WordPress can be stopped before it writes. It would store the picture and the terms even if the text was the old one. From here on nobody else changes the audience until it is stored.
 	 *
@@ -101,38 +136,47 @@ final class Content_Form {
 	 * @return mixed
 	 */
 	public static function check( mixed $is_empty, mixed $postarr ): mixed {
-		$id    = is_array( $postarr ) && is_numeric( $postarr['ID'] ?? null ) ? (int) $postarr['ID'] : 0;
-		$post  = $id > 0 ? get_post( $id ) : null;
-		$level = Exchange::level();
-		$open  = self::$sent[ $id ] ?? null;
-		if ( ! is_array( $postarr ) || null === $post || ( null !== $open && $level > $open['level'] ) ) {
+		$id   = is_array( $postarr ) && is_numeric( $postarr['ID'] ?? null ) ? (int) $postarr['ID'] : 0;
+		$post = $id > 0 ? get_post( $id ) : null;
+		$open = self::$sent[ $id ] ?? null;
+		if ( ! is_array( $postarr ) || null === $post || ! isset( $postarr['post_ID'] ) ) {
 			return $is_empty;
 		}
 		// WordPress tries it once more without the characters the database did not take.
 		( $open['exchange'] ?? null )?->end( $open['is_stored'] ?? false );
 		unset( self::$sent[ $id ] );
 		$sent = (bool) $is_empty ? null : Audience_Box::sent( $id, $post->post_type );
+		if ( null === $sent && ! (bool) $is_empty && 'editpost' === ( $postarr['action'] ?? '' ) && in_array( $post->post_type, Audiences::types(), true ) ) {
+			// Another plugin has taken the box away. The rest of the form is stored in the same order.
+			$sent = array(
+				'sender' => null,
+				'added'  => array(),
+				'gone'   => array(),
+			);
+		}
 		if ( null === $sent ) {
 			return $is_empty;
 		}
 		$exchange   = new Exchange( $id );
 		$changes    = null !== $sent['sender'] || null !== self::rules( $sent );
-		$error      = $changes ? $exchange->begin() ?? self::refusal( $id, $sent ) : null;
-		$is_stopped = null !== $error && Publication::is_out( $post->post_status ) && is_string( $postarr['post_status'] ?? null ) && Publication::is_out( $postarr['post_status'] );
+		$status     = is_string( $postarr['post_status'] ?? null ) ? $postarr['post_status'] : 'draft';
+		$error      = $changes ? $exchange->begin() ?? self::refusal( $id, $sent, $status ) : null;
+		$is_stopped = null !== $error && Publication::is_out( $post->post_status ) && Publication::is_out( $status );
 		if ( null !== $error ) {
 			$exchange->release();
 		}
 		self::$sent[ $id ] = $sent + array(
-			'error'      => $error,
-			'is_stopped' => $is_stopped,
-			'status'     => null,
-			'is_out'     => false,
-			'was'        => $post->post_status,
-			'is_begun'   => false,
-			'is_stored'  => false,
-			'exchange'   => $exchange,
-			'data'       => $postarr,
-			'level'      => $level,
+			'error'         => $error,
+			'is_stopped'    => $is_stopped,
+			'is_incomplete' => false,
+			'was'           => $post->post_status,
+			'status'        => null,
+			'is_out'        => false,
+			'data'          => array(),
+			'is_begun'      => false,
+			'is_stored'     => false,
+			'exchange'      => $exchange,
+			'level'         => Exchange::level(),
 		);
 		if ( $is_stopped ) {
 			self::keep_text( $post, $postarr );
@@ -170,14 +214,24 @@ final class Content_Form {
 	public static function hold( mixed $data, mixed $postarr ): mixed {
 		$id   = is_array( $postarr ) && is_numeric( $postarr['ID'] ?? null ) ? (int) $postarr['ID'] : 0;
 		$sent = self::$sent[ $id ] ?? null;
-		// WordPress hands on here the same as at the beginning. Another plugin that saves it in between comes with something else.
-		$post = null !== $sent && $sent['data'] === $postarr ? get_post( $id ) : null;
-		if ( ! is_array( $data ) || ! is_array( $postarr ) || null === $post || ! is_string( $data['post_status'] ?? null ) ) {
+		$post = is_array( $postarr ) && isset( $postarr['post_ID'] ) ? get_post( $id ) : null;
+		if ( ! is_array( $data ) || null === $sent || null === $post || ! is_string( $data['post_status'] ?? null ) ) {
 			return $data;
 		}
-		$was                           = $post->post_status;
-		$wanted                        = $data['post_status'];
-		self::$sent[ $id ]['is_begun'] = true;
+		if ( Publication::refuses_type( $post, $data['post_type'] ?? null ) ) {
+			// Nothing is stored.
+			$sent['exchange']->end( false );
+			unset( self::$sent[ $id ] );
+			return $data;
+		}
+		self::$sent[ $id ]['data']  = $data;
+		self::$sent[ $id ]['level'] = Exchange::level();
+		$was                        = $post->post_status;
+		$wanted                     = $data['post_status'];
+		if ( 'trash' === $wanted && ! current_user_can( 'delete_post', $id ) ) {
+			// `Publication` leaves it where it is.
+			$wanted = $was;
+		}
 		if ( ! Publication::is_out( $wanted ) ) {
 			return $data;
 		}
@@ -202,20 +256,45 @@ final class Content_Form {
 	}
 
 	/**
-	 * Says why what was sent cannot be stored.
+	 * Notes that WordPress stores the text of the form now: nothing comes in between any more.
+	 *
+	 * If another plugin saves the content right before, it does so in a hook of its own, and with something else. Both are asked, since a plugin that has caught an exception raises the level, and another one can change the text at the last moment.
 	 *
 	 * @since 0.1.0
 	 *
 	 * @param int     $post_id ID of the content.
-	 * @param mixed[] $sent    What was sent.
+	 * @param mixed[] $data    What is stored.
+	 */
+	public static function begin( int $post_id, array $data ): void {
+		$sent = self::$sent[ $post_id ] ?? null;
+		if ( null === $sent || array() === $sent['data'] ) {
+			return;
+		}
+		$texts = Publication::texts( wp_unslash( $sent['data'] ) );
+		if ( Publication::has_kept_title( $post_id ) ) {
+			unset( $texts['post_title'] );
+		}
+		if ( Exchange::level() === $sent['level'] || array() === array_diff_assoc( $texts, Publication::texts( $data ) ) ) {
+			self::$sent[ $post_id ]['is_begun'] = true;
+		}
+	}
+
+	/**
+	 * Says why what was sent cannot be stored.
+	 *
+	 * @since 0.1.0
+	 *
+	 * @param int         $post_id ID of the content.
+	 * @param mixed[]     $sent    What was sent.
+	 * @param string|null $status  Status it gets, or null if it stays.
 	 * @return WP_Error|null
 	 *
 	 * @phpstan-param array{sender: Scope|null, added: list<Rule>, gone: list<string>, ...} $sent
 	 */
-	private static function refusal( int $post_id, array $sent ): ?WP_Error {
+	private static function refusal( int $post_id, array $sent, ?string $status = null ): ?WP_Error {
 		$rules = self::rules( $sent );
 
-		return null === $sent['sender'] && null === $rules ? null : Editor::refusal( $post_id, $sent['sender'], $rules, Capabilities::may_send_as( $post_id ) );
+		return null === $sent['sender'] && null === $rules ? null : Editor::refusal( $post_id, $sent['sender'], $rules, Capabilities::may_send_as( $post_id ), $status );
 	}
 
 	/**
@@ -233,7 +312,7 @@ final class Content_Form {
 	}
 
 	/**
-	 * Stores sender and audience.
+	 * Stores sender and audience right after the text, and has others store their fields. It does nothing the second time.
 	 *
 	 * @since 0.1.0
 	 *
@@ -253,6 +332,8 @@ final class Content_Form {
 				$sent['exchange']->release();
 			}
 		}
+		$store                                   = self::$fields[ (string) get_post_type( $post_id ) ] ?? null;
+		self::$sent[ $post_id ]['is_incomplete'] = null !== $store && ! $store( $post_id );
 	}
 
 	/**
@@ -282,8 +363,8 @@ final class Content_Form {
 		}
 		self::$sent[ $post_id ]['status'] = null;
 		// If WordPress could not store the text at all, the audience is that of before again.
-		$sent['exchange']->end( $sent['is_stored'] );
-		if ( null !== $sent['status'] && null === $sent['error'] && $sent['is_stored'] ) {
+		$sent['exchange']->end( $sent['is_stored'] || $sent['exchange']->has_new_text() );
+		if ( null !== $sent['status'] && null === $sent['error'] && $sent['is_stored'] && ! $sent['is_incomplete'] ) {
 			Publication::finish( $post_id, $sent['status'], $sent['was'] );
 		}
 	}
@@ -322,6 +403,7 @@ final class Content_Form {
 					'publish' => null !== Publication::refusal_of( $post_id ),
 					'title'   => Publication::has_kept_title( $post_id ),
 					'type'    => null !== $text,
+					'fields'  => $sent['is_incomplete'] ?? false,
 					'draft'   => ( $sent['is_out'] ?? false ) && Publication::is_out( $sent['was'] ) && null !== $post && ! Publication::is_out( $post->post_status ),
 				)
 			)
@@ -367,6 +449,7 @@ final class Content_Form {
 				'text'    => __( 'It is published, so nothing else was changed either: the new text would have reached the wrong people. What you have written is kept as an autosave.', 'intrapress' ),
 				'publish' => self::publication_text( $post ),
 				'title'   => __( 'What is published needs a title. The old one was kept.', 'intrapress' ),
+				'fields'  => Publication::is_out( $post->post_status ) ? __( 'Not everything could be stored. Please look at what is here now.', 'intrapress' ) : __( 'Not everything could be stored. Please look at what is here now before you publish it.', 'intrapress' ),
 				'type'    => __( 'The type was not changed, and nothing else was either: an audience belongs to the type, and without one everybody could read the text. What you have written is kept as an autosave.', 'intrapress' ),
 				'draft'   => __( 'It is a draft now. Nobody it is meant for sees it until you publish it again.', 'intrapress' ),
 				default   => '',

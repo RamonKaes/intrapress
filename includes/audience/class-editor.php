@@ -158,16 +158,19 @@ final class Editor {
 	 * @param Scope|null                                $sender  Area in whose name it is written then, or null to leave that as it is.
 	 * @param Rule[]|Closure|null                       $rules   As for `address()`.
 	 * @param (callable(Scope, list<Scope>): bool)|null $may     As for `address()`.
+	 * @param string|null                               $status  Status it gets with the same step, or null if it stays.
 	 * @return WP_Error|null
 	 *
 	 * @phpstan-param list<Rule>|(Closure(string[]): list<Rule>)|null $rules
 	 */
-	public static function refusal( int $post_id, ?Scope $sender, array|Closure|null $rules, ?callable $may ): ?WP_Error {
+	public static function refusal( int $post_id, ?Scope $sender, array|Closure|null $rules, ?callable $may, ?string $status = null ): ?WP_Error {
 		$before = $post_id > 0 ? Audiences::keys( $post_id ) : array();
 		$rules  = self::resolve( $rules, $before );
 		$error  = self::check( $post_id > 0 ? Term_Store::stored( $post_id, Senders::TAXONOMY ) : array(), $before, $sender, $rules, $may );
 
-		return $error ?? ( null === $may || null === $rules || $before instanceof WP_Error ? null : self::refuse_none( $post_id, $before, $rules ) );
+		$is_withdrawn = null !== $status && ! Publication::is_out( $status );
+
+		return $error ?? ( null === $may || null === $rules || $is_withdrawn || $before instanceof WP_Error ? null : self::refuse_none( $post_id, $before, $rules ) );
 	}
 
 	/**

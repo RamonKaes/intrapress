@@ -49,8 +49,7 @@ final class News_Form {
 	 */
 	public static function register(): void {
 		add_action( 'add_meta_boxes_' . Post_Type::NAME, array( self::class, 'add' ) );
-		// Before `Content_Form`, and long before the item goes live.
-		add_action( 'save_post_' . Post_Type::NAME, array( self::class, 'save' ), 9 );
+		Content_Form::add_fields( Post_Type::NAME, array( self::class, 'save' ) );
 		add_action( 'enqueue_block_editor_assets', array( self::class, 'enqueue' ) );
 		add_filter( 'post_updated_messages', array( self::class, 'add_messages' ) );
 		add_filter( 'bulk_post_updated_messages', array( self::class, 'add_bulk_messages' ), 10, 2 );
@@ -150,17 +149,19 @@ final class News_Form {
 	 * @since 0.1.0
 	 *
 	 * @param int $post_id ID of the item.
+	 * @return bool False if it could not be stored as it was sent.
 	 */
-	public static function save( int $post_id ): void {
+	public static function save( int $post_id ): bool {
 		$nonce = sanitize_key( wp_unslash( $_POST[ self::FORM . '_nonce' ] ?? '' ) );
 		if ( $post_id < 1 || false === wp_verify_nonce( $nonce, self::FORM . '_' . $post_id ) || ! current_user_can( 'edit_post', $post_id ) ) {
-			return;
+			return true;
 		}
 		// phpcs:ignore WordPress.Security.ValidatedSanitizedInput -- Only a one and a date are taken from it.
 		$sent = wp_unslash( $_POST[ self::FORM ] ?? array() );
 		$sent = is_array( $sent ) ? $sent : array();
 		$end  = is_string( $sent['end'] ?? null ) ? $sent['end'] : '';
-		( new Details( '1' === ( $sent['urgent'] ?? '' ), '1' === ( $sent['pinned'] ?? '' ), '' === $end ? null : self::moment( $end ) ?? Details::of( $post_id )->end ) )->store( $post_id );
+
+		return ( new Details( '1' === ( $sent['urgent'] ?? '' ), '1' === ( $sent['pinned'] ?? '' ), '' === $end ? null : self::moment( $end ) ?? Details::of( $post_id )->end ) )->store( $post_id );
 	}
 
 	/**

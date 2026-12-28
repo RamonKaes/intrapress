@@ -129,6 +129,7 @@ final class NewsSavingTest extends WP_UnitTestCase {
 
 		$local   = null === $date ? null : get_date_from_gmt( $date );
 		$fields  = array(
+			'action'                    => 'editpost',
 			'post_ID'                   => $id,
 			'post_type'                 => Post_Type::NAME,
 			'post_title'                => 'News item',
@@ -184,6 +185,50 @@ final class NewsSavingTest extends WP_UnitTestCase {
 		$this->assertSame( array( $status, array( "department-{$this->departments[0]}" ), array( "departments-{$this->departments[0]}" ) ), News::stored( $id ) );
 		$this->assertSame( 'Old', get_post( $id )->post_content );
 		$this->assertFalse( Details::of( $id )->is_pinned );
+	}
+
+	/**
+	 * State of an item as the database has it, with `Sales` for the audience of before and `IT` for the new one.
+	 *
+	 * @param int $id ID.
+	 * @return string
+	 */
+	private function state( int $id ): string {
+		global $wpdb;
+		$row   = $wpdb->get_row( $wpdb->prepare( 'SELECT post_status, post_content FROM %i WHERE ID = %d', $wpdb->posts, $id ), ARRAY_N );
+		$names = array( "departments-{$this->departments[0]}" => 'Sales', "departments-{$this->departments[1]}" => 'IT' ); // phpcs:ignore WordPress.Arrays.ArrayDeclarationSpacing -- A pair.
+		$rules = array_map( static fn ( string $key ): string => $names[ $key ] ?? $key, (array) Audiences::keys( $id ) );
+		sort( $rules );
+
+		return "$row[0], text $row[1], for " . ( array() === $rules ? 'nobody' : implode( ' and ', $rules ) );
+	}
+
+	/**
+	 * Notes the state of an item on a hook, and returns the function that ends it.
+	 *
+	 * @param int      $id   ID.
+	 * @param string[] $seen States.
+	 * @param string   $hook Hook.
+	 * @return callable
+	 */
+	private function watch( int $id, array &$seen, string $hook = 'edit_post' ): callable {
+		$look = function ( int $post_id ) use ( &$seen, $id ): void {
+			if ( $post_id === $id ) {
+				$seen[] = $this->state( $id );
+			}
+		};
+		add_action( $hook, $look, 1 );
+
+		return static fn (): bool => remove_action( $hook, $look, 1 );
+	}
+
+	/**
+	 * Returns a filter with which the database refuses the new text.
+	 *
+	 * @return callable
+	 */
+	private static function too_long(): callable {
+		return static fn ( array $data ): array => ( 'New' === $data['post_content'] ? array( 'post_mime_type' => str_repeat( 'x', 200 ) ) : array() ) + $data;
 	}
 
 	/**
@@ -592,5 +637,413 @@ final class NewsSavingTest extends WP_UnitTestCase {
 		$this->assertStringStartsWith( 'The type was not changed, and nothing else was either:', $this->save( 'form', $id, 'publish', null, array( 'post_type' => 'post' ) ) );
 		$this->assertSame( array( 'post', 'Old' ), array( get_post_type( $id ), get_post( $id )->post_content ) );
 		$this->assertSame( 'New', wp_get_post_autosave( $id, get_current_user_id() )->post_content );
+	}
+
+	/**
+	 * A plugin changes the type on `wp_insert_post_data`, as the box of a type switcher does.
+	 */
+	public function test_nothing_is_stored_with_another_type(): void {
+		$wrong = array();
+		foreach ( array( 'form', 'rest' ) as $way ) {
+			foreach ( array( 'publish publish', 'publish private', 'draft draft' ) as $change ) {
+				list( $was, $status ) = explode( ' ', $change );
+				$id                   = $this->add( $was );
+				$this->log_in_colleague();
+				$switch = static fn ( array $data ): array => Post_Type::NAME === $data['post_type'] ? array( 'post_type' => 'post' ) + $data : $data;
+				add_filter( 'wp_insert_post_data', $switch );
+				$text   = $this->save( $way, $id, $status );
+				remove_filter( 'wp_insert_post_data', $switch );
+				if ( "$was, text Old, for Sales" !== $this->state( $id ) || Details::of( $id )->is_pinned || '' === $text ) {
+					$wrong[] = "$way, $change: " . $this->state( $id ) . ( Details::of( $id )->is_pinned ? ', pinned' : '' ) . ". Told: '$text'";
+				}
+			}
+		}
+		$this->assertSame( array(), $wrong );
+	}
+
+	/**
+	 * A plugin sets the status of what is saved.
+	 */
+	public function test_a_status_of_another_plugin_does_not_show_the_new_text_to_those_of_before(): void {
+		$wrong = array();
+		$keep  = static function ( mixed $data ): mixed {
+			if ( is_array( $data ) && Post_Type::NAME === $data['post_type'] ) {
+				$data['post_status'] = 'publish';
+			} elseif ( is_object( $data ) ) {
+				$data->post_status = 'publish';
+			}
+			return $data;
+		};
+		foreach ( array( 'wp_insert_post_data', 'rest_pre_insert_' . Post_Type::NAME ) as $hook ) {
+			foreach ( array( 'form', 'rest' ) as $way ) {
+				foreach ( array( 'publish draft', 'publish private', 'private publish', 'draft publish' ) as $change ) {
+					list( $was, $status ) = explode( ' ', $change );
+					$id                   = $this->add( $was );
+					$this->log_in_colleague();
+					$old = Grants::person();
+					Assignments::add( $old, array( 'department' => $this->departments[0] ) );
+					$seen = array();
+					$look = static function ( string $after, string $before, WP_Post $post ) use ( &$seen, $id, $old ): void {
+						$seen[] = $post->ID === $id && 'New' === $post->post_content && user_can( $old, 'read_post', $id );
+					};
+					add_action( 'transition_post_status', $look, 10, 3 );
+					add_filter( $hook, $keep );
+					$this->save( $way, $id, $status );
+					remove_filter( $hook, $keep );
+					remove_action( 'transition_post_status', $look, 10 );
+					if ( in_array( true, $seen, true ) ) {
+						$wrong[] = "$hook, $way, $change";
+					}
+				}
+			}
+		}
+		$this->assertSame( array(), $wrong, 'Somebody of Sales reads the new text for IT.' );
+	}
+
+	/**
+	 * A plugin saves the item once more on `pre_post_update`, after the rules were taken away.
+	 */
+	public function test_a_save_right_before_the_text_does_not_store_the_audience(): void {
+		$wrong = array();
+		foreach ( array( false, true ) as $is_refused ) {
+			foreach ( array( 'publish publish', 'publish private' ) as $change ) {
+				list( $was, $status ) = explode( ' ', $change );
+				$id                   = $this->add( $was );
+				$this->log_in_colleague();
+				$is_done = false;
+				$inner   = static function () use ( &$is_done, $id ): void {
+					if ( ! $is_done ) {
+						$is_done = true;
+						wp_update_post( array( 'ID' => $id, 'post_excerpt' => 'Added' ) ); // phpcs:ignore WordPress.Arrays.ArrayDeclarationSpacing -- One step.
+					}
+				};
+				$seen    = array();
+				$end     = $this->watch( $id, $seen, 'save_post' );
+				$stop    = self::too_long();
+				add_action( 'pre_post_update', $inner );
+				if ( $is_refused ) {
+					add_filter( 'wp_insert_post_data', $stop );
+				}
+				$text = $this->save( 'form', $id, $status );
+				remove_action( 'pre_post_update', $inner );
+				remove_filter( 'wp_insert_post_data', $stop );
+				$end();
+				if ( in_array( 'publish, text Old, for IT', array( ...$seen, $this->state( $id ) ), true ) ) {
+					$wrong[] = "$change" . ( $is_refused ? ', the database refuses the text' : '' ) . ': ' . implode( ' > ', $seen ) . ' > in the end ' . $this->state( $id ) . ". Told: '$text'";
+				}
+			}
+		}
+		$this->assertSame( array(), $wrong );
+	}
+
+	/**
+	 * A plugin saves the item before the form or the request does so.
+	 */
+	public function test_a_save_before_that_of_the_person_does_not_store_the_audience(): void {
+		$wrong = array();
+		foreach ( array( 'form', 'rest' ) as $way ) {
+			foreach ( array( false, true ) as $is_refused ) {
+				$id = $this->add();
+				$this->log_in_colleague();
+				// The form: WordPress notes who edited it last before it stores the text.
+				$note   = static function ( mixed $meta_id, int $post_id, string $key ) use ( $id ): void {
+					if ( '_edit_last' === $key && $post_id === $id ) {
+						wp_update_post( array( 'ID' => $id, 'post_excerpt' => 'Added' ) ); // phpcs:ignore WordPress.Arrays.ArrayDeclarationSpacing -- One step.
+					}
+				};
+				$before = static function ( mixed $post ) use ( $id ): mixed {
+					wp_update_post( array( 'ID' => $id, 'post_excerpt' => 'Added' ) ); // phpcs:ignore WordPress.Arrays.ArrayDeclarationSpacing -- One step.
+					return $post;
+				};
+				$stop   = self::too_long();
+				$seen   = array();
+				$end    = $this->watch( $id, $seen, 'save_post' );
+				add_action( 'added_post_meta', $note, 10, 3 );
+				add_filter( 'rest_pre_insert_' . Post_Type::NAME, $before );
+				if ( $is_refused ) {
+					add_filter( 'wp_insert_post_data', $stop );
+				}
+				$text = $this->save( $way, $id, 'publish' );
+				remove_action( 'added_post_meta', $note, 10 );
+				remove_filter( 'rest_pre_insert_' . Post_Type::NAME, $before );
+				remove_filter( 'wp_insert_post_data', $stop );
+				$end();
+				if ( in_array( 'publish, text Old, for IT', array( ...$seen, $this->state( $id ) ), true ) ) {
+					$wrong[] = $way . ( $is_refused ? ', the database refuses the text' : '' ) . ': ' . implode( ' > ', $seen ) . ' > in the end ' . $this->state( $id ) . ". Told: '$text'";
+				}
+			}
+		}
+		$this->assertSame( array(), $wrong );
+	}
+
+	/**
+	 * A plugin adds an item of its own while a new one is prepared.
+	 */
+	public function test_a_new_item_is_not_mixed_up_with_one_of_another_plugin(): void {
+		$this->log_in_colleague();
+		$other = 0;
+		$inner = static function ( mixed $post ) use ( &$other ): mixed {
+			$other = wp_insert_post( array( 'post_type' => Post_Type::NAME, 'post_title' => 'Of the plugin', 'post_content' => 'Internal' ) ); // phpcs:ignore WordPress.Arrays.ArrayDeclarationSpacing -- One step.
+			return $post;
+		};
+		add_filter( 'rest_pre_insert_' . Post_Type::NAME, $inner );
+		$this->assertSame( '', $this->save( 'rest', 0, 'publish' ) );
+		$this->assertSame( 'draft, text Internal, for nobody', $this->state( $other ), 'The draft of the plugin is not published.' );
+	}
+
+	/**
+	 * Another theme is active, or somebody has deleted the template in the site editor.
+	 */
+	public function test_an_item_whose_template_is_gone_goes_live_as_a_whole(): void {
+		$wrong = array();
+		foreach ( array( 'draft publish', 'publish future' ) as $change ) {
+			list( $was, $status ) = explode( ' ', $change );
+			$id                   = $this->add( $was );
+			update_post_meta( $id, '_wp_page_template', 'gone' );
+			$this->log_in_colleague();
+			$heard = array();
+			$look  = static function ( string $after, string $before, WP_Post $post ) use ( &$heard, $id ): void {
+				if ( $post->ID === $id ) {
+					$heard[] = $after;
+				}
+			};
+			add_action( 'transition_post_status', $look, 10, 3 );
+			$text = $this->save( 'rest', $id, $status, 'future' === $status ? $this->day( 3 ) : null );
+			remove_action( 'transition_post_status', $look, 10 );
+			$is_planned = 'future' !== $status || false !== wp_next_scheduled( 'publish_future_post', array( $id ) );
+			if ( '' !== $text || ! in_array( $status, $heard, true ) || ! $is_planned ) {
+				$wrong[] = "$change: " . $this->state( $id ) . ', other plugins heard of: ' . implode( ', ', $heard ) . ( $is_planned ? '' : ', Cron does not know it' ) . ". Told: '$text'";
+			}
+		}
+		$this->assertSame( array(), $wrong );
+	}
+
+	/**
+	 * Another plugin stops the request with `wp_die()` between the rules that go and the new text. The fiber stands for it: nothing after that hook is carried out but `shutdown`.
+	 */
+	public function test_an_item_is_not_left_for_nobody_if_the_request_dies(): void {
+		remove_action( 'shutdown', 'wp_ob_end_flush_all', 1 );
+		$wrong  = array();
+		$fibers = array();
+		foreach ( array( 'form pre_post_update', 'rest wp_insert_post_data', 'rest pre_post_update' ) as $case ) {
+			list( $way, $hook ) = explode( ' ', $case );
+			$id                 = $this->add();
+			$this->log_in_colleague();
+			$is_dead = false;
+			$die     = static function ( mixed $value = null ) use ( &$is_dead ): mixed {
+				if ( ! $is_dead ) {
+					$is_dead = true;
+					\Fiber::suspend();
+				}
+				return $value;
+			};
+			add_filter( $hook, $die );
+			$hooks = $GLOBALS['wp_current_filter'];
+			$fiber = new \Fiber( fn (): string => $this->save( $way, $id, 'publish' ) );
+			$fiber->start();
+			$fibers[] = $fiber;
+			remove_filter( $hook, $die );
+			$GLOBALS['wp_current_filter'] = $hooks; // phpcs:ignore WordPress.WP.GlobalVariablesOverride.Prohibited -- As at the beginning of a request.
+			$GLOBALS['wp_rest_server']    = null;
+			do_action( 'shutdown' );
+			if ( 'publish, text Old, for nobody' === $this->state( $id ) ) {
+				$wrong[] = $case;
+			}
+		}
+		$this->assertSame( array(), $wrong, 'They are published with the old text for nobody, and nobody is told.' );
+	}
+
+	/**
+	 * Nobody has a right for the old audience and the new sender together.
+	 */
+	public function test_the_old_audience_comes_back_with_the_old_sender(): void {
+		$wrong = array();
+		$block = static fn ( mixed $term, string $taxonomy ): mixed => Audiences::TAXONOMY === $taxonomy ? new \WP_Error( 'no', 'No new terms.' ) : $term;
+		foreach ( array( 'form', 'rest' ) as $way ) {
+			$new     = Departments::add( "New $way" );
+			$user_id = Grants::person( 'human_resources', Scope::organization() );
+			Grants::add( $user_id, 'editor', Scope::department( $new ) );
+			wp_set_current_user( $user_id );
+			$id = News::add( 'human_resources', array( 'organization' ), array( 'post_content' => 'Old' ) );
+			add_filter( 'pre_insert_term', $block, 10, 2 );
+			$form = array(
+				'sender'          => "department-$new",
+				'shown'           => array( 'organization' ),
+				'department'      => (string) $new,
+				'sub_departments' => '1',
+			);
+			$text = $this->save(
+				$way,
+				$id,
+				'publish',
+				null,
+				'form' === $way ? array( 'intrapress_audience' => $form ) : array(
+					'sender'   => "department-$new",
+					'audience' => array( array( 'type' => 'place', 'department' => $new ) ), // phpcs:ignore WordPress.Arrays.ArrayDeclarationSpacing -- One rule.
+				)
+			);
+			remove_filter( 'pre_insert_term', $block, 10 );
+			if ( array( 'human_resources' ) !== News::stored( $id )[1] || ! current_user_can( 'edit_post', $id ) || '' === $text ) {
+				$wrong[] = "$way: " . $this->state( $id ) . ', in the name of ' . implode( News::stored( $id )[1] ) . ( current_user_can( 'edit_post', $id ) ? '' : ', the author may not edit it any more' ) . ". Told: '$text'";
+			}
+		}
+		$this->assertSame( array(), $wrong );
+	}
+
+	/**
+	 * The database refuses the new sender of an item that is out.
+	 */
+	public function test_an_item_that_is_out_does_not_lose_its_sender(): void {
+		global $wpdb;
+		$wrong = array();
+		$break = static fn ( string $query ): string => 1 === preg_match( "/^INSERT[A-Z ]* INTO `$wpdb->term_relationships`/", $query ) ? 'SELECT NOTHING FROM' : $query;
+		foreach ( array( 'form', 'rest' ) as $way ) {
+			$id = $this->add();
+			$this->log_in_colleague();
+			$suppress = $wpdb->suppress_errors();
+			add_filter( 'query', $break );
+			$text = $this->save( $way, $id, 'publish', null, 'form' === $way ? array( 'intrapress_audience' => array( 'sender' => "department-{$this->departments[1]}" ) ) : array( 'sender' => "department-{$this->departments[1]}", 'audience' => null ) ); // phpcs:ignore WordPress.Arrays.ArrayDeclarationSpacing -- A pair.
+			remove_filter( 'query', $break );
+			$wpdb->suppress_errors( $suppress );
+			if ( 'draft' !== get_post_status( $id ) && array() === News::stored( $id )[1] ) {
+				$wrong[] = "$way: " . $this->state( $id ) . ", in nobody's name. Told: '$text'";
+			}
+		}
+		$this->assertSame( array(), $wrong );
+	}
+
+	/**
+	 * WordPress saves an item once more itself after the form, `_fix_attachment_links()`.
+	 */
+	public function test_what_was_typed_is_kept_if_wordpress_saves_the_links_to_files(): void {
+		$this->set_permalink_structure( '/%postname%/' );
+		update_option( 'wp_attachment_pages_enabled', 1 );
+		$file = self::factory()->attachment->create( array( 'post_title' => 'Plan' ) );
+		$link = '<p>Old</p><a href="' . home_url( "/?attachment_id=$file" ) . '" rel="attachment wp-att-' . $file . '">Plan</a>';
+		$id   = News::add( "department-{$this->departments[0]}", array( "departments-{$this->departments[0]}" ), array( 'post_content' => $link ) );
+		$this->log_in_colleague();
+		$text = $this->save( 'form', $id, 'publish', null, array( 'intrapress_audience' => array( 'sender' => 'organization' ) ) );
+		$this->assertStringEndsWith( 'What you have written is kept as an autosave.', $text );
+		$this->assertSame( 'New', wp_get_post_autosave( $id, get_current_user_id() )->post_content );
+	}
+
+	public function test_a_title_that_is_kept_is_told_if_wordpress_saves_the_links_to_files(): void {
+		$this->set_permalink_structure( '/%postname%/' );
+		update_option( 'wp_attachment_pages_enabled', 1 );
+		$file = self::factory()->attachment->create( array( 'post_title' => 'Plan' ) );
+		$id   = $this->add();
+		$this->log_in_colleague();
+		$link = '<p>New</p><a href="' . home_url( "/?attachment_id=$file" ) . '" rel="attachment wp-att-' . $file . '">Plan</a>';
+		$this->assertSame( 'What is published needs a title. The old one was kept.', $this->save( 'form', $id, 'publish', null, array( 'post_title' => '', 'content' => $link ) ) ); // phpcs:ignore WordPress.Arrays.ArrayDeclarationSpacing -- A pair.
+	}
+
+	/**
+	 * WordPress would say that both were updated.
+	 */
+	public function test_the_list_says_that_the_type_was_not_changed(): void {
+		$ids = array( $this->add(), $this->add() );
+		wp_set_current_user( Grants::administrator() );
+		$switch = static fn ( array $data ): array => array( 'post_type' => 'page' ) + $data;
+		add_filter( 'wp_insert_post_data', $switch );
+		$done   = bulk_edit_posts( array( 'post_type' => Post_Type::NAME, '_status' => '-1', 'post' => $ids ) ); // phpcs:ignore WordPress.Arrays.ArrayDeclarationSpacing -- One form.
+		remove_filter( 'wp_insert_post_data', $switch );
+		$this->assertSame( array( 'publish, text Old, for Sales', Post_Type::NAME ), array( $this->state( $ids[0] ), get_post_type( $ids[0] ) ) );
+		$address = (string) apply_filters( 'wp_redirect', 'http://example.org/edit.php?updated=' . count( $done['updated'] ), 302 ); // phpcs:ignore WordPress.NamingConventions.PrefixAllGlobals -- A hook of WordPress.
+		remove_filter( 'wp_redirect', array( Content_List::class, 'add_kept' ) );
+		$this->assertStringNotContainsString( 'updated=2', $address );
+	}
+
+	public function test_the_form_says_that_the_end_was_not_stored(): void {
+		$wrong = array();
+		$block = static fn ( mixed $check, int $post_id, string $key ): mixed => Field::End->key() === $key ? false : $check;
+		foreach ( array( 'draft', 'publish' ) as $was ) {
+			$id = $this->add( $was );
+			$this->log_in_colleague();
+			add_filter( 'update_post_metadata', $block, 10, 3 );
+			$text = $this->save( 'form', $id, 'publish', null, array( 'intrapress_news' => array( 'end' => get_date_from_gmt( $this->day( 2 ), 'Y-m-d\TH:i' ) ) ) );
+			remove_filter( 'update_post_metadata', $block, 10 );
+			if ( null === Details::of( $id )->end && '' === $text ) {
+				$wrong[] = "$was: " . $this->state( $id ) . ', without an end.';
+			}
+		}
+		$this->assertSame( array(), $wrong );
+	}
+
+	/**
+	 * Somebody may edit it, but not move it to the Trash. Then it stays out.
+	 */
+	public function test_a_trash_that_is_refused_does_not_let_the_new_text_out(): void {
+		$id = $this->add();
+		$this->log_in_colleague();
+		$forbid = static fn ( array $caps, string $cap ): array => 'delete_post' === $cap ? array( 'do_not_allow' ) : $caps;
+		add_filter( 'map_meta_cap', $forbid, PHP_INT_MAX, 2 );
+		$text   = $this->save( 'form', $id, 'trash', null, array( 'publish' => '', 'save' => 'Update', 'intrapress_audience' => array( 'sender' => 'organization' ) ) ); // phpcs:ignore WordPress.Arrays.ArrayDeclarationSpacing -- One form.
+		$this->assertStringStartsWith( 'Sender and audience were not changed.', $text );
+		$this->assertNotSame( 'publish, text New, for Sales', $this->state( $id ) );
+	}
+
+	public function test_the_reason_for_a_new_item_is_found_by_its_id(): void {
+		$this->log_in_colleague();
+		$id = wp_insert_post( array( 'post_type' => Post_Type::NAME, 'post_title' => 'Party', 'post_status' => 'publish' ) ); // phpcs:ignore WordPress.Arrays.ArrayDeclarationSpacing -- One step.
+		$this->assertSame( 'draft', get_post_status( $id ) );
+		$this->assertNotNull( \IntraPress\Audience\Publication::refusal_of( $id ) );
+	}
+
+	public function test_an_item_becomes_a_draft_for_nobody_in_one_step(): void {
+		$id = $this->add();
+		$this->log_in_colleague();
+		$this->assertSame( '', $this->save( 'rest', $id, 'draft', null, array( 'audience' => array() ) ) );
+	}
+
+	/**
+	 * The database refuses the excerpt, and WordPress tries it once more. Another plugin has caught an exception before, so WordPress counts its hooks too high.
+	 */
+	public function test_the_second_attempt_after_an_exception_is_held_as_well(): void {
+		$throw = static function (): void {
+			throw new RuntimeException( 'Caught.' );
+		};
+		add_action( 'plugin_inner', $throw );
+		$catch = static function ( mixed $value ): mixed {
+			try {
+				do_action( 'plugin_inner' ); // phpcs:ignore WordPress.NamingConventions.PrefixAllGlobals -- Of another plugin.
+			} catch ( RuntimeException ) {
+				return $value;
+			}
+
+			return $value;
+		};
+		$id    = $this->add( 'private' );
+		$this->log_in_colleague();
+		$hooks = $GLOBALS['wp_current_filter'];
+		$seen  = array();
+		$end   = $this->watch( $id, $seen );
+		add_filter( 'wp_insert_post_data', $catch, 1 );
+		$this->save( 'form', $id, 'publish', null, array( 'excerpt' => str_repeat( 'x', 70000 ) ) );
+		$GLOBALS['wp_current_filter'] = $hooks; // phpcs:ignore WordPress.WP.GlobalVariablesOverride.Prohibited -- As at the beginning of a request.
+		$end();
+		$this->assertNotContains( 'publish, text New, for Sales', $seen, implode( ' > ', $seen ) );
+	}
+
+	public function test_a_batch_keeps_its_requests_apart(): void {
+		$a = $this->add();
+		$b = $this->add( 'draft', new Details( end: $this->day( -1 ) ) );
+		$this->log_in_colleague();
+		$it      = array( array( 'type' => 'place', 'department' => $this->departments[1] ) ); // phpcs:ignore WordPress.Arrays.ArrayDeclarationSpacing -- One rule.
+		$put     = static fn ( int $id, array $body ): array => array( 'method' => 'PUT', 'path' => "/intrapress/v1/news/$id", 'body' => $body ); // phpcs:ignore WordPress.Arrays.ArrayDeclarationSpacing -- One request.
+		$request = new WP_REST_Request( 'POST', '/batch/v1' );
+		$request->set_body_params(
+			array(
+				'requests' => array(
+					$put( $b, array( 'status' => 'publish' ) ),
+					$put( $a, array( 'content' => 'New', 'audience' => $it, 'status' => 'private' ) ), // phpcs:ignore WordPress.Arrays.ArrayDeclarationSpacing -- One request.
+					$put( $b, array( 'content' => 'New', 'end' => '' ) ), // phpcs:ignore WordPress.Arrays.ArrayDeclarationSpacing -- One request.
+					$put( $b, array( 'status' => 'publish', 'audience' => $it ) ), // phpcs:ignore WordPress.Arrays.ArrayDeclarationSpacing -- One request.
+					$put( $a, array( 'status' => 'publish' ) ),
+					$put( $a, array( 'content' => 'Newer', 'sender' => 'organization' ) ), // phpcs:ignore WordPress.Arrays.ArrayDeclarationSpacing -- One request.
+				),
+			)
+		);
+		$this->assertSame( array( 400, 200, 200, 200, 200, 403 ), array_column( rest_do_request( $request )->get_data()['responses'], 'status' ) );
+		$this->assertSame( array( 'publish, text New, for IT', 'publish, text New, for IT' ), array( $this->state( $a ), $this->state( $b ) ) );
 	}
 }

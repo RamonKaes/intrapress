@@ -30,6 +30,15 @@ defined( 'ABSPATH' ) || exit;
 abstract class Contents_Controller extends Posts_Controller {
 
 	/**
+	 * Name of a value that goes through WordPress with the data of a request, and is not stored. Another plugin can save the same or another content in between, and that has none.
+	 *
+	 * @since 0.1.0
+	 *
+	 * @var string
+	 */
+	private const MARK = 'intrapress_request';
+
+	/**
 	 * Texts of a content by the column: name of the field, and the longest text in characters, 0 for any. A column for texts takes 65,535 bytes, and a character has up to four.
 	 *
 	 * @since 0.1.0
@@ -165,6 +174,8 @@ abstract class Contents_Controller extends Posts_Controller {
 			$request->set_param( 'status', 'pending' === $before?->post_status ? 'pending' : 'draft' );
 		}
 		add_filter( 'wp_insert_post_empty_content', array( $this, 'begin' ), PHP_INT_MAX, 2 );
+		// The last step before `Publication::guard()`.
+		add_filter( 'wp_insert_post_data', array( $this, 'hold' ), PHP_INT_MAX - 1, 2 );
 		add_action( "save_post_$this->post_type", array( $this, 'store_early' ), PHP_INT_MIN, 2 );
 		add_action( "rest_insert_$this->post_type", array( $this, 'store_fields' ), PHP_INT_MIN, 2 );
 		try {
@@ -172,6 +183,7 @@ abstract class Contents_Controller extends Posts_Controller {
 		} finally {
 			if ( null === $outer ) {
 				remove_filter( 'wp_insert_post_empty_content', array( $this, 'begin' ), PHP_INT_MAX );
+				remove_filter( 'wp_insert_post_data', array( $this, 'hold' ), PHP_INT_MAX - 1 );
 				remove_action( "save_post_$this->post_type", array( $this, 'store_early' ), PHP_INT_MIN );
 				remove_action( "rest_insert_$this->post_type", array( $this, 'store_fields' ), PHP_INT_MIN );
 			}
@@ -197,9 +209,7 @@ abstract class Contents_Controller extends Posts_Controller {
 	 */
 	public function begin( mixed $is_empty, mixed $postarr ): mixed {
 		$save = $this->save;
-		$id   = is_array( $postarr ) && is_numeric( $postarr['ID'] ?? null ) ? (int) $postarr['ID'] : 0;
-		$type = is_array( $postarr ) ? $postarr['post_type'] ?? '' : '';
-		if ( (bool) $is_empty || null === $save || $save->level > 0 || $id !== $save->post_id || $type !== $this->post_type ) {
+		if ( (bool) $is_empty || null === $save || ! is_array( $postarr ) || ! isset( $postarr[ self::MARK ] ) ) {
 			return $is_empty;
 		}
 		$save->level = Exchange::level();
@@ -208,11 +218,44 @@ abstract class Contents_Controller extends Posts_Controller {
 		}
 		$save->failure = $save->exchange->begin();
 		if ( null === $save->failure && Publication::is_out( $save->wanted ) && ! $save->is_held ) {
-			$gone          = Field::gone( $save->request, $id );
+			$gone          = Field::gone( $save->request, $save->post_id );
 			$save->failure = $gone instanceof WP_Error ? $gone : $save->exchange->take( $gone );
 		}
 
 		return null === $save->failure ? $is_empty : true;
+	}
+
+	/**
+	 * Holds the status back if another plugin lets the content out here, before its new audience is stored. If it changes the type, nothing is stored.
+	 *
+	 * @since 0.1.0
+	 *
+	 * @param mixed $data    Slashed data of the post; another plugin may have made something else of it.
+	 * @param mixed $postarr Slashed data as it was handed to WordPress.
+	 * @return mixed
+	 */
+	public function hold( mixed $data, mixed $postarr ): mixed {
+		$save = $this->save;
+		if ( null === $save || ! is_array( $data ) || ! is_array( $postarr ) || ! isset( $postarr[ self::MARK ] ) ) {
+			return $data;
+		}
+		$post = $save->post_id > 0 ? get_post( $save->post_id ) : null;
+		if ( null !== $post && Publication::refuses_type( $post, $data['post_type'] ?? null ) ) {
+			$save->failure = new WP_Error( 'intrapress_type_kept', __( 'The type was not changed, and nothing else was either: an audience belongs to the type, and without one everybody could read the text.', 'intrapress' ), array( 'status' => 400 ) );
+			// WordPress goes on with the picture and the custom fields.
+			$request = $save->request;
+			foreach ( array_diff( array_keys( $request->get_params() ), array( 'id', 'context' ) ) as $name ) {
+				unset( $request[ $name ] );
+			}
+
+			return $data;
+		}
+		$is_out = is_string( $data['post_status'] ?? null ) && Publication::is_out( $data['post_status'] );
+		if ( $is_out && ( $save->is_held || ! Publication::is_out( $save->wanted ) ) ) {
+			$data['post_status'] = 'pending' === $post?->post_status ? 'pending' : 'draft';
+		}
+
+		return $data;
 	}
 
 	/**
@@ -308,8 +351,13 @@ abstract class Contents_Controller extends Posts_Controller {
 			}
 		}
 
-		// An autosave can come from another plugin while a content is saved.
-		return $request !== $this->save?->request ? $post : $this->check( $request, $id, $title, $this->save->wanted ) ?? $post;
+		if ( $request !== $this->save?->request ) {
+			// An autosave can come from another plugin while a content is saved.
+			return $post;
+		}
+		$post->{ self::MARK } = '1';
+
+		return $this->check( $request, $id, $title, $this->save->wanted ) ?? $post;
 	}
 
 	/**
@@ -367,7 +415,7 @@ abstract class Contents_Controller extends Posts_Controller {
 	 */
 	public function store_fields( WP_Post $post, WP_REST_Request $request ): void {
 		$save = $this->save;
-		if ( null === $save || $save->is_stored || $request !== $save->request ) {
+		if ( null === $save || $save->is_stored || null !== $save->failure || $request !== $save->request ) {
 			return;
 		}
 		$save->is_stored = true;

@@ -86,15 +86,6 @@ final class Publication {
 	private static array $before = array();
 
 	/**
-	 * Level of the hooks in which the contents were saved, see `Exchange::level()`, by their ID.
-	 *
-	 * @since 0.1.0
-	 *
-	 * @var array<int, int>
-	 */
-	private static array $level = array();
-
-	/**
 	 * Contents that `withdraw()` takes back right now, by their ID.
 	 *
 	 * @since 0.1.0
@@ -104,13 +95,14 @@ final class Publication {
 	private static array $withdrawn = array();
 
 	/**
-	 * Registers the hooks. The second one comes last, so that nobody changes the status after it was checked.
+	 * Registers the hooks. That for the data comes last, so that nobody changes the status after it was checked.
 	 *
 	 * @since 0.1.0
 	 */
 	public static function register(): void {
 		add_filter( 'wp_insert_post_empty_content', array( self::class, 'refuse_type' ), 10, 2 );
 		add_filter( 'wp_insert_post_data', array( self::class, 'guard' ), PHP_INT_MAX, 2 );
+		add_action( 'save_post', array( self::class, 'name_refused' ), PHP_INT_MIN, 3 );
 	}
 
 	/**
@@ -248,15 +240,7 @@ final class Publication {
 	public static function refuse_type( mixed $is_empty, mixed $postarr ): mixed {
 		$postarr = is_array( $postarr ) ? $postarr : array();
 		$old     = is_numeric( $postarr['ID'] ?? null ) && (int) $postarr['ID'] > 0 ? get_post( (int) $postarr['ID'] ) : null;
-		if ( null === $old ) {
-			return $is_empty;
-		}
-		// If another plugin saves it once more in between, what was refused before is still to be told.
-		if ( Exchange::level() <= ( self::$level[ $old->ID ] ?? PHP_INT_MAX ) ) {
-			self::$level[ $old->ID ] = Exchange::level();
-			unset( self::$refused[ $old->ID ], self::$kept_title[ $old->ID ], self::$kept_type[ $old->ID ] );
-		}
-		if ( ! self::changes_type( $old, $postarr['post_type'] ?? null ) ) {
+		if ( null === $old || ! self::refuses_type( $old, $postarr['post_type'] ?? null ) ) {
 			return $is_empty;
 		}
 		self::$kept_type[ $old->ID ] = self::texts( $postarr );
@@ -265,7 +249,7 @@ final class Publication {
 	}
 
 	/**
-	 * Tells whether somebody gives a content another type, and one of the two is checked here.
+	 * Tells whether somebody gives a content another type, and one of the two is checked here. Then it stays as it is.
 	 *
 	 * @since 0.1.0
 	 *
@@ -273,7 +257,7 @@ final class Publication {
 	 * @param mixed   $type New type.
 	 * @return bool
 	 */
-	private static function changes_type( WP_Post $old, mixed $type ): bool {
+	public static function refuses_type( WP_Post $old, mixed $type ): bool {
 		return is_string( $type ) && $old->post_type !== $type && is_user_logged_in() && ( self::concerns( $type ) || self::concerns( $old->post_type ) );
 	}
 
@@ -282,10 +266,10 @@ final class Publication {
 	 *
 	 * @since 0.1.0
 	 *
-	 * @param mixed[] $data Slashed data of the post.
+	 * @param mixed[] $data Data of the post.
 	 * @return array<string, string> By their columns.
 	 */
-	private static function texts( array $data ): array {
+	public static function texts( array $data ): array {
 		return array_filter( array_intersect_key( $data, array_flip( array( 'post_title', 'post_content', 'post_excerpt' ) ) ), 'is_string' );
 	}
 
@@ -311,7 +295,7 @@ final class Publication {
 		$id      = is_numeric( $postarr['ID'] ?? null ) ? (int) $postarr['ID'] : 0;
 		$old     = $id > 0 ? get_post( $id ) : null;
 		$type    = is_string( $data['post_type'] ?? null ) ? $data['post_type'] : '';
-		if ( null !== $old && self::changes_type( $old, $type ) ) {
+		if ( null !== $old && self::refuses_type( $old, $type ) ) {
 			self::$kept_type[ $id ] = self::texts( $data );
 
 			return array_intersect_key( (array) wp_slash( $old->to_array() ), $data ) + $data;
@@ -323,6 +307,10 @@ final class Publication {
 		$new   = is_string( $data['post_status'] ?? null ) ? $data['post_status'] : '';
 		$title = is_string( $data['post_title'] ?? null ) ? wp_unslash( $data['post_title'] ) : '';
 		$date  = self::date( $data['post_date'] ?? null, $data['post_date_gmt'] ?? null );
+		// If another plugin saves it once more and asks for nothing, the last answer stays.
+		if ( self::is_title( $title ) && $title !== $old?->post_title ) {
+			unset( self::$kept_title[ $id ] );
+		}
 		if ( $was !== $new || ( 'future' === $new && null !== $old && self::date( $old->post_date, $old->post_date_gmt ) !== $date ) ) {
 			unset( self::$refused[ $id ] );
 			$error = self::check( $old, $type, $title, $was, $new, self::start( self::$before[ $id ] ?? $was, $new, $date ) );
@@ -437,6 +425,22 @@ final class Publication {
 	}
 
 	/**
+	 * Notes a refusal for a new content by its ID. It had none before it was stored.
+	 *
+	 * @since 0.1.0
+	 *
+	 * @param int     $post_id   ID of the content.
+	 * @param WP_Post $post      Content.
+	 * @param bool    $is_update Whether it was there before.
+	 */
+	public static function name_refused( int $post_id, WP_Post $post, bool $is_update ): void {
+		if ( ! $is_update && isset( self::$refused[0] ) && self::concerns( $post->post_type ) ) {
+			self::$refused[ $post_id ] = self::$refused[0];
+			unset( self::$refused[0] );
+		}
+	}
+
+	/**
 	 * Says why the last change of the status of a content was refused in this request.
 	 *
 	 * @since 0.1.0
@@ -496,8 +500,9 @@ final class Publication {
 		try {
 			wp_update_post(
 				array(
-					'ID'          => $post_id,
-					'post_status' => 'draft',
+					'ID'            => $post_id,
+					'post_status'   => 'draft',
+					'page_template' => '',
 				)
 			);
 		} finally {
@@ -517,11 +522,14 @@ final class Publication {
 	 */
 	public static function finish( int $post_id, string $status, string $was ): ?WP_Error {
 		self::$before[ $post_id ] = $was;
+		unset( self::$refused[ $post_id ] );
 		try {
+			// If the template of a content is gone, WordPress would store the status and stop before it tells anybody.
 			$saved = wp_update_post(
 				array(
-					'ID'          => $post_id,
-					'post_status' => $status,
+					'ID'            => $post_id,
+					'post_status'   => $status,
+					'page_template' => '',
 				),
 				true
 			);

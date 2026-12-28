@@ -119,6 +119,7 @@ final class NewsFormTest extends WP_UnitTestCase {
 		$old   = get_post( $post_id );
 		$_POST = wp_slash(
 			$post + array(
+				'action'                    => 'editpost',
 				'post_ID'                   => $post_id,
 				'post_type'                 => Post_Type::NAME,
 				'post_title'                => $old->post_title,
@@ -583,12 +584,12 @@ final class NewsFormTest extends WP_UnitTestCase {
 
 	public function test_a_refused_status_and_type_are_told_also_if_the_item_is_out(): void {
 		$this->log_in();
-		$id     = News::add();
 		$change = static fn ( string $key, string $value ): Closure => static fn ( array $data ): array => array( $key => $value ) + $data;
 		foreach ( array(
 			'The status and the date were not changed.' => $change( 'post_status', 'trash' ),
 			'The type was not changed, and nothing else was either: an audience belongs to the type, and without one everybody could read the text. What you have written is kept as an autosave.' => $change( 'post_type', 'post' ),
 		) as $text => $filter ) {
+			$id = News::add();
 			add_filter( 'wp_insert_post_data', $filter, 1000 );
 			$forbid = static fn ( array $caps, string $cap ): array => 'delete_post' === $cap ? array( 'do_not_allow' ) : $caps;
 			add_filter( 'map_meta_cap', $forbid, PHP_INT_MAX, 2 );

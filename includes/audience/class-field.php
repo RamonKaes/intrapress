@@ -318,7 +318,8 @@ final class Field {
 		$id    = isset( $content->ID ) && is_numeric( $content->ID ) ? (int) $content->ID : 0;
 		$type  = isset( $content->post_type ) && is_string( $content->post_type ) ? $content->post_type : (string) get_post_type( $id );
 		$sent  = self::sent( $request, $id );
-		$error = $sent instanceof WP_Error ? $sent : Editor::refusal( $id, $sent[0], $sent[1], Capabilities::may_write_as( Audiences::module( $type ) ) );
+		$state = isset( $content->post_status ) && is_string( $content->post_status ) ? $content->post_status : null;
+		$error = $sent instanceof WP_Error ? $sent : Editor::refusal( $id, $sent[0], $sent[1], Capabilities::may_write_as( Audiences::module( $type ) ), $state );
 
 		return $error ?? $content;
 	}
