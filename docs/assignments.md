@@ -129,29 +129,49 @@ Head of Department in their area. Only the first two delete.
 
 | Ask with | It is about |
 | --- | --- |
-| Nothing | All assignments, such as the list |
+| Nothing | All assignments |
 | The ID of a person: `current_user_can( Capabilities::READ_ASSIGNMENTS, $user_id )` | All of that person. **Everybody may read their own.** |
 | An `Assignment` | That one: its place or its person |
+| Nothing, with `Capabilities::READ_SOME_ASSIGNMENTS` | Whether there is any area in which they may see some. It opens the list, which has these areas only. |
 
 - **A change needs the right for the old and for the new place,** and `Editor` asks for both while nobody else can change them, see
   [permissions.md](permissions.md#assignments). Nobody can pull people out of another department, or push them into one.
-- **The main task** is about all tasks of a person, so it needs the right for the person. If somebody without it begins a marked
-  assignment earlier, two can have the mark, and the later one counts. The form has the field only for those with that right.
+- **The main task** is about all tasks of a person, so it needs the right for the person, to change it and to see it. If somebody without it begins a marked
+  assignment earlier, two can have the mark, and the later one counts. The form has the field only for those with that right. The list does not say it to the others, and the REST API leaves
+  `main_task` out: a task that is not the main one would tell them that there is another one elsewhere.
 - A main location belongs to no department, so nobody but the first two sets it.
 - Who asks for an assignment without the right for it gets the same answer as for one that does not exist.
-- The list shows all or nothing, in the REST API as well. A list of what belongs to an area is not there yet.
+- The list has what somebody may see, on the screen and in the REST API, see [below](#the-list-of-an-area).
 
 ### Screens
 
 | Who | Has under **Organization > Assignments** |
 | --- | --- |
 | Human Resources, Intranet Administrator | The list of all, and every form |
-| Team Lead, Head of Department | The forms, without the list. The page says for which areas, and **Add Assignment** offers only what is in them: their department with those below it, at their location or at all of them. |
+| Team Lead, Head of Department | The list of the assignments in their areas, and the forms to add, transfer, end and correct them. The page names the areas, and **Add Assignment** offers only what is in them: their department with those below it, at their location or at all of them. |
+| Whoever has another role with the right to read assignments in an area | The list of these. No role of the plugin has that right for a location, but the list is ready for one that does. |
+| Everybody else | No screen. Their own assignments are in their profile. |
 
-After a change the page shows a Team Lead what they have just saved, with links to correct, transfer or end it. A list of their people is not there yet. So nothing on the page tells
-of anybody else: neither a list that is empty nor a number nor the name behind an ID in the address. The person is entered by username or email address, so the form says whether an account exists.
+After a change the list shows the person it was about, as far as the user may see their assignments. The person is entered by username or email address, so the form says whether an account exists.
 
 **Add Main Location** is only for those who may assign at a whole location, which no role but the first two can.
+
+### The list of an area
+
+Whoever may read assignments in some areas gets **exactly the assignments in these areas**: those that hold, those to come and those that are over. It is what they may open one by one, no more and no less.
+
+- **Assignments, not people.** Somebody who works in Sales and in IT is in the list of the head of Sales with the one in Sales. That there can be others is said above the list, for everybody
+  and always, so it tells nothing about anybody.
+- **What an area has** is decided as for every right, see [permissions.md](permissions.md#parts-of-a-permission): a department with those below it as far as the inheritance goes, a team at its location only, a location with its
+  main locations. A change of the departments, a transfer and the end of a role count at once.
+- **Somebody who is assigned to all locations** belongs to the department as a whole. The Head of Department sees that assignment, the Team Lead at one location does not, although
+  the person is one of the people of the team for [audiences](audiences.md): what is said about all locations is not theirs to change.
+- **Limited in the query.** `Query` takes the areas as its first argument and has no answer without them; no area is an empty list. So the numbers above the list, the pages, the filters, the search and the order
+  know nothing of what is outside. An ID in the address or in a filter that is outside gives the same page as one that does not exist, also without the name of the person.
+- **The filters** offer the departments and locations of the areas. "Main locations only" is there with a whole location, "Assigned to all locations" with a whole department.
+- **Their own assignments elsewhere** are not in the list on the screen, which is about the area. They are in the profile, and in the REST API with their own ID as `user`.
+
+What does not belong to it: a list of the departments or locations for those who lead one, and the column "Assignments" under **Users**, which stays with those who may see all assignments.
 
 ## How long they stay
 
@@ -182,11 +202,15 @@ erase personal data.
 
 - `POST` with `replaces` and the ID of another assignment is a transfer. What is not given stays as it was.
 - `DELETE` needs `force`, or it answers 501: there is no Trash.
-- Besides its fields, an assignment has `status`: `current`, `upcoming` or `ended`. `role` is the key of the role that comes with the position, or empty, and `role_status` is `waiting`, `confirmed` or
+- Besides its fields, an assignment has `status`: `current`, `future` or `ended`. `role` is the key of the role that comes with the position, or empty, and `role_status` is `waiting`, `confirmed` or
   `declined`. Neither can be changed here; that is what [`/confirmations`](permissions.md#screens-and-rest-api-for-roles) is for.
 - The list takes `user`, `department`, `location`, `position`, `status`, `search`, `orderby` with `person` or `first_day`, and the parameters every list
   of WordPress has. 0 is a value: `department=0` finds the main locations. `department` does not include the sub-departments; the screen does.
 - `search` finds names. Usernames and email addresses count only for those who may list users.
+- **The list has what whoever asks may read,** as that of the users in WordPress has only authors for those who may not list all. `X-WP-Total` and `X-WP-TotalPages` count nothing else. A filter for something outside
+  answers with an empty list, as for an ID that does not exist. With their own ID as `user`, everybody gets all of their own. Whoever may read none and asks for no list of their own gets 403, or 401 as a visitor.
+- `main_task` is only there if whoever asks may see all assignments of the person.
+- `_links.self` has `targetHints.allow`, the methods they may use for that assignment. WordPress would ask the route for each of them and read each assignment again.
 - A page behind the last one is refused with 400, as in a list of posts.
 - If the tables cannot be read, the answer is 500 and never an empty list.
 
@@ -217,7 +241,7 @@ erase personal data.
 
 - A `WP_Error` means that the database did not answer. **It is never "no assignments":** whoever decides about access has to refuse then.
 - `Unit` takes IDs as they are. Whether the sub-departments belong to it is decided by whoever builds it.
-- **None of these classes decides about a right.** `Assignments`, `People` and `Query` ask nobody. `Editor` asks what it is given as `$may`, for the
+- **None of these classes decides about a right.** `Assignments` and `People` ask nobody. `Query` has to be told the areas: `Access::areas( $user_id, Module::Assignments, Right::Read )` for what somebody may see. `Editor` asks what it is given as `$may`, for the
   old and the new place, right before it writes. Without `$may` it is a change by the system. A guard holds that every form and route hands it over.
 - Something else that must not change while an assignment is written has to take the `Lock` as well.
 
@@ -232,6 +256,7 @@ The times of these questions with 5,000 people are in [data-model.md](data-model
 | Lock | `WP_Upgrader::create_lock()` |
 | Rights | Meta capabilities in `map_meta_cap()` |
 | Screen | `WP_Users_List_Table`, screen options, help |
+| List of an area | `WP_REST_Users_Controller::get_items()`: whoever may not list users gets the authors only, limited in the query and not afterwards. "Mine" in `WP_Posts_List_Table` for what the page says and counts. |
 | REST API | `WP_REST_Users_Controller`, also without a Trash |
 | Cache | `last_changed` of `wp_cache_get_last_changed()`, `update_meta_cache()` |
 | Personal data | Exporters, erasers and `wp_add_privacy_policy_content()` |

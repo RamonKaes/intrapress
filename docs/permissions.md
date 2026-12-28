@@ -142,7 +142,7 @@ The second value says what it is about:
 Every right of the plugin is a meta capability in `Capabilities`. Nobody has it stored. `map_meta_cap` turns it into `exist`, which
 everybody has, or into `do_not_allow`.
 
-**A right somewhere.** `Capabilities::READ_SOME_GRANTS`, `Capabilities::EDIT_SOME_ASSIGNMENTS` and `Capabilities::PUBLISH_SOME_NEWS` ask whether somebody has the right in at least one
+**A right somewhere.** `Capabilities::READ_SOME_GRANTS`, `Capabilities::READ_SOME_ASSIGNMENTS` and `Capabilities::PUBLISH_SOME_NEWS` ask whether somebody has the right in at least one
 area. They open a screen and say nothing about any object on it. What belongs to the person themselves does not count.
 
 These questions are always about the whole organization, also for somebody who may edit the object:
@@ -410,12 +410,12 @@ The first two are open to everybody who may read roles in at least one area, als
 | Head of Department, Head of Location | All roles in their areas, as far as they reach |
 | Everybody else | No screen. Their own roles are in their profile. |
 
-**A part of a list.** A head cannot do anything with their right without seeing what there is, so these two lists show a part. They take the
+**A part of a list.** A head cannot do anything with their right without seeing what there is, so these two lists and [that of the assignments](assignments.md#the-list-of-an-area) show a part. They take the
 areas from `Access::areas()` and show each of them completely, so they hide nothing inside an area and show nothing outside, and they say which areas they have. A test holds that the condition for the database and the answer of the
-core are the same for every kind of area. Numbers above the list count only what is in it. The page of the assignments has no list for a Team Lead, see [assignments.md](assignments.md#screens).
+core are the same for every kind of area. Numbers above the list count only what is in it. The right to read opens the page. Whoever may also change something finds the way to it there, so a role that may edit assignments needs the right to read them as well.
 
-**What a form tells.** Who may grant or assign in an area gets the names they need to choose from: the departments they reach, the locations at which these exist, and all positions. They can also find out whether a username or email address exists, since
-the person is entered that way; the name behind a number in the address is not told, neither in the form nor above a list that has no role of that person. Nobody else learns any of it.
+**What forms and filters tell.** Who may grant, assign or read assignments in an area gets the names they need to choose from: the departments they reach, the locations at which these exist, and all positions. They can also find out whether a username or email address exists, since
+the person is entered that way; the name behind a number in the address is not told, neither in the form nor above a list that has nothing of that person. Nobody else learns any of it.
 
 | Route | Methods |
 | --- | --- |
@@ -425,7 +425,8 @@ the person is entered that way; the name behind a number in the address is not t
 | `/intrapress/v1/confirmations/<id>` | `GET`, `POST`, `PUT`, `PATCH`, `DELETE` |
 
 - **A list is about one area or all of them.** `department` and `location`, or both for a team, name the area, and the right to read is asked for it. Without them it is asked for the whole organization, and
-  with `user` for that person. So there is an answer or a refusal, and never a list that is silently shorter. One thing is left out for everybody: roles in committees and those this version does not know. They
+  with `user` for that person. So there is an answer or a refusal, and never a list that is silently shorter. The list of the [assignments](assignments.md#rest-api) is the other way round: it has what somebody
+  may read, since a Team Lead wants the people of all their teams and not to ask for one after the other. One thing is left out for everybody: roles in committees and those this version does not know. They
   are only in the list of whoever has them, with their own ID as `user`.
 - `department` does not include sub-departments, as for the assignments; the screen does.
 - **To grant a role, name the area twice:** `scope` with its kind, and `department` and `location` that fit it. A `location` that was forgotten would otherwise turn a team into a whole department.
@@ -449,7 +450,7 @@ positions there without a role in the intranet. So the export has only what whoe
 - **A table for the grants.** See [data-model.md](data-model.md#granted-roles) for the measurement.
 - **`exist` and `do_not_allow`,** not a capability that is stored with a role. The answer depends on the object and the day, and a stored one would be out of
   date the day after.
-- **No list for a scoped person yet,** except that of the roles. A Head of Location can open and change their location by its address or with the REST API, but does not see the
+- **No list for a scoped person yet,** except those of the roles and the assignments. A Head of Location can open and change their location by its address or with the REST API, but does not see the
   list of all locations. Such a list is not there yet. Contents have one: there everybody gets what they see, see [visibility.md](visibility.md).
 - **The confirmation is a part of the assignment,** not a grant that is made from it. A copy would have to be changed with every change of the assignment and of the position, and one that was forgotten would
   leave somebody a right. Here the assignment is asked itself, and place and confirmation are written in one statement.
