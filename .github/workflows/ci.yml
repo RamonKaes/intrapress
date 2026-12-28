@@ -133,6 +133,15 @@ jobs:
           build-dir: intrapress/dist/intrapress
           include-experimental: true
           strict: true
+          # These checks publish a content of each type and open it without a login. News are shown
+          # to nobody then, and Plugin Check stops with an error. What they look for, files that the
+          # plugin loads on the pages of the site, is held by NewsListsTest.
+          exclude-checks: |
+            enqueued_scripts_scope
+            enqueued_scripts_size
+            enqueued_styles_scope
+            enqueued_styles_size
+            non_blocking_scripts
           # The action uses the token only to comment on the pull request, which this workflow
           # may not do. Without one it skips the comment; the result still decides the job.
           repo-token: ''

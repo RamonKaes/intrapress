@@ -93,6 +93,25 @@ final class NewsListsTest extends WP_UnitTestCase {
 	}
 
 	/**
+	 * Plugin Check cannot look at this: it opens an item without a login, and nobody sees it then.
+	 */
+	public function test_the_pages_of_the_site_load_no_files_of_the_plugin(): void {
+		foreach ( array( home_url( '/' ), get_post_type_archive_link( Post_Type::NAME ), get_permalink( $this->items['old'] ) ) as $address ) {
+			$this->go_to( $address );
+			$this->assertFalse( is_404(), $address );
+			do_action( 'wp_enqueue_scripts' ); // phpcs:ignore WordPress.NamingConventions.PrefixAllGlobals -- A hook of WordPress.
+			$loaded = array();
+			foreach ( array( wp_scripts(), wp_styles() ) as $files ) {
+				foreach ( $files->queue as $handle ) {
+					$loaded[] = $handle . ' ' . $files->registered[ $handle ]->src;
+				}
+			}
+			$this->assertNotSame( array(), $loaded, 'WordPress has files of its own there.' );
+			$this->assertSame( array(), preg_grep( '~intrapress|/plugins/~', $loaded ), $address );
+		}
+	}
+
+	/**
 	 * What a list for readers has, in its order.
 	 */
 	private const LISTED = array( 'urgent and pinned', 'urgent', 'pinned, soon over', 'pinned', 'new, for everybody', 'urgent, no end', 'old' );
