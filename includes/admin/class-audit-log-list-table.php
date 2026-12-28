@@ -13,6 +13,7 @@ use IntraPress\Assignments\Assignments;
 use IntraPress\Assignments\Labels;
 use IntraPress\Audience\Audiences;
 use IntraPress\Audience\Rule;
+use IntraPress\Audience\Senders;
 use IntraPress\Audit\Action;
 use IntraPress\Audit\Entry;
 use IntraPress\Audit\Field;
@@ -105,6 +106,15 @@ final class Audit_Log_List_Table extends WP_List_Table {
 	 * @var array<int|string, string> By the value in the log.
 	 */
 	private array $audiences = array();
+
+	/**
+	 * Senders of the page as text, for the same people.
+	 *
+	 * @since 0.1.0
+	 *
+	 * @var array<string, string>
+	 */
+	private array $senders = array();
 
 	/**
 	 * Sets up the list.
@@ -328,7 +338,7 @@ final class Audit_Log_List_Table extends WP_List_Table {
 	}
 
 	/**
-	 * Loads the contents of the page and what their audiences name at once.
+	 * Loads the contents of the page and what their audiences and senders name at once.
 	 *
 	 * @since 0.1.0
 	 *
@@ -338,9 +348,12 @@ final class Audit_Log_List_Table extends WP_List_Table {
 		$this->audiences = array();
 		$contents        = array();
 		$values          = array();
+		$this->senders   = array();
+		$senders         = array();
 		foreach ( $entries as $entry ) {
 			if ( Object_Type::Content->value === $entry->object_type ) {
 				$contents[] = $entry->object_id;
+				array_push( $senders, $entry->before[ Field::Sender->value ] ?? '', $entry->after[ Field::Sender->value ] ?? '' );
 				array_push( $values, $entry->before[ Field::Audience->value ] ?? '', $entry->after[ Field::Audience->value ] ?? '' );
 			}
 		}
@@ -362,7 +375,13 @@ final class Audit_Log_List_Table extends WP_List_Table {
 				$parts[] = $rule instanceof Rule ? $rule->parts() : array();
 			}
 		}
-		Labels::load( array_column( $parts, 'department' ), array_column( $parts, 'location' ), array( ...array_column( $parts, 'position' ), ...array_column( $parts, 'region' ) ) );
+		$scopes = array();
+		foreach ( array_unique( array_filter( $senders, 'is_string' ) ) as $value ) {
+			$scopes[ $value ] = Senders::from_key( $value );
+		}
+		$scopes = array_filter( $scopes );
+		Labels::load( array( ...array_column( $parts, 'department' ), ...array_column( $scopes, 'id' ) ), array( ...array_column( $parts, 'location' ), ...array_column( $scopes, 'location_id' ) ), array( ...array_column( $parts, 'position' ), ...array_column( $parts, 'region' ) ) );
+		$this->senders = array_map( array( Labels::class, 'area' ), $scopes );
 		foreach ( array_filter( $lists ) as $value => $rules ) {
 			$this->audiences[ $value ] = implode( ' ' . _x( 'or', 'between the rules of an audience', 'intrapress' ) . ' ', array_map( static fn ( Rule|string $rule ): string => $rule instanceof Rule ? $rule->label() : $rule, $rules ) );
 		}
@@ -386,6 +405,7 @@ final class Audit_Log_List_Table extends WP_List_Table {
 			Field::Region->value            => $regions,
 			Field::Parent_Region->value     => $regions,
 			Field::Audience->value          => $this->audiences,
+			Field::Sender->value            => $this->senders,
 			Field::Position->value          => array_map( $of_terms, $this->terms[ Positions::NAME ] ?? array() ),
 			Field::Location->value          => current_user_can( Capabilities::READ_LOCATIONS ) ? array_map( static fn( WP_Post $post ): string => Labels::location( $post->ID ), $this->locations ) : array(),
 		);

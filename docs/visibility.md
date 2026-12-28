@@ -8,19 +8,26 @@ REST API and wherever else it hands out posts.
 | Because | Which contents |
 | --- | --- |
 | They belong to the audience | Published ones |
-| They wrote it | In every status |
-| They have a right for contents of this kind, in every area the audience names | In every status |
+| They wrote it | In every status. Not if it is closed, see below |
+| They have a right for contents of this kind in every area the audience names | Published ones |
+| They have it in the area of the [sender](audiences.md#the-sender) as well | In every status |
+| They have it in the area of the sender, and that one [writes to everybody](permissions.md#sender-and-audience), such as human resources | In every status, whoever it is for. Not if it is closed, see below |
 
 - **A visitor sees nothing,** and neither does an account without a role on this site.
-- **No rule means nobody.** Such a content is seen by its author and by those with a right for the whole organization, who have to be able to finish it.
+- **What is not published belongs to those who write it.** Human resources prepare "Hamburg will be closed" for Hamburg, and the head of Hamburg does not see it before it is out. A draft of the head for their own people is seen by
+  everybody with a right for contents in Hamburg.
+- **No rule means nobody.** Such a content is seen by its author and by those with a right for the whole organization, who have to be able to finish it. The same holds for a draft without a sender.
 - **A committee is closed.** A content that names one, or a rule this version does not know, is closed to those with a right for the whole organization, to whoever wrote it and to a super admin. It is seen by those who belong
   to that committee or have a right in it. If it has other rules as well, their audience sees it too once it is published, since one rule is enough: "Sales or the works council" is for Sales.
+- **What a committee has not published is closed as well,** whoever it will be for: only those with a right in that committee see it. Once it is out, its audience does, and so does whoever wrote it. What it has published for
+  nobody, or for nobody any more, is as closed as a draft.
 - **If the database does not answer, nobody sees anything.**
+- **A module that is switched off has no reader,** not even the author or a super admin, see [modules.md](modules.md).
 - **A right to see is no right to change.** Who may edit is decided by the capabilities of the content type. The other way around it is stricter than WordPress: whoever does not see a content cannot
   edit, publish or delete it either, whatever role they have in WordPress.
 
 Which rights count: all of them but the one to create. Whoever may edit, publish, approve or delete something has to see it. One right has to reach every area, as for publishing: with a right for Sales alone nobody sees a draft for
-Sales and IT.
+Sales and IT. A content type in which nobody writes in the name of an area has no sender. There the audience alone decides, also about drafts.
 
 ## One place decides
 
@@ -50,7 +57,7 @@ REST API, `admin-ajax.php`, the screens and XML-RPC. It gives no right and chang
 **Parts follow their content.** Files that are attached to a content and its revisions are seen by those who see the content.
 
 **A file stays closed when its content is deleted.** WordPress keeps the files then and attaches them to nothing, also when it empties the Trash after 30 days, and everybody would find their titles and addresses. The rules are gone with the
-content, so nobody can say any more who belonged to the audience. Such a file is seen by whoever uploaded it and by those with a right for the whole organization, if the content was for a committee only by the former. If the files cannot be
+content, so nobody can say any more who belonged to the audience. Such a file is seen by whoever uploaded it and by those with a right for the whole organization, if the content was for a committee or by one only by the former. If the files cannot be
 closed, the content is not deleted. If WordPress attaches the file to the content above, or to a post with its address in the text that comes through XML-RPC, it is seen only by those who see that one as well. Whoever sees such a file can attach it to something
 else, and then it follows that. `Visibility\Files` does this, with a custom field that counts from the moment the content is gone. A picture that is cropped or turned in the editor becomes a file of its own, and so does the cover of a sound or a
 video: they go to the content the first file is attached to.
@@ -92,10 +99,10 @@ are found without one, so that WordPress can delete the oldest.
 
 ## Connecting a content type
 
-The type names the taxonomy, see [audiences.md](audiences.md#connecting-a-content-type), and everything above holds for it. In addition:
+The type names the taxonomies, see [audiences.md](audiences.md#connecting-a-content-type), and everything above holds for it. In addition:
 
 - `'intrapress_module' => 'news'` in `register_post_type()` says to which module the type belongs, with a value of `Permissions\Module`. The rights of that module open contents to those who have them. Without it only the
-  audience and the author see one.
+  audience and the author see one. It also says with which switch the type goes, see [modules.md](modules.md#adding-a-module). Do not unregister the type because of that.
 - Its capabilities have to come from [permissions.md](permissions.md), as for the locations. What stands here only takes away from them.
 - `has_archive`, `exclude_from_search` and the rest are free. `publicly_queryable` with `false` is no protection and not needed for one.
 - A statement of your own needs the condition: `Reader::of( get_current_user_id() )->where( $wpdb->posts )`. If it finds nothing but contents, name their types as the second argument: the condition is
@@ -157,6 +164,7 @@ API with each parameter that takes an ID, every action of `admin-ajax.php`, ever
 answers have to be the same.** So it finds not only words of the content but also a number, an error or an order that is another one.
 
 - It asks as people who must not see it, from a visitor to an administrator of WordPress, the Intranet Administrator and a super admin for a content of a committee.
+- With the module switched off, those ask who see the content otherwise: its author and the Intranet Administrator, on every way.
 - The counter-test asks as those who see it and finds the title and the text, so that a way that no longer answers is noticed.
 - **Whoever sees everything gets what WordPress alone would say.** The test asks on all ways as the author of the hidden content, takes the hooks of `Visibility` away and asks again. So a number, a list of months or a neighbour that is
   worked out here cannot be another one than that of WordPress. Where it is another one on purpose, `OTHER_ON_PURPOSE` in the test says why: feeds, sitemaps, embeds, the calendar and trackbacks. The rules and the departments are taken out of an export before both are compared.

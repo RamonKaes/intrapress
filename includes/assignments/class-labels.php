@@ -160,6 +160,7 @@ final class Labels {
 			/* translators: %d: ID of a committee. */
 			Scope_Type::Committee   => sprintf( __( 'Committee (ID %d)', 'intrapress' ), $scope->id ),
 			Scope_Type::Organization,
+			Scope_Type::Human_Resources,
 			Scope_Type::Person      => $scope->type->label(),
 		};
 	}

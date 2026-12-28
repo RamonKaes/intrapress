@@ -15,7 +15,7 @@ what, and why. The screen is under **Tools > Audit Log**.
 | An administrator of WordPress takes the role of the intranet administrator | One entry of its own, "Role of the intranet administrator taken", with the same values |
 | The role that comes with a position is confirmed, declined or withdrawn, also because the person gets another place or the assignment is deleted | One entry about the person, with role, area and days |
 | Super admin granted or revoked | One entry, in the log of the main site |
-| The period after which entries are deleted, whether deleting the plugin deletes its data, whether regions are used as audience, and the time zone of the site | One entry if the effect changes |
+| The period after which entries are deleted, whether deleting the plugin deletes its data, whether regions are used as audience, which modules are on, and the time zone of the site | One entry if the effect changes |
 | A location is added, becomes active or a draft, goes to the Trash or comes back, or is deleted | One entry with its status |
 | A location gets another time zone, or that of the site | One entry with both. The one about a deleted location does not name it. |
 | Another location becomes the headquarters, or none | One entry for each location that got or lost the mark |
@@ -26,11 +26,12 @@ what, and why. The screen is under **Tools > Audit Log**.
 | A position gets another role, or none, or is deleted | One entry with the role. None for each person in it, whose role ends or waits by that. |
 | An assignment is added, changed or deleted | One entry about the person, with department, location, position, main task and days. A transfer has two. |
 | Another audience is chosen for a content | One entry with the ID of the content and all rules before and after |
+| A content gets another sender | One entry with the ID of the content and the area before and after |
 
 Later steps add their own changes.
 
-**Why audiences are recorded.** Who may see what is the question the log answers, and an audience decides that as much as a right does. Nothing else keeps it: a
-content has no revisions of its rules. An entry has the ID of the content and the IDs in the rules, never the title or the text. The screen shows the title only to
+**Why audiences and senders are recorded.** Who may see what is the question the log answers, and an audience decides that as much as a right does. Nothing else keeps it: a
+content has no revisions of its rules. The sender decides who has a right for the content. An entry has the ID of the content and the IDs in the rules, never the title or the text. The screen shows the title only to
 those who may edit the content, and what the rules name only to those who may see departments, positions and locations: being Auditor makes nobody the audience. Regions are
 recorded for the same reason, also while the site does not use them as audience, so that it can be said later who belonged to one.
 
@@ -47,7 +48,7 @@ after.
 - **What happens in protected areas,** such as those of committees. The log says that something
   changed, for whom and who did it, but not what. This is decided once for each kind of object, in
   `Object_Type::is_protected()`, and `Log::record()` drops the values whatever it is given. Of the granted roles only those
-  in a committee are protected, so whoever records one says so. The same holds for a content that is meant for a committee.
+  in a committee are protected, so whoever records one says so. The same holds for a content that is meant for a committee or written by one, and for one with a rule or a sender this version does not know, since that could be about one.
 - Name, address and the other fields of a location, and the names of regions. They change nobody's rights, and name and address are free
   text. Who changed them is in the revisions of the location. The log shows its name of today. The time zone is recorded, because the days of
   roles and assignments begin and end by it, and their own entries do not show that. It says nothing about each of the people there.

@@ -33,4 +33,4 @@ A query for posts without an audience, such as blog posts, is left as it is. On 
 | What it says | Argument of `register_post_type()` | Since |
 | --- | --- | --- |
 | The type has an audience, see [audiences.md](audiences.md#connecting-a-content-type) | `taxonomies` with `intrapress_audience` | 0.1.0 |
-| Whose rights open its contents, see [visibility.md](visibility.md#connecting-a-content-type) | `intrapress_module` | 0.1.0 |
+| Whose rights open its contents, see [visibility.md](visibility.md#connecting-a-content-type), and with which switch they go, see [modules.md](modules.md) | `intrapress_module` | 0.1.0 |

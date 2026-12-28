@@ -14,6 +14,8 @@ use IntraPress\Audience\Contents;
 use IntraPress\Audience\Membership;
 use IntraPress\Audience\Rule;
 use IntraPress\Audience\Rule_Type;
+use IntraPress\Audience\Senders;
+use IntraPress\Audience\Term_Store;
 use IntraPress\Database\Schema;
 use IntraPress\Database\Term_Map;
 use IntraPress\Options;
@@ -23,6 +25,7 @@ use IntraPress\Permissions\Module;
 use IntraPress\Permissions\Right;
 use IntraPress\Permissions\Roles;
 use IntraPress\Permissions\Scope;
+use IntraPress\Permissions\Scope_Type;
 use IntraPress\Tests\Support\Assignments;
 use IntraPress\Tests\Support\Departments;
 use IntraPress\Tests\Support\Grants;
@@ -30,6 +33,7 @@ use IntraPress\Tests\Support\Locations;
 use IntraPress\Tests\Support\Notices;
 use IntraPress\Tests\Support\Query_Count;
 use IntraPress\Visibility\Reader;
+use IntraPress\Visibility\References;
 use WP_Post;
 use WP_Query;
 use WP_UnitTestCase;
@@ -50,6 +54,11 @@ final class VisibilityTest extends WP_UnitTestCase {
 	 */
 	private const OTHER = 'test_other';
 
+	/**
+	 * A third one of the same module as the first, in which nobody writes in the name of an area.
+	 */
+	private const PLAIN = 'test_plain';
+
 	public function set_up(): void {
 		parent::set_up();
 		Notices::register();
@@ -61,10 +70,19 @@ final class VisibilityTest extends WP_UnitTestCase {
 				'taxonomies'        => array( Audiences::TAXONOMY ),
 			)
 		);
+		register_post_type(
+			self::PLAIN,
+			array(
+				'public'            => true,
+				'intrapress_module' => 'news',
+				'taxonomies'        => array( Audiences::TAXONOMY ),
+			)
+		);
 	}
 
 	public function tear_down(): void {
 		Notices::unregister();
+		unregister_post_type( self::PLAIN );
 		unregister_post_type( self::OTHER );
 		parent::tear_down();
 	}
@@ -122,7 +140,7 @@ final class VisibilityTest extends WP_UnitTestCase {
 		wp_set_current_user( $user_id );
 		$found = new WP_Query(
 			$query + array(
-				'post_type'      => array( Notices::TYPE, self::OTHER ),
+				'post_type'      => array( Notices::TYPE, self::OTHER, self::PLAIN ),
 				'post_status'    => array_values( get_post_stati() ),
 				'posts_per_page' => -1,
 				'orderby'        => 'ID',
@@ -136,35 +154,50 @@ final class VisibilityTest extends WP_UnitTestCase {
 	}
 
 	/**
-	 * Works out who sees a content from the rules as they are written down, with the questions of steps 8 to 10 for one rule at a time. It shares no list with the code under test.
+	 * Works out who sees a content from the rules and senders as they are written down, with the questions of steps 8 to 10 for one rule at a time. It shares no list with the code under test.
 	 *
 	 * @param int     $user_id ID of the person.
 	 * @param WP_Post $post    Content.
 	 * @return bool
 	 */
 	private static function should_see( int $user_id, WP_Post $post ): bool {
-		$module = Notices::TYPE === $post->post_type ? Module::News : Module::Assignments;
-		$keys   = Audiences::keys( $post->ID );
-		$rules  = array_map( array( Rule::class, 'from_key' ), $keys );
-		$reads  = static function ( ?Rule $rule, Right $right ) use ( $user_id, $module ): bool {
+		$module = self::OTHER === $post->post_type ? Module::Assignments : Module::News;
+		if ( Module::News === $module && '0' === get_option( Options::MODULE_NEWS ) ) {
+			return false;
+		}
+		$keys  = Audiences::keys( $post->ID );
+		$rules = array_map( array( Rule::class, 'from_key' ), $keys );
+		$reads = static function ( ?Rule $rule, Right $right ) use ( $user_id, $module ): bool {
 			$areas = null === $rule ? array() : Areas::of( array( $rule ) );
 			return array() !== $areas && array() === array_filter( $areas, static fn ( Scope $area ): bool => ! Access::may( $user_id, $module, $right, array( $area ) ) );
 		};
-		$is_in  = static fn ( ?Rule $rule ): bool => null !== $rule && Membership::has( $user_id, array( $rule ) );
+		$is_in = static fn ( ?Rule $rule ): bool => null !== $rule && Membership::has( $user_id, array( $rule ) );
 
 		if ( 'publish' === $post->post_status && array() !== array_filter( $rules, $is_in ) ) {
 			return true;
 		}
-		$rights = array_filter( Right::cases(), static fn ( Right $right ): bool => Right::Create !== $right );
+		$has_sender = Notices::TYPE === $post->post_type;
+		$is_out     = 'publish' === $post->post_status && array() !== $rules;
+		$senders    = $has_sender ? array_map( array( Senders::class, 'from_key' ), Term_Store::stored( $post->ID, Senders::TAXONOMY ) ) : array();
+		$is_closed  = static fn ( ?Rule $rule ): bool => null === $rule || Rule_Type::Committee === $rule->type;
+		$writes     = static fn ( ?Scope $sender, Right $right ): bool => null !== $sender && Access::may( $user_id, $module, $right, array( $sender ) );
+		$rights     = array_filter( Right::cases(), static fn ( Right $right ): bool => Right::Create !== $right );
 		foreach ( $rights as $right ) {
-			if ( array() === $rules ? Access::may( $user_id, $module, $right, array( Scope::organization() ) ) : array() === array_filter( $rules, static fn ( ?Rule $rule ): bool => ! $reads( $rule, $right ) ) ) {
+			$has_everything = Access::may( $user_id, $module, $right, array( Scope::organization() ) );
+			$is_sender      = array() === $senders ? $has_everything : array() === array_filter( $senders, static fn ( ?Scope $sender ): bool => ! $writes( $sender, $right ) );
+			$is_reached     = array() === $rules ? $has_everything : array() === array_filter( $rules, static fn ( ?Rule $rule ): bool => ! $reads( $rule, $right ) );
+			if ( $is_reached && ( ! $has_sender || $is_sender || $is_out ) ) {
+				return true;
+			}
+			$is_in_own_name = array() !== $senders && array() === array_filter( $senders, static fn ( ?Scope $sender ): bool => ! in_array( $sender?->type, array( Scope_Type::Human_Resources, Scope_Type::Committee ), true ) );
+			if ( $is_in_own_name && $is_sender && array() === array_filter( $rules, static fn ( ?Rule $rule ): bool => $is_closed( $rule ) && ! $reads( $rule, $right ) ) ) {
 				return true;
 			}
 		}
-		$is_closed = static fn ( ?Rule $rule ): bool => null === $rule || Rule_Type::Committee === $rule->type;
 		$is_opened = static fn ( ?Rule $rule ): bool => $is_in( $rule ) || array() !== array_filter( $rights, static fn ( Right $right ): bool => $reads( $rule, $right ) );
+		$is_hidden = static fn ( ?Scope $sender ): bool => null === $sender || Scope_Type::Committee === $sender->type;
 
-		return $user_id === (int) $post->post_author && array() === array_filter( $rules, static fn ( ?Rule $rule ): bool => $is_closed( $rule ) && ! $is_opened( $rule ) );
+		return $user_id === (int) $post->post_author && ( $is_out || array() === array_filter( $senders, $is_hidden ) ) && array() === array_filter( $rules, static fn ( ?Rule $rule ): bool => $is_closed( $rule ) && ! $is_opened( $rule ) );
 	}
 
 	/**
@@ -197,7 +230,10 @@ final class VisibilityTest extends WP_UnitTestCase {
 				);
 			}
 			for ( $j = 0; $j < $i % 3; $j++ ) {
-				switch ( wp_rand( 0, 6 ) ) {
+				switch ( wp_rand( 0, 7 ) ) {
+					case 7:
+						$this->grant( $person, 'human_resources', Scope::organization() );
+						break;
 					case 0:
 						$this->grant( $person, $pick( array( Roles::ADMINISTRATOR, 'editor', 'human_resources' ) ), Scope::organization() );
 						break;
@@ -208,7 +244,7 @@ final class VisibilityTest extends WP_UnitTestCase {
 						$this->grant( $person, $pick( array( 'editor', 'committee_chair' ) ), Scope::committee( $pick( array( 4, 5 ) ) ) );
 						break;
 					case 3:
-						$this->grant( $person, 'team_lead', Scope::team( $pick( $departments ), $pick( $locations ) ) );
+						$this->grant( $person, $pick( array( 'editor', 'team_lead' ) ), Scope::team( $pick( $departments ), $pick( $locations ) ) );
 						break;
 					default:
 						$this->grant( $person, $pick( array( 'editor', 'team_lead', 'head_of_department' ) ), Scope::department( $pick( $departments ) ) );
@@ -223,8 +259,9 @@ final class VisibilityTest extends WP_UnitTestCase {
 		foreach ( $departments as $department ) {
 			array_push( $keys, "department-$department-future-7", "department-$department", "departments-$department", "departments-$department", "department-$department-location-$locations[0]", "departments-$department-region-$region", "departments-$department-position-$position" );
 		}
+		$senders  = array( 'organization', 'human_resources', 'human_resources', 'committee-4', 'committee-5', 'future-7', "location-$locations[0]", "location-$locations[1]", ...array_map( static fn ( int $id ): string => "department-$id", $departments ), ...array_map( static fn ( int $id ): string => "department-$id-location-{$pick( $locations )}", $departments ) );
 		$contents = array();
-		for ( $i = 0; $i < 160; $i++ ) {
+		for ( $i = 0; $i < 240; $i++ ) {
 			$rules = array();
 			for ( $j = 0; $j < array( 1, 1, 1, 2, 2, 3, 0 )[ $i % 7 ]; $j++ ) {
 				$rules[] = $pick( $keys );
@@ -232,12 +269,16 @@ final class VisibilityTest extends WP_UnitTestCase {
 			$contents[] = $this->content(
 				array_unique( $rules ),
 				array(
-					'post_type'   => 0 === $i % 5 ? self::OTHER : Notices::TYPE,
+					'post_type'   => array( self::OTHER, self::PLAIN )[ $i % 8 ] ?? Notices::TYPE,
 					'post_status' => $pick( array( 'publish', 'publish', 'publish', 'draft', 'pending', 'private', 'future', 'trash' ) ),
 					'post_date'   => '2020-01-01 00:00:00',
 					'post_author' => $pick( $people ),
 				)
 			);
+			// Other code can have given it several.
+			for ( $j = $i % 8 > 1 ? array( 1, 1, 1, 1, 0, 2 )[ $i % 6 ] : 0; $j > 0; $j-- ) {
+				wp_set_object_terms( end( $contents ), $pick( $senders ), Senders::TAXONOMY, true );
+			}
 		}
 
 		// A comment on each of them, on files of some, on a post without an audience and on one that is not there.
@@ -252,11 +293,16 @@ final class VisibilityTest extends WP_UnitTestCase {
 		$comments    = array_map( static fn ( array $posts ): array => array_map( static fn ( int $id ): int => self::factory()->comment->create( array( 'comment_post_ID' => $id ) ), $posts ), $comments );
 		$commented   = array_map( static fn ( int $id ): int => (int) get_comment( $id )->comment_post_ID, array_merge( ...$comments ) );
 
+		// The last ones find a module switched off, everybody else finds it on.
 		$total = array( 0, 0 );
-		foreach ( array( 0, ...$people ) as $person ) {
+		foreach ( array( 0, ...$people, 'off', ...$people ) as $person ) {
+			if ( 'off' === $person ) {
+				update_option( Options::MODULE_NEWS, '0' );
+				continue;
+			}
 			$expected = array_values( array_filter( $contents, static fn ( int $id ): bool => $person > 0 && self::should_see( $person, get_post( $id ) ) ) );
 			$found    = $this->seen( $person );
-			$wrong    = array_map( static fn ( int $id ): array => array( in_array( $id, $found, true ), Audiences::keys( $id ), get_post_status( $id ), get_post_type( $id ), (int) get_post( $id )->post_author ), array( ...array_diff( $found, $expected ), ...array_diff( $expected, $found ) ) );
+			$wrong    = array_map( static fn ( int $id ): array => array( in_array( $id, $found, true ), Audiences::keys( $id ), Term_Store::stored( $id, Senders::TAXONOMY ), get_post_status( $id ), get_post_type( $id ), (int) get_post( $id )->post_author ), array( ...array_diff( $found, $expected ), ...array_diff( $expected, $found ) ) );
 			$this->assertSame( $expected, $found, "Person $person finds something else: " . wp_json_encode( array( $wrong, \IntraPress\Permissions\Grants::of( $person ), \IntraPress\Assignments\Assignments::of( $person ) ) ) );
 			$this->assertSame( $expected, array_values( array_filter( $contents, static fn ( int $id ): bool => Reader::of( $person )->may_read( get_post( $id ) ) ) ), "Person $person: the answer for one content is another one than that for a list." );
 			$this->assertSame( $expected, array_values( array_filter( $contents, static fn ( int $id ): bool => user_can( $person, 'read_post', $id ) ) ), "Person $person: WordPress says something else for one content." );
@@ -266,7 +312,7 @@ final class VisibilityTest extends WP_UnitTestCase {
 			$this->assertSame( $on_seen, array_map( 'intval', get_comments( $ask ) ), "Person $person: the list of all comments." );
 			$this->assertSame( $on_seen, array_map( 'intval', get_comments( $ask + array( 'post__in' => $commented ) ) ), "Person $person: the comments on some posts." );
 			$this->assertSame( count( $on_seen ), get_comments( array( 'count' => true ) ) );
-			$this->assertSame( array( ...$expected, get_comment( $comments[0][0] )->comment_post_ID + 0 ), $this->seen( $person, array( 'post_type' => array( Notices::TYPE, self::OTHER, 'post' ) ) ), "Person $person: together with posts." );
+			$this->assertSame( array( ...$expected, get_comment( $comments[0][0] )->comment_post_ID + 0 ), $this->seen( $person, array( 'post_type' => array( Notices::TYPE, self::OTHER, self::PLAIN, 'post' ) ) ), "Person $person: together with posts." );
 			$total[0] += count( $expected );
 			$total[1] += count( $contents ) - count( $expected );
 		}
@@ -289,19 +335,44 @@ final class VisibilityTest extends WP_UnitTestCase {
 		$hr      = Grants::person( 'human_resources' );
 		$chair   = Grants::person();
 		$this->grant( $chair, 'committee_chair', Scope::committee( 4 ) );
-		$people   = compact( 'member', 'author', 'head', 'editor', 'admin', 'outside', 'hr', 'chair' ) + array( 'visitor' => 0 );
+		$before   = Locations::add();
+		$place    = Locations::add();
+		$after    = Locations::add();
+		$leader   = Grants::person( 'team_lead', Scope::team( $sales, $place ) );
+		$people   = compact( 'member', 'author', 'head', 'editor', 'admin', 'outside', 'hr', 'chair', 'leader' ) + array( 'visitor' => 0 );
 		$everyone = array( 'editor', 'admin' );
 		$cases    = array(
+			// In the order of the numbers one of the other teams comes after this one.
+			'a team, draft by itself'               => array( array( "departments-$sales-location-$place" ), 'draft', array( 'author', 'head', 'leader', ...$everyone ), "department-$sales-location-$place" ),
+			'a team, draft by the team before'      => array( array( "departments-$sales-location-$place" ), 'draft', array( 'author', 'head', ...$everyone ), "department-$sales-location-$before" ),
+			'a team, draft by the team after'       => array( array( "departments-$sales-location-$place" ), 'draft', array( 'author', 'head', ...$everyone ), "department-$sales-location-$after" ),
+			'a team, draft by Sales'                => array( array( "departments-$sales-location-$place" ), 'draft', array( 'author', 'head', ...$everyone ), "department-$sales" ),
+			'a team, published by Sales'            => array( array( "departments-$sales-location-$place" ), 'publish', array( 'member', 'author', 'head', 'leader', ...$everyone ), "department-$sales" ),
 			'Sales, published'                      => array( array( "departments-$sales" ), 'publish', array( 'member', 'author', 'head', ...$everyone ) ),
-			'Sales, draft'                          => array( array( "departments-$sales" ), 'draft', array( 'author', 'head', ...$everyone ) ),
-			'Sales, private'                        => array( array( "departments-$sales" ), 'private', array( 'author', 'head', ...$everyone ) ),
-			'Sales, in the Trash'                   => array( array( "departments-$sales" ), 'trash', array( 'author', 'head', ...$everyone ) ),
+			'Sales, draft by Sales'                 => array( array( "departments-$sales" ), 'draft', array( 'author', 'head', ...$everyone ), "department-$sales" ),
+			'Sales, private by Sales'               => array( array( "departments-$sales" ), 'private', array( 'author', 'head', ...$everyone ), "department-$sales" ),
+			'Sales, in the Trash by Sales'          => array( array( "departments-$sales" ), 'trash', array( 'author', 'head', ...$everyone ), "department-$sales" ),
+			'Sales, draft without a sender'         => array( array( "departments-$sales" ), 'draft', array( 'author', ...$everyone ) ),
+			'Sales, draft by the organization'      => array( array( "departments-$sales" ), 'draft', array( 'author', ...$everyone ), 'organization' ),
+			'Sales, draft by human resources'       => array( array( "departments-$sales" ), 'draft', array( 'author', 'hr', ...$everyone ), 'human_resources' ),
+			'Sales, published by human resources'   => array( array( "departments-$sales" ), 'publish', array( 'member', 'author', 'head', 'hr', ...$everyone ), 'human_resources' ),
+			'IT, published by Sales'                => array( array( "departments-$it" ), 'publish', array( 'author', ...$everyone ), "department-$sales" ),
+			'IT, draft by Sales'                    => array( array( "departments-$it" ), 'draft', array( 'author', ...$everyone ), "department-$sales" ),
+			'no rule, draft by human resources'     => array( array(), 'draft', array( 'author', 'hr', ...$everyone ), 'human_resources' ),
+			'no rule, draft by Sales'               => array( array(), 'draft', array( 'author', ...$everyone ), "department-$sales" ),
+			'a committee, draft by human resources' => array( array( 'committee-4' ), 'draft', array(), 'human_resources' ),
+			'everybody, published by a committee'   => array( array( 'organization' ), 'publish', array( 'member', 'author', 'chair', ...$everyone ), 'committee-4' ),
+			'no rule, published by a committee'     => array( array(), 'publish', array( 'chair' ), 'committee-4' ),
+			'no rule, published by Sales'           => array( array(), 'publish', array( 'author', ...$everyone ), "department-$sales" ),
+			'everybody, draft by a committee'       => array( array( 'organization' ), 'draft', array( 'chair' ), 'committee-4' ),
+			'another committee, by a committee'     => array( array( 'committee-5' ), 'publish', array(), 'committee-4' ),
+			'Sales, draft by a later version'       => array( array( "departments-$sales" ), 'draft', array(), 'future-7' ),
 			'Sales or IT, published'                => array( array( "departments-$sales", "departments-$it" ), 'publish', array( 'member', 'author', ...$everyone ) ),
 			'Sales and IT, draft'                   => array( array( "departments-$sales", "departments-$it" ), 'draft', array( 'author', ...$everyone ) ),
 			'no rule, published'                    => array( array(), 'publish', array( 'author', ...$everyone ) ),
 			'no rule, draft'                        => array( array(), 'draft', array( 'author', ...$everyone ) ),
 			'a committee, published'                => array( array( 'committee-4' ), 'publish', array( 'chair' ) ),
-			'a committee, draft'                    => array( array( 'committee-4' ), 'draft', array( 'chair' ) ),
+			'a committee, draft by itself'          => array( array( 'committee-4' ), 'draft', array( 'chair' ), 'committee-4' ),
 			'another committee'                     => array( array( 'committee-5' ), 'publish', array() ),
 			'a rule of a later version'             => array( array( 'future-7' ), 'publish', array() ),
 			'Sales, in a rule of a later version'   => array( array( "departments-$sales-future-7" ), 'publish', array() ),
@@ -310,13 +381,18 @@ final class VisibilityTest extends WP_UnitTestCase {
 			'a department that is gone'             => array( array( 'departments-987654321' ), 'publish', array( 'author', ...$everyone ) ),
 			'the whole organization, by its member' => array( array( 'organization' ), 'publish', array( 'member', 'author', ...$everyone ) ),
 		);
-		foreach ( $cases as $name => list( $keys, $status, $expected ) ) {
-			$id  = $this->content(
-				$keys,
-				array(
-					'post_status' => $status,
-					'post_author' => $author,
-				)
+		foreach ( $cases as $name => $case ) {
+			list( $keys, $status, $expected ) = $case;
+
+			$id  = Notices::send_as(
+				$this->content(
+					$keys,
+					array(
+						'post_status' => $status,
+						'post_author' => $author,
+					)
+				),
+				$case[3] ?? ''
 			);
 			$see = array_filter( $people, fn ( int $person ): bool => in_array( $id, $this->seen( $person ), true ) );
 			$this->assertEqualsCanonicalizing( $expected, array_keys( $see ), $name );
@@ -333,6 +409,9 @@ final class VisibilityTest extends WP_UnitTestCase {
 			$this->assertContains( $this->content( array( "departments-$sales" ), $in_committee + array( 'post_type' => $type ) ), $this->seen( $chair ), 'What they wrote for others.' );
 		}
 		$this->assertNotContains( $this->content( array( 'committee-4' ), $in_committee + array( 'post_type' => self::OTHER ) ), $this->seen( $chair ), 'Their right in the committee is one for another module.' );
+		// Without a sender the audience alone decides, and nobody has a name of their own.
+		$plain = $this->content( array( "departments-$sales" ), array( 'post_type' => self::PLAIN, 'post_status' => 'draft', 'post_author' => $author ) ); // phpcs:ignore WordPress.Arrays.ArrayDeclarationSpacing -- A pair.
+		$this->assertSame( array( true, true, false, false ), array_map( fn ( int $person ): bool => in_array( $plain, $this->seen( $person ), true ), array( $head, $editor, $hr, $chair ) ) );
 		$chosen = $this->content( array( "departments-$sales" ), array( 'post_type' => self::OTHER ) );
 		$this->assertContains( $chosen, $this->seen( $hr ), 'The right to read belongs to the module of the type.' );
 		$this->assertNotContains( $chosen, $this->seen( $editor ) );
@@ -400,7 +479,7 @@ final class VisibilityTest extends WP_UnitTestCase {
 	 */
 	public function test_a_change_counts_at_once(): void {
 		$sales   = Departments::add( 'Sales' );
-		$content = $this->content( array( "departments-$sales" ), array( 'post_status' => 'draft' ) );
+		$content = Notices::send_as( $this->content( array( "departments-$sales" ), array( 'post_status' => 'draft' ) ), "department-$sales" );
 		$person  = Grants::person();
 		$this->assertSame( array(), $this->seen( $person ) );
 		$grant = Grants::add( $person, 'editor', Scope::department( $sales ) );
@@ -462,6 +541,13 @@ final class VisibilityTest extends WP_UnitTestCase {
 		$this->assertSame( array(), $this->seen( $administrator ), 'Without the table nobody has a right.' );
 		update_option( Options::DB_VERSION, Schema::VERSION );
 		$this->assertSame( array( $content ), $this->seen( $administrator ) );
+
+		$writer = Grants::person( 'editor', Scope::department( $sales ) );
+		$draft  = $this->content( array( "departments-$sales" ), array( 'post_status' => 'draft' ) );
+		foreach ( array( '', 'organization', "department-$sales", 'human_resources' ) as $sender ) {
+			Notices::send_as( $draft, $sender );
+			$this->assertSame( "department-$sales" === $sender ? array( $content, $draft ) : array( $content ), $this->seen( $writer ), $sender );
+		}
 	}
 
 	/**
@@ -482,6 +568,11 @@ final class VisibilityTest extends WP_UnitTestCase {
 		}
 		get_post_type_object( Notices::TYPE )->intrapress_module = 'assignments';
 		$this->assertSame( array(), $this->seen( $editor ), 'Their role has no right in that module.' );
+
+		$draft = $this->content( array( "departments-$sales" ), array( 'post_type' => self::PLAIN, 'post_status' => 'draft', 'post_author' => $author ) ); // phpcs:ignore WordPress.Arrays.ArrayDeclarationSpacing -- One line.
+		$this->assertSame( array( $draft ), $this->seen( $editor, array( 'post_type' => self::PLAIN ) ) );
+		register_taxonomy_for_object_type( Senders::TAXONOMY, self::PLAIN );
+		$this->assertSame( array(), $this->seen( $editor, array( 'post_type' => self::PLAIN ) ), 'From now on somebody writes in the name of an area, and here nobody has said in which.' );
 	}
 
 	/**
@@ -505,7 +596,7 @@ final class VisibilityTest extends WP_UnitTestCase {
 	 */
 	public function test_a_right_ends_with_its_last_day(): void {
 		$sales   = Departments::add( 'Sales' );
-		$content = $this->content( array( "departments-$sales" ), array( 'post_status' => 'draft' ) );
+		$content = Notices::send_as( $this->content( array( "departments-$sales" ), array( 'post_status' => 'draft' ) ), "department-$sales" );
 		$person  = Grants::person();
 		$this->assertSame( array(), $this->seen( $person ) );
 		Grants::add( $person, 'editor', Scope::department( $sales ), '2020-01-01', Assignments::day( 0 ) );
@@ -614,7 +705,7 @@ final class VisibilityTest extends WP_UnitTestCase {
 		$head    = Grants::person( 'head_of_department', Scope::department( $sales ), array( 'role' => 'editor' ) );
 		$free    = self::factory()->post->create();
 		$place   = Locations::add();
-		$local   = $this->content( array( "departments-$sales-location-$place" ), array( 'post_status' => 'draft' ) );
+		$local   = Notices::send_as( $this->content( array( "departments-$sales-location-$place" ), array( 'post_status' => 'draft' ) ), "department-$sales-location-$place" );
 		$leader  = Grants::person( 'head_of_location', Scope::location( $place ) );
 		Assignments::add( $head, array( 'department' => $sales ) );
 		$suppress = $wpdb->suppress_errors();
@@ -641,6 +732,20 @@ final class VisibilityTest extends WP_UnitTestCase {
 			remove_filter( 'query', $break );
 			$this->assertSame( array( $content, $local ), $this->seen( $head ), "$name: an error is not kept." );
 			$this->assertSame( array( $local ), $this->seen( $leader ), "$name: an error is not kept." );
+		}
+
+		// Which ones are closed is only a question for authors, for the whole organization, and for whoever writes to everybody.
+		$own    = $this->content( array( "departments-$sales" ), array( 'post_author' => $leader ) );
+		$people = array( $leader, Grants::administrator(), Grants::person( 'human_resources', Scope::organization() ) );
+		Assignments::add( $people[2], array( 'department' => $sales ) );
+		$expected = array( array( $local, $own ), array( $content, $local, $own ), array( $content, $own ) );
+		foreach ( Term_Store::names() as $taxonomy ) {
+			$break = static fn ( string $query ): string => str_contains( $query, "kind.taxonomy IN ( '$taxonomy' )" ) ? 'SELECT NOTHING FROM' : $query;
+			Term_Map::forget();
+			add_filter( 'query', $break );
+			$this->assertSame( array( array(), array(), array() ), array_map( fn ( int $person ): array => $this->seen( $person ), $people ), $taxonomy );
+			remove_filter( 'query', $break );
+			$this->assertSame( $expected, array_map( fn ( int $person ): array => $this->seen( $person ), $people ), "$taxonomy: an error is not kept." );
 		}
 		$wpdb->suppress_errors( $suppress );
 	}
@@ -674,6 +779,17 @@ final class VisibilityTest extends WP_UnitTestCase {
 		Notices::force( $draft, 'committee-4' );
 		$this->assertFalse( $sees( $draft ), 'And again after a change.' );
 
+		$other = $this->content( array( 'organization' ), array( 'post_author' => $author, 'post_status' => 'draft' ) ); // phpcs:ignore WordPress.Arrays.ArrayDeclarationSpacing -- A pair.
+		$this->assertTrue( $sees( $other ) );
+		$break = static fn ( string $query ): string => str_contains( $query, 'relation.object_id = ' ) && str_contains( $query, Senders::TAXONOMY ) ? 'SELECT NOTHING FROM' : $query;
+		wp_cache_flush();
+		$wpdb->suppress_errors();
+		add_filter( 'query', $break );
+		$this->assertFalse( $sees( $other ), 'It could be one of a committee.' );
+		remove_filter( 'query', $break );
+		$wpdb->suppress_errors( $suppress );
+		$this->assertTrue( $sees( $other ) );
+
 		$sales = 'departments-' . Departments::add( 'Sales' );
 		Notices::force( $draft, $sales );
 		wp_cache_set( $draft, array( get_term_by( 'slug', $sales, Audiences::TAXONOMY )->term_id, 987654321 ), Audiences::TAXONOMY . '_relationships' );
@@ -705,7 +821,7 @@ final class VisibilityTest extends WP_UnitTestCase {
 	 * On a site without contents other plugins and themes notice nothing.
 	 */
 	public function test_without_contents_every_query_is_left_as_it_is(): void {
-		foreach ( array( Notices::TYPE, self::OTHER ) as $type ) {
+		foreach ( array( Notices::TYPE, self::OTHER, self::PLAIN ) as $type ) {
 			unregister_taxonomy_for_object_type( Audiences::TAXONOMY, $type );
 		}
 		$query = new WP_Query( array( 'post_type' => 'any', 'suppress_filters' => true ) ); // phpcs:ignore WordPress.Arrays.ArrayDeclarationSpacing, WordPressVIPMinimum -- A pair.
@@ -741,10 +857,10 @@ final class VisibilityTest extends WP_UnitTestCase {
 			wp_cache_flush();
 			return Query_Count::of( fn (): array => array_filter( $this->seen( $person ), static fn ( int $id ): bool => current_user_can( 'read_post', $id ) && current_user_can( 'edit_post', $id ) ) );
 		};
-		$this->content( array( "departments-$departments[3]" ), array( 'post_author' => $person ) );
+		Notices::send_as( $this->content( array( "departments-$departments[3]" ), array( 'post_author' => $person ) ), "department-$departments[0]" );
 		$few = $ask();
 		foreach ( array_slice( $departments, 0, 40 ) as $department ) {
-			$this->content( array( "departments-$department", "department-$department" ) );
+			Notices::send_as( $this->content( array( "departments-$department", "department-$department" ) ), "department-$department" );
 		}
 		$this->assertSame( array(), Query_Count::grown( $few, $ask() ) );
 		$this->assertGreaterThan( 5, count( $this->seen( $person ) ) );
@@ -753,27 +869,32 @@ final class VisibilityTest extends WP_UnitTestCase {
 	/**
 	 * The keys hold IDs of departments and committees. No template tag and no part of the API may print them.
 	 */
-	public function test_no_reader_gets_the_rules(): void {
+	public function test_no_reader_gets_the_rules_or_the_sender(): void {
 		$sales  = Departments::add( 'Sales' );
 		$member = Grants::person();
 		Assignments::add( $member, array( 'department' => $sales ) );
-		$id = $this->content( array( "departments-$sales" ) );
+		$id = Notices::send_as( $this->content( array( "departments-$sales" ) ), "department-$sales" );
 		wp_set_current_user( $member );
 		$GLOBALS['wp_rest_server'] = null; // phpcs:ignore WordPress.WP.GlobalVariablesOverride.Prohibited -- One of another test does not know the type.
 		$GLOBALS['post']           = get_post( $id ); // phpcs:ignore WordPress.WP.GlobalVariablesOverride.Prohibited -- As in the loop.
 		setup_postdata( $GLOBALS['post'] );
-		$printed = get_echo( 'the_taxonomies' ) . implode( ' ', get_the_taxonomies( $id ) ) . implode( ' ', get_post_class( '', $id ) ) . get_echo( 'wp_list_categories', array( array( 'taxonomy' => Audiences::TAXONOMY ) ) ) . wp_json_encode( array( get_terms(), get_terms( array( 'taxonomy' => array( 'category', Audiences::TAXONOMY ) ) ) ) ) . wp_json_encode( rest_do_request( "/wp/v2/notices/$id" )->get_data() );
-		$this->assertStringNotContainsString( "departments-$sales", $printed );
+		$printed = get_echo( 'the_taxonomies' ) . implode( ' ', get_the_taxonomies( $id ) ) . implode( ' ', get_post_class( '', $id ) ) . implode( ' ', array_map( static fn ( string $name ): string => get_echo( 'wp_list_categories', array( array( 'taxonomy' => $name ) ) ), Term_Store::names() ) ) . wp_json_encode( array( get_terms(), get_terms( array( 'taxonomy' => array( 'category', ...Term_Store::names() ) ) ) ) ) . wp_json_encode( rest_do_request( "/wp/v2/notices/$id" )->get_data() );
+		$this->assertDoesNotMatchRegularExpression( "/departments?-$sales/", $printed );
 		$this->assertStringContainsString( 'Notice', $printed );
 		$this->assertSame( '', trim( implode( '', get_the_taxonomies( $id ) ) ), 'Not even that there is an audience.' );
-		// A block can name terms by their ID.
-		$rule = get_the_terms( $id, Audiences::TAXONOMY )[0];
-		$this->assertSame( array(), get_terms( array( 'include' => $rule->term_id, 'hide_empty' => false ) ) ); // phpcs:ignore WordPress.Arrays.ArrayDeclarationSpacing -- A pair.
-		$this->assertSame( array(), get_terms( array( 'name' => $rule->name, 'hide_empty' => false ) ) ); // phpcs:ignore WordPress.Arrays.ArrayDeclarationSpacing -- A pair.
-		$this->assertNotContains( Audiences::TAXONOMY, array_column( get_terms( array( 'get' => 'all' ) ), 'taxonomy' ) );
-		$this->assertNotNull( term_exists( $rule->term_id, Audiences::TAXONOMY ), 'WordPress asks so before it sets one.' );
-		foreach ( array( '/wp/v2/taxonomies/' . Audiences::TAXONOMY, '/wp/v2/' . Audiences::TAXONOMY ) as $route ) {
-			$this->assertContains( rest_do_request( $route )->get_status(), array( 403, 404 ) );
+		foreach ( Term_Store::names() as $name ) {
+			// A block can name terms by their ID.
+			$term = get_the_terms( $id, $name )[0];
+			$this->assertSame( array(), get_terms( array( 'include' => $term->term_id, 'hide_empty' => false ) ) ); // phpcs:ignore WordPress.Arrays.ArrayDeclarationSpacing -- A pair.
+			$this->assertSame( array(), get_terms( array( 'name' => $term->name, 'hide_empty' => false ) ) ); // phpcs:ignore WordPress.Arrays.ArrayDeclarationSpacing -- A pair.
+			$this->assertSame( array(), get_terms( array( 'taxonomy' => $name, 'hide_empty' => false ) ) ); // phpcs:ignore WordPress.Arrays.ArrayDeclarationSpacing -- A pair.
+			$this->assertNotContains( $name, array_column( get_terms( array( 'get' => 'all' ) ), 'taxonomy' ) );
+			$this->assertNotNull( term_exists( $term->term_id, $name ), 'WordPress asks so before it sets one.' );
+			foreach ( array( "/wp/v2/taxonomies/$name", "/wp/v2/$name" ) as $route ) {
+				$this->assertContains( rest_do_request( $route )->get_status(), array( 403, 404 ) );
+			}
+			$this->assertTrue( References::is_never_in_menus( $name ) );
+			$this->assertSame( '_update_generic_term_count', get_taxonomy( $name )->update_count_callback, 'The number is that of all, and nobody sees it.' );
 		}
 	}
 }

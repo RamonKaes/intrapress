@@ -12,6 +12,7 @@ use IntraPress\Audience\Audiences;
 use IntraPress\Audience\Regions;
 use IntraPress\Audit\Retention;
 use IntraPress\Options;
+use IntraPress\Permissions\Module;
 
 defined( 'ABSPATH' ) || exit;
 
@@ -37,8 +38,8 @@ final class Settings_Screen {
 	 * @since 0.1.0
 	 */
 	public static function register(): void {
-		// Not `admin_init`: the REST API and WP-CLI know the settings as well.
-		add_action( 'init', array( self::class, 'register_settings' ) );
+		// Not `admin_init`: the REST API and WP-CLI know the settings as well. After the content types, which say which modules there are.
+		add_action( 'init', array( self::class, 'register_settings' ), 11 );
 		add_action( 'admin_init', array( self::class, 'add_fields' ) );
 		add_action( 'admin_menu', array( self::class, 'add_page' ) );
 		// After WordPress has added the registered settings.
@@ -62,6 +63,20 @@ final class Settings_Screen {
 	 * @since 0.1.0
 	 */
 	public static function register_settings(): void {
+		foreach ( self::modules() as $option => $module ) {
+			register_setting(
+				self::PAGE,
+				$option,
+				array(
+					'type'              => 'boolean',
+					'label'             => self::name_of( $module ),
+					'description'       => __( 'Whether this module is on.', 'intrapress' ),
+					'sanitize_callback' => array( self::class, 'sanitize_choice' ),
+					'default'           => true,
+					'show_in_rest'      => true,
+				)
+			);
+		}
 		register_setting(
 			self::PAGE,
 			Options::AUDIENCE_REGIONS,
@@ -105,11 +120,50 @@ final class Settings_Screen {
 	}
 
 	/**
+	 * Returns the modules that can be switched off. One without contents is not there yet and has no switch.
+	 *
+	 * @since 0.1.0
+	 *
+	 * @return array<string, Module> Option to the module.
+	 */
+	private static function modules(): array {
+		$there = array_map( array( Audiences::class, 'module' ), Audiences::types() );
+		$found = array();
+		foreach ( Module::cases() as $module ) {
+			$option = $module->option();
+			if ( null !== $option && in_array( $module, $there, true ) ) {
+				$found[ $option ] = $module;
+			}
+		}
+
+		return $found;
+	}
+
+	/**
+	 * Returns the name of a module that can be switched off.
+	 *
+	 * @since 0.1.0
+	 *
+	 * @param Module $module Module.
+	 * @return string
+	 */
+	private static function name_of( Module $module ): string {
+		return Module::News === $module ? __( 'News', 'intrapress' ) : $module->value;
+	}
+
+	/**
 	 * Adds the sections and their fields.
 	 *
 	 * @since 0.1.0
 	 */
 	public static function add_fields(): void {
+		$modules = self::modules();
+		if ( array() !== $modules ) {
+			add_settings_section( 'modules', __( 'Modules', 'intrapress' ), array( self::class, 'render_modules' ), self::PAGE );
+		}
+		foreach ( $modules as $option => $module ) {
+			add_settings_field( $option, self::name_of( $module ), array( self::class, 'render_module' ), self::PAGE, 'modules', array( 'module' => $module ) );
+		}
 		add_settings_section( 'audiences', __( 'Audiences', 'intrapress' ), '__return_null', self::PAGE );
 		add_settings_field( Options::AUDIENCE_REGIONS, __( 'Regions', 'intrapress' ), array( self::class, 'render_regions' ), self::PAGE, 'audiences' );
 		add_settings_section( 'audit-log', __( 'Audit log', 'intrapress' ), '__return_null', self::PAGE );
@@ -164,6 +218,37 @@ final class Settings_Screen {
 	 */
 	public static function sanitize_choice( mixed $value ): string {
 		return Options::is_chosen( $value ) ? '1' : '0';
+	}
+
+	/**
+	 * Says what happens to a module that is switched off.
+	 *
+	 * @since 0.1.0
+	 */
+	public static function render_modules(): void {
+		echo '<p>' . esc_html__( 'What you switch off disappears for everybody, also for authors and administrators: contents, their files and comments. Nothing is deleted. When you switch it on again, everything is as before.', 'intrapress' ) . '</p>';
+	}
+
+	/**
+	 * Shows the switch of a module.
+	 *
+	 * @since 0.1.0
+	 *
+	 * @param mixed $arguments The `module`.
+	 */
+	public static function render_module( mixed $arguments ): void {
+		$module = is_array( $arguments ) ? $arguments['module'] ?? null : null;
+		$option = $module instanceof Module ? $module->option() : null;
+		if ( ! $module instanceof Module || null === $option ) {
+			return;
+		}
+		printf(
+			'<label for="%1$s"><input type="checkbox" id="%1$s" name="%1$s" value="1"%2$s /> %3$s</label>',
+			esc_attr( $option ),
+			checked( $module->is_on(), true, false ),
+			/* translators: %s: name of a module, such as News. */
+			esc_html( sprintf( __( 'Use the module "%s"', 'intrapress' ), self::name_of( $module ) ) )
+		);
 	}
 
 	/**

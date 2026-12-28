@@ -78,7 +78,7 @@ final class RestGuardTest extends WP_UnitTestCase {
 		'PATCH /intrapress/v1/regions/(?P<id>[\d]+)'       => array( 'administrator' ),
 		'POST /intrapress/v1/assignments'                  => array( 'human_resources', 'administrator' ),
 		'POST /intrapress/v1/assignments/(?P<id>[\d]+)'    => array( 'team_lead', 'head_of_department', 'human_resources', 'administrator' ),
-		'POST /intrapress/v1/audience-reach'               => array( 'editor', 'team_lead', 'head_of_department', 'administrator' ),
+		'POST /intrapress/v1/audience-reach'               => array( 'editor', 'team_lead', 'head_of_department', 'human_resources', 'administrator' ),
 		'POST /intrapress/v1/confirmations/(?P<id>[\d]+)'  => array( 'head_of_department', 'administrator' ),
 		'POST /intrapress/v1/departments'                  => array( 'administrator' ),
 		'POST /intrapress/v1/departments/(?P<id>[\d]+)'    => array( 'head_of_department', 'administrator' ),

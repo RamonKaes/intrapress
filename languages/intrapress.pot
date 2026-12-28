@@ -8,7 +8,7 @@ msgstr ""
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "MIME-Version: 1.0\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
-"POT-Creation-Date: 2026-12-28T08:06:21+00:00\n"
+"POT-Creation-Date: 2026-12-28T11:15:33+00:00\n"
 "Project-Id-Version: IntraPress 0.1.0\n"
 "Report-Msgid-Bugs-To: https://wordpress.org/support/plugin/intrapress\n"
 "X-Domain: intrapress\n"
@@ -1178,6 +1178,9 @@ msgstr ""
 msgid "No roles found."
 msgstr ""
 
+msgid "Whether this module is on."
+msgstr ""
+
 msgid "Regions as audience"
 msgstr ""
 
@@ -1193,6 +1196,12 @@ msgstr ""
 msgid "Delete the data together with the plugin"
 msgstr ""
 
+msgid "News"
+msgstr ""
+
+msgid "Modules"
+msgstr ""
+
 msgid "Audiences"
 msgstr ""
 
@@ -1206,6 +1215,14 @@ msgid "Deleting the plugin"
 msgstr ""
 
 msgid "Data of this site"
+msgstr ""
+
+msgid "What you switch off disappears for everybody, also for authors and administrators: contents, their files and comments. Nothing is deleted. When you switch it on again, everything is as before."
+msgstr ""
+
+#. translators: %s: name of a module, such as News.
+#, php-format
+msgid "Use the module \"%s\""
 msgstr ""
 
 msgid "An author can then choose a region, or a department in a region. A location that you put into the region later belongs to it at once."
@@ -1542,17 +1559,19 @@ msgstr ""
 msgid "%1$s to %2$s"
 msgstr ""
 
-msgctxt "taxonomy general name"
-msgid "Audience"
-msgstr ""
-
-msgid "Rules that say for whom a content is meant."
+msgid "This content has a rule for its audience that this version does not know."
 msgstr ""
 
 msgid "The audience could not be read. The log of the server says why."
 msgstr ""
 
 msgid "This content does not exist, or its kind has no audience."
+msgstr ""
+
+msgid "This content does not exist, or its kind has no sender."
+msgstr ""
+
+msgid "The sender could not be stored. Please look at which one the content has now."
 msgstr ""
 
 msgid "The audience could not be stored as a whole. Please look at which rules the content has now."
@@ -1634,6 +1653,9 @@ msgstr ""
 msgid "An audience can have %s rules at most."
 msgstr ""
 
+msgid "You are not allowed to take away a committee from the audience."
+msgstr ""
+
 msgid "You are not allowed to write to everybody this rule reaches."
 msgstr ""
 
@@ -1658,6 +1680,38 @@ msgstr ""
 #. translators: 1: place of the rule in the list, from 1. 2: reason, a whole sentence.
 #, php-format
 msgid "Rule %1$s of the audience: %2$s"
+msgstr ""
+
+msgid "This content has several senders, or one that this version does not know."
+msgstr ""
+
+msgid "You are not allowed to write in the name of this sender."
+msgstr ""
+
+msgid "You are not allowed to write to everybody this content is meant for in the name of this sender."
+msgstr ""
+
+msgid "A person cannot be the sender. Choose the area in whose name you write."
+msgstr ""
+
+msgid "The department is archived, so no new content can be written in its name."
+msgstr ""
+
+msgid "The location is a draft or in the Trash. No new content can be written in its name until it is active."
+msgstr ""
+
+msgctxt "taxonomy general name"
+msgid "Audience"
+msgstr ""
+
+msgid "Rules that say for whom a content is meant."
+msgstr ""
+
+msgctxt "taxonomy general name"
+msgid "Sender"
+msgstr ""
+
+msgid "Area in whose name a content is written."
 msgstr ""
 
 #. translators: 1: name of a field, such as "Role", 2: its new value, 3: its old value.
@@ -1827,6 +1881,9 @@ msgstr ""
 msgid "Audience changed"
 msgstr ""
 
+msgid "Sender changed"
+msgstr ""
+
 msgid "Super Admin"
 msgstr ""
 
@@ -1846,6 +1903,12 @@ msgid "Region"
 msgstr ""
 
 msgid "Parent Region"
+msgstr ""
+
+msgid "Module for news"
+msgstr ""
+
+msgid "Sender"
 msgstr ""
 
 msgid "Delete all data with the plugin"
@@ -1895,7 +1958,7 @@ msgstr ""
 msgid "Somebody else is changing the organization right now, so nothing was changed. Please try again."
 msgstr ""
 
-msgid "A location cannot be deleted while people are or were assigned to it, somebody has or had a role for it, a department exists there, or a content is meant for it. It can stay in the Trash."
+msgid "A location cannot be deleted while people are or were assigned to it, somebody has or had a role for it, a department exists there, or a content is meant for it or written in its name. It can stay in the Trash."
 msgstr ""
 
 #. translators: %s: name of a location.
@@ -2233,6 +2296,9 @@ msgstr ""
 msgid "Contents are meant for it"
 msgstr ""
 
+msgid "Contents are written in its name"
+msgstr ""
+
 msgid "Cannot be deleted now"
 msgstr ""
 
@@ -2255,6 +2321,9 @@ msgid "A department cannot be deleted while a content is meant for it, also one 
 msgstr ""
 
 msgid "A region cannot be deleted while a content is meant for it, also one in the Trash. Choose another audience for the content first."
+msgstr ""
+
+msgid "A department cannot be deleted while a content is written in its name, also one in the Trash. Choose another sender for the content first."
 msgstr ""
 
 msgid "The assignments, roles or audiences could not be read, so nothing was deleted."
@@ -2379,6 +2448,9 @@ msgstr ""
 msgid "The committee does not exist."
 msgstr ""
 
+msgid "This area cannot be granted. It comes with the role Human Resources."
+msgstr ""
+
 msgid "Everybody has the rights for their own data. They cannot be granted."
 msgstr ""
 
@@ -2401,6 +2473,9 @@ msgid "Department at one location"
 msgstr ""
 
 msgid "Committee"
+msgstr ""
+
+msgid "Human Resources"
 msgstr ""
 
 msgid "Own data"
@@ -2483,7 +2558,13 @@ msgstr ""
 msgid "Limit results to assignments that hold now, later or no longer."
 msgstr ""
 
+msgid "Area in whose name the content is written, as key. Without it the right for each area is needed."
+msgstr ""
+
 msgid "Sorry, you are not allowed to know how many people an audience has."
+msgstr ""
+
+msgid "It has to be the key of an area."
 msgstr ""
 
 msgid "The number of people who belong to the audience now, each counted once. If it is not exact, it is rounded down to tens."

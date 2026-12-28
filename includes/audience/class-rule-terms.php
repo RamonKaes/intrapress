@@ -9,7 +9,6 @@
 namespace IntraPress\Audience;
 
 use IntraPress\Database\DB;
-use IntraPress\Database\Term_Map;
 use IntraPress\Organization\Inheritance;
 use IntraPress\Permissions\Access;
 use IntraPress\Permissions\Scope;
@@ -28,15 +27,6 @@ defined( 'ABSPATH' ) || exit;
 final class Rule_Terms {
 
 	/**
-	 * Group of the object cache.
-	 *
-	 * @since 0.1.0
-	 *
-	 * @var string
-	 */
-	private const GROUP = 'intrapress_audience';
-
-	/**
 	 * Returns the rules that are closed: those about a committee, and those this version does not know, since they could be about one.
 	 *
 	 * @since 0.1.0
@@ -44,14 +34,7 @@ final class Rule_Terms {
 	 * @return list<int>|WP_Error IDs of the terms in their taxonomy.
 	 */
 	public static function closed(): array|WP_Error {
-		return self::cached(
-			'closed',
-			static function (): array|WP_Error {
-				$keys = self::read( '1 = 1' );
-
-				return $keys instanceof WP_Error ? $keys : array_keys( array_filter( $keys, array( Rule::class, 'is_closed' ) ) );
-			}
-		);
+		return Term_Store::closed( Audiences::TAXONOMY, Rule::OPEN_KEYS, array( Rule::class, 'is_closed' ) );
 	}
 
 	/**
@@ -70,14 +53,11 @@ final class Rule_Terms {
 			return array();
 		}
 
-		return self::cached(
-			'within:' . md5( (string) wp_json_encode( $areas ) ),
-			static function () use ( $areas ): array|WP_Error {
-				$condition = self::could_be_within( $areas );
-				$keys      = null === $condition ? Inheritance::unreadable() : self::read( $condition );
-				if ( $keys instanceof WP_Error ) {
-					return $keys;
-				}
+		return Term_Store::within(
+			Audiences::TAXONOMY,
+			md5( (string) wp_json_encode( $areas ) ),
+			static fn (): ?string => self::could_be_within( $areas ),
+			static function ( array $keys ) use ( $areas ): array|WP_Error {
 				$found = array();
 				$known = array();
 				foreach ( $keys as $tt_id => $key ) {
@@ -123,7 +103,7 @@ final class Rule_Terms {
 	}
 
 	/**
-	 * Returns the condition for rules that could lie within some areas, so that not every rule has to be read. It decides nothing: a rule that is read for
+	 * Returns the condition for rules and senders that could lie within some areas, so that not every one has to be read. The keys of both name an area in the same way. It decides nothing: what is read for
 	 * nothing is left out afterwards, and that none is missing is held by a test.
 	 *
 	 * @since 0.1.0
@@ -133,10 +113,11 @@ final class Rule_Terms {
 	 *
 	 * @phpstan-param list<Scope> $areas
 	 */
-	private static function could_be_within( array $areas ): ?string {
+	public static function could_be_within( array $areas ): ?string {
 		$wpdb        = DB::wpdb();
 		$departments = array();
 		$likes       = array();
+		$parts       = array();
 		foreach ( $areas as $area ) {
 			if ( $area->is_in_department() ) {
 				$below = Inheritance::below( $area->id );
@@ -146,11 +127,16 @@ final class Rule_Terms {
 				array_push( $departments, $area->id, ...$below );
 				continue;
 			}
+			if ( Scope_Type::Location !== $area->type ) {
+				// It has no parts.
+				$parts[] = (string) $wpdb->prepare( 'term.slug = %s', Senders::key( $area ) );
+				continue;
+			}
 			// A rule about a department has its location in the middle or at the end.
-			$part = Scope_Type::Committee === $area->type ? "committee-$area->id" : "location-$area->location_id";
+			$part = "location-$area->location_id";
 			array_push( $likes, $part, "$part-%", "%-$part", "%-$part-%" );
 		}
-		$parts = array_map( static fn ( string $like ): string => (string) $wpdb->prepare( 'term.slug LIKE %s', $like ), $likes );
+		array_push( $parts, ...array_map( static fn ( string $like ): string => (string) $wpdb->prepare( 'term.slug LIKE %s', $like ), $likes ) );
 		if ( array() !== $departments ) {
 			// The key begins with the department.
 			$in      = implode( ', ', array_fill( 0, count( $departments ), '%s' ) );
@@ -158,53 +144,5 @@ final class Rule_Terms {
 		}
 
 		return array() === $parts ? '1 = 0' : '( ' . implode( ' OR ', $parts ) . ' )';
-	}
-
-	/**
-	 * Reads the keys of rules.
-	 *
-	 * @since 0.1.0
-	 *
-	 * @param string $condition Prepared SQL about the row `term`.
-	 * @return array<int, string>|WP_Error ID of the term in its taxonomy to the key.
-	 */
-	private static function read( string $condition ): array|WP_Error {
-		$wpdb = DB::wpdb();
-		$rows = DB::rows( $wpdb->prepare( 'SELECT kind.term_taxonomy_id AS id, term.slug FROM %i AS kind INNER JOIN %i AS term ON term.term_id = kind.term_id WHERE kind.taxonomy = %s AND ', $wpdb->term_taxonomy, $wpdb->terms, Audiences::TAXONOMY ) . $condition );
-		if ( null === $rows ) {
-			return Audiences::unreadable();
-		}
-		$keys = array();
-		foreach ( $rows as $row ) {
-			if ( is_numeric( $row['id'] ?? null ) ) {
-				$keys[ (int) $row['id'] ] = is_string( $row['slug'] ?? null ) ? $row['slug'] : '';
-			}
-		}
-
-		return $keys;
-	}
-
-	/**
-	 * Keeps a list until a rule, a department or its inheritance changes.
-	 *
-	 * @since 0.1.0
-	 *
-	 * @param string                           $name Name of the list.
-	 * @param callable(): (list<int>|WP_Error) $make Makes it.
-	 * @return list<int>|WP_Error
-	 */
-	private static function cached( string $name, callable $make ): array|WP_Error {
-		// The stamp is taken before the tables are read, see `Person_Table::prime()`.
-		$key   = "$name:" . Term_Map::stamp();
-		$known = wp_cache_get( $key, self::GROUP );
-		if ( is_array( $known ) ) {
-			return array_values( array_filter( $known, 'is_int' ) );
-		}
-		$list = $make();
-		if ( ! $list instanceof WP_Error ) {
-			wp_cache_set( $key, $list, self::GROUP, DAY_IN_SECONDS );
-		}
-
-		return $list;
 	}
 }

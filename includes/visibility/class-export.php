@@ -9,6 +9,7 @@
 namespace IntraPress\Visibility;
 
 use IntraPress\Audience\Audiences;
+use IntraPress\Audience\Term_Store;
 use IntraPress\Capabilities;
 use IntraPress\Database\DB;
 use IntraPress\Locations\Post_Type;
@@ -104,7 +105,7 @@ final class Export {
 	 * @return mixed
 	 */
 	public static function leave_out_terms( mixed $terms ): mixed {
-		return is_array( $terms ) ? array_values( array_filter( $terms, static fn ( mixed $term ): bool => ! $term instanceof WP_Term || ( Audiences::TAXONOMY !== $term->taxonomy && ( ! isset( self::RIGHTS[ $term->taxonomy ] ) || current_user_can( self::RIGHTS[ $term->taxonomy ] ) ) ) ) ) : $terms;
+		return is_array( $terms ) ? array_values( array_filter( $terms, static fn ( mixed $term ): bool => ! $term instanceof WP_Term || ( ! Term_Store::has( $term->taxonomy ) && ( ! isset( self::RIGHTS[ $term->taxonomy ] ) || current_user_can( self::RIGHTS[ $term->taxonomy ] ) ) ) ) ) : $terms;
 	}
 
 	/**

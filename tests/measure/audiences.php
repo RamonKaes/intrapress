@@ -16,6 +16,8 @@ use IntraPress\Audience\Editor;
 use IntraPress\Audience\Membership;
 use IntraPress\Audience\Reach;
 use IntraPress\Audience\Rule;
+use IntraPress\Audience\Senders;
+use IntraPress\Audience\Term_Store;
 use IntraPress\Database\Schema;
 use IntraPress\Locations\Post_Type;
 use IntraPress\Options;
@@ -23,6 +25,7 @@ use IntraPress\Organization\Departments;
 use IntraPress\Organization\Positions;
 use IntraPress\Permissions\Access;
 use IntraPress\Permissions\Roles;
+use IntraPress\Permissions\Scope;
 use IntraPress\Tests\Measure\Bench;
 use IntraPress\Tests\Measure\Rows;
 use IntraPress\Tests\Measure\Stock;
@@ -44,7 +47,7 @@ foreach ( array( 'bench', 'stock', 'rows' ) as $intrapress_file ) {
 		register_post_type(
 			$type,
 			array(
-				'taxonomies'        => array( Audiences::TAXONOMY ),
+				'taxonomies'        => Term_Store::names(),
 				'intrapress_module' => 'news',
 			)
 		);
@@ -84,18 +87,27 @@ foreach ( array( 'bench', 'stock', 'rows' ) as $intrapress_file ) {
 	}
 	Rows::insert( $wpdb->users, 'ID,user_login,user_email,user_nicename,display_name,user_registered', $users );
 	Rows::insert( $wpdb->usermeta, 'user_id,meta_key,meta_value', $extra );
-	// Somebody who wrote every tenth content, the head of the largest division, and an administrator. 200 others wrote the rest.
-	list( $writer, $head, $administrator ) = array( Stock::PEOPLE - 2, Stock::PEOPLE - 1, Stock::PEOPLE );
-	$sizes                                 = array_map( static fn ( int $department ): int => count( $stock->with_descendants( $department ) ), range( 1, 20 ) );
-	$division                              = 1 + (int) array_search( max( $sizes ), $sizes, true );
-	$below                                 = $stock->with_descendants( $division );
-	Rows::insert( Schema::table( 'grants' ), 'user_id,role,scope,scope_id,location_id,first_day,starts_at', array( array( $head, 'head_of_department', 'department', $division, 0, '2020-01-01', '2020-01-01 00:00:00' ), array( $administrator, Roles::ADMINISTRATOR, 'organization', 0, 0, '2020-01-01', '2020-01-01 00:00:00' ) ) ); // phpcs:ignore WordPress.Arrays.ArrayDeclarationSpacing -- One line for each.
+	// Human resources, somebody who wrote every tenth content, the head of the largest division, and an administrator. 200 others wrote the rest.
+	list( $hr, $writer, $head, $administrator ) = array( Stock::PEOPLE - 3, Stock::PEOPLE - 2, Stock::PEOPLE - 1, Stock::PEOPLE );
+	$sizes                                      = array_map( static fn ( int $department ): int => count( $stock->with_descendants( $department ) ), range( 1, 20 ) );
+	$division                                   = 1 + (int) array_search( max( $sizes ), $sizes, true );
+	$below                                      = $stock->with_descendants( $division );
+	Rows::insert( Schema::table( 'grants' ), 'user_id,role,scope,scope_id,location_id,first_day,starts_at', array( array( $hr, 'human_resources', 'organization', 0, 0, '2020-01-01', '2020-01-01 00:00:00' ), array( $head, 'head_of_department', 'department', $division, 0, '2020-01-01', '2020-01-01 00:00:00' ), array( $administrator, Roles::ADMINISTRATOR, 'organization', 0, 0, '2020-01-01', '2020-01-01 00:00:00' ) ) ); // phpcs:ignore WordPress.Arrays.ArrayDeclarationSpacing -- One line for each.
 	Rows::insert( Schema::table( 'assignments' ), 'user_id,department_id,location_id,position_id,first_day,last_day,starts_at,ends_at', $rows );
 
 	// Of the rules one in five leaves the sub-departments out, and one in five with a location has its region instead. Nobody is in a committee yet.
-	$rules = array();
-	$pairs = array();
+	// One content in forty is written in the name of human resources, every other one in that of the area it is for first.
+	$rules   = array();
+	$pairs   = array();
+	$senders = array();
 	foreach ( $stock->grow( $size ) as $content ) {
+		list( $department, $location, , $committee ) = $stock->rules[ $content ][0];
+		$senders[ $content ]                         = match ( true ) {
+			7 === $content % 40 => Scope::human_resources(),
+			$committee > 0      => Scope::committee( $committee ),
+			$department > 0     => Scope::of_place( $department, $place( $location ) ),
+			default             => 0 === $location ? Scope::organization() : Scope::location( $place( $location ) ),
+		};
 		foreach ( $stock->rules[ $content ] as $index => list( $department, $location, $task, $committee ) ) {
 			$case = ( $content + $index ) % 5;
 			$rule = match ( true ) {
@@ -120,6 +132,7 @@ foreach ( array( 'bench', 'stock', 'rows' ) as $intrapress_file ) {
 	foreach ( array_chunk( $pairs, 20000 ) as $part ) {
 		Rows::relate( Audiences::TAXONOMY, $part );
 	}
+	Rows::relate( Senders::TAXONOMY, array_map( static fn ( int $content ): array => array( $content, Senders::key( $senders[ $content ] ) ), array_keys( $senders ) ) );
 	$commented = static fn ( int $comment ): int => 1 + ( $comment * 7919 ) % $size;
 	Rows::insert( $wpdb->comments, 'comment_ID,comment_post_ID,comment_author,comment_date,comment_date_gmt,comment_content,comment_approved,comment_type', array_map( static fn ( int $id ): array => array( $id, $commented( $id ), 'Name', gmdate( 'Y-m-d H:i:s', 1600000000 + $id * 60 ), gmdate( 'Y-m-d H:i:s', 1600000000 + $id * 60 ), 'A comment.', '1', 'comment' ), range( 1, 5000 ) ) );
 	Bench::analyze();
@@ -143,12 +156,16 @@ foreach ( array( 'bench', 'stock', 'rows' ) as $intrapress_file ) {
 	};
 
 	// The division of the head reaches everything in it, whatever the inheritance, since none is switched off here.
-	$is_seen = static function ( int $person, int $content ) use ( $rules, $belongs, $author, $below, $head, $administrator ): bool {
-		$own    = $rules[ $content ];
-		$opened = array_filter( $own, static fn ( array $rule ): bool => 0 === $rule[6] || $belongs( $person, array( $rule ) ) );
-		return ( 'publish' === Stock::kind( $content )[1] && $belongs( $person, $own ) )
-			|| ( $opened === $own && ( $author( $content ) === $person || $administrator === $person ) )
-			|| ( $head === $person && array() === array_filter( $own, static fn ( array $rule ): bool => ! in_array( $rule[1], $below, true ) ) );
+	$is_seen = static function ( int $person, int $content ) use ( $rules, $senders, $belongs, $author, $below, $hr, $head, $administrator ): bool {
+		$own       = $rules[ $content ];
+		$sender    = $senders[ $content ];
+		$is_public = 'publish' === Stock::kind( $content )[1];
+		$is_open   = array() === array_filter( $own, static fn ( array $rule ): bool => $rule[6] > 0 );
+		return ( $is_public && $belongs( $person, $own ) )
+			|| ( $is_open && ( ! $sender->type->is_protected() && $author( $content ) === $person ) )
+			|| ( $is_open && $administrator === $person && ( $is_public || ! $sender->type->is_protected() ) )
+			|| ( $is_open && $hr === $person && $sender->equals( Scope::human_resources() ) )
+			|| ( $head === $person && ( $is_public || in_array( $sender->id, $below, true ) ) && array() === array_filter( $own, static fn ( array $rule ): bool => ! in_array( $rule[1], $below, true ) ) );
 	};
 	$seen    = static function ( int $person, string $type, bool $is_published = true ) use ( $size, $is_seen ): array {
 		$found = array();
@@ -163,7 +180,7 @@ foreach ( array( 'bench', 'stock', 'rows' ) as $intrapress_file ) {
 
 	mt_srand( 7 );
 	// Those who wrote nothing are most people.
-	$persons  = array_map( static fn (): int => mt_rand( 201, Stock::PEOPLE - 3 ), range( 1, 110 ) );
+	$persons  = array_map( static fn (): int => mt_rand( 201, Stock::PEOPLE - 4 ), range( 1, 110 ) );
 	$contents = array_map( static fn (): int => mt_rand( 1, $size ), range( 1, 110 ) );
 	$ordinary = array_slice( $persons, 0, 5 );
 
@@ -196,6 +213,7 @@ foreach ( array( 'bench', 'stock', 'rows' ) as $intrapress_file ) {
 	foreach ( array(
 		'an employee'               => $persons,
 		'somebody who wrote 10 %'   => array( $writer ),
+		'somebody in HR'            => array( $hr ),
 		'the head of a division'    => array( $head ),
 		'an intranet administrator' => array( $administrator ),
 	) as $who => $people ) {
@@ -204,6 +222,8 @@ foreach ( array( 'bench', 'stock', 'rows' ) as $intrapress_file ) {
 	}
 	$statuses = array( 'publish', 'future', 'draft', 'pending', 'private' );
 	foreach ( array(
+		'somebody who wrote 10 %'   => $writer,
+		'somebody in HR'            => $hr,
 		'the head of a division'    => $head,
 		'an intranet administrator' => $administrator,
 	) as $who => $person ) {
@@ -338,6 +358,6 @@ foreach ( array( 'bench', 'stock', 'rows' ) as $intrapress_file ) {
 	}
 	$bench->add( 'Change the audience of a content, with lock and log', 'plugin', $times );
 
-	$bench->report( number_format( $size ) . ' contents, ' . number_format( count( $pairs ) ) . ' rules, ' . number_format( count( array_unique( array_column( $pairs, 1 ) ) ) ) . ' of them different' );
+	$bench->report( number_format( $size ) . ' contents, ' . number_format( count( $pairs ) ) . ' rules, ' . number_format( count( array_unique( array_column( $pairs, 1 ) ) ) ) . ' of them different, ' . number_format( count( array_unique( array_map( array( Senders::class, 'key' ), $senders ) ) ) ) . ' senders' );
 	$bench->finish();
 } )( array() === $args ? 50000 : (int) $args[0] );

@@ -10,6 +10,9 @@ namespace IntraPress\Visibility;
 
 use IntraPress\Audience\Audiences;
 use IntraPress\Audience\Rule_Terms;
+use IntraPress\Audience\Sender_Terms;
+use IntraPress\Audience\Senders;
+use IntraPress\Audience\Term_Store;
 use IntraPress\Database\DB;
 use WP_Error;
 use WP_Post;
@@ -355,9 +358,13 @@ final class Files {
 	 * @return string
 	 */
 	private static function mark_for( WP_Post $content, WP_Post $file ): string {
-		$rules     = Audiences::term_ids( $content->ID );
-		$closed    = Rule_Terms::closed();
-		$is_closed = $rules instanceof WP_Error || $closed instanceof WP_Error || array() !== array_intersect( $rules, $closed );
+		$is_closed = false;
+		foreach ( array(
+			array( Audiences::term_ids( $content->ID ), Rule_Terms::closed() ),
+			array( Term_Store::term_ids( $content->ID, Senders::TAXONOMY ), Sender_Terms::closed() ),
+		) as list( $terms, $closed ) ) {
+			$is_closed = $is_closed || $terms instanceof WP_Error || $closed instanceof WP_Error || array() !== array_intersect( $terms, $closed );
+		}
 
 		return "$content->ID:" . ( $is_closed ? self::of_uploader( (int) $file->post_author ) : $content->post_type );
 	}

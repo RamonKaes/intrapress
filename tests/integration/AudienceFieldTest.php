@@ -16,6 +16,7 @@ use IntraPress\Audience\Rule;
 use IntraPress\Locations\Post_Type;
 use IntraPress\Options;
 use IntraPress\Organization\Archive;
+use IntraPress\Permissions\Module;
 use IntraPress\Permissions\Scope;
 use IntraPress\REST\Audience_Reach_Controller;
 use IntraPress\Tests\Support\Assignments;
@@ -357,10 +358,19 @@ final class AudienceFieldTest extends WP_UnitTestCase {
 			};
 		};
 		$suppress = $wpdb->suppress_errors();
+		// Before the content is stored and again under the lock, first the rules it has and then its sender. Without the sender nobody knows whether somebody may.
 		foreach ( array(
-			1 => 'Before',
-			2 => 'After',
-		) as $time => $title ) {
+			1 => array( 'Before', 'intrapress_audience_unreadable' ),
+			2 => array( 'Before', 'intrapress_audience_refused' ),
+			3 => array( 'After', 'intrapress_audience_unreadable' ),
+			4 => array( 'After', 'intrapress_audience_refused' ),
+		) as $time => list( $title, $code ) ) {
+			wp_update_post(
+				array(
+					'ID'         => $id,
+					'post_title' => 'Before',
+				)
+			);
 			$filter = $break( $time );
 			add_filter( 'query', $filter );
 			$response = $this->send(
@@ -372,7 +382,7 @@ final class AudienceFieldTest extends WP_UnitTestCase {
 				)
 			);
 			remove_filter( 'query', $filter );
-			$this->assertSame( 'intrapress_audience_unreadable', $response->get_data()['code'] ?? '' );
+			$this->assertSame( $code, $response->get_data()['code'] ?? '' );
 			$this->assertSame( $title, get_post( $id )->post_title );
 			$this->assertSame( array(), Notices::keys( $id ) );
 		}
@@ -408,6 +418,17 @@ final class AudienceFieldTest extends WP_UnitTestCase {
 		$this->log_in( 'head_of_department', Scope::department( $sales ) );
 		$this->assertSame( 12, $ask( $in )->get_data()['people'] );
 		$this->assertSame( 403, $ask( array( 'type' => 'organization' ) )->get_status() );
+		// Whose name it is counts as for publishing.
+		$in_name = fn ( mixed $sender ): WP_REST_Response => $this->send( 'POST', '/intrapress/v1/audience-reach', array( 'audience' => array( array( 'type' => 'organization' ) ), 'sender' => $sender ) ); // phpcs:ignore WordPress.Arrays.ArrayDeclarationSpacing -- One line.
+		$this->assertSame( array( 403, 403 ), array( $in_name( "department-$sales" )->get_status(), $in_name( 'human_resources' )->get_status() ) );
+		$this->log_in();
+		$this->assertSame( array( 200, 200 ), array( $in_name( "department-$sales" )->get_status(), $in_name( 'human_resources' )->get_status() ) );
+		foreach ( array( 'person-1', 'committee-0', array( 'organization' ) ) as $wrong ) {
+			$response = $in_name( $wrong );
+			$this->assertSame( 400, $response->get_status() );
+			$this->assertArrayHasKey( 'sender', $response->get_data()['data']['params'] );
+		}
+		$this->assertSame( 403, $in_name( 'committee-5' )->get_status() );
 		$this->log_in( '' );
 		$this->assertSame( 'intrapress_cannot_read_reach', $ask( $in )->get_data()['code'], 'Nobody without an area gets as far as the rules.' );
 		wp_set_current_user( 0 );
@@ -421,7 +442,7 @@ final class AudienceFieldTest extends WP_UnitTestCase {
 	 * @return array{string, string, string, string, bool, bool, bool} Names of departments, locations, regions and positions, and whether all departments, all locations and the organization can be chosen.
 	 */
 	private function offered( int $user_id ): array {
-		$choices = Audience_Choices::of( $user_id );
+		$choices = Audience_Choices::of( $user_id, Module::News );
 		$names   = static fn ( array $offered ): string => implode( ', ', array_column( array_filter( $offered, static fn ( array $choice ): bool => ! $choice['disabled'] ), 'name' ) );
 
 		return array( $names( $choices->departments ), $names( $choices->locations ), $names( $choices->regions ), $names( $choices->positions ), $choices->has_all_departments, $choices->has_all_locations, $choices->has_organization );
@@ -462,8 +483,10 @@ final class AudienceFieldTest extends WP_UnitTestCase {
 		$this->assertSame( array( 'Field (Sales), Sales', 'Hamburg', '', 'Team Lead', false, false, false ), $sort( $this->offered( Grants::person( 'team_lead', Scope::team( $sales, $hamburg ) ) ) ) );
 		$this->assertSame( array( 'IT, Sales', 'Munich', '', 'Team Lead', true, false, false ), $sort( $this->offered( Grants::person( 'head_of_location', Scope::location( $munich ) ) ) ) );
 		$this->assertSame( array( '', '', '', '', false, false, false ), $this->offered( Grants::person( 'auditor' ) ) );
-		$this->assertTrue( Audience_Choices::of( Grants::person() )->is_empty() );
-		$this->assertSame( array( 'Team Lead' ), array_column( Audience_Choices::of( Grants::person( 'editor' ) )->positions, 'label' ), 'Which role comes with it is not said.' );
+		$this->assertSame( array( $all, 'Hamburg, Munich', '', 'Team Lead', true, true, true ), $sort( $this->offered( Grants::person( 'human_resources' ) ) ), 'In their own name.' );
+		$this->assertTrue( Audience_Choices::of( Grants::person( 'editor' ), Module::Locations )->has_organization === false && Audience_Choices::of( Grants::person( 'editor' ), null )->is_empty(), 'Rights belong to a module.' );
+		$this->assertTrue( Audience_Choices::of( Grants::person(), Module::News )->is_empty() );
+		$this->assertSame( array( 'Team Lead' ), array_column( Audience_Choices::of( Grants::person( 'editor' ), Module::News )->positions, 'label' ), 'Which role comes with it is not said.' );
 
 		update_option( Options::AUDIENCE_REGIONS, '1' );
 		$this->assertSame( 'North', $this->offered( Grants::person( 'head_of_department', Scope::department( $it ) ) )[2], 'A department in a region.' );
@@ -474,7 +497,7 @@ final class AudienceFieldTest extends WP_UnitTestCase {
 		$break    = static fn ( string $query ): string => str_contains( $query, 'intrapress_grants' ) ? 'SELECT NOTHING FROM' : $query;
 		$editor   = Grants::person( 'editor' );
 		add_filter( 'query', $break );
-		$this->assertInstanceOf( WP_Error::class, Audience_Choices::of( $editor ), 'Not known is not nothing.' );
+		$this->assertInstanceOf( WP_Error::class, Audience_Choices::of( $editor, Module::News ), 'Not known is not nothing.' );
 		remove_filter( 'query', $break );
 		$wpdb->suppress_errors( $suppress );
 
@@ -660,6 +683,21 @@ final class AudienceFieldTest extends WP_UnitTestCase {
 				return $this->submit( $id, array( 'department' => '999999' ) );
 			} )()
 		);
+	}
+
+	public function test_the_box_says_that_a_committee_stays(): void {
+		$sales  = Departments::add( 'Sales' );
+		$member = $this->log_in();
+		Assignments::add( $member, array( 'department' => $sales ) );
+		$id = Notices::add( array( "departments-$sales" ), array( 'post_status' => 'publish' ) );
+		Notices::force( $id, 'committee-4' );
+		$sent = array(
+			'shown' => array( 'committee-4', "departments-$sales" ),
+			'kept'  => array( "departments-$sales" ),
+		);
+		$this->assertStringContainsString( 'value="committee-4"', $this->box( $id ), 'They belong to the audience, so they see it.' );
+		$this->assertSame( 'The audience was not changed. You are not allowed to take away a committee from the audience.', $this->submit( $id, $sent ) );
+		$this->assertSame( array( 'committee-4', "departments-$sales" ), Notices::keys( $id ) );
 	}
 
 	/**

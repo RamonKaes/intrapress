@@ -95,6 +95,17 @@ final class Scope {
 	}
 
 	/**
+	 * Returns human resources, in whose name news are written.
+	 *
+	 * @since 0.1.0
+	 *
+	 * @return self
+	 */
+	public static function human_resources(): self {
+		return new self( Scope_Type::Human_Resources );
+	}
+
+	/**
 	 * Returns what belongs to a person.
 	 *
 	 * @since 0.1.0
@@ -140,7 +151,7 @@ final class Scope {
 			Scope_Type::Location                          => 0 === $id && $location_id > 0,
 			Scope_Type::Department, Scope_Type::Committee => $id > 0 && 0 === $location_id,
 			Scope_Type::Team                              => $id > 0 && $location_id > 0,
-			Scope_Type::Person, null                      => false,
+			Scope_Type::Human_Resources, Scope_Type::Person, null => false,
 		};
 
 		return null !== $type && $is_right ? new self( $type, $id, $location_id ) : null;
@@ -184,7 +195,7 @@ final class Scope {
 			Scope_Type::Organization => ! $other->type->is_protected(),
 			Scope_Type::Location     => in_array( $other->type, array( Scope_Type::Location, Scope_Type::Team ), true ) && $other->location_id === $this->location_id,
 			Scope_Type::Department   => in_array( $other->type, array( Scope_Type::Department, Scope_Type::Team ), true ) && $other->id === $this->id,
-			Scope_Type::Team, Scope_Type::Committee, Scope_Type::Person => $this->equals( $other ),
+			Scope_Type::Team, Scope_Type::Committee, Scope_Type::Human_Resources, Scope_Type::Person => $this->equals( $other ),
 		};
 	}
 

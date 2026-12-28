@@ -110,6 +110,7 @@ final class Rules {
 				?? self::check_exists( 'location', Departments::is_at( $scope->id, $scope->location_id ), __( 'The department does not exist at this location.', 'intrapress' ) ),
 			// Committees come with step 13, so there is none.
 			Scope_Type::Committee    => self::refuse( 'scope', __( 'The committee does not exist.', 'intrapress' ) ),
+			Scope_Type::Human_Resources => self::refuse( 'scope', __( 'This area cannot be granted. It comes with the role Human Resources.', 'intrapress' ) ),
 			Scope_Type::Person       => self::refuse( 'scope', __( 'Everybody has the rights for their own data. They cannot be granted.', 'intrapress' ) ),
 		};
 	}

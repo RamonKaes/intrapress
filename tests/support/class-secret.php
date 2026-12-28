@@ -7,8 +7,8 @@
 
 namespace IntraPress\Tests\Support;
 
-use IntraPress\Audience\Audiences;
 use IntraPress\Audience\Rule;
+use IntraPress\Audience\Term_Store;
 use IntraPress\Visibility\Files;
 
 /**
@@ -186,7 +186,9 @@ final class Secret {
 		wp_update_comment_count_now( self::CONTENT );
 		foreach ( array( self::CONTENT, self::DRAFT ) as $id ) {
 			Notices::force( $id, $rule );
-			foreach ( array_diff( get_object_taxonomies( $type ), array( Audiences::TAXONOMY ) ) as $taxonomy ) {
+			// Written by those it is for.
+			Notices::send_as( $id, str_replace( 'departments-', 'department-', $rule ) );
+			foreach ( array_diff( get_object_taxonomies( $type ), Term_Store::names() ) as $taxonomy ) {
 				wp_set_object_terms( $id, 'Common', $taxonomy );
 			}
 		}
@@ -234,8 +236,10 @@ final class Secret {
 			$wpdb->query( $statement ); // phpcs:ignore WordPress.DB.PreparedSQL.NotPrepared -- Constants of this class.
 		}
 		// phpcs:enable
-		// Its rules as well, unless another content has them.
-		$wpdb->query( $wpdb->prepare( "DELETE kind, term FROM $wpdb->term_taxonomy AS kind INNER JOIN $wpdb->terms AS term ON term.term_id = kind.term_id WHERE kind.taxonomy = %s AND kind.term_taxonomy_id NOT IN ( SELECT term_taxonomy_id FROM $wpdb->term_relationships )", Audiences::TAXONOMY ) );
+		// Its rules and its sender as well, unless another content has them.
+		foreach ( Term_Store::names() as $taxonomy ) {
+			$wpdb->query( $wpdb->prepare( "DELETE kind, term FROM $wpdb->term_taxonomy AS kind INNER JOIN $wpdb->terms AS term ON term.term_id = kind.term_id WHERE kind.taxonomy = %s AND kind.term_taxonomy_id NOT IN ( SELECT term_taxonomy_id FROM $wpdb->term_relationships )", $taxonomy ) );
+		}
 		// As if the terms had been counted without it.
 		foreach ( get_taxonomies() as $taxonomy ) {
 			$ids = $wpdb->get_col( $wpdb->prepare( "SELECT term_taxonomy_id FROM $wpdb->term_taxonomy WHERE taxonomy = %s", $taxonomy ) );

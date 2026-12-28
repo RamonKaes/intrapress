@@ -313,7 +313,8 @@ final class Grants_Controller extends Roles_Controller {
 				'user'       => $item->user_id,
 				'department' => Scope_Type::Committee === $item->scope?->type ? 0 : (int) $item->scope?->id,
 				'location'   => (int) $item->scope?->location_id,
-			)
+			),
+			self::allowed( $item, Capabilities::READ_GRANTS, Capabilities::DELETE_GRANTS, Capabilities::DELETE_GRANTS )
 		);
 	}
 

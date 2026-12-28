@@ -14,6 +14,7 @@ use IntraPress\Locations\Post_Type;
 use IntraPress\Organization\Departments;
 use IntraPress\Permissions\Access;
 use IntraPress\Permissions\Module;
+use IntraPress\Permissions\Publishing;
 use IntraPress\Permissions\Right;
 use WP_Error;
 
@@ -63,12 +64,13 @@ final class Audience_Choices {
 	 *
 	 * @since 0.1.0
 	 *
-	 * @param int $user_id ID of the author.
+	 * @param int         $user_id ID of the author.
+	 * @param Module|null $module  Module of the content.
 	 * @return self|WP_Error
 	 */
-	public static function of( int $user_id ): self|WP_Error {
-		$areas = Access::areas( $user_id, Module::News, Right::Publish );
-		$own   = $areas instanceof WP_Error || array() === $areas ? $areas : Own_Areas::of( $areas );
+	public static function of( int $user_id, ?Module $module ): self|WP_Error {
+		$areas = null === $module ? array() : Access::areas( $user_id, $module, Right::Publish );
+		$own   = $areas instanceof WP_Error || array() === $areas ? $areas : Own_Areas::of( Publishing::audiences( $areas ) );
 		if ( $own instanceof WP_Error ) {
 			return $own;
 		}

@@ -10,6 +10,8 @@ namespace IntraPress\Tests\Support;
 use IntraPress\Audience\Audiences;
 use IntraPress\Audience\Editor;
 use IntraPress\Audience\Rule;
+use IntraPress\Audience\Senders;
+use IntraPress\Audience\Term_Store;
 use RuntimeException;
 use WP_Error;
 
@@ -45,7 +47,7 @@ final class Notices {
 				'show_in_abilities' => true,
 				'rest_base'         => 'notices',
 				'supports'          => array( 'title', 'editor', 'author', 'revisions', 'thumbnail', 'page-attributes' ),
-				'taxonomies'        => array( Audiences::TAXONOMY ),
+				'taxonomies'        => Term_Store::names(),
 			)
 		);
 	}
@@ -91,6 +93,19 @@ final class Notices {
 	 */
 	public static function force( int $post_id, string $key ): void {
 		wp_set_object_terms( $post_id, $key, Audiences::TAXONOMY, true );
+	}
+
+	/**
+	 * Stores a sender past the code under test.
+	 *
+	 * @param int    $post_id ID of the content.
+	 * @param string $key     Key, or empty for none.
+	 * @return int The content.
+	 */
+	public static function send_as( int $post_id, string $key ): int {
+		wp_set_object_terms( $post_id, '' === $key ? array() : $key, Senders::TAXONOMY );
+
+		return $post_id;
 	}
 
 	/**

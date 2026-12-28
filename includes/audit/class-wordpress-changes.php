@@ -87,6 +87,7 @@ final class WordPress_Changes {
 			Options::AUDIT_LOG_RETENTION_DAYS => Field::Retention_Days,
 			Options::DELETE_DATA              => Field::Delete_Data,
 			Options::AUDIENCE_REGIONS         => Field::Audience_Regions,
+			Options::MODULE_NEWS              => Field::Module_News,
 		);
 	}
 
@@ -408,6 +409,7 @@ final class WordPress_Changes {
 		return match ( $option ) {
 			Options::DELETE_DATA      => get_option( Options::DELETE_DATA ),
 			Options::AUDIENCE_REGIONS => get_option( Options::AUDIENCE_REGIONS ),
+			Options::MODULE_NEWS      => get_option( Options::MODULE_NEWS ),
 			default                   => get_option( Options::AUDIT_LOG_RETENTION_DAYS ),
 		};
 	}
@@ -422,6 +424,11 @@ final class WordPress_Changes {
 	 * @return int|bool
 	 */
 	private static function effect( Field $field, mixed $value ): int|bool {
-		return Field::Retention_Days === $field ? Retention::to_days( $value ) : Options::is_chosen( $value );
+		return match ( $field ) {
+			Field::Retention_Days => Retention::to_days( $value ),
+			// A module is on until somebody switches it off.
+			Field::Module_News    => null === $value || Options::is_chosen( $value ),
+			default               => Options::is_chosen( $value ),
+		};
 	}
 }

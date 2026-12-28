@@ -8,6 +8,8 @@
 namespace IntraPress\Tests\Integration;
 
 use IntraPress\Audience\Audiences;
+use IntraPress\Audience\Term_Store;
+use IntraPress\Options;
 use IntraPress\Permissions\Roles;
 use IntraPress\Permissions\Scope;
 use IntraPress\Tests\Support\Assignments;
@@ -256,9 +258,9 @@ final class LeakTest extends WP_UnitTestCase {
 	}
 
 	/**
-	 * Returns who must not see the content, with the rule it has, for each group of ways, and whether contents stand below others.
+	 * Returns who must not see the content, with the rule it has, for each group of ways, whether contents stand below others, and whether the module is switched off.
 	 *
-	 * @return array<string, array{string, string, string, bool}>
+	 * @return array<string, array{string, string, string, bool, bool}>
 	 */
 	public function outsiders(): array {
 		// Whoever may do the most in WordPress and in the intranet, and whoever may do the least, ask on every way.
@@ -277,7 +279,10 @@ final class LeakTest extends WP_UnitTestCase {
 		}
 		$all = array();
 		foreach ( self::GROUPS as $group ) {
-			$all[ "$group: administrator of WordPress, one below another" ] = array( 'administrator of WordPress', '', $group, true );
+			$all[ "$group: administrator of WordPress, one below another" ] = array( 'administrator of WordPress', '', $group, true, false );
+			// Those who see it as long as the module is on.
+			$all[ "$group: author, module off" ]                        = array( 'author', '', $group, false, true );
+			$all[ "$group: administrator of the intranet, module off" ] = array( 'administrator of the intranet', '', $group, false, true );
 		}
 		foreach ( $people as list( $name, $rule, $asks_everywhere ) ) {
 			foreach ( self::GROUPS as $group ) {
@@ -286,7 +291,7 @@ final class LeakTest extends WP_UnitTestCase {
 					continue;
 				}
 				if ( 'visitor' !== $name || ! in_array( $group, array( 'ajax', 'admin' ), true ) ) {
-					$all[ "$group: $name" . ( str_starts_with( $rule, 'committee' ) ? ', committee' : '' ) ] = array( $name, $rule, $group, false );
+					$all[ "$group: $name" . ( str_starts_with( $rule, 'committee' ) ? ', committee' : '' ) ] = array( $name, $rule, $group, false, false );
 				}
 			}
 		}
@@ -303,9 +308,11 @@ final class LeakTest extends WP_UnitTestCase {
 	 * @param string $rule    Rule of the content, or empty for that of a department.
 	 * @param string $group   Group of ways.
 	 * @param bool   $is_tree Whether a content that everybody sees stands below it.
+	 * @param bool   $is_off  Whether the module of the content is switched off.
 	 */
-	public function test_an_outsider_gets_the_same_answers_as_without_the_content( string $name, string $rule, string $group, bool $is_tree ): void {
+	public function test_an_outsider_gets_the_same_answers_as_without_the_content( string $name, string $rule, string $group, bool $is_tree, bool $is_off ): void {
 		$this->is_tree = $is_tree;
+		update_option( Options::MODULE_NEWS, $is_off ? '0' : '1' );
 		$this->prepare( $group );
 		foreach ( Audiences::types() as $type ) {
 			list( $secret, $ways ) = $this->site( $type, $rule );
@@ -538,7 +545,7 @@ final class LeakTest extends WP_UnitTestCase {
 
 	/**
 	 * Takes out of an answer what is another one each time somebody asks: minutes, numbers WordPress counts up, and the way it writes an e-mail address. Also the links to an embed, which contents do not have, and
-	 * the rules and departments in an export: the former belong to this site, the latter need a right of their own.
+	 * the rules, the sender and the departments in an export: the first two belong to this site, the last ones need a right of their own.
 	 *
 	 * @param string $answer Answer.
 	 * @return string
@@ -558,7 +565,7 @@ final class LeakTest extends WP_UnitTestCase {
 		);
 
 		return (string) preg_replace(
-			array( '/\b\d\d:\d\d\b/', '/("(?:mn|ss|hh)\W{1,2})\d+/', '/("modified":)\d+/', '/(rand|_ajax_nonce)=\w+/', '/(meta[-_\[])\d+/', "/ id='\d+'/", '/(aria-label=\\\\?"[^"\\\\]*?) \d+(?=\\\\?")/', '/(menu-ways)-\d+/', '/<link rel=\W+alternate\W+title=\W+oEmbed[^>]*>(\\\\n)?/', '~\s*<category domain="' . Audiences::TAXONOMY . '".*?</category>~', '~\s*<wp:term>(?:(?!</wp:term>).)*<!\[CDATA\[intrapress_.*?</wp:term>~s' ),
+			array( '/\b\d\d:\d\d\b/', '/("(?:mn|ss|hh)\W{1,2})\d+/', '/("modified":)\d+/', '/(rand|_ajax_nonce)=\w+/', '/(meta[-_\[])\d+/', "/ id='\d+'/", '/(aria-label=\\\\?"[^"\\\\]*?) \d+(?=\\\\?")/', '/(menu-ways)-\d+/', '/<link rel=\W+alternate\W+title=\W+oEmbed[^>]*>(\\\\n)?/', '~\s*<category domain="(' . implode( '|', Term_Store::names() ) . ')".*?</category>~', '~\s*<wp:term>(?:(?!</wp:term>).)*<!\[CDATA\[intrapress_.*?</wp:term>~s' ),
 			array( 'TIME', '$1N', '$1N', '$1=N', '$1N', ' id=N', '$1', '$1', '', '', '' ),
 			html_entity_decode( $answer, ENT_QUOTES )
 		);

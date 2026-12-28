@@ -483,12 +483,6 @@ final class Assignments_Controller extends WP_REST_Controller {
 			'location'   => $item->location_id,
 			'position'   => $item->position_id,
 		);
-		// The same rights the routes ask for, about the assignment that is here already.
-		$allowed = array_merge(
-			current_user_can( Capabilities::READ_ASSIGNMENTS, $item ) ? array( 'GET' ) : array(),
-			current_user_can( Capabilities::EDIT_ASSIGNMENTS, $item ) ? array( 'POST', 'PUT', 'PATCH' ) : array(),
-			current_user_can( Capabilities::DELETE_ASSIGNMENTS, $item ) ? array( 'DELETE' ) : array()
-		);
 
 		return $this->answer_with_item(
 			$request,
@@ -500,7 +494,7 @@ final class Assignments_Controller extends WP_REST_Controller {
 				'role_status'   => $role?->status()->value ?? '',
 			),
 			$objects,
-			$allowed
+			self::allowed( $item, Capabilities::READ_ASSIGNMENTS, Capabilities::EDIT_ASSIGNMENTS, Capabilities::DELETE_ASSIGNMENTS )
 		);
 	}
 

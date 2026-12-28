@@ -22,20 +22,25 @@ final class Role {
 	 *
 	 * @since 0.1.0
 	 *
-	 * @param string       $key    Key, which is stored with a grant and never changes.
-	 * @param Scope_Type[] $scopes Kinds of areas it can be granted for.
-	 * @param array        $rights Rights by the key of the module.
-	 * @param string[]     $grants Keys of the roles that whoever has this one may grant in its area. It needs the right to edit grants as well.
+	 * @param string       $key         Key, which is stored with a grant and never changes.
+	 * @param Scope_Type[] $scopes      Kinds of areas it can be granted for.
+	 * @param array        $rights      Rights by the key of the module, in the area for which it is granted.
+	 * @param string[]     $grants      Keys of the roles that whoever has this one may grant in its area. It needs the right to edit grants as well.
+	 * @param Scope|null   $name        Area that comes with the role, wherever it is granted: somebody writes in its name and has no rights for what others write.
+	 * @param array        $name_rights Rights by the key of the module, in that area only.
 	 *
 	 * @phpstan-param list<Scope_Type>           $scopes
 	 * @phpstan-param array<string, list<Right>> $rights
 	 * @phpstan-param list<string>               $grants
+	 * @phpstan-param array<string, list<Right>> $name_rights
 	 */
 	public function __construct(
 		public readonly string $key,
 		public readonly array $scopes,
 		public readonly array $rights,
 		public readonly array $grants = array(),
+		public readonly ?Scope $name = null,
+		public readonly array $name_rights = array(),
 	) {}
 
 	/**
@@ -95,15 +100,18 @@ final class Role {
 	}
 
 	/**
-	 * Tells whether the role has a right.
+	 * Tells whether the role has a right in an area where it holds.
 	 *
 	 * @since 0.1.0
 	 *
 	 * @param Module $module Module.
 	 * @param Right  $right  Right.
+	 * @param Scope  $area   Area for which it was granted, or the one that comes with it.
 	 * @return bool
 	 */
-	public function allows( Module $module, Right $right ): bool {
-		return in_array( $right, $this->rights[ $module->value ] ?? array(), true );
+	public function allows( Module $module, Right $right, Scope $area ): bool {
+		$rights = true === $this->name?->equals( $area ) ? $this->name_rights : $this->rights;
+
+		return in_array( $right, $rights[ $module->value ] ?? array(), true );
 	}
 }

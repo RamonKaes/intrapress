@@ -44,7 +44,7 @@ final class Plugin {
 		Organization\Positions::register();
 		Organization\Term_Deletion::register();
 		Organization\Hidden_Terms::register();
-		Audience\Audiences::register();
+		Audience\Term_Store::register();
 		Audience\Field::register();
 		Visibility\Queries::register();
 		Visibility\Single::register();

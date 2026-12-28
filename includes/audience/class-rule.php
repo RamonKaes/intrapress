@@ -28,13 +28,15 @@ defined( 'ABSPATH' ) || exit;
 final class Rule {
 
 	/**
-	 * Keys of rules that are known and are not about a committee. It says so faster than `from_key()`, for thousands of them, and never of a key for which that says otherwise.
+	 * Keys of rules that are known and are not about a committee, as a regular expression for the database and for PHP. It says so faster than `from_key()`, for thousands of them, and never of a key for which that says otherwise.
+	 *
+	 * The database takes a capital letter for a small one. Such a key is unknown to `from_key()`, but it cannot be about a committee either. Only what MariaDB 5.5 understands may stand here.
 	 *
 	 * @since 0.1.0
 	 *
 	 * @var string
 	 */
-	private const OPEN_KEYS = '/^(?:organization|(?:departments?-[1-9]\d{0,17}(?:-(?:location|region)-[1-9]\d{0,17})?|(?:location|region)-[1-9]\d{0,17})(?:-position-[1-9]\d{0,17})?|position-[1-9]\d{0,17})$/D';
+	public const OPEN_KEYS = '^(organization|(departments?-[1-9][0-9]{0,17}(-(location|region)-[1-9][0-9]{0,17})?|(location|region)-[1-9][0-9]{0,17})(-position-[1-9][0-9]{0,17})?|position-[1-9][0-9]{0,17})$';
 
 	/**
 	 * Sets up a rule.
@@ -133,7 +135,7 @@ final class Rule {
 	 * @return bool
 	 */
 	public static function is_closed( string $key ): bool {
-		if ( 1 === preg_match( self::OPEN_KEYS, $key ) ) {
+		if ( 1 === preg_match( '/' . self::OPEN_KEYS . '/D', $key ) ) {
 			return false;
 		}
 		$rule = self::from_key( $key );

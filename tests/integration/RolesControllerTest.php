@@ -23,6 +23,7 @@ use IntraPress\Tests\Support\Assignments;
 use IntraPress\Tests\Support\Departments;
 use IntraPress\Tests\Support\Grants;
 use IntraPress\Tests\Support\Locations;
+use IntraPress\Tests\Support\Query_Count;
 use WP_REST_Request;
 use WP_REST_Response;
 use WP_UnitTestCase;
@@ -540,5 +541,64 @@ final class RolesControllerTest extends WP_UnitTestCase {
 		);
 		$head = $this->send( 'HEAD', 'grants', array( 'user' => $this->ann ) );
 		$this->assertSame( array( array(), '1' ), array( $head->get_data(), (string) $head->get_headers()['X-WP-Total'] ) );
+	}
+
+	/**
+	 * WordPress would ask the routes of each entry for its methods, which reads each of them again. The list says it by itself, so it has to say the same.
+	 */
+	public function test_the_lists_need_no_more_queries_for_more_entries_and_say_what_their_routes_allow(): void {
+		$add  = function ( int $number ): void {
+			$user_id = self::factory()->user->create();
+			Grants::add( $user_id, 0 === $number % 2 ? 'editor' : 'head_of_department', Scope::department( $this->sales ), '2020-01-01', $number > 2 ? Assignments::day( $number ) : '' );
+			Assignments::add(
+				$user_id,
+				array(
+					'department' => $this->sales,
+					'position'   => $this->position,
+					'last_day'   => $number > 2 ? Assignments::day( $number ) : '',
+				)
+			);
+		};
+		$seen = array();
+		$add( 1 );
+		$add( 2 );
+		$people = array(
+			'administrator' => Grants::administrator(),
+			'head'          => $this->head,
+			'limited head'  => $this->limited_head(),
+		);
+		$ask    = fn ( string $path, string $about = 'department' ): WP_REST_Response => $this->send( 'GET', $path, array( $about => 'user' === $about ? $this->ann : $this->sales, 'per_page' => 100 ) ); // phpcs:ignore WordPress.Arrays.ArrayDeclarationSpacing -- One line.
+		$count  = static function () use ( $people, $ask ): array {
+			$counts = array();
+			foreach ( $people as $who => $user_id ) {
+				foreach ( array( 'grants', 'confirmations' ) as $path ) {
+					wp_set_current_user( $user_id );
+					$counts[ "$who, $path" ] = Query_Count::of( static fn (): array => rest_get_server()->response_to_data( $ask( $path ), false ) );
+				}
+			}
+			return $counts;
+		};
+		$few    = $count();
+		array_map( $add, range( 3, 30, 3 ) );
+		foreach ( $count() as $case => $many ) {
+			$this->assertSame( array(), Query_Count::grown( $few[ $case ], $many ), $case );
+		}
+
+		// Ann reads her own.
+		Grants::add( $this->ann, 'editor', Scope::department( $this->sales ) );
+		$this->lead();
+		foreach ( $people + array( 'Ann' => $this->ann ) as $who => $user_id ) {
+			foreach ( array( 'grants', 'confirmations' ) as $path ) {
+				wp_set_current_user( $user_id );
+				foreach ( rest_get_server()->response_to_data( $ask( $path, 'Ann' === $who ? 'user' : 'department' ), false ) as $item ) {
+					$request  = new WP_REST_Request( 'GET', "/intrapress/v1/$path/{$item['id']}" );
+					$expected = rest_send_allow_header( rest_do_request( $request ), rest_get_server(), $request )->get_headers()['Allow'];
+					$this->assertSame( $expected, implode( ', ', $item['_links']['self'][0]['targetHints']['allow'] ), "$who, $path, {$item['id']}" );
+					$seen[ $path ][ $expected ] = true;
+				}
+			}
+		}
+		$this->assertEqualSets( array( 'GET', 'GET, POST, PUT, PATCH, DELETE' ), array_keys( $seen['grants'] ) );
+		$this->assertEqualSets( array( 'GET', 'GET, DELETE', 'GET, POST, PUT, PATCH, DELETE' ), array_keys( $seen['confirmations'] ), 'Whoever is head for a limited time may take a role away but not give it.' );
 	}
 }

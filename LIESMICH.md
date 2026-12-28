@@ -91,7 +91,7 @@ Die Texte im Code sind englisch, eine deutsche Übersetzung mit „du“ liegt d
 | `includes/` | Klassen im Namensraum `IntraPress` |
 | `assets/` | Skripte für den Browser, ohne Build-Schritt |
 | `languages/` | Übersetzungen, geschrieben von `npm run i18n` |
-| `docs/` | [Datenmodell](docs/data-model.md), [Standorte](docs/locations.md), [Abteilungen](docs/departments.md), [Zuordnungen](docs/assignments.md), [Rechte](docs/permissions.md), [Zielgruppen](docs/audiences.md), [Wer einen Inhalt sieht](docs/visibility.md), [Protokoll](docs/audit-log.md), [Hooks](docs/hooks.md) und die [Prüfmatrix](docs/review.md), alle auf Englisch |
+| `docs/` | [Datenmodell](docs/data-model.md), [Standorte](docs/locations.md), [Abteilungen](docs/departments.md), [Zuordnungen](docs/assignments.md), [Rechte](docs/permissions.md), [Zielgruppen](docs/audiences.md), [Module](docs/modules.md), [Wer einen Inhalt sieht](docs/visibility.md), [Protokoll](docs/audit-log.md), [Hooks](docs/hooks.md) und die [Prüfmatrix](docs/review.md), alle auf Englisch |
 | `tests/support/` | Gemeinsamer Code der Wachen |
 | `tests/unit/` | Tests ohne WordPress |
 | `tests/integration/` | Tests mit der WordPress-Testsuite |

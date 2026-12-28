@@ -10,6 +10,8 @@ namespace IntraPress;
 
 use Closure;
 use IntraPress\Assignments\Assignment;
+use IntraPress\Audience\Audiences;
+use IntraPress\Audience\Senders;
 use IntraPress\Locations\Post_Type;
 use IntraPress\Organization\Departments;
 use IntraPress\Permissions\Access;
@@ -18,6 +20,7 @@ use IntraPress\Permissions\Module;
 use IntraPress\Permissions\Publishing;
 use IntraPress\Permissions\Right;
 use IntraPress\Permissions\Scope;
+use WP_Error;
 use WP_Post;
 use WP_Term;
 
@@ -385,7 +388,7 @@ final class Capabilities {
 			$scopes    = array_values( array_filter( $audiences, static fn ( mixed $scope ): bool => $scope instanceof Scope ) );
 
 			// One that is no area must not get lost: it would be an audience nobody has asked for.
-			return ( $args[0] ?? null ) instanceof Scope && count( $scopes ) === count( $audiences ) && Publishing::may( $user_id, $right, $args[0], $scopes );
+			return ( $args[0] ?? null ) instanceof Scope && count( $scopes ) === count( $audiences ) && Publishing::may( $user_id, $module, $right, $args[0], $scopes );
 		}
 		$about = $args[0] ?? null;
 		if ( $about instanceof Grant && Module::Grants === $module ) {
@@ -428,22 +431,76 @@ final class Capabilities {
 	/**
 	 * Returns the question whether whoever is logged in may write to areas, for the editor of the audiences.
 	 *
-	 * Each area is asked for in its own name, so the sender of a content has no part in it. How a sender counts is not decided yet, see `Publishing`.
+	 * With a sender it is the whole question, as for publishing. As long as a content has none, each area is asked for in its own name.
 	 *
 	 * @since 0.1.0
 	 *
+	 * @param Module|null $module Module of the content. In none, and in one that publishes nothing, nobody may.
+	 * @param Scope|null  $sender Area in whose name the content is written, or null if none is chosen yet.
 	 * @return Closure(list<Scope>): bool
 	 */
-	public static function may_address(): Closure {
-		return static function ( array $areas ): bool {
-			foreach ( $areas as $area ) {
-				if ( ! current_user_can( self::PUBLISH_NEWS, $area, array( $area ) ) ) {
-					return false;
-				}
-			}
+	public static function may_address( ?Module $module, ?Scope $sender = null ): Closure {
+		return static fn ( array $areas ): bool => self::may_write_to( $module, $sender, $areas );
+	}
 
-			return array() !== $areas;
+	/**
+	 * Returns the same question for a content that exists, with the sender it has. Nobody may if that is not known.
+	 *
+	 * @since 0.1.0
+	 *
+	 * @param int $post_id ID of the content.
+	 * @return Closure(list<Scope>): bool
+	 */
+	public static function may_change_audience( int $post_id ): Closure {
+		$sender = false;
+
+		return static function ( array $areas ) use ( $post_id, &$sender ): bool {
+			// Not read before somebody asks: the editor does so under the lock, and it can have changed until then.
+			$sender = false === $sender ? Senders::of( $post_id, true ) : $sender;
+
+			return ! $sender instanceof WP_Error && self::may_write_to( Audiences::module( (string) get_post_type( $post_id ) ), $sender, $areas );
 		};
+	}
+
+	/**
+	 * Returns the question whether whoever is logged in may write in the name of an area to everybody a content is meant for, for a change of its sender.
+	 *
+	 * @since 0.1.0
+	 *
+	 * @param int $post_id ID of the content.
+	 * @return Closure(Scope, list<Scope>): bool It gets no areas if nobody has been chosen yet. Then the sender alone counts.
+	 */
+	public static function may_send_as( int $post_id ): Closure {
+		return static fn ( Scope $sender, array $areas ): bool => self::may_write_to( Audiences::module( (string) get_post_type( $post_id ) ), $sender, array() === $areas ? array( $sender ) : $areas );
+	}
+
+	/**
+	 * Tells whether whoever is logged in may write to areas.
+	 *
+	 * @since 0.1.0
+	 *
+	 * @param Module|null $module Module of the content.
+	 * @param Scope|null  $sender Area in whose name it is written, or null if none is chosen yet.
+	 * @param array       $areas  Areas.
+	 * @return bool
+	 *
+	 * @phpstan-param array<mixed> $areas
+	 */
+	private static function may_write_to( ?Module $module, ?Scope $sender, array $areas ): bool {
+		$right = null === $module ? false : array_search( array( $module, Right::Publish ), self::RIGHTS, true );
+		if ( false === $right || array() === $areas ) {
+			return false;
+		}
+		if ( null !== $sender ) {
+			return current_user_can( $right, $sender, $areas );
+		}
+		foreach ( $areas as $area ) {
+			if ( ! current_user_can( $right, $area, array( $area ) ) ) {
+				return false;
+			}
+		}
+
+		return true;
 	}
 
 	/**

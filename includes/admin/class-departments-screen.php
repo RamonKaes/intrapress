@@ -572,12 +572,19 @@ final class Departments_Screen {
 	/**
 	 * Prepares the form.
 	 *
+	 * The address of the form in the list names the list, so that WordPress can link to it after saving. Whoever got that address from somebody else and may not see the
+	 * list would be led to a refusal, so the form forgets where it was opened from.
+	 *
 	 * @since 0.1.0
 	 */
 	public static function load_form(): void {
 		$screen = get_current_screen();
-		if ( null !== $screen && Departments::NAME === $screen->taxonomy ) {
-			self::add_help( $screen );
+		if ( null === $screen || Departments::NAME !== $screen->taxonomy ) {
+			return;
+		}
+		self::add_help( $screen );
+		if ( ! current_user_can( Capabilities::EDIT_DEPARTMENTS ) ) {
+			unset( $_REQUEST['wp_http_referer'] );
 		}
 	}
 

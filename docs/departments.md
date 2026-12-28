@@ -57,8 +57,9 @@ The form offers active locations, and those that are chosen already in any statu
 | Deleted with sub-departments | Refused. WordPress would move them up a level, and rights would go with them. | – |
 | Deleted while people are or were assigned, or somebody has or had a role for it | Refused. Otherwise nobody could say any more who worked where and as what, and who was allowed to do what. | The default category cannot be deleted |
 | Deleted while a content is meant for it, also one in the Trash | Refused, since the rule of the content would name nothing any more. Choose another audience for the content first. | – |
+| Deleted while a content is written in its name, also one in the Trash | Refused, since nobody would have a right for the content any more. Choose another sender for it first. | – |
 | The database does not answer | Refused | – |
-| Archived | It is no longer offered for new assignments and for new audiences. Contents that are meant for it stay so. Whoever is assigned stays assigned, and its sub-departments are not archived with it. | A location in the Trash |
+| Archived | It is no longer offered for new assignments, for new audiences and as sender. Contents that are meant for it or written in its name stay so. Whoever is assigned stays assigned, and its sub-departments are not archived with it. | A location in the Trash |
 | One of its locations goes to the Trash | None. The list shows "(Trash)" behind the name. | – |
 | One of its locations is deleted for good | Refused as long as the department exists there, see [locations.md](locations.md#what-happens-to-a-location). A department at all locations keeps none of them. | – |
 
@@ -101,6 +102,7 @@ list yet, see [permissions.md](permissions.md#why-it-is-built-this-way), so the 
 **Saving the form** needs a word of the plugin. WordPress shows it in `term.php` to whoever may edit the department, but saves it in `edit-tags.php`, the file of the list, which
 asks first for the right to manage all departments. `Departments_Screen::let_form_through()` gives that one question the answer to "may this person edit this department?", in the request
 that saves the form and in no other one. List, adding, moving and deleting stay closed, and WordPress still checks its nonce and the right for the department itself.
+The address of the form in the list names the list, and WordPress links to it after saving. For a head who got that address from somebody else the link is left out, since it would lead to a refusal.
 
 Nobody else learns of a department or position. The taxonomies are not public: they have no address in the front end and are in no
 search, feed or sitemap. Three blocks of WordPress ask nobody, though: Tag Cloud, Terms List and Terms Query

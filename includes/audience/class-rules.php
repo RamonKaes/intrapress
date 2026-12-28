@@ -32,7 +32,8 @@ final class Rules {
 	/**
 	 * Checks the rules of a content before they are stored.
 	 *
-	 * Those it has already are not checked again: the location may be in the Trash by now, or somebody else may have chosen them.
+	 * Those it has already are not checked again: the location may be in the Trash by now, or somebody else may have chosen them. Whoever edits the content may take them away, but not one about a committee without a right there:
+	 * it closes the content to others.
 	 *
 	 * @since 0.1.0
 	 *
@@ -58,7 +59,25 @@ final class Rules {
 			}
 		}
 
-		return null;
+		return self::check_gone( array_diff( $before, array_map( static fn ( Rule $rule ): string => $rule->key(), $rules ) ), $may );
+	}
+
+	/**
+	 * Checks the right for closed rules that go. One this version does not know is not among them, since it stays, see `Editor`.
+	 *
+	 * @since 0.1.0
+	 *
+	 * @param string[]                                                   $gone Keys of the rules that go.
+	 * @param (callable(list<\IntraPress\Permissions\Scope>): bool)|null $may  Whether whoever wants it may write to all of these areas.
+	 * @return WP_Error|null
+	 */
+	private static function check_gone( array $gone, ?callable $may ): ?WP_Error {
+		$areas = Areas::of( Audiences::rules( array_filter( $gone, array( Rule::class, 'is_closed' ) ) ) );
+		if ( $areas instanceof WP_Error ) {
+			return $areas;
+		}
+
+		return null === $may || array() === $areas || $may( $areas ) ? null : self::refuse( null, __( 'You are not allowed to take away a committee from the audience.', 'intrapress' ), rest_authorization_required_code() );
 	}
 
 	/**

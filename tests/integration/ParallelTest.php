@@ -8,7 +8,8 @@
 namespace IntraPress\Tests\Integration;
 
 use IntraPress\Assignments\Editor;
-use IntraPress\Audience\Audiences;
+use IntraPress\Audience\Senders;
+use IntraPress\Audience\Term_Store;
 use IntraPress\Database\Schema;
 use IntraPress\Locations\Post_Type;
 use IntraPress\Options;
@@ -19,6 +20,7 @@ use IntraPress\Permissions\Editor as Permissions_Editor;
 use IntraPress\Permissions\Grants as Reader;
 use IntraPress\Permissions\Role_By_Position;
 use IntraPress\Permissions\Role_Status;
+use IntraPress\Permissions\Scope;
 use IntraPress\Tests\Support\Assignments;
 use IntraPress\Tests\Support\Departments;
 use IntraPress\Tests\Support\Grants;
@@ -91,7 +93,7 @@ final class ParallelTest extends WP_UnitTestCase {
 			wp_delete_post( (int) $id, true );
 		}
 		delete_option( Options::AUDIENCE_REGIONS );
-		foreach ( array( Audiences::TAXONOMY, Post_Type::REGION, Type::NAME, Positions::NAME ) as $taxonomy ) {
+		foreach ( array( ...Term_Store::names(), Post_Type::REGION, Type::NAME, Positions::NAME ) as $taxonomy ) {
 			$ids = get_terms(
 				array(
 					'taxonomy'   => $taxonomy,
@@ -305,6 +307,49 @@ final class ParallelTest extends WP_UnitTestCase {
 		$this->assertCount( 'ok' === $added ? 1 : 0, Assignments::of( $person ) );
 		$left = 'location' === $kind ? get_post( $id ) : get_term( $id );
 		$this->assertSame( 'ok' === $added, is_object( $left ) );
+	}
+
+	/**
+	 * One of both has to be refused, or nobody would have a right for the content any more.
+	 *
+	 * @testWith ["department"]
+	 *           ["location"]
+	 *
+	 * @param string $kind What is deleted.
+	 */
+	public function test_no_content_is_written_in_the_name_of_what_is_deleted_in_that_moment( string $kind ): void {
+		Notices::register();
+		$content = Notices::add();
+		$id      = 'department' === $kind ? Departments::add( 'Gone' ) : Locations::add();
+		$delete  = 'department' === $kind ? array( 'wp_delete_term', array( $id, Type::NAME ) ) : array( 'wp_delete_post', array( $id, true ) );
+
+		list( $deleted, $chosen ) = $this->run_at_once( array( $delete, array( array( Parallel::class, 'choose_sender' ), array( $content, "$kind-$id" ) ) ) );
+
+		$this->assertNotSame( 'ok' === $deleted, 'ok' === $chosen, "One of both, not: $deleted, $chosen" );
+		$this->assertSame( 'ok' === $chosen ? array( "$kind-$id" ) : array(), Term_Store::stored( $content, Senders::TAXONOMY ) );
+		$this->assertSame( 'ok' === $chosen, is_object( 'location' === $kind ? get_post( $id ) : get_term( $id ) ) );
+	}
+
+	/**
+	 * Human resources may write to everybody and Sales may not. Whoever may write for both could get there with two requests, each of which was allowed when it began.
+	 */
+	public function test_sender_and_audience_changed_at_once_fit_together(): void {
+		Notices::register();
+		$sales  = Departments::add( 'Sales' );
+		$person = Grants::person( 'human_resources' );
+		Grants::add( $person, 'editor', Scope::department( $sales ) );
+		$calls = array();
+		$ids   = array();
+		for ( $i = 0; $i < 4; $i++ ) {
+			$ids[] = Notices::send_as( Notices::add(), 'human_resources' );
+			array_push( $calls, array( array( Parallel::class, 'choose_audience' ), array( end( $ids ), array( 'organization' ), $person ) ), array( array( Parallel::class, 'choose_sender' ), array( end( $ids ), "department-$sales", $person ) ) );
+		}
+		$answers = $this->run_at_once( $calls );
+		foreach ( $ids as $index => $id ) {
+			list( $audience, $sender ) = array_slice( $answers, 2 * $index, 2 );
+			$this->assertNotSame( 'ok' === $audience, 'ok' === $sender, "One of both, not: $audience, $sender" );
+			$this->assertSame( 'ok' === $audience ? array( array( 'organization' ), array( 'human_resources' ) ) : array( array(), array( "department-$sales" ) ), array( Notices::keys( $id ), Term_Store::stored( $id, Senders::TAXONOMY ) ) );
+		}
 	}
 
 	/**

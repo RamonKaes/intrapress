@@ -180,6 +180,7 @@ final class TermFormTest extends WP_UnitTestCase {
 		$forms  = array();
 		$saved  = array();
 		$lists  = array();
+		$links  = array();
 		$people = 0;
 		foreach ( Roles::all() as $key => $role ) {
 			foreach ( array( Scope::organization(), Scope::location( $this->hamburg ), Scope::department( $this->sales ), Scope::team( $this->sales, $this->hamburg ) ) as $area ) {
@@ -202,6 +203,11 @@ final class TermFormTest extends WP_UnitTestCase {
 					if ( Term_Screen::LIST === Term_Screen::ask( 'edit-tags.php', $query ) ) {
 						$lists[ $who ][] = $taxonomy;
 					}
+					// The address of the form as it stands in the list, after saving.
+					$address = array( 'tag_ID' => $term_id, 'message' => 3, 'wp_http_referer' => "/wp-admin/edit-tags.php?taxonomy=$taxonomy" ); // phpcs:ignore WordPress.Arrays.ArrayDeclarationSpacing -- One line.
+					if ( str_contains( Term_Screen::ask( 'term.php', $query + $address ), (string) get_taxonomy( $taxonomy )->labels->back_to_items ) ) {
+						$links[ $who ][] = $taxonomy;
+					}
 				}
 			}
 		}
@@ -210,6 +216,7 @@ final class TermFormTest extends WP_UnitTestCase {
 		$this->assertEquals( $all + array( 'head_of_department, department' => array( Type::NAME ) ), $forms );
 		$this->assertEquals( $forms, $saved, 'Who gets the form saves it.' );
 		$this->assertEquals( $all, $lists );
+		$this->assertEquals( $lists, $links, 'Only who gets the list gets a link to it.' );
 	}
 
 	/**

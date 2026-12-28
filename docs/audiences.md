@@ -6,6 +6,8 @@ them decides on its own.
 **Being the audience of a content is not a right.** Who may read, edit or publish a content because of a role is said by
 [permissions.md](permissions.md). Whether a content is meant for somebody is said here, and only by where they work.
 
+In whose name a content is written is another question, and it stands [below](#the-sender).
+
 There is no content type yet; the first one comes with step 12. How one is connected stands [below](#connecting-a-content-type).
 
 ## Rules
@@ -64,7 +66,7 @@ A content never reaches more people because something is gone.
 | A region is deleted that no rule names | The regions below it move up, as in WordPress. Its own locations leave the regions above it with that, so these reach fewer people. |
 | The option for regions is switched off | See above. |
 | The database is changed by hand, and a rule names something that is gone | It reaches nobody, or whoever is still assigned to what is gone. |
-| A rule comes from a later version, such as one for a project group | It reaches nobody. It stays stored until somebody saves another audience for the content. |
+| A rule comes from a later version, such as one for a project group | It reaches nobody, and the content is closed to those with a right for the whole organization. It stays, whatever somebody chooses beside it, since nobody can say whom it protects. |
 | A content is imported from another site | It has no audience: the IDs in the rules are those of the other site. |
 
 ## Storage
@@ -82,6 +84,34 @@ The hidden taxonomy `intrapress_audience`. A term is a whole rule, and its slug 
 - A content has 50 rules at most.
 - The rules have no revisions, as the categories of a post have none. The audit log has their history.
 
+## The sender
+
+A content is written in the name of an area, and everybody who reads it can see which. It is not the person who typed it: they may leave, while the area stays responsible.
+
+| Sender | Stored as |
+| --- | --- |
+| The whole organization | `organization` |
+| Human resources | `human_resources` |
+| A location | `location-3` |
+| A department | `department-12` |
+| A department at one location | `department-12-location-3` |
+| A committee, from step 13 on | `committee-9` |
+
+- A content has one. If other code gave it several, a right is needed for each of them to see it before it is published and to choose another sender, and nothing can be added to its audience until it has one again. One this version does not know
+  is nobody's.
+- It is a term of the hidden taxonomy `intrapress_sender`, since the condition for a list needs it, and lists load the terms of all contents at once. `Audience\Editor::send_as()` writes it, under the lock, and
+  asks for the right for the old and the new sender, each with everybody the content is meant for already. Otherwise whoever may write to everybody in the name of human resources could give the content another name afterwards.
+  `Capabilities::may_send_as()` is that question. Whether somebody may edit the content is asked by the caller, also for the first sender of a content.
+- An archived department and a location that is not active cannot be chosen any more. Contents that have them keep them.
+- A department or location is not deleted while a content is written in its name, also one in the Trash.
+- What is not published is seen only by whoever wrote it and by those with a right for the sender. Unless that one writes to everybody, they need it for the whole audience too, and for a committee always, see [visibility.md](visibility.md).
+- A key that is not one of these is closed, as that of a committee, so that an older version opens nothing it does not understand. The patterns for the known ones stand in `Senders::OPEN_KEYS` and `Rule::OPEN_KEYS`, and the
+  database asks them as well: whoever adds a kind of key adds it there, unless it is protected. A key with capital letters or a line break at its end is open for the database and closed for PHP. The plugin writes no such key, and it cannot be
+  about a committee either.
+- **Whatever hides one of the two taxonomies hides both.** `Audience\Term_Store::names()` is the list. Menus, lists of terms, counts, export, import and uninstall ask it.
+
+Who may write in whose name, and to whom, stands in [permissions.md](permissions.md#sender-and-audience).
+
 ## Counterparts in WordPress
 
 | Here | In WordPress | Difference |
@@ -92,12 +122,13 @@ The hidden taxonomy `intrapress_audience`. A term is a whole rule, and its slug 
 | Refusal of a rule | `rest_pre_insert_{$post_type}`, before anything is saved | – |
 | Cache | `last_changed` of the terms | A second stamp for the assignments, and the moment until which the answer holds |
 | Condition for a query | `posts_where` | `tax_query` would be a leak, see [data-model.md](data-model.md#what-step-11-has-to-keep) |
+| Sender | The author of a post | An area and not a person |
 | Deletion refused | The default category | – |
 
 ## Who may choose an audience
 
-Whoever may publish there: `Publishing` is asked for every area a rule reaches, in the name of that area. **How the sender counts is not decided yet**, see
-[permissions.md](permissions.md); this is only about the audience.
+Whoever may publish there in the name of the sender, see [permissions.md](permissions.md#sender-and-audience): `Publishing` is asked for every area a rule reaches. As long as a content has no sender, each area
+is asked for in its own name.
 
 | Rule | Right needed for |
 | --- | --- |
@@ -109,6 +140,7 @@ Whoever may publish there: `Publishing` is asked for every area a rule reaches, 
 | A department in a region | The department at all locations, for the same reason |
 
 - **Only new rules are checked.** Whoever edits a content may keep a rule somebody else has chosen, and may remove it, but cannot add it back.
+- **A committee is taken away only by whoever could add it,** and a rule this version does not know by nobody. Such a rule closes the content, and without it the content would be open to those with a right for the whole organization. Such a content gets no other sender either, since nobody can have the right for its whole audience.
 - What is refused says which rule and why. Whether something exists is told only to those who have the right for it.
 - A content type that publishes has to ask for **all** rules at that moment, see [below](#connecting-a-content-type).
 
@@ -155,11 +187,13 @@ A connected content type has the field `audience`, in the context `edit` only: w
 | `is_exact` | Whether it is exact |
 | `text` | The same as a sentence |
 
+With `sender`, the [key](#the-sender) of an area, the right is asked for as for a content in its name. Without it the right for each area is needed.
+
 It changes nothing. It is `POST` because 50 rules are too long for an address, as for the block renderer of WordPress.
 
 ## Audit log
 
-Every change of an audience is recorded, with the rules before and after, see [audit-log.md](audit-log.md). Who could see what, and since when, is what the log is
+Every change of an audience is recorded, with the rules before and after, and every change of a sender, see [audit-log.md](audit-log.md). Who could see what, and since when, is what the log is
 for, and neither the content nor its revisions say it. The entry has the ID of the content and never its title: whoever reads the log does not
 belong to the audience by that.
 
@@ -169,9 +203,9 @@ Regions are recorded for the same reason: when a location gets or loses one, and
 
 ### Connecting a content type
 
-1. Name the taxonomy when the type is registered: `'taxonomies' => array( Audiences::TAXONOMY )`. It is there from priority 5 of `init` on.
+1. Name the taxonomies when the type is registered: `'taxonomies' => array( Audiences::TAXONOMY, Senders::TAXONOMY )`, or the first alone if nobody writes in the name of an area. They are there from priority 5 of `init` on.
 2. The field of the REST API, the panel of the block editor and the box of the classic one come by themselves. The type needs `show_in_rest` and, for the panel, `editor`.
-3. Ask for the right to publish with all rules: `Areas::of( $rules )` returns the areas for `Capabilities::PUBLISH_NEWS`.
+3. Ask for the right to publish with all rules: `Areas::of_content( $post_id )` returns the areas for `Capabilities::PUBLISH_NEWS`, and an error if there is a rule this version does not know. `Audiences::of()` leaves that out.
 4. Name the module whose rights open the contents, see [visibility.md](visibility.md#connecting-a-content-type).
 5. Do not send anything on `publish_{$type}` or `transition_post_status`: the REST API of WordPress stores the audience after them. `wp_after_insert_post` is late enough.
 6. A content that is published and gets its audience later reaches nobody until then. Whether it may be published without one is a question for the type.
@@ -180,7 +214,7 @@ Regions are recorded for the same reason: when a location gets or loses one, and
 
 ### Questions
 
-- `Audiences::of( $post_id )` returns the rules of a content.
+- `Audiences::of( $post_id )` returns the rules of a content, `Senders::of( $post_id )` the area in whose name it is written.
 - `Membership::has( $user_id, $rules )` tells whether somebody belongs to them, `Membership::reasons()` through which rule and which assignment (step 16).
 - `Visibility\Reader::of( $user_id )` says who sees which contents and returns the condition for a query, see [visibility.md](visibility.md). `Contents::terms( $user_id )` returns the rules somebody belongs to.
 - `Reach::count( $rules )` returns the number and asks for no right, `Reach::for_user()` does.

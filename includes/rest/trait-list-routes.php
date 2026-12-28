@@ -154,6 +154,25 @@ trait List_Routes {
 	}
 
 	/**
+	 * Returns the methods that whoever is logged in may use for an item, by the rights its routes ask for.
+	 *
+	 * @since 0.1.0
+	 *
+	 * @param mixed  $item   Item, as the rights want it.
+	 * @param string $read   Right to read it.
+	 * @param string $edit   Right to change it.
+	 * @param string $delete Right to delete it.
+	 * @return string[]
+	 */
+	protected static function allowed( mixed $item, string $read, string $edit, string $delete ): array {
+		return array_merge(
+			current_user_can( $read, $item ) ? array( 'GET' ) : array(),
+			current_user_can( $edit, $item ) ? array( 'POST', 'PUT', 'PATCH' ) : array(),
+			current_user_can( $delete, $item ) ? array( 'DELETE' ) : array()
+		);
+	}
+
+	/**
 	 * Adds a context to the fields of a schema: each is there for reading, editing and embedding.
 	 *
 	 * @since 0.1.0

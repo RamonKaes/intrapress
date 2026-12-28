@@ -27,13 +27,13 @@ defined( 'ABSPATH' ) || exit;
 enum Field: string {
 
 	/**
-	 * Pattern of the key of a rule: fixed words and numbers. A later version can have words of its own.
+	 * Pattern of the key of a rule or a sender: fixed words and numbers. A later version can have words of its own.
 	 *
 	 * @since 0.1.0
 	 *
 	 * @var string
 	 */
-	private const RULE = '[a-z]{1,20}(-[a-z0-9]{1,20}){0,11}';
+	private const KEY = '[a-z_]{1,20}(-[a-z0-9]{1,20}){0,11}';
 
 	/**
 	 * Role of a user in WordPress.
@@ -190,11 +190,25 @@ enum Field: string {
 	case Audience_Regions = 'audience_regions';
 
 	/**
+	 * Whether the module for news is on.
+	 *
+	 * @since 0.1.0
+	 */
+	case Module_News = 'module_news';
+
+	/**
 	 * Keys of the rules that say for whom a content is meant, joined by a comma. Empty for nobody. They have numbers and fixed words only.
 	 *
 	 * @since 0.1.0
 	 */
 	case Audience = 'audience';
+
+	/**
+	 * Key of the area in whose name a content is written. Empty for none.
+	 *
+	 * @since 0.1.0
+	 */
+	case Sender = 'sender';
 
 	/**
 	 * Brings a value into the form the log keeps.
@@ -211,24 +225,24 @@ enum Field: string {
 			self::Granted_Role => is_string( $value ) ? mb_substr( $value, 0, 191 ) : null,
 			// `WordPress_Changes` limits how many there are in an entry.
 			self::Capabilities, self::Denied_Capabilities => is_string( $value ) && '' !== $value ? $value : null,
-			self::Super_Admin, self::Delete_Data, self::Headquarters, self::Inheritance, self::Main_Task, self::Audience_Regions => is_bool( $value ) ? $value : null,
+			self::Super_Admin, self::Delete_Data, self::Headquarters, self::Inheritance, self::Main_Task, self::Audience_Regions, self::Module_News => is_bool( $value ) ? $value : null,
 			self::Retention_Days, self::Parent_Department, self::Department, self::Location, self::Position, self::Region, self::Parent_Region => is_int( $value ) ? $value : null,
 			self::First_Day, self::Last_Day => '' === $value || Days::is_valid( $value ) ? $value : null,
-			self::Audience => self::rules( $value ),
+			self::Audience, self::Sender => self::keys( $value ),
 			self::Time_Zone => is_string( $value ) && ( '' === $value || Time_Zones::is_valid( $value ) || 1 === preg_match( '/^[+-]\d\d:\d\d$/D', $value ) ) ? $value : null,
 		};
 	}
 
 	/**
-	 * Returns the rules of an audience if they are nothing else.
+	 * Returns the keys of an audience or of a sender if they are nothing else.
 	 *
 	 * @since 0.1.0
 	 *
 	 * @param mixed $value Value.
 	 * @return string|null
 	 */
-	private static function rules( mixed $value ): ?string {
-		return is_string( $value ) && 1 === preg_match( '/^(' . self::RULE . '(, ' . self::RULE . ')*)?$/D', $value ) ? $value : null;
+	private static function keys( mixed $value ): ?string {
+		return is_string( $value ) && 1 === preg_match( '/^(' . self::KEY . '(, ' . self::KEY . ')*)?$/D', $value ) ? $value : null;
 	}
 
 	/**
@@ -261,7 +275,9 @@ enum Field: string {
 			self::Region => __( 'Region', 'intrapress' ),
 			self::Parent_Region => __( 'Parent Region', 'intrapress' ),
 			self::Audience_Regions => __( 'Regions as audience', 'intrapress' ),
+			self::Module_News => __( 'Module for news', 'intrapress' ),
 			self::Audience => __( 'Audience', 'intrapress' ),
+			self::Sender => __( 'Sender', 'intrapress' ),
 			self::Delete_Data    => __( 'Delete all data with the plugin', 'intrapress' ),
 		};
 	}
@@ -308,6 +324,9 @@ enum Field: string {
 		}
 		if ( self::Audience === $this && '' === $value ) {
 			return __( 'Nobody', 'intrapress' );
+		}
+		if ( self::Sender === $this && '' === $value ) {
+			return __( 'None', 'intrapress' );
 		}
 		if ( self::Time_Zone === $this ) {
 			return '' === $value ? __( 'Same as the site', 'intrapress' ) : Time_Zones::text( (string) $value );

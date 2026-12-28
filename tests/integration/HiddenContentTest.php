@@ -7,7 +7,7 @@
 
 namespace IntraPress\Tests\Integration;
 
-use IntraPress\Audience\Audiences;
+use IntraPress\Audience\Term_Store;
 use IntraPress\Locations\Post_Type;
 use IntraPress\Organization\Departments as Department_Terms;
 use IntraPress\Organization\Positions;
@@ -1149,7 +1149,7 @@ final class HiddenContentTest extends WP_UnitTestCase {
 
 	public function test_the_export_leaves_out_what_somebody_may_not_read(): void {
 		$location = Locations::add( array(), array( 'post_title' => 'Hamburg' ) );
-		$terms    = array( get_term( Departments::add( 'IT' ) ), get_terms( array( 'taxonomy' => Audiences::TAXONOMY, 'slug' => $this->rule, 'hide_empty' => false ) )[0] ); // phpcs:ignore WordPress.Arrays.ArrayDeclarationSpacing -- One line.
+		$terms    = array( get_term( Departments::add( 'IT' ) ), ...array_map( static fn ( string $name ): \WP_Term => get_term( Term_Store::term( 'organization', $name ) ), Term_Store::names() ) );
 		foreach ( array(
 			array( $this->other, false ),
 			array( Grants::administrator(), true ),
@@ -1295,7 +1295,7 @@ final class HiddenContentTest extends WP_UnitTestCase {
 	 * WordPress has a number with all, and one that leaves out private ones if whoever asks has no right for them in WordPress.
 	 */
 	public function test_private_contents_are_counted_as_wordpress_does(): void {
-		$this->notice( array( 'post_status' => 'private' ) );
+		Notices::send_as( $this->notice( array( 'post_status' => 'private' ) ), 'department-' . substr( $this->rule, strlen( 'departments-' ) ) );
 		$count = static fn ( string $perm ): int => (int) ( wp_count_posts( Notices::TYPE, $perm )->private ?? 0 );
 		$sales = Scope::department( (int) substr( $this->rule, strlen( 'departments-' ) ) );
 		$head  = Grants::person( 'head_of_department', $sales );

@@ -44,6 +44,18 @@ final class Permission {
 	) {}
 
 	/**
+	 * Returns the permission for the area that comes with the role.
+	 *
+	 * @since 0.1.0
+	 *
+	 * @param Scope $scope Area.
+	 * @return self
+	 */
+	public function in( Scope $scope ): self {
+		return new self( $this->role, $scope, $this->source, $this->grant, $this->assignment );
+	}
+
+	/**
 	 * Returns the same permission with the way it came down.
 	 *
 	 * @since 0.1.0

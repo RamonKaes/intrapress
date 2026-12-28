@@ -228,32 +228,47 @@ With 100,000 contents these took about as long: 1.1 / 1.7 ms, 1.2 / 5.6 ms and 2
 ### Who sees what
 
 The same command asks real queries of WordPress as people who see contents for different reasons, see [visibility.md](visibility.md), with 5,000 comments in addition. Before each question
-everything is forgotten, as in a request on a site without a persistent object cache, so the time to find out what somebody may see is part of every line. On 2026-12-26, on a computer that did nothing else.
+everything is forgotten, as in a request on a site without a persistent object cache, so the time to find out what somebody may see is part of every line. On 2026-12-28, on a computer that did nothing else.
+
+**The senders** are 5,331 different ones: one content in forty is written by human resources, every other one by the area its first rule names. That is far more than an organization with 5,000 people has, since hardly every department at every
+location writes something.
 
 | Question | Median / 95 % | Rows (95 %) | WordPress without an audience |
 | --- | --- | --- | --- |
-| Newest 10 news, an employee | 11.2 / 18.0 ms | 8,407 | 0.9 / 1.1 ms |
-| … somebody who wrote every tenth content | 32.7 / 33.8 ms | 39,016 | |
-| … the head of the largest division | 44.9 / 46.4 ms | 43,794 | |
-| … an intranet administrator | 36.1 / 37.8 ms | 34,576 | |
-| Page 1 of the news with the total, an employee | 41.8 / 46.8 ms | 78,498 | 16.8 / 17.7 ms |
-| … somebody who wrote every tenth content | 66.9 / 69.2 ms | 140,493 | |
-| … the head of the largest division | 78.7 / 81.9 ms | 144,274 | |
-| … an intranet administrator | 71.1 / 73.4 ms | 135,264 | |
-| Admin list with drafts and the total, the head | 77.9 / 80.5 ms | 154,294 | |
-| … an intranet administrator | 71.3 / 74.4 ms | 145,284 | |
-| Newest 10 news together with posts, an employee | 38.3 / 44.6 ms | 78,509 | |
-| Documents with the total, an employee | 20.7 / 26.1 ms | 28,498 | |
-| One content, an employee | 8.8 / 14.1 ms | 1,036 | |
-| `current_user_can( 'read_post', … )` | 15.3 / 20.8 ms | 1,333 | |
-| Numbers by status, an employee | 50.5 / 56.7 ms | 123,497 | 13.3 / 13.9 ms |
-| Number of 5,000 comments, an employee | 61.5 / 68.0 ms | 113,918 | 2.7 / 2.9 ms |
-| Newest 5 comments, an employee | 54.4 / 60.4 ms | 103,629 | 0.5 / 0.6 ms |
-| The next content, an employee | 309 / 611 ms | 71,728 | 248 / 631 ms |
-| Search in titles and texts, an employee | 1,771 / 1,792 ms | 58,145 | 1,783 / 1,806 ms |
-| What somebody may see, which is part of all of these | 7.6 / 12.2 ms | 1,029 | |
+| Newest 10 news, an employee | 12.6 / 23.4 ms | 8,257 | 0.8 / 0.9 ms |
+| … somebody who wrote every tenth content | 35.8 / 36.9 ms | 58,352 | |
+| … somebody in human resources | 46.0 / 47.2 ms | 62,158 | |
+| … the head of the largest division | 58.1 / 60.0 ms | 58,557 | |
+| … an intranet administrator | 39.6 / 40.8 ms | 56,440 | |
+| Page 1 of the news with the total, an employee | 42.5 / 50.3 ms | 78,331 | 16.5 / 17.0 ms |
+| … somebody who wrote every tenth content | 69.3 / 71.5 ms | 159,829 | |
+| … somebody in human resources | 79.5 / 81.3 ms | 163,882 | |
+| … the head of the largest division | 93.1 / 95.5 ms | 159,037 | |
+| … an intranet administrator | 82.0 / 84.9 ms | 185,186 | |
+| Admin list with drafts and the total, somebody who wrote every tenth content | 68.3 / 69.7 ms | 169,849 | |
+| … somebody in human resources | 80.8 / 83.5 ms | 173,902 | |
+| … the head of the largest division | 107 / 109 ms | 187,648 | |
+| … an intranet administrator | 82.8 / 85.5 ms | 199,840 | |
+| Newest 10 news together with posts, an employee | 39.3 / 45.1 ms | 78,342 | |
+| Documents with the total, an employee | 21.2 / 27.8 ms | 28,331 | |
+| One content, an employee | 9.9 / 16.0 ms | 1,122 | |
+| `current_user_can( 'read_post', … )` | 16.9 / 23.2 ms | 1,544 | |
+| Numbers by status, an employee | 51.2 / 58.6 ms | 123,330 | 13.5 / 14.0 ms |
+| Number of 5,000 comments, an employee | 65.4 / 71.5 ms | 113,751 | 2.8 / 3.1 ms |
+| Newest 5 comments, an employee | 55.6 / 62.5 ms | 103,560 | 0.6 / 0.8 ms |
+| The next content, an employee | 409 / 984 ms | 71,037 | 429 / 836 ms |
+| Search in titles and texts, an employee | 1,806 / 1,823 ms | 58,088 | 1,793 / 1,815 ms |
+| What somebody may see, which is part of all of these | 7.5 / 12.5 ms | 1,114 | |
 
-The target of 50 ms is met by what employees open all day. It is missed by lists **with a total** for people with rights and for authors, and by numbers: every content that fits has to be found for them, and
+**What the sender costs.** Two days before, without it, the newest ten took a median of 33 ms for the author, 36 for the administrator and 45 for the head. It costs employees nothing, since they have no right in whose area a sender could
+lie. The head of the largest division misses the target now, by 8 ms in the median: about half of the 58 ms goes into the rules and senders of 20 departments, the other half into the contents of that area, of which the sender takes 1.5 ms. A
+persistent object cache keeps the first half. The first version took 308 ms for the head and 103 to 202 for the others, since every sender was read twice and looked at in PHP. What helped:
+
+- **The database leaves out the keys that are known and open,** with a regular expression. Whoever wrote something needs the closed ones only, 20 of 5,331, and so many rows are not handed over.
+- **Rules and senders of an area are read at once,** since their keys name it in the same way.
+- **It begins with the terms, by `STRAIGHT_JOIN`.** On its own MariaDB began with the taxonomy as soon as two of them were asked for: 27 ms instead of 11.
+
+The target of 50 ms is met by what employees open all day, and by the newest contents for everybody but the head of a very large division. It is missed by lists **with a total** for people with rights and for authors, and by numbers: every content that fits has to be found for them, and
 WordPress asks for the total with `SQL_CALC_FOUND_ROWS`. What helps is what WordPress offers: `no_found_rows` where nobody needs the number of pages, and a persistent object cache, which keeps a
 result until a content or an audience changes.
 
@@ -282,29 +297,32 @@ each file by itself took two to five times as long, with 1,000 contents and 11,0
 
 Counting 100,000 comments, of which one in twenty is on a file, takes 500 to 770 ms, without comments on files 90 to 110 ms.
 
-**MySQL 8.4 gives the same answers and is slower.** On 2026-12-27 both were measured one after the other on the same quiet computer, each with 128 MB of memory for InnoDB. MariaDB gave about the numbers above again.
+**MySQL 8.4 gives the same answers and is slower.** On 2026-12-28 both were measured one after the other on the same computer, each with 128 MB of memory for InnoDB.
 
 | Question, 95 % | MySQL 8.4 | MariaDB 12.3 |
 | --- | --- | --- |
-| Newest 10 news, an employee | 19.0 ms | 21.3 ms |
-| … the head of the largest division | 83.7 ms | 47.4 ms |
-| Page 1 of the news with the total, an employee | 52.3 ms | 41.2 ms |
-| … the head of the largest division | 157 ms | 82.8 ms |
-| Admin list with drafts and the total, the head | 175 ms | 81.2 ms |
-| Newest 10 news together with posts, an employee | 97.5 ms | 44.0 ms |
-| One content, an employee | 17.8 ms | 14.9 ms |
-| Numbers by status, an employee | 85.2 ms | 56.1 ms |
-| Newest 5 comments, an employee | 124 ms | 61.1 ms |
-| Search in titles and texts, an employee | 1,049 ms | 1,807 ms |
-| Does somebody belong to a content, and why | 4.9 ms | 1.7 ms |
-| How many people a content reaches | 18.6 ms | 5.8 ms |
+| Newest 10 news, an employee | 25.4 ms | 23.4 ms |
+| … somebody who wrote every tenth content | 68.8 ms | 36.9 ms |
+| … somebody in human resources | 85.5 ms | 47.2 ms |
+| … the head of the largest division | 51.5 ms | 60.0 ms |
+| … an intranet administrator | 76.4 ms | 40.8 ms |
+| Page 1 of the news with the total, an employee | 55.4 ms | 50.3 ms |
+| … the head of the largest division | 227 ms | 95.5 ms |
+| Admin list with drafts and the total, the head | 186 ms | 109 ms |
+| Newest 10 news together with posts, an employee | 100 ms | 45.1 ms |
+| One content, an employee | 18.4 ms | 16.0 ms |
+| Numbers by status, an employee | 87.7 ms | 58.6 ms |
+| Newest 5 comments, an employee | 119 ms | 62.5 ms |
+| Search in titles and texts, an employee | 1,082 ms | 1,823 ms |
+| Does somebody belong to a content, and why | 6.6 ms | 1.6 ms |
+| How many people a content reaches | 17.6 ms | 5.9 ms |
 
-So with MySQL the target is met by the newest news and by a single content for employees, and missed by a little for the page with the total. The plans show where the time goes:
+So with MySQL the target is met by the newest news and by a single content for employees. The page with the total misses it by a little, and so does everything for authors and people with rights by more. The plans show where the time goes:
 
 - The list of posts comes from the index of type, status and date in both, and the audience of an employee is made into a list once.
-- For the rights of a head MariaDB makes a list of the contents within the area once. MySQL asks for each content that is not in the audience, 30,000 times here: 133 ms instead of 47 for the page with the total.
-- Authors and people with rights need the rules, 11,386 here. MariaDB reads the table of the terms from beginning to end, MySQL begins with the taxonomy and looks up each term: 34 ms instead of 8 to 17. A persistent object
-  cache keeps that list until a rule or a department changes.
+- For the rights of a head MariaDB makes a list of the contents within the area once. MySQL asks for each content that is not in the audience, 30,000 times here: on the day before, 133 ms instead of 47 for the page with the total.
+- Until then MySQL began with the taxonomy and looked up each term, 34 ms for 11,386 rules. Since it has to begin with the terms, the newest ten take 51.5 ms for the head instead of 83.7, although the senders have come in addition. A
+  persistent object cache keeps both lists until a term or a department changes.
 
 Not measured: databases older than these two. The integration tests do run on MariaDB 5.5, see [review.md](review.md).
 
@@ -432,6 +450,7 @@ would have made an entry two statements, of which the second can fail.
 | `intrapress_department` | Taxonomy for the departments, hierarchical, without a post type |
 | `intrapress_position` | Taxonomy for the positions, without a post type |
 | `intrapress_audience` | Taxonomy for the audiences of contents, without any screen. A term is a rule, and its slug says which, see [audiences.md](audiences.md#rules). A term that no content has any more stays and does no harm. |
+| `intrapress_sender` | Taxonomy for the area in whose name a content is written, hidden in the same way, see [audiences.md](audiences.md#the-sender) |
 
 Fields of a location are post meta. The rules are in [locations.md](locations.md#what-a-location-has).
 
@@ -469,6 +488,7 @@ Fields of a department are term meta. The rules are in [departments.md](departme
 | `intrapress_audit_log_failed` | Time at which an entry of the audit log could last not be written | No |
 | `intrapress_headquarters` | ID of the location that is the headquarters | Yes |
 | `intrapress_audience_regions` | `1` if a content can be meant for a region; under Settings > IntraPress | Yes |
+| `intrapress_module_news` | `0` if the module for news is switched off; on without a value, off with any other than `1`; under Settings > IntraPress | Yes |
 | `intrapress_region_children` | Regions with the regions in them, which WordPress keeps for every hierarchical taxonomy | Yes |
 | `intrapress_department_children` | The same for the departments | Yes |
 | `intrapress_organization.lock` | Lock of the request that changes assignments, granted roles, roles by position or audiences, moves departments, or deletes a location, region, department, position or intranet administrator; `0` while nobody does | No |
@@ -515,10 +535,10 @@ What users choose for a screen or a notice. It holds on all sites of a network, 
 | New site | It gets its tables at once if the plugin is active for the network. | `wp_initialize_site` |
 | Deleted site | WordPress removes all members, the last intranet administrator included, and drops our tables together with its own. If the plugin was not loaded, because it is active on other sites only, the daily cleaning of any site with the plugin does it, once the database confirms that the site is gone. | `wpmu_drop_tables`, `wp_scheduled_delete` |
 | Every day | Entries of the audit log whose time is over are deleted, 1,000 per statement. If 20 seconds are not enough, the next run comes a minute later. | `wp_scheduled_delete` |
-| A location is deleted | Refused while an assignment or a granted role refers to it, also one that is over, a department exists there, or a content is meant for it. Otherwise WordPress deletes fields and revisions with it. | `pre_delete_post` |
+| A location is deleted | Refused while an assignment or a granted role refers to it, also one that is over, a department exists there, or a content is meant for it or written in its name. Otherwise WordPress deletes fields and revisions with it. | `pre_delete_post` |
 | An account is deleted, or on a network leaves the site | Refused for the last intranet administrator. Otherwise its assignments and granted roles are deleted with it, whoever inherits the contents. What was missed, for example while the plugin was off, is made up for once a day. | `wp_delete_user()` deletes the user meta |
 | A location or the site gets another time zone | The days of the assignments and granted roles stay, and their moments are worked out again; once a day as well, in case a country changes its clocks. | – |
-| A department or position is deleted | Refused while an assignment or a granted role refers to it, a department is below it, or a content is meant for it. Otherwise WordPress deletes the fields with it. | `map_meta_cap`, `pre_delete_term` |
+| A department or position is deleted | Refused while an assignment or a granted role refers to it, a department is below it, or a content is meant for it or written in its name. Otherwise WordPress deletes the fields with it. | `map_meta_cap`, `pre_delete_term` |
 | A region is deleted | Refused while a content is meant for it. Otherwise the regions below it move up. | `pre_delete_term`, `wp_delete_term()` |
 | A content is deleted | WordPress deletes its rules with it. | `wp_delete_object_term_relationships()` |
 | Every day | Locations that are in the Trash for 30 days and in use stay there; WordPress deletes the others. | `wp_scheduled_delete` |

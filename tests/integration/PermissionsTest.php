@@ -15,6 +15,7 @@ use IntraPress\Locations\Post_Type;
 use IntraPress\Options;
 use IntraPress\Organization\Archive;
 use IntraPress\Permissions\Access;
+use IntraPress\Permissions\Grant;
 use IntraPress\Permissions\Grants as Reader;
 use IntraPress\Permissions\Module;
 use IntraPress\Permissions\Permission;
@@ -29,6 +30,7 @@ use IntraPress\Tests\Support\Assignments;
 use IntraPress\Tests\Support\Departments;
 use IntraPress\Tests\Support\Grants;
 use IntraPress\Tests\Support\Locations;
+use IntraPress\Tests\Support\Notices;
 use IntraPress\Tests\Support\Table_Audit;
 use WP_Error;
 use WP_UnitTestCase;
@@ -91,6 +93,13 @@ final class PermissionsTest extends WP_UnitTestCase {
 			'assignments' => 'read',
 			'grants'      => 'read',
 		),
+	);
+
+	/**
+	 * What a role allows in the area that comes with it, and only there.
+	 */
+	private const NAME_RIGHTS = array(
+		'human_resources' => array( 'news' => 'create edit publish approve delete' ),
 	);
 
 	/**
@@ -162,18 +171,21 @@ final class PermissionsTest extends WP_UnitTestCase {
 	}
 
 	public function test_each_role_has_the_rights_that_were_decided(): void {
-		$found = array();
+		$found = array( array(), array() );
 		foreach ( Roles::all() as $key => $role ) {
 			$this->assertSame( $key, $role->key );
 			$this->assertNotSame( $key, $role->label(), 'A name for people.' );
 			foreach ( Module::cases() as $module ) {
-				$rights = array_filter( Right::cases(), static fn ( Right $right ): bool => $role->allows( $module, $right ) );
-				if ( array() !== $rights ) {
-					$found[ $key ][ $module->value ] = implode( ' ', array_column( $rights, 'value' ) );
+				foreach ( array_filter( array( Scope::organization(), $role->name ) ) as $index => $area ) {
+					$rights = array_filter( Right::cases(), static fn ( Right $right ): bool => $role->allows( $module, $right, $area ) );
+					if ( array() !== $rights ) {
+						$found[ $index ][ $key ][ $module->value ] = implode( ' ', array_column( $rights, 'value' ) );
+					}
 				}
 			}
 		}
-		$this->assertEquals( self::RIGHTS, $found );
+		$this->assertEquals( array( self::RIGHTS, self::NAME_RIGHTS ), $found );
+		$this->assertEquals( array( 'human_resources' => Scope::human_resources() ), array_filter( array_map( static fn ( Role $role ): ?Scope => $role->name, Roles::all() ) ) );
 		$this->assertEquals( self::GRANTS, array_filter( array_map( static fn ( Role $role ): array => $role->grants, Roles::all() ) ) );
 		$this->assertSame( 'x', Roles::label( 'x' ), 'A role of another version.' );
 	}
@@ -248,12 +260,13 @@ final class PermissionsTest extends WP_UnitTestCase {
 	 */
 	public function data_areas(): array {
 		return array(
-			'organization' => array( Scope::organization(), array( 'organization', 'location 1', 'location 2', 'department 1', 'department 2', 'team 1/1', 'team 1/2', 'team 2/1', 'person 1' ) ),
-			'location'     => array( Scope::location( 1 ), array( 'location 1', 'team 1/1', 'team 2/1' ) ),
-			'department'   => array( Scope::department( 1 ), array( 'department 1', 'team 1/1', 'team 1/2' ) ),
-			'team'         => array( Scope::team( 1, 1 ), array( 'team 1/1' ) ),
-			'committee'    => array( Scope::committee( 1 ), array( 'committee 1' ) ),
-			'person'       => array( Scope::person( 1 ), array( 'person 1' ) ),
+			'organization'    => array( Scope::organization(), array( 'organization', 'location 1', 'location 2', 'department 1', 'department 2', 'team 1/1', 'team 1/2', 'team 2/1', 'human resources', 'person 1' ) ),
+			'location'        => array( Scope::location( 1 ), array( 'location 1', 'team 1/1', 'team 2/1' ) ),
+			'department'      => array( Scope::department( 1 ), array( 'department 1', 'team 1/1', 'team 1/2' ) ),
+			'team'            => array( Scope::team( 1, 1 ), array( 'team 1/1' ) ),
+			'committee'       => array( Scope::committee( 1 ), array( 'committee 1' ) ),
+			'human resources' => array( Scope::human_resources(), array( 'human resources' ) ),
+			'person'          => array( Scope::person( 1 ), array( 'person 1' ) ),
 		);
 	}
 
@@ -267,17 +280,18 @@ final class PermissionsTest extends WP_UnitTestCase {
 	 */
 	public function test_an_area_reaches_itself_and_what_is_smaller( Scope $area, array $reached ): void {
 		$others = array(
-			'organization' => Scope::organization(),
-			'location 1'   => Scope::location( 1 ),
-			'location 2'   => Scope::location( 2 ),
-			'department 1' => Scope::department( 1 ),
-			'department 2' => Scope::department( 2 ),
-			'team 1/1'     => Scope::team( 1, 1 ),
-			'team 1/2'     => Scope::team( 1, 2 ),
-			'team 2/1'     => Scope::team( 2, 1 ),
-			'committee 1'  => Scope::committee( 1 ),
-			'committee 2'  => Scope::committee( 2 ),
-			'person 1'     => Scope::person( 1 ),
+			'organization'    => Scope::organization(),
+			'location 1'      => Scope::location( 1 ),
+			'location 2'      => Scope::location( 2 ),
+			'department 1'    => Scope::department( 1 ),
+			'department 2'    => Scope::department( 2 ),
+			'team 1/1'        => Scope::team( 1, 1 ),
+			'team 1/2'        => Scope::team( 1, 2 ),
+			'team 2/1'        => Scope::team( 2, 1 ),
+			'committee 1'     => Scope::committee( 1 ),
+			'committee 2'     => Scope::committee( 2 ),
+			'human resources' => Scope::human_resources(),
+			'person 1'        => Scope::person( 1 ),
 		);
 		$this->assertSame( $reached, array_keys( array_filter( $others, array( $area, 'covers' ) ) ) );
 	}
@@ -526,7 +540,7 @@ final class PermissionsTest extends WP_UnitTestCase {
 		$suppress = $GLOBALS['wpdb']->suppress_errors();
 		Reader::forget();
 		add_filter( 'query', array( Table_Audit::class, 'break_reading' ) );
-		$answers = array( Access::permissions( $user_id ), Access::reasons( $user_id, Module::Audit_Log, Right::Read, array( Scope::organization() ) ), Publishing::parts( $user_id, Right::Publish, Scope::organization(), array( Scope::organization() ) ) );
+		$answers = array( Access::permissions( $user_id ), Access::reasons( $user_id, Module::Audit_Log, Right::Read, array( Scope::organization() ) ), Publishing::parts( $user_id, Module::News, Right::Publish, Scope::organization(), array( Scope::organization() ) ) );
 		$may     = array( user_can( $user_id, Capabilities::READ_AUDIT_LOG ), user_can( $user_id, Capabilities::READ_ASSIGNMENTS, $user_id ), user_can( $user_id, Capabilities::PUBLISH_NEWS, Scope::organization(), array( Scope::organization() ) ) );
 		remove_filter( 'query', array( Table_Audit::class, 'break_reading' ) );
 		$GLOBALS['wpdb']->suppress_errors( $suppress );
@@ -579,6 +593,11 @@ final class PermissionsTest extends WP_UnitTestCase {
 			array( 'scope' => 'region' ),
 			array( 'scope' => 'project_group' ),
 			array( 'scope' => 'person' ),
+			array( 'scope' => 'human_resources' ),
+			array(
+				'role'  => 'human_resources',
+				'scope' => 'human_resources',
+			),
 			array( 'scope_id' => 3 ),
 			array( 'scope' => 'location' ),
 			array(
@@ -599,7 +618,8 @@ final class PermissionsTest extends WP_UnitTestCase {
 		) as $index => $row ) {
 			self::store( $user_id, $row + array( 'starts_at' => gmdate( 'Y-m-d H:i:s', 1577836800 + $index ) ) );
 		}
-		$this->assertCount( 11, Reader::of( $user_id ), 'They are there and can be shown.' );
+		$this->assertCount( 13, Reader::of( $user_id ), 'They are there and can be shown.' );
+		$this->assertCount( 8, array_filter( Reader::of( $user_id ), static fn ( Grant $grant ): bool => null === $grant->scope ), 'Areas that are none, or that nobody can be granted.' );
 		$this->assertSame( array( Roles::EMPLOYEE ), self::roles( $user_id ) );
 	}
 
@@ -656,9 +676,6 @@ final class PermissionsTest extends WP_UnitTestCase {
 		$this->assertFalse( user_can( $user_id, Capabilities::READ_AUDIT_LOG ) );
 	}
 
-	/**
-	 * The strict answer while it is not decided whether some senders may write to everybody.
-	 */
 	public function test_whoever_publishes_needs_the_right_for_the_sender_and_every_audience(): void {
 		$munich  = Locations::add();
 		$team    = Scope::team( $this->sales, $this->hamburg );
@@ -681,7 +698,6 @@ final class PermissionsTest extends WP_UnitTestCase {
 		$this->assertTrue( $may( $both, $here, array( $here, $there ) ) );
 		$this->assertTrue( $may( $central, $all, array( $all ) ) );
 		$this->assertTrue( $may( $central, $here, array( $sales ) ) );
-		$this->assertFalse( $may( Grants::person( 'human_resources' ), $all, array( $all ) ), 'No exception.' );
 
 		$chair = Grants::person();
 		self::store(
@@ -693,7 +709,6 @@ final class PermissionsTest extends WP_UnitTestCase {
 			)
 		);
 		$this->assertTrue( $may( $chair, Scope::committee( 5 ), array( Scope::committee( 5 ) ) ) );
-		$this->assertFalse( $may( $chair, Scope::committee( 5 ), array( $all ) ), 'No exception either.' );
 
 		foreach ( array( array(), array( $all ), array( $all, array() ), array( $all, $all ), array( $all, null ), array( null, array( $all ) ), array( 1, array( $all ) ), array( $all, array( $all, 'x' ) ), array( $all, array( 'x' ) ) ) as $arguments ) {
 			$this->assertFalse( $may( $central, ...$arguments ), 'Sender, audience or an answer is missing: ' . wp_json_encode( $arguments ) );
@@ -701,9 +716,187 @@ final class PermissionsTest extends WP_UnitTestCase {
 		$this->assertFalse( user_can( $editor, Capabilities::APPROVE_NEWS, $here, array( $here ) ), 'An editor does not approve.' );
 		$this->assertTrue( user_can( Grants::person( 'head_of_location', $here ), Capabilities::APPROVE_NEWS, $here, array( $here ) ) );
 
-		$parts = Publishing::parts( $editor, Right::Publish, $here, array( $here, $there ) );
+		$parts = Publishing::parts( $editor, Module::News, Right::Publish, $here, array( $here, $there ) );
 		$this->assertSame( array( true, false, false ), array_column( $parts, 'is_sender' ) );
 		$this->assertSame( array( 1, 1, 0 ), array_map( 'count', array_column( $parts, 'reasons' ) ), 'What is missing can be said.' );
+	}
+
+	/**
+	 * The one exception. It is about whom somebody writes to, never about in whose name.
+	 */
+	public function test_human_resources_and_committees_write_to_everybody_in_their_own_name_only(): void {
+		$sales  = Scope::department( $this->sales );
+		$here   = Scope::location( $this->hamburg );
+		$all    = Scope::organization();
+		$name   = Scope::human_resources();
+		$people = Grants::person( 'human_resources' );
+		$chair  = Grants::person();
+		self::store(
+			$chair,
+			array(
+				'role'     => 'committee_chair',
+				'scope'    => 'committee',
+				'scope_id' => 5,
+			)
+		);
+		foreach ( array( Capabilities::PUBLISH_NEWS, Capabilities::APPROVE_NEWS ) as $capability ) {
+			$may = static fn ( int $user_id, Scope $sender, Scope ...$audiences ): bool => user_can( $user_id, $capability, $sender, $audiences );
+			foreach ( array(
+				array( $people, $name ),
+				array( $chair, Scope::committee( 5 ) ),
+			) as list( $writer, $own ) ) {
+				$this->assertTrue( $may( $writer, $own, $all ) );
+				$this->assertTrue( $may( $writer, $own, $sales, $here ) );
+				$this->assertFalse( $may( $writer, $own ), 'For nobody is no way to publish.' );
+				foreach ( array( $all, $sales, $here, Scope::team( $this->sales, $this->hamburg ), Scope::committee( 6 ) ) as $other ) {
+					$this->assertFalse( $may( $writer, $other, $other ), 'No rights in the name of others.' );
+				}
+				$this->assertFalse( $may( $writer, $own, $all, Scope::committee( 6 ) ), 'Nobody gets into a committee that way.' );
+			}
+			$this->assertTrue( $may( $chair, Scope::committee( 5 ), $all, Scope::committee( 5 ) ) );
+			$this->assertFalse( $may( $people, $name, Scope::committee( 5 ) ) );
+			$this->assertFalse( $may( $people, Scope::committee( 5 ), $all ) );
+			$this->assertFalse( $may( $chair, $name, $all ) );
+			$admin = Grants::administrator();
+			$this->assertTrue( $may( $admin, $name, $all ), 'Whoever has every right has this one too.' );
+			$this->assertFalse( $may( $admin, $name, Scope::committee( 5 ) ) );
+			foreach ( array( 'head_of_location' => $here, 'head_of_department' => $sales ) as $role => $area ) { // phpcs:ignore WordPress.Arrays.ArrayDeclarationSpacing -- One line.
+				$this->assertFalse( $may( Grants::person( $role, $area ), $name, $area ), 'Not even to their own people.' );
+			}
+			$this->assertFalse( $may( Grants::person( 'auditor' ), $name, $all ) );
+		}
+
+		// In the whole organization the role has none, or it would open what all others write.
+		$this->assertEquals( array_fill_keys( array( 'create', 'edit', 'publish', 'approve', 'delete' ), array( $name ) ), Access::rights( $people, Module::News ) );
+		$this->assertTrue( user_can( $people, Capabilities::PUBLISH_SOME_NEWS ) );
+		foreach ( Right::cases() as $right ) {
+			$this->assertSame( ! in_array( $right, array( Right::Read, Right::Manage ), true ), Access::may( $people, Module::News, $right, array( $name ) ), $right->value );
+			$this->assertFalse( Access::may( $people, Module::News, $right, array( $all ) ), $right->value );
+		}
+		$reason = Access::reasons( $people, Module::News, Right::Publish, array( $name ) );
+		$this->assertCount( 1, $reason );
+		$this->assertEquals( array( 'human_resources', $name, Source::Grant, $all ), array( $reason[0]->role->key, $reason[0]->scope, $reason[0]->source, $reason[0]->grant->scope ), 'It says from which grant it comes.' );
+		$parts = Publishing::parts( $people, Module::News, Right::Publish, $name, array( $sales, $all, Scope::committee( 5 ) ) );
+		$this->assertEquals( array( array( true, $name, 1 ), array( false, Scope::committee( 5 ), 0 ) ), array_map( static fn ( array $part ): array => array( $part['is_sender'], $part['scope'], count( $part['reasons'] ) ), $parts ) );
+
+		// Only what is chosen in a list. None of it is a right.
+		$this->assertEquals( array( $all ), Publishing::audiences( array( $sales, $name ) ) );
+		$this->assertEquals( array( $all, Scope::committee( 5 ) ), Publishing::audiences( array( $here, Scope::committee( 5 ) ) ) );
+		$this->assertEquals( array( $sales, $here ), Publishing::audiences( array( $sales, $here ) ) );
+		$this->assertSame( array(), Publishing::audiences( array() ) );
+	}
+
+	/**
+	 * The areas are those of a small company: Sales and IT, each in Hamburg and Munich. What each role reaches stands here and not in the code.
+	 */
+	public function test_every_role_with_every_sender_and_every_audience(): void {
+		$it        = Departments::add( 'IT' );
+		$munich    = Locations::add();
+		$areas     = array(
+			'all'           => Scope::organization(),
+			'hamburg'       => Scope::location( $this->hamburg ),
+			'munich'        => Scope::location( $munich ),
+			'sales'         => Scope::department( $this->sales ),
+			'it'            => Scope::department( $it ),
+			'sales hamburg' => Scope::team( $this->sales, $this->hamburg ),
+			'sales munich'  => Scope::team( $this->sales, $munich ),
+			'it hamburg'    => Scope::team( $it, $this->hamburg ),
+			'committee 5'   => Scope::committee( 5 ),
+			'committee 6'   => Scope::committee( 6 ),
+		);
+		$open      = array( 'all', 'hamburg', 'munich', 'sales', 'it', 'sales hamburg', 'sales munich', 'it hamburg' );
+		$at        = array(
+			'all'           => array( ...$open, 'human resources' ),
+			'hamburg'       => array( 'hamburg', 'sales hamburg', 'it hamburg' ),
+			'sales'         => array( 'sales', 'sales hamburg', 'sales munich' ),
+			'sales hamburg' => array( 'sales hamburg' ),
+			'committee 5'   => array( 'committee 5' ),
+		);
+		$writers   = array(
+			'editor'             => array( 'all', 'hamburg', 'sales', 'sales hamburg', 'committee 5' ),
+			'team_lead'          => array( 'sales', 'sales hamburg' ),
+			'head_of_department' => array( 'sales', 'sales hamburg' ),
+			'head_of_location'   => array( 'hamburg' ),
+			'human_resources'    => array( 'all' ),
+			'committee_chair'    => array( 'committee 5' ),
+			'auditor'            => array( 'all' ),
+			'administrator'      => array( 'all' ),
+		);
+		$approvers = array( 'head_of_department', 'head_of_location', 'human_resources', 'committee_chair', 'administrator' );
+		$this->assertSame( array(), array_diff( array_keys( Roles::all() ), array_keys( $writers ), array( Roles::EMPLOYEE ) ), 'A new role belongs into this test.' );
+		$allowed = 0;
+		foreach ( $writers as $role => $places ) {
+			foreach ( $places as $place ) {
+				$user_id = Grants::person();
+				self::store(
+					$user_id,
+					array(
+						'role'        => $role,
+						'scope'       => $areas[ $place ]->type->value,
+						'scope_id'    => $areas[ $place ]->id,
+						'location_id' => $areas[ $place ]->location_id,
+					)
+				);
+				$reached = match ( $role ) {
+					'auditor'         => array(),
+					'human_resources' => array( 'human resources' ),
+					default           => $at[ $place ],
+				};
+				foreach ( $areas + array( 'human resources' => Scope::human_resources() ) as $from => $sender ) {
+					foreach ( $areas as $to => $audience ) {
+						$is_free  = in_array( $from, array( 'human resources', 'committee 5', 'committee 6' ), true ) && ( $from === $to || in_array( $to, $open, true ) );
+						$expected = in_array( $from, $reached, true ) && ( $is_free || in_array( $to, $reached, true ) );
+						$allowed += (int) $expected;
+						$this->assertSame( $expected, user_can( $user_id, Capabilities::PUBLISH_NEWS, $sender, array( $audience ) ), "$role for $place publishes from $from to $to" );
+						$this->assertSame( $expected && in_array( $role, $approvers, true ), user_can( $user_id, Capabilities::APPROVE_NEWS, $sender, array( $audience ) ), "$role for $place approves from $from to $to" );
+					}
+				}
+			}
+		}
+		$this->assertSame( 218, $allowed, 'Counted by hand, so that not everything is refused.' );
+	}
+
+	public function test_the_right_for_an_audience_depends_on_the_sender_of_the_content(): void {
+		Notices::register();
+		$all    = array( Scope::organization() );
+		$sales  = Scope::department( $this->sales );
+		$here   = Scope::location( $this->hamburg );
+		$id     = Notices::add();
+		$ask    = static fn ( array $areas ): bool => Capabilities::may_change_audience( $id )( $areas );
+		$people = Grants::person( 'human_resources' );
+		$both   = Grants::person( 'head_of_location', $here );
+		Grants::add( $both, 'editor', $sales );
+
+		wp_set_current_user( $people );
+		$this->assertFalse( $ask( $all ), 'Without a sender the strict answer.' );
+		wp_set_current_user( $both );
+		$this->assertTrue( $ask( array( $sales, $here ) ) );
+		$this->assertFalse( $ask( array( $sales, $all[0] ) ) );
+		$this->assertFalse( $ask( array() ) );
+
+		Notices::send_as( $id, 'human_resources' );
+		$this->assertFalse( $ask( array( $sales ) ), 'It is no longer theirs.' );
+		wp_set_current_user( $people );
+		$late = Capabilities::may_change_audience( $id );
+		$this->assertTrue( $ask( $all ) );
+		$this->assertFalse( $ask( array( ...$all, Scope::committee( 5 ) ) ) );
+		Notices::send_as( $id, "department-$this->sales" );
+		$this->assertFalse( $late( $all ), 'The sender is read when somebody asks.' );
+		wp_set_current_user( Grants::person( 'editor' ) );
+		$this->assertTrue( $ask( $all ) );
+		foreach ( array( 'project_group-4', 'committee-5' ) as $key ) {
+			Notices::send_as( $id, $key );
+			$this->assertFalse( $ask( $all ), $key );
+		}
+		Notices::send_as( $id, '' );
+		$this->assertTrue( $ask( $all ) );
+
+		$this->assertTrue( Capabilities::may_address( Module::News )( $all ) );
+		$this->assertFalse( Capabilities::may_address( null )( $all ), 'Rights belong to a module.' );
+		$this->assertFalse( Capabilities::may_change_audience( self::factory()->post->create() )( $all ) );
+		wp_set_current_user( Grants::administrator() );
+		$this->assertFalse( Capabilities::may_address( Module::Locations )( $all ), 'One that publishes nothing.' );
+		Notices::unregister();
 	}
 
 	public function test_a_person_is_read_once(): void {

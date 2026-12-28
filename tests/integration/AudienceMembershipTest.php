@@ -22,6 +22,7 @@ use IntraPress\Options;
 use IntraPress\Organization\Department_Field;
 use IntraPress\Organization\Departments as Type;
 use IntraPress\Permissions\Access;
+use IntraPress\Permissions\Module;
 use IntraPress\Permissions\Scope;
 use IntraPress\Tests\Support\Assignments;
 use IntraPress\Tests\Support\Departments;
@@ -578,7 +579,7 @@ final class AudienceMembershipTest extends WP_UnitTestCase {
 		}
 		$ask = static function ( int $user_id, Rule ...$rules ): string {
 			wp_set_current_user( $user_id );
-			$reach = Reach::for_user( $user_id, $rules, Capabilities::may_address() );
+			$reach = Reach::for_user( $user_id, $rules, Capabilities::may_address( Module::News ) );
 
 			return $reach instanceof WP_Error ? $reach->get_error_data()['status'] : $reach->text();
 		};
