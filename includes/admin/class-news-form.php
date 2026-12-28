@@ -16,7 +16,7 @@ use WP_Post;
 defined( 'ABSPATH' ) || exit;
 
 /**
- * Meta box of the classic editor for urgent, pinned and the end, and the texts after saving. In the block editor `News_Panel` takes the place of the box.
+ * Meta box of the classic editor for urgent, pinned and the end, and the texts after saving. In the block editor a panel takes the place of the box.
  *
  * What is missing for an item to go live says `Content_Form`. An item that is out and is said to be urgent without an end does not count as urgent; the box says so.
  *
@@ -34,6 +34,15 @@ final class News_Form {
 	private const FORM = 'intrapress_news';
 
 	/**
+	 * Handle of the script for the block editor.
+	 *
+	 * @since 0.1.0
+	 *
+	 * @var string
+	 */
+	public const SCRIPT = 'intrapress-news-panel';
+
+	/**
 	 * Registers the hooks.
 	 *
 	 * @since 0.1.0
@@ -42,8 +51,30 @@ final class News_Form {
 		add_action( 'add_meta_boxes_' . Post_Type::NAME, array( self::class, 'add' ) );
 		// Before `Content_Form`, and long before the item goes live.
 		add_action( 'save_post_' . Post_Type::NAME, array( self::class, 'save' ), 9 );
+		add_action( 'enqueue_block_editor_assets', array( self::class, 'enqueue' ) );
 		add_filter( 'post_updated_messages', array( self::class, 'add_messages' ) );
 		add_filter( 'bulk_post_updated_messages', array( self::class, 'add_bulk_messages' ), 10, 2 );
+	}
+
+	/**
+	 * Loads the panel of the block editor.
+	 *
+	 * @since 0.1.0
+	 */
+	public static function enqueue(): void {
+		$screen = function_exists( 'get_current_screen' ) ? get_current_screen() : null;
+		if ( 'post' !== $screen?->base || Post_Type::NAME !== $screen->post_type ) {
+			return;
+		}
+		wp_enqueue_script(
+			self::SCRIPT,
+			plugins_url( 'assets/js/news-panel.js', \IntraPress\PLUGIN_FILE ),
+			array( 'wp-components', 'wp-data', 'wp-editor', 'wp-element', 'wp-i18n', 'wp-plugins' ),
+			\IntraPress\VERSION,
+			array( 'in_footer' => true )
+		);
+		wp_set_script_translations( self::SCRIPT, 'intrapress', \IntraPress\PLUGIN_DIR . '/languages' );
+		wp_add_inline_script( self::SCRIPT, 'window.intrapressNews = ' . wp_json_encode( array( 'help' => self::help() ), JSON_HEX_TAG | JSON_HEX_AMP | JSON_UNESCAPED_SLASHES ) . ';', 'before' );
 	}
 
 	/**
@@ -82,7 +113,7 @@ final class News_Form {
 	}
 
 	/**
-	 * Returns what happens at the end, and in which time zone it is.
+	 * Returns what happens at the end, and in which time zone it is, for both editors.
 	 *
 	 * @since 0.1.0
 	 *

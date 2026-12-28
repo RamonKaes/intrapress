@@ -184,6 +184,15 @@ final class NewsControllerTest extends WP_UnitTestCase {
 		$this->assertSame( 1, did_action( 'publish_' . Post_Type::NAME ) );
 	}
 
+	public function test_an_item_that_was_only_opened_has_its_id_as_slug(): void {
+		$this->log_in();
+		require_once ABSPATH . 'wp-admin/includes/post.php';
+		$post    = get_default_post_to_edit( Post_Type::NAME, true );
+		$request = new WP_REST_Request( 'GET', self::ROUTE . "/$post->ID" );
+		$request->set_param( 'context', 'edit' );
+		$this->assertSame( array( '', (string) $post->ID ), array( $post->post_name, rest_do_request( $request )->get_data()['slug'] ) );
+	}
+
 	/**
 	 * Returns what an item lacks.
 	 *

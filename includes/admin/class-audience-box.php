@@ -81,7 +81,8 @@ final class Audience_Box {
 	 * @param WP_Post $post Content.
 	 */
 	public static function show( WP_Post $post ): void {
-		$rules   = Audiences::of( $post->ID );
+		$rules = Audiences::of( $post->ID );
+		// Without a script the list cannot follow the sender. It offers what is possible with any of them.
 		$choices = Audience_Choices::of( get_current_user_id(), Audiences::module( $post->post_type ) );
 		$senders = self::has_sender( $post->post_type ) ? Sender_Choices::of( get_current_user_id(), Audiences::module( $post->post_type ) ) : null;
 		if ( $rules instanceof WP_Error || $choices instanceof WP_Error || $senders instanceof WP_Error ) {

@@ -9,7 +9,8 @@
 namespace IntraPress\Admin;
 
 use IntraPress\Audience\Audiences;
-use IntraPress\Permissions\Module;
+use IntraPress\Audience\Senders;
+use IntraPress\Permissions\Scope;
 use WP_Error;
 
 defined( 'ABSPATH' ) || exit;
@@ -58,7 +59,7 @@ final class Audience_Panel {
 			array( 'in_footer' => true )
 		);
 		wp_set_script_translations( self::SCRIPT, 'intrapress', \IntraPress\PLUGIN_DIR . '/languages' );
-		wp_add_inline_script( self::SCRIPT, 'window.intrapressAudience = ' . wp_json_encode( self::settings( Audiences::module( $screen->post_type ) ), JSON_HEX_TAG | JSON_HEX_AMP | JSON_UNESCAPED_SLASHES ) . ';', 'before' );
+		wp_add_inline_script( self::SCRIPT, 'window.intrapressAudience = ' . wp_json_encode( self::settings( $screen->post_type ), JSON_HEX_TAG | JSON_HEX_AMP | JSON_UNESCAPED_SLASHES ) . ';', 'before' );
 	}
 
 	/**
@@ -66,21 +67,60 @@ final class Audience_Panel {
 	 *
 	 * @since 0.1.0
 	 *
-	 * @param Module|null $module Module of the content.
+	 * @param string $type Name of the post type.
 	 * @return array<string, mixed>
 	 */
-	private static function settings( ?Module $module ): array {
-		$choices = Audience_Choices::of( get_current_user_id(), $module );
-		if ( $choices instanceof WP_Error ) {
-			return array(
-				'canChoose' => false,
-				'reason'    => $choices->get_error_message(),
-			);
+	private static function settings( string $type ): array {
+		$module  = Audiences::module( $type );
+		$user_id = get_current_user_id();
+		$choices = Audience_Choices::of( $user_id, $module );
+		$own     = $choices;
+		$senders = null;
+		if ( in_array( $type, Senders::types(), true ) ) {
+			$senders = Sender_Choices::of( $user_id, $module );
+			// Any other sender than human resources writes to the areas of whoever it is.
+			$own = Audience_Choices::of( $user_id, $module, Scope::organization() );
+		}
+		$settings = array(
+			'separator' => wp_get_list_item_separator(),
+			'everybody' => array( Senders::key( Scope::human_resources() ) ),
+			'reason'    => Audience_Choices::nothing(),
+			'senders'   => null,
+		);
+		if ( $choices instanceof WP_Error || $own instanceof WP_Error || $senders instanceof WP_Error ) {
+			return array( 'reason' => Audiences::unreadable()->get_error_message() ) + $settings;
 		}
 
 		return array(
-			'canChoose'         => ! $choices->is_empty(),
-			'reason'            => Audience_Choices::nothing(),
+			'all'     => self::audience( $choices ),
+			'own'     => self::audience( $own ),
+			'senders' => null === $senders ? null : array(
+				'whole'        => array_map(
+					static fn ( Scope $area ): array => array(
+						'value' => Senders::key( $area ),
+						'label' => Senders::name( $area ),
+					),
+					$senders->whole
+				),
+				'departments'  => $senders->departments,
+				'locations'    => $senders->locations,
+				'places'       => $senders->places,
+				'hasAllPlaces' => $senders->has_all_places,
+				'only'         => $senders->only,
+			),
+		) + $settings;
+	}
+
+	/**
+	 * Returns a choice for the audience.
+	 *
+	 * @since 0.1.0
+	 *
+	 * @param Audience_Choices $choices Choice.
+	 * @return array<string, mixed>|null Null if there is nothing to choose.
+	 */
+	private static function audience( Audience_Choices $choices ): ?array {
+		return $choices->is_empty() ? null : array(
 			'departments'       => $choices->departments,
 			'locations'         => $choices->locations,
 			'regions'           => $choices->regions,
@@ -88,7 +128,6 @@ final class Audience_Panel {
 			'hasAllDepartments' => $choices->has_all_departments,
 			'hasAllLocations'   => $choices->has_all_locations,
 			'hasOrganization'   => $choices->has_organization,
-			'separator'         => wp_get_list_item_separator(),
 		);
 	}
 }

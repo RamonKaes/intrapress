@@ -14,6 +14,7 @@ use IntraPress\Admin\Audience_Panel;
 use IntraPress\Audience\Audiences;
 use IntraPress\Audience\Field;
 use IntraPress\Audience\Rule;
+use IntraPress\Audience\Senders;
 use IntraPress\Locations\Post_Type;
 use IntraPress\Options;
 use IntraPress\Organization\Archive;
@@ -533,8 +534,66 @@ final class AudienceFieldTest extends WP_UnitTestCase {
 			$this->assertTrue( wp_script_is( $handle, 'registered' ), $handle );
 		}
 		$this->log_in( '' );
-		$load( Notices::TYPE );
-		$this->assertStringContainsString( '"canChoose":false', implode( '', array_filter( (array) wp_scripts()->registered[ Audience_Panel::SCRIPT ]->extra['before'] ) ) );
+		$this->assertSame( array( null, null, true ), array( $this->panel()['all'], $this->panel()['own'], ( $this->panel()['reason'] ?? '' ) === Audience_Choices::nothing() ) );
+
+		global $wpdb;
+		$suppress = $wpdb->suppress_errors();
+		$break    = static fn ( string $query ): string => str_contains( $query, 'intrapress_grants' ) ? 'SELECT NOTHING FROM' : $query;
+		$this->log_in();
+		add_filter( 'query', $break );
+		$this->assertSame( array( null, null, Audiences::unreadable()->get_error_message() ), array( $this->panel()['all'] ?? null, $this->panel()['own'] ?? null, $this->panel()['reason'] ), 'Not known is not nothing.' );
+		remove_filter( 'query', $break );
+		$wpdb->suppress_errors( $suppress );
+	}
+
+	/**
+	 * Returns what the panel of the block editor gets for whoever is logged in.
+	 *
+	 * @return array<string, mixed>
+	 */
+	private function panel(): array {
+		$GLOBALS['wp_scripts'] = null; // phpcs:ignore WordPress.WP.GlobalVariablesOverride.Prohibited -- A fresh list.
+		set_current_screen( Notices::TYPE );
+		Audience_Panel::enqueue();
+		$script = implode( '', array_filter( (array) wp_scripts()->registered[ Audience_Panel::SCRIPT ]->extra['before'] ) );
+
+		return json_decode( substr( $script, strlen( 'window.intrapressAudience = ' ), -1 ), true );
+	}
+
+	public function test_the_block_editor_offers_an_audience_for_each_sender(): void {
+		$hamburg = Locations::add( array(), array( 'post_title' => 'Hamburg' ) );
+		$sales   = Departments::add( 'Sales & more' );
+		Departments::add( 'IT' );
+		$names = static fn ( ?array $choices ): array => array_column( $choices['departments'] ?? array(), 'name' );
+
+		$user = $this->log_in( 'team_lead', Scope::team( $sales, $hamburg ) );
+		$this->assertSame( array( false, array( 'Sales &amp; more' ), "department-$sales-location-$hamburg" ), array( $this->panel()['own']['hasOrganization'], $names( $this->panel()['own'] ), $this->panel()['senders']['only'] ) );
+		$this->assertSame( $this->panel()['all'], $this->panel()['own'], 'Nobody else to write to.' );
+
+		// In the name of human resources they write to everybody, and in that of their team only to it.
+		Grants::add( $user, 'human_resources' );
+		$panel = $this->panel();
+		$this->assertSame( array( 'human_resources' ), $panel['everybody'] );
+		$this->assertSame( array( true, array( 'IT', 'Sales &amp; more' ) ), array( $panel['all']['hasOrganization'], $names( $panel['all'] ) ) );
+		$this->assertSame( array( false, array( 'Sales &amp; more' ) ), array( $panel['own']['hasOrganization'], $names( $panel['own'] ) ) );
+		$this->assertSame(
+			array(
+				array(
+					'value' => 'human_resources',
+					'label' => Senders::name( Scope::human_resources() ),
+				),
+			),
+			$panel['senders']['whole']
+		);
+		$this->assertSame( array( array( $sales ), array(), array( $hamburg ), false, '' ), array( array_column( $panel['senders']['departments'], 'value' ), $panel['senders']['locations'], array_column( $panel['senders']['places'], 'value' ), $panel['senders']['hasAllPlaces'], $panel['senders']['only'] ) );
+
+		$this->log_in( 'human_resources' );
+		$this->assertSame( array( null, 'human_resources' ), array( $this->panel()['own'], $this->panel()['senders']['only'] ), 'In another name they write to nobody.' );
+		$this->assertTrue( $this->panel()['all']['hasOrganization'] );
+
+		$this->log_in( 'editor' );
+		$this->assertSame( $this->panel()['all'], $this->panel()['own'] );
+		$this->assertSame( array( 'organization', 'human_resources' ), array_column( $this->panel()['senders']['whole'], 'value' ) );
 	}
 
 	/**

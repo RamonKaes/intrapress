@@ -1,8 +1,8 @@
 /**
- * Panel of the block editor that says for whom a content is meant.
+ * Panel of the block editor that says in whose name a content is written and for whom it is meant.
  *
  * It works without a build step, with the packages WordPress loads. What can be chosen comes from `Audience_Panel`. It is a help and no check:
- * whether somebody may choose an audience is decided when the content is saved.
+ * whether somebody may choose a sender or an audience is decided when the content is saved.
  *
  * @package IntraPress
  * @since 0.1.0
@@ -11,12 +11,12 @@
 	'use strict';
 
 	const { __, sprintf } = wp.i18n;
-	const { createElement: el, useEffect, useRef, useState } = wp.element;
+	const { createElement: el, Fragment, useEffect, useRef, useState } = wp.element;
 	const { useDispatch, useSelect } = wp.data;
 	const { speak } = wp.a11y;
 	const { decodeEntities } = wp.htmlEntities;
 	const { BaseControl, Button, CheckboxControl, Flex, FlexBlock, FlexItem, Notice, SelectControl } = wp.components;
-	const { PluginDocumentSettingPanel } = wp.editor;
+	const { PluginDocumentSettingPanel, PluginPrePublishPanel } = wp.editor;
 
 	const NOTHING = { department: '', sub_departments: true, place: '', position: '' };
 
@@ -59,14 +59,15 @@
 	/**
 	 * Makes a rule from what is chosen. It gets the same text as from the server.
 	 *
-	 * @param {Object} chosen Values of the fields.
+	 * @param {Object} choices What can be chosen.
+	 * @param {Object} chosen  Values of the fields.
 	 * @return {Object} Rule in the form of the REST API.
 	 */
-	function toRule( chosen ) {
+	function toRule( choices, chosen ) {
 		const [ kind, id ] = chosen.place.split( '-' );
 		const names = [];
 		if ( chosen.department ) {
-			const department = nameOf( settings.departments, chosen.department );
+			const department = nameOf( choices.departments, chosen.department );
 			if ( chosen.sub_departments ) {
 				/* translators: %s: name of a department. */
 				names.push( sprintf( __( '%s with sub-departments', 'intrapress' ), department ) );
@@ -76,9 +77,9 @@
 			}
 		}
 		names.push(
-			nameOf( settings.locations, chosen.place, 'location-' ),
-			nameOf( settings.regions, chosen.place, 'region-' ),
-			nameOf( settings.positions, chosen.position )
+			nameOf( choices.locations, chosen.place, 'location-' ),
+			nameOf( choices.regions, chosen.place, 'region-' ),
+			nameOf( choices.positions, chosen.position )
 		);
 
 		return {
@@ -107,20 +108,22 @@
 	/**
 	 * Asks how many people an audience has, a moment after the last change.
 	 *
-	 * @param {Array|null} audience Rules.
+	 * @param {Array|null} audience  Rules.
+	 * @param {string}     sender    Key of the sender, or empty.
+	 * @param {boolean}    canChoose Whether whoever is logged in may write to anybody. Nobody else gets an answer.
 	 * @return {string} Sentence, or an empty text while nothing is known.
 	 */
-	function useReach( audience ) {
+	function useReach( audience, sender, canChoose ) {
 		const [ text, setText ] = useState( '' );
-		const asked = JSON.stringify( audience );
+		const asked = JSON.stringify( [ audience, sender, canChoose ] );
 		useEffect( () => {
-			if ( ! settings.canChoose || ! audience || ! audience.length ) {
+			if ( ! canChoose || ! audience || ! audience.length ) {
 				setText( '' );
 				return undefined;
 			}
 			let isCurrent = true;
 			const timer = setTimeout( () => {
-				wp.apiFetch( { path: '/intrapress/v1/audience-reach', method: 'POST', data: { audience } } )
+				wp.apiFetch( { path: '/intrapress/v1/audience-reach', method: 'POST', data: sender ? { audience, sender } : { audience } } )
 					.then( ( reach ) => reach.text, ( error ) => error.message || '' )
 					.then( ( answer ) => isCurrent && setText( answer ) );
 			}, 400 );
@@ -138,14 +141,14 @@
 	/**
 	 * Shows the rules that are chosen, each with a button to remove it.
 	 *
-	 * @param {Object}   props        Properties.
-	 * @param {Array}    props.rules  Rules.
-	 * @param {Function} props.remove Removes a rule.
+	 * @param {Object}   props          Properties.
+	 * @param {Array}    props.rules    Rules.
+	 * @param {Function} [props.remove] Removes a rule. Without it there are no buttons.
 	 * @return {Object} Element.
 	 */
 	function Chosen( { rules, remove } ) {
 		if ( ! rules.length ) {
-			return el( 'p', { style: { margin: 0 } }, __( 'Nobody yet. A content reaches only those you choose here.', 'intrapress' ) );
+			return el( 'p', { style: { margin: 0 } }, remove ? __( 'Nobody yet. A content reaches only those you choose here.', 'intrapress' ) : __( 'Choose for whom it is meant before you publish. Without an audience nobody sees it.', 'intrapress' ) );
 		}
 
 		return el(
@@ -159,7 +162,7 @@
 						Flex,
 						{ align: 'flex-start' },
 						el( FlexBlock, null, textOf( rule ) ),
-						el(
+						remove && el(
 							FlexItem,
 							null,
 							el(
@@ -198,15 +201,16 @@
 	/**
 	 * Shows the fields for one more rule.
 	 *
-	 * @param {Object}   props     Properties.
-	 * @param {Function} props.add Adds a rule and says whether it was new.
+	 * @param {Object}   props         Properties.
+	 * @param {Object}   props.choices What can be chosen.
+	 * @param {Function} props.add     Adds a rule and says whether it was new.
 	 * @return {Object} Element.
 	 */
-	function NewRule( { add } ) {
+	function NewRule( { choices, add } ) {
 		const [ chosen, setChosen ] = useState( NOTHING );
 		const set = ( values ) => setChosen( { ...chosen, ...values } );
 		const select = __( '— Select —', 'intrapress' );
-		const { departments, locations, regions, positions, hasAllDepartments, hasAllLocations } = settings;
+		const { departments, locations, regions, positions, hasAllDepartments, hasAllLocations } = choices;
 		// Whoever may only write to a team has to choose a department and a location.
 		const isComplete = ( chosen.department || chosen.place || chosen.position ) && ( chosen.department || hasAllDepartments ) && ( chosen.place || hasAllLocations );
 		let places = options( locations, 'location-' );
@@ -272,11 +276,128 @@
 							__next40pxDefaultSize: true,
 							disabled: ! isComplete,
 							accessibleWhenDisabled: true,
-							onClick: () => add( toRule( chosen ) ) && setChosen( NOTHING ),
+							onClick: () => add( toRule( choices, chosen ) ) && setChosen( NOTHING ),
 						},
 						__( 'Add', 'intrapress' )
 					)
 				)
+			)
+		);
+	}
+
+	/**
+	 * Splits the key of a sender into the values of the two lists, as `Sender_Choices::values()` does.
+	 *
+	 * @param {string} sender Key.
+	 * @return {Array|null} Null if the lists do not have it, since somebody else has chosen it.
+	 */
+	function listsOf( sender ) {
+		const { whole, departments, locations, places } = settings.senders;
+		const has = ( choices, id ) => choices.some( ( choice ) => choice.value === Number( id ) );
+		const [ , department, place, location ] = /^(?:department-(\d+)(?:-location-(\d+))?|location-(\d+))$/.exec( sender ) || [];
+		if ( department ) {
+			return has( departments, department ) && ( ! place || has( places, place ) ) ? [ `department-${ department }`, place || '' ] : null;
+		}
+
+		return '' === sender || ( location ? has( locations, location ) : whole.some( ( area ) => area.value === sender ) ) ? [ sender, '' ] : null;
+	}
+
+	/**
+	 * Returns the name of a sender, as `Senders::name()` does.
+	 *
+	 * @param {string} sender Key.
+	 * @param {string} stored Key of the one that is stored.
+	 * @param {string} name   Name of the one that is stored.
+	 * @return {string} Empty for none.
+	 */
+	function senderName( sender, stored, name ) {
+		if ( sender === stored ) {
+			return decodeEntities( name );
+		}
+		const { whole, departments, locations, places } = settings.senders;
+		const [ area, place ] = listsOf( sender ) || [ '', '' ];
+		const names = [
+			...whole.filter( ( choice ) => choice.value === area ).map( ( choice ) => choice.label ),
+			nameOf( departments, area, 'department-' ),
+			nameOf( locations, area, 'location-' ),
+			nameOf( places, place ),
+		];
+
+		return decodeEntities( names.filter( Boolean ).join( settings.separator ) );
+	}
+
+	/**
+	 * Says the reason if the server has refused to save. Newer versions of WordPress say only that it failed and to try again.
+	 */
+	function useReason() {
+		const { reason, notice } = useSelect( ( select ) => {
+			const { getCurrentPostId, getCurrentPostType } = select( 'core/editor' );
+			const error = select( 'core' ).getLastEntitySaveError( 'postType', getCurrentPostType(), getCurrentPostId() );
+
+			return {
+				reason: error && String( error.code ).startsWith( 'intrapress_' ) ? error.message : '',
+				notice: select( 'core/notices' ).getNotices().find( ( { id, status } ) => 'editor-save' === id && 'error' === status ),
+			};
+		}, [] );
+		const { createErrorNotice } = useDispatch( 'core/notices' );
+		useEffect( () => {
+			if ( reason && notice && notice.content !== reason ) {
+				createErrorNotice( reason, { id: notice.id } );
+			}
+		}, [ reason, notice ] );
+	}
+
+	/**
+	 * Shows the area in whose name the content is written, and what else can be chosen.
+	 *
+	 * @param {Object}   props        Properties.
+	 * @param {string}   props.sender Key of the sender, or empty.
+	 * @param {string}   props.stored Key of the one that is stored.
+	 * @param {string}   props.name   Name of the one that is stored.
+	 * @param {Function} props.choose Gets the key of another one.
+	 * @return {Object} Element.
+	 */
+	function Sender( { sender, stored, name, choose } ) {
+		const { whole, departments, locations, places, hasAllPlaces } = settings.senders;
+		if ( ! whole.length && ! departments.length && ! locations.length ) {
+			/* translators: %s: name of the area in whose name a content is written. */
+			return el( 'p', { style: { margin: 0 } }, sprintf( __( 'Written in the name of: %s', 'intrapress' ), decodeEntities( name ) || __( 'Nobody', 'intrapress' ) ) );
+		}
+		const lists = listsOf( sender );
+		const [ area, place ] = lists || [ sender, '' ];
+		// Whoever may only write in the name of a team has to choose a location, unless somebody else has chosen all of them.
+		const isMissing = ! hasAllPlaces && ( '' !== place || sender !== stored );
+
+		return el(
+			Flex,
+			{ direction: 'column', gap: 4, align: 'stretch' },
+			el(
+				SelectControl,
+				{
+					label: __( 'Written in the name of', 'intrapress' ),
+					help: __( 'Everybody who gets it reads this name above it.', 'intrapress' ),
+					value: area,
+					// With one location there is nothing to choose.
+					onChange: ( value ) => choose( value.startsWith( 'department-' ) && ! hasAllPlaces && 1 === places.length ? `${ value }-location-${ places[ 0 ].value }` : value ),
+					__next40pxDefaultSize: true,
+					__nextHasNoMarginBottom: true,
+				},
+				// An empty value would leave the sender as it is.
+				'' === sender && el( 'option', { value: '' }, __( '— Select —', 'intrapress' ) ),
+				! lists && el( 'option', { value: sender }, decodeEntities( name ) ),
+				whole.map( ( choice ) => el( 'option', { key: choice.value, value: choice.value }, decodeEntities( choice.label ) ) ),
+				departments.length > 0 && el( 'optgroup', { label: __( 'Departments', 'intrapress' ) }, options( departments, 'department-' ) ),
+				locations.length > 0 && el( 'optgroup', { label: __( 'All departments at a location', 'intrapress' ) }, options( locations, 'location-' ) )
+			),
+			lists && area.startsWith( 'department-' ) && places.length > 0 && el(
+				Choice,
+				{
+					label: __( 'Location of the department', 'intrapress' ),
+					none: isMissing ? __( '— Select —', 'intrapress' ) : __( 'All locations', 'intrapress' ),
+					value: place,
+					onChange: ( value ) => choose( value ? `${ area }-location-${ value }` : area ),
+				},
+				options( places )
 			)
 		);
 	}
@@ -287,14 +408,35 @@
 	 * @return {Object} Element.
 	 */
 	function AudiencePanel() {
-		const audience = useSelect( ( select ) => select( 'core/editor' ).getEditedPostAttribute( 'audience' ), [] );
+		const { audience, sender, stored, name, isNew, isUntouched } = useSelect( ( select ) => {
+			const editor = select( 'core/editor' );
+
+			return {
+				audience: editor.getEditedPostAttribute( 'audience' ),
+				sender: editor.getEditedPostAttribute( 'sender' ),
+				stored: editor.getCurrentPostAttribute( 'sender' ),
+				name: editor.getCurrentPostAttribute( 'sender_name' ) || '',
+				isNew: editor.isEditedPostNew(),
+				isUntouched: editor.isCleanNewPost(),
+			};
+		}, [] );
 		const { editPost } = useDispatch( 'core/editor' );
 		const list = useRef( null );
-		const reach = useReach( audience );
+		// Whoever can write in one name only has nothing to choose for a new content. It is stored with what they write, and one nobody has touched stays as it is.
+		const only = settings.senders && isNew ? settings.senders.only : '';
+		useEffect( () => {
+			if ( only && '' === sender && ! isUntouched ) {
+				editPost( { sender: only }, { undoIgnore: true } );
+			}
+		}, [ only, sender, isUntouched ] );
+		const choices = settings.senders && sender && ! settings.everybody.includes( sender ) ? settings.own : settings.all;
+		const reach = useReach( audience, sender || only, !! choices );
 		const rules = Array.isArray( audience ) ? audience : [];
 		const organization = { type: 'organization', department: 0, sub_departments: false, location: 0, region: 0, position: 0, committee: 0, label: __( 'The whole organization', 'intrapress' ) };
 		const has = ( rule ) => rules.some( ( other ) => key( other ) === key( rule ) );
-		const show = ( ...children ) => el( PluginDocumentSettingPanel, { name: 'audience', title: __( 'Audience', 'intrapress' ) }, el( Flex, { direction: 'column', gap: 4, align: 'stretch' }, ...children ) );
+		const title = settings.senders ? __( 'Sender and audience', 'intrapress' ) : __( 'Audience', 'intrapress' );
+		const show = ( ...children ) => el( PluginDocumentSettingPanel, { name: 'audience', title }, el( Flex, { direction: 'column', gap: 4, align: 'stretch' }, ...children ) );
+		useReason();
 
 		function add( rule ) {
 			if ( has( rule ) ) {
@@ -320,25 +462,43 @@
 			list.current.focus();
 		}
 
-		if ( null === audience ) {
+		if ( null === audience || null === sender ) {
 			return show( el( Notice, { status: 'error', isDismissible: false }, __( 'The audience could not be read. Reload the page before you change it.', 'intrapress' ) ) );
 		}
 
-		return show(
+		const panel = show(
+			settings.senders && el( Sender, { sender: sender || only, stored, name, choose: ( value ) => editPost( { sender: value } ) } ),
 			el(
 				'div',
 				{ ref: list, tabIndex: -1, role: 'group', 'aria-label': __( 'Chosen audience', 'intrapress' ) },
 				el( Chosen, { rules, remove } ),
 				el( 'p', { 'aria-live': 'polite', style: { marginBottom: 0 } }, reach )
 			),
-			! settings.canChoose && el( 'p', { style: { margin: 0 } }, settings.reason ),
-			settings.canChoose && settings.hasOrganization && ! has( organization ) && el(
+			! choices && el( 'p', { style: { margin: 0 } }, settings.reason ),
+			choices && choices.hasOrganization && ! has( organization ) && el(
 				'div',
 				null,
 				el( Button, { variant: 'secondary', __next40pxDefaultSize: true, onClick: () => add( organization ) }, __( 'Add the whole organization', 'intrapress' ) )
 			),
-			settings.canChoose && el( NewRule, { add } )
+			choices && el( NewRule, { choices, add } )
 		);
+		// Whoever publishes looks at it once more.
+		const check = el(
+			PluginPrePublishPanel,
+			// Without this it would get the icon of the plugin behind its title.
+			{ title, initialOpen: true, icon: false },
+			settings.senders && el(
+				'p',
+				null,
+				/* translators: %s: name of the area in whose name a content is written. */
+				sprintf( __( 'Written in the name of: %s', 'intrapress' ), senderName( sender || only, stored, name ) || __( 'Nobody', 'intrapress' ) )
+			),
+			rules.length > 0 && el( 'p', null, __( 'Meant for:', 'intrapress' ) ),
+			el( Chosen, { rules } ),
+			el( 'p', null, reach )
+		);
+
+		return el( Fragment, null, panel, check );
 	}
 
 	wp.plugins.registerPlugin( 'intrapress-audience', { render: AudiencePanel, icon: 'groups' } );

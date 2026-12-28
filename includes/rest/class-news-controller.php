@@ -159,6 +159,10 @@ final class News_Controller extends Contents_Controller {
 		if ( ! is_array( $data ) ) {
 			return $response;
 		}
+		if ( isset( $data['slug'] ) ) {
+			// An item that was only opened has none yet, and the block editor would show one made from the title.
+			$data['slug'] = (string) $item->ID;
+		}
 		$details = Details::of( $item->ID );
 		$end     = $details->end ?? '';
 		$values  = array(

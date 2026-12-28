@@ -499,6 +499,25 @@ final class NewsFormTest extends WP_UnitTestCase {
 		$this->assertTrue( Details::of( $id )->is_urgent, 'Another form leaves the details alone.' );
 	}
 
+	public function test_the_block_editor_gets_the_panel_for_news_only(): void {
+		$load = static function ( string $screen ): bool {
+			$GLOBALS['wp_scripts'] = null; // phpcs:ignore WordPress.WP.GlobalVariablesOverride.Prohibited -- A fresh list.
+			set_current_screen( $screen );
+			News_Form::enqueue();
+			return wp_script_is( News_Form::SCRIPT );
+		};
+		update_option( 'timezone_string', 'Europe/Berlin' );
+
+		$this->assertSame( array( false, false, true ), array( $load( 'post' ), $load( 'edit-' . Post_Type::NAME ), $load( Post_Type::NAME ) ) );
+		$script = wp_scripts()->registered[ News_Form::SCRIPT ];
+		$this->assertStringContainsString( 'Europe/Berlin', implode( '', array_filter( (array) $script->extra['before'] ) ) );
+		$this->assertFileExists( str_replace( plugins_url( '', \IntraPress\PLUGIN_FILE ), \IntraPress\PLUGIN_DIR, $script->src ) );
+		foreach ( $script->deps as $handle ) {
+			$this->assertTrue( wp_script_is( $handle, 'registered' ), $handle );
+		}
+		$GLOBALS['wp_scripts'] = null; // phpcs:ignore WordPress.WP.GlobalVariablesOverride.Prohibited -- As it was.
+	}
+
 	public function test_only_who_may_choose_the_author_has_the_list_of_authors(): void {
 		$id = $this->open_as( '' );
 		$this->assertTrue( $this->has_author_box( $id ) );
