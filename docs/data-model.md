@@ -432,6 +432,7 @@ would have made an entry two statements, of which the second can fail.
 | `intrapress_department` | Taxonomy for the departments, hierarchical, without a post type |
 | `intrapress_position` | Taxonomy for the positions, without a post type |
 | `intrapress_audience` | Taxonomy for the audiences of contents, without any screen. A term is a rule, and its slug says which, see [audiences.md](audiences.md#rules). A term that no content has any more stays and does no harm. |
+| `intrapress_sender` | Taxonomy for the area in whose name a content is written, hidden in the same way, see [audiences.md](audiences.md#the-sender) |
 
 Fields of a location are post meta. The rules are in [locations.md](locations.md#what-a-location-has).
 
@@ -516,10 +517,10 @@ What users choose for a screen or a notice. It holds on all sites of a network, 
 | New site | It gets its tables at once if the plugin is active for the network. | `wp_initialize_site` |
 | Deleted site | WordPress removes all members, the last intranet administrator included, and drops our tables together with its own. If the plugin was not loaded, because it is active on other sites only, the daily cleaning of any site with the plugin does it, once the database confirms that the site is gone. | `wpmu_drop_tables`, `wp_scheduled_delete` |
 | Every day | Entries of the audit log whose time is over are deleted, 1,000 per statement. If 20 seconds are not enough, the next run comes a minute later. | `wp_scheduled_delete` |
-| A location is deleted | Refused while an assignment or a granted role refers to it, also one that is over, a department exists there, or a content is meant for it. Otherwise WordPress deletes fields and revisions with it. | `pre_delete_post` |
+| A location is deleted | Refused while an assignment or a granted role refers to it, also one that is over, a department exists there, or a content is meant for it or written in its name. Otherwise WordPress deletes fields and revisions with it. | `pre_delete_post` |
 | An account is deleted, or on a network leaves the site | Refused for the last intranet administrator. Otherwise its assignments and granted roles are deleted with it, whoever inherits the contents. What was missed, for example while the plugin was off, is made up for once a day. | `wp_delete_user()` deletes the user meta |
 | A location or the site gets another time zone | The days of the assignments and granted roles stay, and their moments are worked out again; once a day as well, in case a country changes its clocks. | – |
-| A department or position is deleted | Refused while an assignment or a granted role refers to it, a department is below it, or a content is meant for it. Otherwise WordPress deletes the fields with it. | `map_meta_cap`, `pre_delete_term` |
+| A department or position is deleted | Refused while an assignment or a granted role refers to it, a department is below it, or a content is meant for it or written in its name. Otherwise WordPress deletes the fields with it. | `map_meta_cap`, `pre_delete_term` |
 | A region is deleted | Refused while a content is meant for it. Otherwise the regions below it move up. | `pre_delete_term`, `wp_delete_term()` |
 | A content is deleted | WordPress deletes its rules with it. | `wp_delete_object_term_relationships()` |
 | Every day | Locations that are in the Trash for 30 days and in use stay there; WordPress deletes the others. | `wp_scheduled_delete` |

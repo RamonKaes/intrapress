@@ -473,6 +473,20 @@ final class AuditLogScreenTest extends WP_UnitTestCase {
 		$this->assertStringContainsString( "Audience: department-$sales-region-$north, departments-$sales-location-$hamburg (before: Nobody)", $this->cells( $this->show(), 'change' )[1] );
 	}
 
+	public function test_a_sender_is_shown_with_its_name_to_those_who_may_see_it(): void {
+		Notices::register();
+		$sales   = Departments::add( 'Sales' );
+		$hamburg = Locations::add( array(), array( 'post_title' => 'Hamburg <i>' ) );
+		$notice  = Notices::add();
+		foreach ( array( Scope::team( $sales, $hamburg ), Scope::human_resources() ) as $sender ) {
+			Audience_Editor::send_as( $notice, $sender );
+		}
+		$this->assertSame( array( 'Sender: Human Resources (before: Sales, Hamburg &lt;i&gt;)', 'Sender: Sales, Hamburg &lt;i&gt; (before: None)' ), array_map( static fn ( string $change ): string => explode( ' | ', $change )[1], array_slice( $this->cells( $this->show(), 'change' ), 0, 2 ) ) );
+		$deny = static fn ( array $caps, string $cap ): array => Capabilities::READ_LOCATIONS === $cap ? array( 'do_not_allow' ) : $caps;
+		add_filter( 'map_meta_cap', $deny, 20, 2 );
+		$this->assertStringContainsString( "Sender: human_resources (before: department-$sales-location-$hamburg)", $this->cells( $this->show(), 'change' )[0] );
+	}
+
 	public function test_more_entries_need_no_more_queries(): void {
 		Notices::register();
 		update_option( Options::AUDIENCE_REGIONS, '1' );

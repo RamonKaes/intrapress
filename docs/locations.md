@@ -61,7 +61,7 @@ for which a content is meant cannot be deleted.
 | Trash | Not for the headquarters. It is no longer offered where a location is chosen. Assignments stay as they are. | Posts |
 | Another time zone | The first and the last days of its assignments and roles stay, and hold by the new time zone, see [assignments.md](assignments.md#days-and-time-zones). The audit log says who changed it. | – |
 | Restored | It has the status it had before. | `wp_untrash_post_set_previous_status()`, as for attachments |
-| Deleted for good | Not for the headquarters, and only if nobody is or was assigned to it or has or had a role for it, no department exists there, and no content is meant for it. Otherwise nobody could say any more who worked where, who was allowed to do what, and who a content was for. A department can be taken off the location first, and a content can get another audience. | – |
+| Deleted for good | Not for the headquarters, and only if nobody is or was assigned to it or has or had a role for it, no department exists there, and no content is meant for it or written in its name. Otherwise nobody could say any more who worked where, who was allowed to do what, and who a content was for. A department can be taken off the location first, and a content can get another audience. | – |
 | The account of whoever added it is deleted | None: a location has no author. On a network WordPress would delete it together with the account otherwise. The audit log knows who added it. | `delete_with_user` |
 
 The refusal holds for the screens, the REST API, WP-CLI and the daily `wp_scheduled_delete`, since it is in

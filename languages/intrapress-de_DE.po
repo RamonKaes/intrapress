@@ -6,7 +6,7 @@ msgstr ""
 "Language-Team: German\n"
 "Last-Translator: Ramon Kaes\n"
 "MIME-Version: 1.0\n"
-"PO-Revision-Date: 2026-12-28T09:40:13+00:00\n"
+"PO-Revision-Date: 2026-12-28T09:55:33+00:00\n"
 "POT-Creation-Date: 2026-12-22T18:59:36+00:00\n"
 "Plural-Forms: nplurals=2; plural=(n != 1);\n"
 "Project-Id-Version: IntraPress 0.1.0\n"
@@ -1559,18 +1559,17 @@ msgstr "seit %s"
 msgid "%1$s to %2$s"
 msgstr "%1$s bis %2$s"
 
-msgctxt "taxonomy general name"
-msgid "Audience"
-msgstr "Zielgruppe"
-
-msgid "Rules that say for whom a content is meant."
-msgstr "Regeln, die sagen, für wen ein Inhalt bestimmt ist."
-
 msgid "The audience could not be read. The log of the server says why."
 msgstr "Die Zielgruppe konnte nicht gelesen werden. Warum, steht im Protokoll des Servers."
 
 msgid "This content does not exist, or its kind has no audience."
 msgstr "Diesen Inhalt gibt es nicht, oder Inhalte dieser Art haben keine Zielgruppe."
+
+msgid "This content does not exist, or its kind has no sender."
+msgstr "Diesen Inhalt gibt es nicht, oder Inhalte dieser Art haben keinen Absender."
+
+msgid "The sender could not be stored. Please look at which one the content has now."
+msgstr "Der Absender konnte nicht gespeichert werden. Bitte sieh nach, welchen der Inhalt jetzt hat."
 
 msgid "The audience could not be stored as a whole. Please look at which rules the content has now."
 msgstr "Die Zielgruppe konnte nicht vollständig gespeichert werden. Bitte sieh nach, welche Regeln der Inhalt jetzt hat."
@@ -1676,6 +1675,32 @@ msgstr "Der Standort ist ein Entwurf oder liegt im Papierkorb. Neue Inhalte kön
 #, php-format
 msgid "Rule %1$s of the audience: %2$s"
 msgstr "Regel %1$s der Zielgruppe: %2$s"
+
+msgid "You are not allowed to write in the name of this sender."
+msgstr "Du darfst nicht im Namen dieses Absenders schreiben."
+
+msgid "A person cannot be the sender. Choose the area in whose name you write."
+msgstr "Eine Person kann nicht der Absender sein. Wähle den Bereich aus, in dessen Namen du schreibst."
+
+msgid "The department is archived, so no new content can be written in its name."
+msgstr "Die Abteilung ist archiviert, deshalb kann kein neuer Inhalt in ihrem Namen geschrieben werden."
+
+msgid "The location is a draft or in the Trash. No new content can be written in its name until it is active."
+msgstr "Der Standort ist ein Entwurf oder liegt im Papierkorb. Neue Inhalte können erst in seinem Namen geschrieben werden, wenn er aktiv ist."
+
+msgctxt "taxonomy general name"
+msgid "Audience"
+msgstr "Zielgruppe"
+
+msgid "Rules that say for whom a content is meant."
+msgstr "Regeln, die sagen, für wen ein Inhalt bestimmt ist."
+
+msgctxt "taxonomy general name"
+msgid "Sender"
+msgstr "Absender"
+
+msgid "Area in whose name a content is written."
+msgstr "Bereich, in dessen Namen ein Inhalt geschrieben ist."
 
 #. translators: 1: name of a field, such as "Role", 2: its new value, 3: its old value.
 #, php-format
@@ -1844,6 +1869,9 @@ msgstr "Region gelöscht"
 msgid "Audience changed"
 msgstr "Zielgruppe geändert"
 
+msgid "Sender changed"
+msgstr "Absender geändert"
+
 msgid "Super Admin"
 msgstr "Super-Admin"
 
@@ -1867,6 +1895,9 @@ msgstr "Übergeordnete Region"
 
 msgid "Module for news"
 msgstr "Modul für News"
+
+msgid "Sender"
+msgstr "Absender"
 
 msgid "Delete all data with the plugin"
 msgstr "Alle Daten mit dem Plugin löschen"
@@ -1915,8 +1946,8 @@ msgstr "Geplante Aufgabe"
 msgid "Somebody else is changing the organization right now, so nothing was changed. Please try again."
 msgstr "Jemand anderes ändert gerade die Organisation, deshalb wurde nichts geändert. Bitte versuche es noch einmal."
 
-msgid "A location cannot be deleted while people are or were assigned to it, somebody has or had a role for it, a department exists there, or a content is meant for it. It can stay in the Trash."
-msgstr "Ein Standort lässt sich nicht löschen, solange ihm Personen zugeordnet sind oder waren, jemand eine Rolle für ihn hat oder hatte, es dort eine Abteilung gibt oder ein Inhalt für ihn bestimmt ist. Er kann im Papierkorb bleiben."
+msgid "A location cannot be deleted while people are or were assigned to it, somebody has or had a role for it, a department exists there, or a content is meant for it or written in its name. It can stay in the Trash."
+msgstr "Ein Standort lässt sich nicht löschen, solange ihm Personen zugeordnet sind oder waren, jemand eine Rolle für ihn hat oder hatte, es dort eine Abteilung gibt oder ein Inhalt für ihn bestimmt oder in seinem Namen geschrieben ist. Er kann im Papierkorb bleiben."
 
 #. translators: %s: name of a location.
 #, php-format
@@ -2253,6 +2284,9 @@ msgstr "Jemand hat oder hatte eine Rolle dafür"
 msgid "Contents are meant for it"
 msgstr "Inhalte sind dafür bestimmt"
 
+msgid "Contents are written in its name"
+msgstr "Inhalte sind in ihrem Namen geschrieben"
+
 msgid "Cannot be deleted now"
 msgstr "Lässt sich gerade nicht löschen"
 
@@ -2276,6 +2310,9 @@ msgstr "Eine Abteilung lässt sich nicht löschen, solange ein Inhalt für sie b
 
 msgid "A region cannot be deleted while a content is meant for it, also one in the Trash. Choose another audience for the content first."
 msgstr "Eine Region lässt sich nicht löschen, solange ein Inhalt für sie bestimmt ist, auch einer im Papierkorb. Wähle zuerst eine andere Zielgruppe für den Inhalt aus."
+
+msgid "A department cannot be deleted while a content is written in its name, also one in the Trash. Choose another sender for the content first."
+msgstr "Eine Abteilung lässt sich nicht löschen, solange ein Inhalt in ihrem Namen geschrieben ist, auch einer im Papierkorb. Wähle zuerst einen anderen Absender für den Inhalt aus."
 
 msgid "The assignments, roles or audiences could not be read, so nothing was deleted."
 msgstr "Die Zuordnungen, Rollen oder Zielgruppen konnten nicht gelesen werden, deshalb wurde nichts gelöscht."
@@ -2399,6 +2436,9 @@ msgstr "Diese Abteilung gibt es an diesem Standort nicht."
 msgid "The committee does not exist."
 msgstr "Dieses Gremium gibt es nicht."
 
+msgid "This area cannot be granted. It comes with the role Human Resources."
+msgstr "Dieser Bereich lässt sich nicht vergeben. Er gehört zur Rolle Personalabteilung."
+
 msgid "Everybody has the rights for their own data. They cannot be granted."
 msgstr "Die Rechte für die eigenen Daten hat jeder. Sie lassen sich nicht vergeben."
 
@@ -2422,6 +2462,9 @@ msgstr "Abteilung an einem Standort"
 
 msgid "Committee"
 msgstr "Gremium"
+
+msgid "Human Resources"
+msgstr "Personalabteilung"
 
 msgid "Own data"
 msgstr "Eigene Daten"

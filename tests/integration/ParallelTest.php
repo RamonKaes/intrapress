@@ -8,7 +8,8 @@
 namespace IntraPress\Tests\Integration;
 
 use IntraPress\Assignments\Editor;
-use IntraPress\Audience\Audiences;
+use IntraPress\Audience\Senders;
+use IntraPress\Audience\Term_Store;
 use IntraPress\Database\Schema;
 use IntraPress\Locations\Post_Type;
 use IntraPress\Options;
@@ -91,7 +92,7 @@ final class ParallelTest extends WP_UnitTestCase {
 			wp_delete_post( (int) $id, true );
 		}
 		delete_option( Options::AUDIENCE_REGIONS );
-		foreach ( array( Audiences::TAXONOMY, Post_Type::REGION, Type::NAME, Positions::NAME ) as $taxonomy ) {
+		foreach ( array( ...Term_Store::names(), Post_Type::REGION, Type::NAME, Positions::NAME ) as $taxonomy ) {
 			$ids = get_terms(
 				array(
 					'taxonomy'   => $taxonomy,
@@ -305,6 +306,27 @@ final class ParallelTest extends WP_UnitTestCase {
 		$this->assertCount( 'ok' === $added ? 1 : 0, Assignments::of( $person ) );
 		$left = 'location' === $kind ? get_post( $id ) : get_term( $id );
 		$this->assertSame( 'ok' === $added, is_object( $left ) );
+	}
+
+	/**
+	 * One of both has to be refused, or nobody would have a right for the content any more.
+	 *
+	 * @testWith ["department"]
+	 *           ["location"]
+	 *
+	 * @param string $kind What is deleted.
+	 */
+	public function test_no_content_is_written_in_the_name_of_what_is_deleted_in_that_moment( string $kind ): void {
+		Notices::register();
+		$content = Notices::add();
+		$id      = 'department' === $kind ? Departments::add( 'Gone' ) : Locations::add();
+		$delete  = 'department' === $kind ? array( 'wp_delete_term', array( $id, Type::NAME ) ) : array( 'wp_delete_post', array( $id, true ) );
+
+		list( $deleted, $chosen ) = $this->run_at_once( array( $delete, array( array( Parallel::class, 'choose_sender' ), array( $content, "$kind-$id" ) ) ) );
+
+		$this->assertNotSame( 'ok' === $deleted, 'ok' === $chosen, "One of both, not: $deleted, $chosen" );
+		$this->assertSame( 'ok' === $chosen ? array( "$kind-$id" ) : array(), Term_Store::stored( $content, Senders::TAXONOMY ) );
+		$this->assertSame( 'ok' === $chosen, is_object( 'location' === $kind ? get_post( $id ) : get_term( $id ) ) );
 	}
 
 	/**

@@ -248,12 +248,13 @@ final class PermissionsTest extends WP_UnitTestCase {
 	 */
 	public function data_areas(): array {
 		return array(
-			'organization' => array( Scope::organization(), array( 'organization', 'location 1', 'location 2', 'department 1', 'department 2', 'team 1/1', 'team 1/2', 'team 2/1', 'person 1' ) ),
-			'location'     => array( Scope::location( 1 ), array( 'location 1', 'team 1/1', 'team 2/1' ) ),
-			'department'   => array( Scope::department( 1 ), array( 'department 1', 'team 1/1', 'team 1/2' ) ),
-			'team'         => array( Scope::team( 1, 1 ), array( 'team 1/1' ) ),
-			'committee'    => array( Scope::committee( 1 ), array( 'committee 1' ) ),
-			'person'       => array( Scope::person( 1 ), array( 'person 1' ) ),
+			'organization'    => array( Scope::organization(), array( 'organization', 'location 1', 'location 2', 'department 1', 'department 2', 'team 1/1', 'team 1/2', 'team 2/1', 'human resources', 'person 1' ) ),
+			'location'        => array( Scope::location( 1 ), array( 'location 1', 'team 1/1', 'team 2/1' ) ),
+			'department'      => array( Scope::department( 1 ), array( 'department 1', 'team 1/1', 'team 1/2' ) ),
+			'team'            => array( Scope::team( 1, 1 ), array( 'team 1/1' ) ),
+			'committee'       => array( Scope::committee( 1 ), array( 'committee 1' ) ),
+			'human resources' => array( Scope::human_resources(), array( 'human resources' ) ),
+			'person'          => array( Scope::person( 1 ), array( 'person 1' ) ),
 		);
 	}
 
@@ -267,17 +268,18 @@ final class PermissionsTest extends WP_UnitTestCase {
 	 */
 	public function test_an_area_reaches_itself_and_what_is_smaller( Scope $area, array $reached ): void {
 		$others = array(
-			'organization' => Scope::organization(),
-			'location 1'   => Scope::location( 1 ),
-			'location 2'   => Scope::location( 2 ),
-			'department 1' => Scope::department( 1 ),
-			'department 2' => Scope::department( 2 ),
-			'team 1/1'     => Scope::team( 1, 1 ),
-			'team 1/2'     => Scope::team( 1, 2 ),
-			'team 2/1'     => Scope::team( 2, 1 ),
-			'committee 1'  => Scope::committee( 1 ),
-			'committee 2'  => Scope::committee( 2 ),
-			'person 1'     => Scope::person( 1 ),
+			'organization'    => Scope::organization(),
+			'location 1'      => Scope::location( 1 ),
+			'location 2'      => Scope::location( 2 ),
+			'department 1'    => Scope::department( 1 ),
+			'department 2'    => Scope::department( 2 ),
+			'team 1/1'        => Scope::team( 1, 1 ),
+			'team 1/2'        => Scope::team( 1, 2 ),
+			'team 2/1'        => Scope::team( 2, 1 ),
+			'committee 1'     => Scope::committee( 1 ),
+			'committee 2'     => Scope::committee( 2 ),
+			'human resources' => Scope::human_resources(),
+			'person 1'        => Scope::person( 1 ),
 		);
 		$this->assertSame( $reached, array_keys( array_filter( $others, array( $area, 'covers' ) ) ) );
 	}

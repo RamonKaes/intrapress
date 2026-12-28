@@ -9,7 +9,7 @@
 namespace IntraPress;
 
 use IntraPress\Assignments\Upkeep;
-use IntraPress\Audience\Audiences;
+use IntraPress\Audience\Term_Store;
 use IntraPress\Audit\Retention;
 use IntraPress\Database\DB;
 use IntraPress\Database\Network;
@@ -66,7 +66,7 @@ final class Uninstaller {
 	}
 
 	/**
-	 * Removes all locations, regions, departments, positions and rules of audiences of the current site, with fields and revisions.
+	 * Removes all locations, regions, departments, positions, rules of audiences and senders of the current site, with fields and revisions.
 	 *
 	 * @since 0.1.0
 	 */
@@ -76,17 +76,17 @@ final class Uninstaller {
 		Post_Type::register_types();
 		Departments::register_type();
 		Positions::register_type();
-		Audiences::register_type();
+		Term_Store::register_types();
 		remove_filter( 'pre_delete_post', array( Deletion::class, 'refuse' ) );
 		remove_action( 'pre_delete_term', array( Term_Deletion::class, 'stop' ) );
-		remove_filter( 'terms_clauses', array( Audiences::class, 'leave_out_of_lists' ), PHP_INT_MAX );
+		remove_filter( 'terms_clauses', array( Term_Store::class, 'leave_out_of_lists' ), PHP_INT_MAX );
 
 		$wpdb = DB::wpdb();
 		// phpcs:ignore WordPress.DB.DirectDatabaseQuery -- WP_Query leaves out some statuses.
 		foreach ( $wpdb->get_col( (string) $wpdb->prepare( 'SELECT ID FROM %i WHERE post_type = %s', $wpdb->posts, Post_Type::NAME ) ) as $id ) {
 			wp_delete_post( (int) $id, true );
 		}
-		foreach ( array( Audiences::TAXONOMY, Post_Type::REGION, Departments::NAME, Positions::NAME ) as $taxonomy ) {
+		foreach ( array( ...Term_Store::names(), Post_Type::REGION, Departments::NAME, Positions::NAME ) as $taxonomy ) {
 			$terms = get_terms(
 				array(
 					'taxonomy'   => $taxonomy,

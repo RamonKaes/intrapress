@@ -32,7 +32,7 @@ final class Source_Audit {
 	private const OUTGOING = '/^(wp_(safe_)?remote_(get|post|head|request)|download_url|curl_(multi_)?init|fsockopen|pfsockopen|stream_socket_client|wp_remote_fopen|wp_http|wp_oembed_get|fetch_feed)$/';
 
 	/**
-	 * Classes that change assignments and roles, with the place of the question whether somebody has the right among the arguments of their
+	 * Classes that change assignments, roles, audiences and senders, with the place of the question whether somebody has the right among the arguments of their
 	 * methods. A method that is not here has none, and is only for the system.
 	 */
 	private const EDITORS = array(
@@ -52,8 +52,9 @@ final class Source_Audit {
 			'delete' => 2,
 		),
 		'IntraPress\\Audience\\Editor'    => array(
-			'set'    => 2,
-			'change' => 3,
+			'set'     => 2,
+			'change'  => 3,
+			'send_as' => 2,
 		),
 	);
 
@@ -347,7 +348,7 @@ final class Source_Audit {
 	}
 
 	/**
-	 * Finds changes of assignments and roles that do not hand on the question whether whoever is logged in has the right. The editor asks it
+	 * Finds changes of assignments, roles, audiences and senders that do not hand on the question whether whoever is logged in has the right. The editor asks it
 	 * for the old and the new state while nobody else can change them; a check before that is about a state that can be another one by then.
 	 *
 	 * It does not see whether the question that is handed on is the right one, nor a class in braces after `use`.

@@ -273,6 +273,13 @@ enum Action: string {
 	case Audience_Changed = 'audience_changed';
 
 	/**
+	 * A content is written in the name of another area.
+	 *
+	 * @since 0.1.0
+	 */
+	case Sender_Changed = 'sender_changed';
+
+	/**
 	 * Returns what the change is about.
 	 *
 	 * @since 0.1.0
@@ -286,7 +293,7 @@ enum Action: string {
 			self::Setting_Changed => Object_Type::Setting,
 			self::Location_Added, self::Location_Status_Changed, self::Location_Headquarters_Changed, self::Location_Time_Zone_Changed, self::Location_Deleted, self::Location_Region_Added, self::Location_Region_Removed => Object_Type::Location,
 			self::Region_Added, self::Region_Moved, self::Region_Deleted => Object_Type::Region,
-			self::Audience_Changed => Object_Type::Content,
+			self::Audience_Changed, self::Sender_Changed => Object_Type::Content,
 			self::Department_Added, self::Department_Changed, self::Department_Deleted => Object_Type::Department,
 			self::Position_Added, self::Position_Changed, self::Position_Deleted => Object_Type::Position,
 			self::Assignment_Added, self::Assignment_Changed, self::Assignment_Deleted, self::Position_Role_Confirmed, self::Position_Role_Declined, self::Position_Role_Withdrawn => Object_Type::Assignment,
@@ -314,6 +321,7 @@ enum Action: string {
 			self::Location_Region_Added, self::Location_Region_Removed => array( Field::Region ),
 			self::Region_Added, self::Region_Moved, self::Region_Deleted => array( Field::Parent_Region ),
 			self::Audience_Changed                               => array( Field::Audience ),
+			self::Sender_Changed                                 => array( Field::Sender ),
 			self::Department_Added, self::Department_Changed, self::Department_Deleted => array( Field::Parent_Department, Field::Inheritance ),
 			// Its name is free text. It gets its role after it was added, which is a change.
 			self::Position_Added => array(),
@@ -368,6 +376,7 @@ enum Action: string {
 			self::Region_Moved => __( 'Region moved', 'intrapress' ),
 			self::Region_Deleted => __( 'Region deleted', 'intrapress' ),
 			self::Audience_Changed => __( 'Audience changed', 'intrapress' ),
+			self::Sender_Changed => __( 'Sender changed', 'intrapress' ),
 		};
 	}
 }

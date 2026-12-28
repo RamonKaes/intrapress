@@ -11,6 +11,7 @@ use IntraPress\Audience\Areas;
 use IntraPress\Audience\Audiences;
 use IntraPress\Audience\Editor;
 use IntraPress\Audience\Rule;
+use IntraPress\Audience\Term_Store;
 use IntraPress\Audience\Rule_Type;
 use IntraPress\Capabilities;
 use IntraPress\Database\Schema;
@@ -237,30 +238,32 @@ final class AudienceRulesTest extends WP_UnitTestCase {
 		$this->assertSame( array( Notices::TYPE ), Audiences::types() );
 	}
 
-	public function test_nothing_in_wordpress_writes_an_audience(): void {
+	public function test_nothing_in_wordpress_writes_an_audience_or_a_sender(): void {
 		wp_set_current_user( Grants::administrator() );
 		if ( is_multisite() ) {
 			grant_super_admin( get_current_user_id() );
 		}
-		$taxonomy = get_taxonomy( Audiences::TAXONOMY );
-		foreach ( array( 'manage_terms', 'edit_terms', 'delete_terms', 'assign_terms' ) as $right ) {
-			$this->assertFalse( current_user_can( $taxonomy->cap->$right ), $right );
+		foreach ( Term_Store::names() as $name ) {
+			$taxonomy = get_taxonomy( $name );
+			foreach ( array( 'manage_terms', 'edit_terms', 'delete_terms', 'assign_terms' ) as $right ) {
+				$this->assertFalse( current_user_can( $taxonomy->cap->$right ), $right );
+			}
+			$id = Notices::add();
+			wp_update_post(
+				array(
+					'ID'        => $id,
+					'tax_input' => array( $name => array( 'organization' ) ),
+				)
+			);
+			$this->assertSame( array(), Term_Store::stored( $id, $name ) );
+			$this->assertFalse( $taxonomy->show_in_rest || $taxonomy->publicly_queryable || $taxonomy->show_ui );
 		}
-		$id = Notices::add();
-		wp_update_post(
-			array(
-				'ID'        => $id,
-				'tax_input' => array( Audiences::TAXONOMY => array( 'organization' ) ),
-			)
-		);
-		$this->assertSame( array(), Notices::keys( $id ) );
-		$this->assertFalse( $taxonomy->show_in_rest || $taxonomy->publicly_queryable || $taxonomy->show_ui );
 	}
 
 	/**
 	 * XML-RPC, bulk edit and the form of the classic editor write terms as well. The Trash and the revisions of WordPress change nothing.
 	 */
-	public function test_no_other_way_of_wordpress_changes_an_audience(): void {
+	public function test_no_other_way_of_wordpress_changes_an_audience_or_a_sender(): void {
 		require_once ABSPATH . 'wp-admin/includes/admin.php';
 		require_once ABSPATH . WPINC . '/class-IXR.php';
 		require_once ABSPATH . WPINC . '/class-wp-xmlrpc-server.php';
@@ -271,27 +274,31 @@ final class AudienceRulesTest extends WP_UnitTestCase {
 		}
 		wp_set_password( 'test only', $user_id );
 		wp_set_current_user( $user_id );
-		$id    = Notices::add( array( Rule::place( Departments::add( 'Sales' ) ) ) );
-		$keys  = Notices::keys( $id );
-		$whole = get_term_by( 'slug', 'organization', Audiences::TAXONOMY );
-		$whole = false === $whole ? wp_insert_term( 'organization', Audiences::TAXONOMY )['term_id'] : $whole->term_id;
+		$sales = Departments::add( 'Sales' );
+		$id    = Notices::send_as( Notices::add( array( Rule::place( $sales ) ) ), "department-$sales" );
+		$has   = static fn (): array => array_map( static fn ( string $name ): array => Term_Store::stored( $id, $name ), Term_Store::names() );
+		$keys  = $has();
+		$this->assertSame( array( array( "departments-$sales" ), array( "department-$sales" ) ), $keys );
+		$whole = array_map( static fn ( string $name ): int => Term_Store::term( 'organization', $name ), Term_Store::names() );
+		$sent  = array();
+		foreach ( Term_Store::names() as $index => $name ) {
+			$sent[] = array( 'terms' => array( $name => array( $whole[ $index ] ) ) );
+			$sent[] = array( 'terms_names' => array( $name => array( 'organization' ) ) );
+		}
 
 		add_filter( 'xmlrpc_enabled', '__return_true' );
 		$server = new wp_xmlrpc_server();
 		$name   = get_userdata( $user_id )->user_login;
-		foreach ( array(
-			array( 'terms' => array( Audiences::TAXONOMY => array( $whole ) ) ),
-			array( 'terms_names' => array( Audiences::TAXONOMY => array( 'organization' ) ) ),
-		) as $sent ) {
-			$this->assertInstanceOf( IXR_Error::class, $server->wp_editPost( array( 1, $name, 'test only', $id, $sent ) ) );
-			$this->assertInstanceOf( IXR_Error::class, $server->wp_newPost( array( 1, $name, 'test only', $sent + array( 'post_type' => Notices::TYPE ) ) ) );
+		foreach ( $sent as $terms ) {
+			$this->assertInstanceOf( IXR_Error::class, $server->wp_editPost( array( 1, $name, 'test only', $id, $terms ) ) );
+			$this->assertInstanceOf( IXR_Error::class, $server->wp_newPost( array( 1, $name, 'test only', $terms + array( 'post_type' => Notices::TYPE ) ) ) );
 		}
 		$this->assertTrue( $server->wp_editPost( array( 1, $name, 'test only', $id, array( 'post_title' => 'By XML-RPC' ) ) ) );
-		$this->assertSame( $keys, Notices::keys( $id ) );
+		$this->assertSame( $keys, $has() );
 
 		$sent = array(
 			'post_type' => Notices::TYPE,
-			'tax_input' => array( Audiences::TAXONOMY => 'organization' ),
+			'tax_input' => array_fill_keys( Term_Store::names(), 'organization' ),
 		);
 		$done = bulk_edit_posts(
 			$sent + array(
@@ -300,9 +307,9 @@ final class AudienceRulesTest extends WP_UnitTestCase {
 			)
 		);
 		$this->assertSame( array( $id ), $done['updated'] );
-		$this->assertSame( $keys, Notices::keys( $id ) );
+		$this->assertSame( $keys, $has() );
 		edit_post( $sent + array( 'post_ID' => $id ) );
-		$this->assertSame( $keys, Notices::keys( $id ) );
+		$this->assertSame( $keys, $has() );
 
 		wp_update_post(
 			array(
@@ -315,7 +322,7 @@ final class AudienceRulesTest extends WP_UnitTestCase {
 		$this->assertSame( $id, wp_restore_post_revision( end( $revisions ) ) );
 		wp_trash_post( $id );
 		wp_untrash_post( $id );
-		$this->assertSame( $keys, Notices::keys( $id ) );
+		$this->assertSame( $keys, $has() );
 	}
 
 	public function test_an_unknown_rule_stays_until_somebody_saves_another_audience(): void {
@@ -444,15 +451,18 @@ final class AudienceRulesTest extends WP_UnitTestCase {
 		$this->assertSame( array( 'audience_changed 0 >' ), Log_Data::lines() );
 	}
 
-	public function test_an_import_brings_no_audience(): void {
+	public function test_an_import_brings_no_audience_and_no_sender(): void {
 		$terms = array(
 			array(
 				'domain' => 'category',
 				'slug'   => 'news',
 			),
-			array(
-				'domain' => Audiences::TAXONOMY,
-				'slug'   => 'organization',
+			...array_map(
+				static fn ( string $name ): array => array(
+					'domain' => $name,
+					'slug'   => 'organization',
+				),
+				Term_Store::names()
 			),
 		);
 		$this->assertSame( array( $terms[0] ), apply_filters( 'wp_import_post_terms', $terms, 1, array() ) ); // phpcs:ignore WordPress.NamingConventions.PrefixAllGlobals -- A hook of the importer.

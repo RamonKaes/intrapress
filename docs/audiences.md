@@ -6,6 +6,8 @@ them decides on its own.
 **Being the audience of a content is not a right.** Who may read, edit or publish a content because of a role is said by
 [permissions.md](permissions.md). Whether a content is meant for somebody is said here, and only by where they work.
 
+In whose name a content is written is another question, and it stands [below](#the-sender).
+
 There is no content type yet; the first one comes with step 12. How one is connected stands [below](#connecting-a-content-type).
 
 ## Rules
@@ -82,6 +84,28 @@ The hidden taxonomy `intrapress_audience`. A term is a whole rule, and its slug 
 - A content has 50 rules at most.
 - The rules have no revisions, as the categories of a post have none. The audit log has their history.
 
+## The sender
+
+A content is written in the name of an area, and everybody who reads it can see which. It is not the person who typed it: they may leave, while the area stays responsible.
+
+| Sender | Stored as |
+| --- | --- |
+| The whole organization | `organization` |
+| Human resources | `human_resources` |
+| A location | `location-3` |
+| A department | `department-12` |
+| A department at one location | `department-12-location-3` |
+| A committee, from step 13 on | `committee-9` |
+
+- A content has one. If other code gave it several, a right is needed for each of them. One this version does not know is nobody's.
+- It is a term of the hidden taxonomy `intrapress_sender`, since the condition for a list needs it, and lists load the terms of all contents at once. `Audience\Editor::send_as()` writes it, under the lock, and
+  asks for the right for the old and the new sender.
+- An archived department and a location that is not active cannot be chosen any more. Contents that have them keep them.
+- A department or location is not deleted while a content is written in its name, also one in the Trash.
+- **Whatever hides one of the two taxonomies hides both.** `Audience\Term_Store::names()` is the list. Menus, lists of terms, counts, export, import and uninstall ask it.
+
+Who may write in whose name, and to whom, stands in [permissions.md](permissions.md#sender-and-audience).
+
 ## Counterparts in WordPress
 
 | Here | In WordPress | Difference |
@@ -92,6 +116,7 @@ The hidden taxonomy `intrapress_audience`. A term is a whole rule, and its slug 
 | Refusal of a rule | `rest_pre_insert_{$post_type}`, before anything is saved | – |
 | Cache | `last_changed` of the terms | A second stamp for the assignments, and the moment until which the answer holds |
 | Condition for a query | `posts_where` | `tax_query` would be a leak, see [data-model.md](data-model.md#what-step-11-has-to-keep) |
+| Sender | The author of a post | An area and not a person |
 | Deletion refused | The default category | – |
 
 ## Who may choose an audience
@@ -159,7 +184,7 @@ It changes nothing. It is `POST` because 50 rules are too long for an address, a
 
 ## Audit log
 
-Every change of an audience is recorded, with the rules before and after, see [audit-log.md](audit-log.md). Who could see what, and since when, is what the log is
+Every change of an audience is recorded, with the rules before and after, and every change of a sender, see [audit-log.md](audit-log.md). Who could see what, and since when, is what the log is
 for, and neither the content nor its revisions say it. The entry has the ID of the content and never its title: whoever reads the log does not
 belong to the audience by that.
 
@@ -169,7 +194,7 @@ Regions are recorded for the same reason: when a location gets or loses one, and
 
 ### Connecting a content type
 
-1. Name the taxonomy when the type is registered: `'taxonomies' => array( Audiences::TAXONOMY )`. It is there from priority 5 of `init` on.
+1. Name the taxonomies when the type is registered: `'taxonomies' => array( Audiences::TAXONOMY, Senders::TAXONOMY )`, or the first alone if nobody writes in the name of an area. They are there from priority 5 of `init` on.
 2. The field of the REST API, the panel of the block editor and the box of the classic one come by themselves. The type needs `show_in_rest` and, for the panel, `editor`.
 3. Ask for the right to publish with all rules: `Areas::of( $rules )` returns the areas for `Capabilities::PUBLISH_NEWS`.
 4. Name the module whose rights open the contents, see [visibility.md](visibility.md#connecting-a-content-type).
@@ -180,7 +205,7 @@ Regions are recorded for the same reason: when a location gets or loses one, and
 
 ### Questions
 
-- `Audiences::of( $post_id )` returns the rules of a content.
+- `Audiences::of( $post_id )` returns the rules of a content, `Senders::of( $post_id )` the area in whose name it is written.
 - `Membership::has( $user_id, $rules )` tells whether somebody belongs to them, `Membership::reasons()` through which rule and which assignment (step 16).
 - `Visibility\Reader::of( $user_id )` says who sees which contents and returns the condition for a query, see [visibility.md](visibility.md). `Contents::terms( $user_id )` returns the rules somebody belongs to.
 - `Reach::count( $rules )` returns the number and asks for no right, `Reach::for_user()` does.

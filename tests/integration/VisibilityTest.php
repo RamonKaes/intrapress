@@ -14,6 +14,7 @@ use IntraPress\Audience\Contents;
 use IntraPress\Audience\Membership;
 use IntraPress\Audience\Rule;
 use IntraPress\Audience\Rule_Type;
+use IntraPress\Audience\Term_Store;
 use IntraPress\Database\Schema;
 use IntraPress\Database\Term_Map;
 use IntraPress\Options;
@@ -30,6 +31,7 @@ use IntraPress\Tests\Support\Locations;
 use IntraPress\Tests\Support\Notices;
 use IntraPress\Tests\Support\Query_Count;
 use IntraPress\Visibility\Reader;
+use IntraPress\Visibility\References;
 use WP_Post;
 use WP_Query;
 use WP_UnitTestCase;
@@ -761,27 +763,32 @@ final class VisibilityTest extends WP_UnitTestCase {
 	/**
 	 * The keys hold IDs of departments and committees. No template tag and no part of the API may print them.
 	 */
-	public function test_no_reader_gets_the_rules(): void {
+	public function test_no_reader_gets_the_rules_or_the_sender(): void {
 		$sales  = Departments::add( 'Sales' );
 		$member = Grants::person();
 		Assignments::add( $member, array( 'department' => $sales ) );
-		$id = $this->content( array( "departments-$sales" ) );
+		$id = Notices::send_as( $this->content( array( "departments-$sales" ) ), "department-$sales" );
 		wp_set_current_user( $member );
 		$GLOBALS['wp_rest_server'] = null; // phpcs:ignore WordPress.WP.GlobalVariablesOverride.Prohibited -- One of another test does not know the type.
 		$GLOBALS['post']           = get_post( $id ); // phpcs:ignore WordPress.WP.GlobalVariablesOverride.Prohibited -- As in the loop.
 		setup_postdata( $GLOBALS['post'] );
-		$printed = get_echo( 'the_taxonomies' ) . implode( ' ', get_the_taxonomies( $id ) ) . implode( ' ', get_post_class( '', $id ) ) . get_echo( 'wp_list_categories', array( array( 'taxonomy' => Audiences::TAXONOMY ) ) ) . wp_json_encode( array( get_terms(), get_terms( array( 'taxonomy' => array( 'category', Audiences::TAXONOMY ) ) ) ) ) . wp_json_encode( rest_do_request( "/wp/v2/notices/$id" )->get_data() );
-		$this->assertStringNotContainsString( "departments-$sales", $printed );
+		$printed = get_echo( 'the_taxonomies' ) . implode( ' ', get_the_taxonomies( $id ) ) . implode( ' ', get_post_class( '', $id ) ) . implode( ' ', array_map( static fn ( string $name ): string => get_echo( 'wp_list_categories', array( array( 'taxonomy' => $name ) ) ), Term_Store::names() ) ) . wp_json_encode( array( get_terms(), get_terms( array( 'taxonomy' => array( 'category', ...Term_Store::names() ) ) ) ) ) . wp_json_encode( rest_do_request( "/wp/v2/notices/$id" )->get_data() );
+		$this->assertDoesNotMatchRegularExpression( "/departments?-$sales/", $printed );
 		$this->assertStringContainsString( 'Notice', $printed );
 		$this->assertSame( '', trim( implode( '', get_the_taxonomies( $id ) ) ), 'Not even that there is an audience.' );
-		// A block can name terms by their ID.
-		$rule = get_the_terms( $id, Audiences::TAXONOMY )[0];
-		$this->assertSame( array(), get_terms( array( 'include' => $rule->term_id, 'hide_empty' => false ) ) ); // phpcs:ignore WordPress.Arrays.ArrayDeclarationSpacing -- A pair.
-		$this->assertSame( array(), get_terms( array( 'name' => $rule->name, 'hide_empty' => false ) ) ); // phpcs:ignore WordPress.Arrays.ArrayDeclarationSpacing -- A pair.
-		$this->assertNotContains( Audiences::TAXONOMY, array_column( get_terms( array( 'get' => 'all' ) ), 'taxonomy' ) );
-		$this->assertNotNull( term_exists( $rule->term_id, Audiences::TAXONOMY ), 'WordPress asks so before it sets one.' );
-		foreach ( array( '/wp/v2/taxonomies/' . Audiences::TAXONOMY, '/wp/v2/' . Audiences::TAXONOMY ) as $route ) {
-			$this->assertContains( rest_do_request( $route )->get_status(), array( 403, 404 ) );
+		foreach ( Term_Store::names() as $name ) {
+			// A block can name terms by their ID.
+			$term = get_the_terms( $id, $name )[0];
+			$this->assertSame( array(), get_terms( array( 'include' => $term->term_id, 'hide_empty' => false ) ) ); // phpcs:ignore WordPress.Arrays.ArrayDeclarationSpacing -- A pair.
+			$this->assertSame( array(), get_terms( array( 'name' => $term->name, 'hide_empty' => false ) ) ); // phpcs:ignore WordPress.Arrays.ArrayDeclarationSpacing -- A pair.
+			$this->assertSame( array(), get_terms( array( 'taxonomy' => $name, 'hide_empty' => false ) ) ); // phpcs:ignore WordPress.Arrays.ArrayDeclarationSpacing -- A pair.
+			$this->assertNotContains( $name, array_column( get_terms( array( 'get' => 'all' ) ), 'taxonomy' ) );
+			$this->assertNotNull( term_exists( $term->term_id, $name ), 'WordPress asks so before it sets one.' );
+			foreach ( array( "/wp/v2/taxonomies/$name", "/wp/v2/$name" ) as $route ) {
+				$this->assertContains( rest_do_request( $route )->get_status(), array( 403, 404 ) );
+			}
+			$this->assertTrue( References::is_never_in_menus( $name ) );
+			$this->assertSame( '_update_generic_term_count', get_taxonomy( $name )->update_count_callback, 'The number is that of all, and nobody sees it.' );
 		}
 	}
 }

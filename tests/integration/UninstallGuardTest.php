@@ -8,7 +8,7 @@
 namespace IntraPress\Tests\Integration;
 
 use IntraPress\Assignments\Upkeep;
-use IntraPress\Audience\Audiences;
+use IntraPress\Audience\Term_Store;
 use IntraPress\Audit\Retention;
 use IntraPress\Database\Schema;
 use IntraPress\Locations\Post_Type;
@@ -95,7 +95,7 @@ final class UninstallGuardTest extends WP_UnitTestCase {
 		$this->assertSame( $data[4], array_filter( $data[4] ), 'A guard without content sees nothing.' );
 
 		// WordPress does not load a plugin that is not active, so nobody has registered these.
-		array_map( 'unregister_taxonomy', array( Audiences::TAXONOMY, Post_Type::REGION, Departments::NAME, Positions::NAME ) );
+		array_map( 'unregister_taxonomy', array( ...Term_Store::names(), Post_Type::REGION, Departments::NAME, Positions::NAME ) );
 		unregister_post_type( Post_Type::NAME );
 		Uninstaller::run();
 		$this->assertSame( array( array(), array(), array(), array(), Table_Audit::NO_CONTENT ), $this->data() );

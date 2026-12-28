@@ -9,6 +9,7 @@ namespace IntraPress\Tests\Support;
 
 use Closure;
 use IntraPress\Audience\Audiences;
+use IntraPress\Audience\Senders;
 use wp_xmlrpc_server;
 
 /**
@@ -47,6 +48,7 @@ trait XMLRPC_Ways {
 						'as a parent'        => array( 1, $login, $pass, array( 'post_parent' => $id, 'wp_page_parent_id' => $id, 'post_thumbnail' => $id ) + $post ), // phpcs:ignore WordPress.Arrays.ArrayDeclarationSpacing -- One line.
 						'as a taxonomy'      => array( 1, $login, $pass, 'test_topic', 1 ),
 						'as the rules'       => array( 1, $login, $pass, Audiences::TAXONOMY, array( 'hide_empty' => false ) ), // phpcs:ignore WordPress.Arrays.ArrayDeclarationSpacing -- A pair.
+						'as the senders'     => array( 1, $login, $pass, Senders::TAXONOMY, array( 'hide_empty' => false ) ), // phpcs:ignore WordPress.Arrays.ArrayDeclarationSpacing -- A pair.
 					) + ( str_contains( $source, '$args[0]' ) ? array( 'at the start' => array( $id, $login, $pass, $post, true ) ) : array() ),
 					2       => array(
 						'before the login'   => array( 1, $id, $login, $pass, $post, true ),

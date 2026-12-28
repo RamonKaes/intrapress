@@ -9,6 +9,7 @@
 namespace IntraPress\Visibility;
 
 use IntraPress\Audience\Audiences;
+use IntraPress\Audience\Term_Store;
 use IntraPress\Locations\Post_Type;
 use IntraPress\Organization\Departments;
 use IntraPress\Organization\Positions;
@@ -76,7 +77,7 @@ final class References {
 	 * @return bool
 	 */
 	public static function is_never_in_menus( mixed $name ): bool {
-		return in_array( $name, array( Post_Type::NAME, Post_Type::REGION, Departments::NAME, Positions::NAME, Audiences::TAXONOMY ), true );
+		return Term_Store::has( $name ) || in_array( $name, array( Post_Type::NAME, Post_Type::REGION, Departments::NAME, Positions::NAME ), true );
 	}
 
 	/**

@@ -8,6 +8,7 @@
 namespace IntraPress\Tests\Support;
 
 use IntraPress\Audience\Audiences;
+use IntraPress\Audience\Senders;
 use IntraPress\Audience\Editor as Audience_Editor;
 use IntraPress\Database\Lock;
 use IntraPress\Permissions\Editor;
@@ -146,6 +147,19 @@ final class Parallel {
 		Notices::register();
 
 		return Audience_Editor::set( $post_id, Audiences::rules( $keys ) );
+	}
+
+	/**
+	 * Chooses the sender of a content.
+	 *
+	 * @param int    $post_id ID of the content, of the type `Notices::TYPE`.
+	 * @param string $key     Key of the sender.
+	 * @return mixed Sender, or the error.
+	 */
+	public static function choose_sender( int $post_id, string $key ): mixed {
+		Notices::register();
+
+		return Audience_Editor::send_as( $post_id, Senders::from_key( $key ) );
 	}
 
 	/**

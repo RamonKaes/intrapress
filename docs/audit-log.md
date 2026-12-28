@@ -26,11 +26,12 @@ what, and why. The screen is under **Tools > Audit Log**.
 | A position gets another role, or none, or is deleted | One entry with the role. None for each person in it, whose role ends or waits by that. |
 | An assignment is added, changed or deleted | One entry about the person, with department, location, position, main task and days. A transfer has two. |
 | Another audience is chosen for a content | One entry with the ID of the content and all rules before and after |
+| A content gets another sender | One entry with the ID of the content and the area before and after |
 
 Later steps add their own changes.
 
-**Why audiences are recorded.** Who may see what is the question the log answers, and an audience decides that as much as a right does. Nothing else keeps it: a
-content has no revisions of its rules. An entry has the ID of the content and the IDs in the rules, never the title or the text. The screen shows the title only to
+**Why audiences and senders are recorded.** Who may see what is the question the log answers, and an audience decides that as much as a right does. Nothing else keeps it: a
+content has no revisions of its rules. The sender decides who has a right for the content. An entry has the ID of the content and the IDs in the rules, never the title or the text. The screen shows the title only to
 those who may edit the content, and what the rules name only to those who may see departments, positions and locations: being Auditor makes nobody the audience. Regions are
 recorded for the same reason, also while the site does not use them as audience, so that it can be said later who belonged to one.
 

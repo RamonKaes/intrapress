@@ -175,12 +175,12 @@ final class Reach {
 		$departments = List_Query::is_one_of( $column, $this->departments );
 
 		list( $types, $condition ) = match ( $this->area->type ) {
-			Scope_Type::Organization => array( array_filter( Scope_Type::cases(), static fn ( Scope_Type $any ): bool => ! $any->is_protected() && Scope_Type::Person !== $any ), '1 = 1' ),
+			Scope_Type::Organization => array( array_filter( Scope_Type::cases(), static fn ( Scope_Type $any ): bool => ! $any->is_protected() && ! in_array( $any, array( Scope_Type::Human_Resources, Scope_Type::Person ), true ) ), '1 = 1' ),
 			Scope_Type::Location     => array( array( Scope_Type::Location, Scope_Type::Team ), $at ),
 			Scope_Type::Department   => array( array( Scope_Type::Department, Scope_Type::Team ), $departments ),
 			Scope_Type::Team         => array( array( Scope_Type::Team ), "$at AND $departments" ),
 			Scope_Type::Committee    => array( array( Scope_Type::Committee ), $departments ),
-			Scope_Type::Person       => array( array(), '0 = 1' ),
+			Scope_Type::Human_Resources, Scope_Type::Person => array( array(), '0 = 1' ),
 		};
 
 		return in_array( $type, $types, true ) ? $condition : null;

@@ -1,0 +1,263 @@
+<?php
+/**
+ * Senders of contents.
+ *
+ * @package IntraPress
+ * @since 0.1.0
+ */
+
+namespace IntraPress\Audience;
+
+use IntraPress\Database\Lookup;
+use IntraPress\Organization\Archive;
+use IntraPress\Organization\Departments;
+use IntraPress\Permissions\Scope;
+use IntraPress\Permissions\Scope_Type;
+use WP_Error;
+
+defined( 'ABSPATH' ) || exit;
+
+/**
+ * Knows in whose name a content is written: an area, such as a department or human resources, and not the person who typed it.
+ *
+ * Who may write in whose name, and to whom, is decided by `Permissions\Publishing`, and `Editor` writes it. The sender is a term of a hidden taxonomy, as the audience is, since the condition for a list of contents needs it.
+ *
+ * A content has one sender. If other code gave it several, a right is needed for each of them.
+ *
+ * @since 0.1.0
+ */
+final class Senders {
+
+	/**
+	 * Name of the taxonomy. A content type that has a sender names it in `taxonomies` when it is registered.
+	 *
+	 * @since 0.1.0
+	 *
+	 * @var string
+	 */
+	public const TAXONOMY = 'intrapress_sender';
+
+	/**
+	 * Returns the content types that have a sender.
+	 *
+	 * @since 0.1.0
+	 *
+	 * @return list<string> Names of post types.
+	 */
+	public static function types(): array {
+		return Term_Store::types( self::TAXONOMY );
+	}
+
+	/**
+	 * Returns the key of a sender. It is stored and never changes its form.
+	 *
+	 * @since 0.1.0
+	 *
+	 * @param Scope $sender Area.
+	 * @return string Empty for a person, who is no sender.
+	 */
+	public static function key( Scope $sender ): string {
+		return match ( $sender->type ) {
+			Scope_Type::Organization, Scope_Type::Human_Resources => $sender->type->value,
+			Scope_Type::Location   => "location-$sender->location_id",
+			Scope_Type::Department => "department-$sender->id",
+			Scope_Type::Team       => "department-$sender->id-location-$sender->location_id",
+			Scope_Type::Committee  => "committee-$sender->id",
+			Scope_Type::Person     => '',
+		};
+	}
+
+	/**
+	 * Returns the sender with a key.
+	 *
+	 * @since 0.1.0
+	 *
+	 * @param string $key Key.
+	 * @return Scope|null Null if this version does not know it. Nobody has a right for such a sender.
+	 */
+	public static function from_key( string $key ): ?Scope {
+		if ( Scope_Type::Organization->value === $key ) {
+			return Scope::organization();
+		}
+		if ( Scope_Type::Human_Resources->value === $key ) {
+			return Scope::human_resources();
+		}
+		if ( 1 !== preg_match( '/^(?:committee-(?<committee>\d+)|department-(?<department>\d+)(?:-location-(?<at>\d+))?|location-(?<location>\d+))$/D', $key, $found, PREG_UNMATCHED_AS_NULL ) ) {
+			return null;
+		}
+		$sender = null !== $found['committee'] ? Scope::committee( (int) $found['committee'] ) : Scope::of_place( (int) $found['department'], (int) ( $found['at'] ?? $found['location'] ) );
+
+		// An ID with a zero in front, or one that is no ID, is not what this version writes.
+		return self::key( $sender ) === $key && $sender->id + $sender->location_id > 0 && ! str_contains( $key, '-0' ) ? $sender : null;
+	}
+
+	/**
+	 * Returns the sender of a content.
+	 *
+	 * @since 0.1.0
+	 *
+	 * @param int $post_id ID of the content.
+	 * @return Scope|WP_Error|null Null if it has none, or one this version does not know, or several.
+	 */
+	public static function of( int $post_id ): Scope|WP_Error|null {
+		$keys = Term_Store::keys( $post_id, self::TAXONOMY );
+
+		return $keys instanceof WP_Error ? $keys : ( 1 === count( $keys ) ? self::from_key( $keys[0] ) : null );
+	}
+
+	/**
+	 * Checks a sender before it is stored: the right for it and for the one the content had, then whether it exists and is offered for new contents. In this order, so that nobody learns what there is where they have no right.
+	 *
+	 * @since 0.1.0
+	 *
+	 * @param Scope                        $sender Sender.
+	 * @param string[]                     $before Keys the content has.
+	 * @param (callable(Scope): bool)|null $may    Whether whoever wants it may write in the name of an area, or null for a change by the system.
+	 * @return WP_Error|null Null if it is possible.
+	 *
+	 * @phpstan-param list<string> $before
+	 */
+	public static function check( Scope $sender, array $before, ?callable $may ): ?WP_Error {
+		return self::check_right( $sender, $before, $may ) ?? self::check_type( $sender )
+			?? ( $sender->is_in_department() ? self::check_department( $sender->id ) : null )
+			?? ( $sender->location_id > 0 ? self::check_location( $sender->location_id ) : null );
+	}
+
+	/**
+	 * Checks the right for the sender a content had and for the new one. Nobody has it for one this version does not know.
+	 *
+	 * @since 0.1.0
+	 *
+	 * @param Scope                        $sender New sender.
+	 * @param string[]                     $before Keys the content has.
+	 * @param (callable(Scope): bool)|null $may    Whether whoever wants it may write in the name of an area.
+	 * @return WP_Error|null
+	 *
+	 * @phpstan-param list<string> $before
+	 */
+	private static function check_right( Scope $sender, array $before, ?callable $may ): ?WP_Error {
+		if ( null === $may ) {
+			return null;
+		}
+		foreach ( array( ...array_map( array( self::class, 'from_key' ), $before ), $sender ) as $needed ) {
+			if ( null === $needed || ! $may( $needed ) ) {
+				return self::refuse( __( 'You are not allowed to write in the name of this sender.', 'intrapress' ), rest_authorization_required_code() );
+			}
+		}
+
+		return null;
+	}
+
+	/**
+	 * Checks that the kind of area can be a sender.
+	 *
+	 * @since 0.1.0
+	 *
+	 * @param Scope $sender Sender.
+	 * @return WP_Error|null
+	 */
+	private static function check_type( Scope $sender ): ?WP_Error {
+		return match ( $sender->type ) {
+			Scope_Type::Committee => self::refuse( __( 'There are no committees yet.', 'intrapress' ) ),
+			Scope_Type::Person    => self::refuse( __( 'A person cannot be the sender. Choose the area in whose name you write.', 'intrapress' ) ),
+			default               => null,
+		};
+	}
+
+	/**
+	 * Checks that a department exists and is not archived.
+	 *
+	 * @since 0.1.0
+	 *
+	 * @param int $department_id ID.
+	 * @return WP_Error|null
+	 */
+	private static function check_department( int $department_id ): ?WP_Error {
+		return match ( Lookup::has_term( $department_id, Departments::NAME ) ) {
+			null  => Audiences::unreadable(),
+			false => self::refuse( __( 'The department does not exist.', 'intrapress' ) ),
+			true  => Archive::has( $department_id ) ? self::refuse( __( 'The department is archived, so no new content can be written in its name.', 'intrapress' ) ) : null,
+		};
+	}
+
+	/**
+	 * Checks that a location exists and is active.
+	 *
+	 * @since 0.1.0
+	 *
+	 * @param int $location_id ID.
+	 * @return WP_Error|null
+	 */
+	private static function check_location( int $location_id ): ?WP_Error {
+		return match ( Lookup::location_status( $location_id ) ) {
+			null      => Audiences::unreadable(),
+			''        => self::refuse( __( 'The location does not exist.', 'intrapress' ) ),
+			'publish' => null,
+			default   => self::refuse( __( 'The location is a draft or in the Trash. No new content can be written in its name until it is active.', 'intrapress' ) ),
+		};
+	}
+
+	/**
+	 * Returns a refusal.
+	 *
+	 * @since 0.1.0
+	 *
+	 * @param string $reason Reason, a whole sentence.
+	 * @param int    $status Status of the REST API.
+	 * @return WP_Error
+	 */
+	private static function refuse( string $reason, int $status = 400 ): WP_Error {
+		return new WP_Error(
+			'intrapress_sender_refused',
+			$reason,
+			array(
+				'status' => $status,
+				'params' => array( 'sender' => $reason ),
+			)
+		);
+	}
+
+	/**
+	 * Returns the departments or locations in whose name a content is written, contents in the Trash included. For whoever wants to delete one of them.
+	 *
+	 * @since 0.1.0
+	 *
+	 * @param string $part `department` or `location`.
+	 * @return list<int>|null IDs. Null if the database did not answer.
+	 */
+	public static function named( string $part ): ?array {
+		$keys = Term_Store::used( self::TAXONOMY, "%$part-%" );
+		if ( null === $keys ) {
+			return null;
+		}
+		$ids = array_map(
+			static function ( string $key ) use ( $part ): int {
+				$sender = self::from_key( $key );
+
+				return match ( true ) {
+					null === $sender     => 0,
+					'location' === $part => $sender->location_id,
+					default              => $sender->is_in_department() ? $sender->id : 0,
+				};
+			},
+			$keys
+		);
+
+		return array_values( array_unique( array_filter( $ids ) ) );
+	}
+
+	/**
+	 * Tells whether any content is written in the name of a department or location, or of a department there.
+	 *
+	 * @since 0.1.0
+	 *
+	 * @param string $part `department` or `location`.
+	 * @param int    $id   ID.
+	 * @return bool|null Null if the database did not answer. That is no proof that none is.
+	 */
+	public static function have( string $part, int $id ): ?bool {
+		$found = self::named( $part );
+
+		return null === $found ? null : in_array( $id, $found, true );
+	}
+}

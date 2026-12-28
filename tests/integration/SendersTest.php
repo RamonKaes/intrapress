@@ -1,0 +1,275 @@
+<?php
+/**
+ * Tests for the senders of contents.
+ *
+ * @package IntraPress
+ */
+
+namespace IntraPress\Tests\Integration;
+
+use IntraPress\Audience\Editor;
+use IntraPress\Audience\Senders;
+use IntraPress\Audience\Term_Store;
+use IntraPress\Locations\Deletion;
+use IntraPress\Organization\Archive;
+use IntraPress\Organization\Departments as Type;
+use IntraPress\Organization\Obstacle;
+use IntraPress\Organization\Term_Deletion;
+use IntraPress\Permissions\Scope;
+use IntraPress\Tests\Support\Departments;
+use IntraPress\Tests\Support\Grants;
+use IntraPress\Tests\Support\Locations;
+use IntraPress\Tests\Support\Log_Data;
+use IntraPress\Tests\Support\Notices;
+use WP_Error;
+use WP_Query;
+use WP_UnitTestCase;
+use WPDieException;
+
+/**
+ * Holds in whose name a content is written, what is refused, and that nothing it names can be deleted. That WordPress shows and writes no sender is held together with the audience, by `VisibilityTest`, `AudienceRulesTest` and `LeakTest`.
+ *
+ * @covers \IntraPress\Audience\Editor
+ * @covers \IntraPress\Audience\Senders
+ * @covers \IntraPress\Audience\Term_Store
+ * @covers \IntraPress\Audit\Audience_Changes
+ * @covers \IntraPress\Locations\Deletion
+ * @covers \IntraPress\Organization\Term_Deletion
+ */
+final class SendersTest extends WP_UnitTestCase {
+
+	public function set_up(): void {
+		parent::set_up();
+		Notices::register();
+		Departments::restore_fields();
+	}
+
+	public function tear_down(): void {
+		Notices::unregister();
+		parent::tear_down();
+	}
+
+	/**
+	 * Returns the keys a content has.
+	 *
+	 * @param int $post_id ID of the content.
+	 * @return string[]
+	 */
+	private static function keys( int $post_id ): array {
+		return Term_Store::stored( $post_id, Senders::TAXONOMY );
+	}
+
+	/**
+	 * Stored is what stands here. If a key gets another form, contents lose their sender.
+	 */
+	public function test_each_sender_has_a_key_that_never_changes(): void {
+		$keys = array(
+			'organization'             => Scope::organization(),
+			'human_resources'          => Scope::human_resources(),
+			'location-3'               => Scope::location( 3 ),
+			'department-12'            => Scope::department( 12 ),
+			'department-12-location-3' => Scope::team( 12, 3 ),
+			'committee-9'              => Scope::committee( 9 ),
+		);
+		foreach ( $keys as $key => $sender ) {
+			$this->assertSame( $key, Senders::key( $sender ) );
+			$this->assertEquals( $sender, Senders::from_key( $key ) );
+			$this->assertSame( $key, sanitize_title( $key ), 'WordPress stores it as it is.' );
+		}
+		$this->assertSame( '', Senders::key( Scope::person( 1 ) ) );
+		foreach ( array( '', 'person-1', 'departments-12', 'department-0', 'department-012', 'department-12-location-0', 'department-0-location-3', 'location-3-department-12', 'location-3x', "location-3\n", 'location--3', 'location-99999999999999999999', 'region-4', 'organization-1', 'Organization', 'project_group-4' ) as $key ) {
+			$this->assertNull( Senders::from_key( $key ), $key );
+		}
+	}
+
+	public function test_a_content_has_one_sender(): void {
+		$sales = Departments::add( 'Sales' );
+		$id    = Notices::add();
+		$this->assertNull( Senders::of( $id ) );
+		Log_Data::clear();
+		$this->assertEquals( Scope::department( $sales ), Editor::send_as( $id, Scope::department( $sales ) ) );
+		$this->assertEquals( Scope::department( $sales ), Senders::of( $id ) );
+		Editor::send_as( $id, Scope::department( $sales ) );
+		Editor::send_as( $id, Scope::human_resources() );
+		$this->assertSame( array( 'human_resources' ), self::keys( $id ) );
+		$this->assertSame(
+			array(
+				"sender_changed 0 {\"sender\":\"\"}>{\"sender\":\"department-$sales\"}",
+				"sender_changed 0 {\"sender\":\"department-$sales\"}>{\"sender\":\"human_resources\"}",
+			),
+			Log_Data::lines(),
+			'The same one again is no change.'
+		);
+
+		wp_set_object_terms( $id, 'location-3', Senders::TAXONOMY, true );
+		$this->assertNull( Senders::of( $id ), 'Other code gave it a second one.' );
+		Editor::send_as( $id, Scope::organization() );
+		$this->assertSame( array( 'organization' ), self::keys( $id ) );
+		Notices::send_as( $id, 'project_group-4' );
+		$this->assertNull( Senders::of( $id ), 'One of a later version.' );
+		// As in a list, for which WordPress reads the terms of all posts at once.
+		update_object_term_cache( $id, Notices::TYPE );
+		$this->assertNull( Senders::of( $id ) );
+		$this->assertSame( array( 'project_group-4' ), Term_Store::keys( $id, Senders::TAXONOMY ) );
+	}
+
+	/**
+	 * Who may read the log does not belong to a committee because of that.
+	 */
+	public function test_the_log_says_nothing_about_a_committee(): void {
+		$id = Notices::send_as( Notices::add(), 'committee-9' );
+		Log_Data::clear();
+		Editor::send_as( $id, Scope::organization() );
+		$this->assertSame( array( 'sender_changed 0 >' ), Log_Data::lines() );
+	}
+
+	public function test_what_is_no_sender_is_refused_and_changes_nothing(): void {
+		$sales    = Departments::add( 'Sales' );
+		$archived = Departments::add( 'Archived' );
+		update_term_meta( $archived, Archive::KEY, true );
+		$draft = Locations::add( array(), array( 'post_status' => 'draft' ) );
+		$id    = Notices::add();
+		Editor::send_as( $id, Scope::organization() );
+		Log_Data::clear();
+		foreach ( array(
+			'The department does not exist.'        => Scope::department( 987654321 ),
+			'The department is archived'            => Scope::department( $archived ),
+			'The location does not exist.'          => Scope::location( 987654321 ),
+			'The location is a draft'               => Scope::location( $draft ),
+			'The location is a draft or'            => Scope::team( $sales, $draft ),
+			'There are no committees yet.'          => Scope::committee( 9 ),
+			'A person cannot be the sender.'        => Scope::person( 1 ),
+			'The department is archived, so no new' => Scope::team( $archived, Locations::add() ),
+		) as $reason => $sender ) {
+			$error = Editor::send_as( $id, $sender );
+			$this->assertInstanceOf( WP_Error::class, $error );
+			$this->assertStringStartsWith( $reason, $error->get_error_message() );
+			$this->assertSame( 'intrapress_sender_refused', $error->get_error_code() );
+			$this->assertSame( array( 'sender' => $error->get_error_message() ), $error->get_error_data()['params'] );
+			$this->assertSame( 400, $error->get_error_data()['status'] );
+		}
+		$this->assertSame( array( 'organization' ), self::keys( $id ) );
+		$this->assertStringNotContainsString( 'sender_changed', implode( ' ', Log_Data::lines() ) );
+		foreach ( array( self::factory()->post->create(), 987654321 ) as $other ) {
+			$this->assertSame( 'intrapress_sender_unknown', Editor::send_as( $other, Scope::organization() )->get_error_code() );
+		}
+	}
+
+	/**
+	 * What somebody could give away without a right there would be taken from those who have it.
+	 */
+	public function test_the_right_is_asked_for_the_old_and_the_new_sender(): void {
+		$sales = Departments::add( 'Sales' );
+		$it    = Departments::add( 'IT' );
+		$id    = Notices::add();
+		$asked = array();
+		$may   = static function ( Scope $sender ) use ( &$asked, $sales ): bool {
+			$asked[] = Senders::key( $sender );
+			return "department-$sales" === Senders::key( $sender );
+		};
+		$this->assertEquals( Scope::department( $sales ), Editor::send_as( $id, Scope::department( $sales ), $may ) );
+		$this->assertSame( array( "department-$sales" ), $asked );
+		$asked = array();
+		$error = Editor::send_as( $id, Scope::department( $it ), $may );
+		$this->assertSame( array( "department-$sales", "department-$it" ), $asked );
+		$this->assertSame( 'You are not allowed to write in the name of this sender.', $error->get_error_message() );
+		Notices::send_as( $id, "department-$it" );
+		$this->assertInstanceOf( WP_Error::class, Editor::send_as( $id, Scope::department( $sales ), $may ) );
+		$this->assertSame( array( "department-$it" ), self::keys( $id ) );
+		Notices::send_as( $id, 'project_group-4' );
+		$this->assertInstanceOf( WP_Error::class, Editor::send_as( $id, Scope::department( $sales ), static fn (): bool => true ), 'Nobody has a right for one this version does not know.' );
+		// A department that is not there gets the same answer as one without a right.
+		$this->assertSame( $error->get_error_message(), Editor::send_as( $id, Scope::department( 987654321 ), $may )->get_error_message() );
+	}
+
+	public function test_what_is_a_sender_is_not_deleted(): void {
+		wp_set_current_user( Grants::administrator() );
+		$refusal = function ( int $term_id ): string {
+			try {
+				wp_delete_term( $term_id, Type::NAME );
+			} catch ( WPDieException $e ) {
+				return $e->getMessage();
+			}
+			return '';
+		};
+		$sales   = Departments::add( 'Sales' );
+		$team    = Departments::add( 'Team' );
+		$free    = Departments::add( 'Free' );
+		$hamburg = Locations::add();
+		$munich  = Locations::add();
+		$one     = Notices::send_as( Notices::add(), "department-$sales" );
+		$two     = Notices::send_as( Notices::add(), "department-$team-location-$hamburg" );
+		$three   = Notices::send_as( Notices::add(), "location-$munich" );
+		// An ID that only begins the same is another one.
+		Notices::send_as( Notices::add(), 'department-' . $free * 10 );
+		foreach ( array( 'publish', 'draft', 'trash' ) as $status ) {
+			foreach ( array( $one, $two, $three ) as $id ) {
+				wp_update_post(
+					array(
+						'ID'          => $id,
+						'post_status' => $status,
+					)
+				);
+			}
+			foreach ( array( $sales, $team ) as $used ) {
+				$this->assertStringContainsString( 'cannot be deleted while a content is written in its name, also one in the Trash.', $refusal( $used ), $status );
+				$this->assertFalse( current_user_can( 'delete_term', $used ) );
+				$this->assertSame( Obstacle::Sender, Term_Deletion::obstacle( $used, Type::NAME ) );
+			}
+			foreach ( array( $hamburg, $munich ) as $used ) {
+				$this->assertTrue( Deletion::is_used( $used ) );
+				$this->assertFalse( wp_delete_post( $used, true ) );
+			}
+		}
+		$this->assertTrue( Term_Deletion::prime( Type::NAME ) );
+		$this->assertSame( array( Obstacle::Sender, Obstacle::Sender, null ), array_map( static fn ( int $id ): ?Obstacle => Term_Deletion::obstacle( $id, Type::NAME ), array( $sales, $team, $free ) ) );
+		Term_Deletion::forget();
+		$this->assertSame( '', $refusal( $free ) );
+
+		global $wpdb;
+		$suppress = $wpdb->suppress_errors();
+		$break    = static fn ( string $query ): string => str_contains( $query, Senders::TAXONOMY ) ? 'SELECT NOTHING FROM' : $query;
+		$other    = Departments::add( 'Other' );
+		$place    = Locations::add();
+		add_filter( 'query', $break );
+		$this->assertStringContainsString( 'could not be read, so nothing was deleted.', $refusal( $other ) );
+		$this->assertFalse( Term_Deletion::prime( Type::NAME ) );
+		$this->assertNull( Deletion::is_used( $place ) );
+		$this->assertInstanceOf( WP_Error::class, Editor::send_as( $one, Scope::organization() ) );
+		$this->assertInstanceOf( WP_Error::class, Term_Store::term_ids( $one, Senders::TAXONOMY ) );
+		remove_filter( 'query', $break );
+		$wpdb->suppress_errors( $suppress );
+
+		foreach ( array( $one, $two, $three ) as $id ) {
+			wp_delete_post( $id, true );
+		}
+		$this->assertSame( array( '', '' ), array( $refusal( $sales ), $refusal( $team ) ) );
+		$this->assertNotFalse( wp_delete_post( $hamburg, true ) );
+	}
+
+	/**
+	 * Code of another plugin can change a term while it is added.
+	 */
+	public function test_a_sender_that_is_stored_in_another_way_is_an_error(): void {
+		$id     = Notices::add();
+		$change = static fn ( string $slug, object $term ): string => Senders::TAXONOMY === $term->taxonomy ? 'location-1' : $slug;
+		add_filter( 'wp_unique_term_slug', $change, 10, 2 );
+		$this->assertSame( 'intrapress_sender_unwritten', Editor::send_as( $id, Scope::department( Departments::add( 'New' ) ) )->get_error_code() );
+		$this->assertSame( array(), self::keys( $id ) );
+	}
+
+	/**
+	 * WordPress keeps the result of a query until a post changes, and what somebody sees depends on the sender.
+	 */
+	public function test_lists_are_asked_again_after_another_sender(): void {
+		$id    = Notices::add();
+		$stamp = wp_cache_get_last_changed( 'posts' );
+		usleep( 1100 );
+		Editor::send_as( $id, Scope::organization() );
+		$first = wp_cache_get_last_changed( 'posts' );
+		$this->assertNotSame( $stamp, $first );
+		usleep( 1100 );
+		wp_remove_object_terms( $id, 'organization', Senders::TAXONOMY );
+		$this->assertNotSame( $first, wp_cache_get_last_changed( 'posts' ) );
+	}
+}

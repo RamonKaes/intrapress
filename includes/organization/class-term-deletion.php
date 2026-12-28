@@ -9,6 +9,7 @@
 namespace IntraPress\Organization;
 
 use IntraPress\Audience\Audiences;
+use IntraPress\Audience\Senders;
 use IntraPress\Database\DB;
 use IntraPress\Database\Lock;
 use IntraPress\Database\Schema;
@@ -25,7 +26,7 @@ defined( 'ABSPATH' ) || exit;
  * reach sub-departments that a switched off inheritance had kept them from, and assignments would point to
  * nothing. So a department goes only without sub-departments and if nobody has or had a role for it, and both only if nobody is or was assigned.
  *
- * All three stay while a content is meant for them. A region goes without one: those below it move up, and stay below all they were below before.
+ * All three stay while a content is meant for them, and a department while one is written in its name. A region goes without one: those below it move up, and stay below all they were below before.
  *
  * WordPress keeps its default category in the same way: nobody has the right `delete_term` for it, so the
  * screens offer no deletion. Code that does not ask for rights, such as WP-CLI, is stopped with the reason
@@ -176,7 +177,11 @@ final class Term_Deletion {
 		return match ( Audiences::have( self::PARTS[ $taxonomy ], $term_id ) ) {
 			null  => Obstacle::Unknown,
 			true  => Obstacle::Audiences,
-			false => null,
+			false => match ( Departments::NAME === $taxonomy ? Senders::have( 'department', $term_id ) : false ) {
+				null  => Obstacle::Unknown,
+				true  => Obstacle::Sender,
+				false => null,
+			},
 		};
 	}
 
@@ -227,11 +232,12 @@ final class Term_Deletion {
 		if ( ! isset( self::PARTS[ $taxonomy ] ) ) {
 			return true;
 		}
-		$named = Audiences::named( self::PARTS[ $taxonomy ] );
-		if ( null === $named ) {
+		$named   = Audiences::named( self::PARTS[ $taxonomy ] );
+		$senders = Departments::NAME === $taxonomy ? Senders::named( 'department' ) : array();
+		if ( null === $named || null === $senders ) {
 			return false;
 		}
-		$known = array_fill_keys( $named, Obstacle::Audiences );
+		$known = array_fill_keys( $named, Obstacle::Audiences ) + array_fill_keys( $senders, Obstacle::Sender );
 		if ( ! isset( self::COLUMNS[ $taxonomy ] ) ) {
 			self::$known[ $taxonomy ] = $known;
 
