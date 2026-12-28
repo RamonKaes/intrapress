@@ -398,6 +398,32 @@ final class AudienceRulesTest extends WP_UnitTestCase {
 		$wpdb->suppress_errors( $suppress );
 	}
 
+	/**
+	 * Something was changed then, and nobody can say what the content has now. An entry with a guess would be worse than none.
+	 */
+	public function test_a_change_whose_result_cannot_be_read_counts_as_a_missing_entry(): void {
+		$wpdb = $GLOBALS['wpdb'];
+		$id   = Notices::add();
+		foreach ( array( Audiences::TAXONOMY, Senders::TAXONOMY ) as $taxonomy ) {
+			delete_option( Options::AUDIT_LOG_FAILED );
+			Log_Data::clear();
+			$break = static fn ( string $query ): string => str_contains( $query, 'SELECT term.slug' ) ? 'SELECT NOTHING FROM' : $query;
+			$start = static function () use ( $break ): void {
+				add_filter( 'query', $break );
+			};
+			add_action( 'set_object_terms', $start );
+			$suppress = $wpdb->suppress_errors();
+			$answer   = Audiences::TAXONOMY === $taxonomy ? Editor::set( $id, array( Rule::organization() ) ) : Editor::send_as( $id, Scope::organization() );
+			$wpdb->suppress_errors( $suppress );
+			remove_action( 'set_object_terms', $start );
+			remove_filter( 'query', $break );
+			$this->assertInstanceOf( WP_Error::class, $answer, $taxonomy );
+			$this->assertSame( array( 'organization' ), Term_Store::stored( $id, $taxonomy ) );
+			$this->assertSame( array(), Log_Data::lines() );
+			$this->assertNotFalse( get_option( Options::AUDIT_LOG_FAILED ), $taxonomy );
+		}
+	}
+
 	public function test_a_rule_whose_key_another_plugin_changes_is_not_stored(): void {
 		$sales  = Departments::add( 'Sales' );
 		$id     = Notices::add( array( Rule::organization() ) );

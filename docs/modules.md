@@ -24,7 +24,7 @@ One file stays: if the content was deleted before and was for a committee, whoev
 **What counts as off.** A module is on until somebody switches it off. A stored value that is no choice counts as off: that closes something, the other way around would open it.
 
 **What remains.** WordPress loads the options of a site at once and does not start without them. If a plugin has taken this one out of them, it is asked for by itself. If just that query fails, WordPress takes the option for one that is not
-stored, and the module is on for this request. The rights and audiences of its contents count then as always.
+stored, and the module is on. With an object cache that lasts longer than a request it stays so until the option is saved again or the cache is emptied. The rights and audiences of its contents count then as always.
 
 ## Adding a module
 

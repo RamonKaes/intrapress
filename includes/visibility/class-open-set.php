@@ -53,7 +53,7 @@ final class Open_Set {
 	 * @phpstan-param list<int> $senders
 	 */
 	public function has( array $rules, array $senders, bool $is_public ): bool {
-		return $this->audience->has( $rules ) && ( null === $this->sender || ( $is_public && ! $this->is_always ) || $this->sender->has( $senders ) );
+		return $this->audience->has( $rules ) && ( null === $this->sender || $this->sender->has( $senders ) || ( $is_public && ! $this->is_always && array() !== $rules ) );
 	}
 
 	/**
@@ -72,6 +72,12 @@ final class Open_Set {
 			return $audience;
 		}
 
-		return $this->is_always ? "( $sender AND $audience )" : "( $audience AND ( $is_public OR $sender ) )";
+		if ( $this->is_always ) {
+			return "( $sender AND $audience )";
+		}
+		$some = $this->audience->where_some( $posts );
+
+		// The sender of most contents is in the set. So the database rarely has to look for a rule.
+		return Rule_Set::ALL === $some ? "( $audience AND ( $is_public OR $sender ) )" : "( $audience AND ( $sender OR ( $is_public AND $some ) ) )";
 	}
 }

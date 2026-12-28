@@ -75,7 +75,7 @@ final class Log {
 		if ( ! self::exists() ) {
 			// The site should have the log if an upgrade failed, so the entry is missing.
 			if ( false !== get_option( Options::DB_UPGRADE_FAILED ) ) {
-				update_option( Options::AUDIT_LOG_FAILED, time(), false );
+				self::miss();
 			}
 			return false;
 		}
@@ -96,11 +96,20 @@ final class Log {
 			)
 		);
 		if ( false === $written ) {
-			update_option( Options::AUDIT_LOG_FAILED, time(), false );
+			self::miss();
 			return false;
 		}
 
 		return true;
+	}
+
+	/**
+	 * Notes that an entry is missing. The site health and the screen of the log say so.
+	 *
+	 * @since 0.1.0
+	 */
+	public static function miss(): void {
+		update_option( Options::AUDIT_LOG_FAILED, time(), false );
 	}
 
 	/**

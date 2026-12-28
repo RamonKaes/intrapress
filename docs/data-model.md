@@ -239,16 +239,16 @@ location writes something.
 | … somebody who wrote every tenth content | 35.8 / 36.9 ms | 58,352 | |
 | … somebody in human resources | 46.0 / 47.2 ms | 62,158 | |
 | … the head of the largest division | 58.1 / 60.0 ms | 58,557 | |
-| … an intranet administrator | 39.0 / 39.7 ms | 53,918 | |
+| … an intranet administrator | 39.6 / 40.8 ms | 56,440 | |
 | Page 1 of the news with the total, an employee | 42.5 / 50.3 ms | 78,331 | 16.5 / 17.0 ms |
 | … somebody who wrote every tenth content | 69.3 / 71.5 ms | 159,829 | |
 | … somebody in human resources | 79.5 / 81.3 ms | 163,882 | |
 | … the head of the largest division | 93.1 / 95.5 ms | 159,037 | |
-| … an intranet administrator | 74.1 / 75.2 ms | 154,606 | |
+| … an intranet administrator | 82.0 / 84.9 ms | 185,186 | |
 | Admin list with drafts and the total, somebody who wrote every tenth content | 68.3 / 69.7 ms | 169,849 | |
 | … somebody in human resources | 80.8 / 83.5 ms | 173,902 | |
 | … the head of the largest division | 107 / 109 ms | 187,648 | |
-| … an intranet administrator | 78.9 / 81.0 ms | 171,966 | |
+| … an intranet administrator | 82.8 / 85.5 ms | 199,840 | |
 | Newest 10 news together with posts, an employee | 39.3 / 45.1 ms | 78,342 | |
 | Documents with the total, an employee | 21.2 / 27.8 ms | 28,331 | |
 | One content, an employee | 9.9 / 16.0 ms | 1,122 | |
@@ -305,7 +305,7 @@ Counting 100,000 comments, of which one in twenty is on a file, takes 500 to 770
 | … somebody who wrote every tenth content | 68.8 ms | 36.9 ms |
 | … somebody in human resources | 85.5 ms | 47.2 ms |
 | … the head of the largest division | 51.5 ms | 60.0 ms |
-| … an intranet administrator | 74.3 ms | 39.7 ms |
+| … an intranet administrator | 76.4 ms | 40.8 ms |
 | Page 1 of the news with the total, an employee | 55.4 ms | 50.3 ms |
 | … the head of the largest division | 227 ms | 95.5 ms |
 | Admin list with drafts and the total, the head | 186 ms | 109 ms |

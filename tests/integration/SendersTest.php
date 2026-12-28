@@ -231,8 +231,9 @@ final class SendersTest extends WP_UnitTestCase {
 			$this->assertSame( $expected, $reason( ...$values ), $case );
 		}
 		$id = Notices::add( array( $rule ) );
+		Notices::force( $id, 'project-4' );
 		wp_set_current_user( Grants::person() );
-		$this->assertSame( $name, Editor::send_as( $id, $here, Capabilities::may_send_as( $id ) )->get_error_message() );
+		$this->assertSame( $name, Editor::send_as( $id, $here, Capabilities::may_send_as( $id ) )->get_error_message(), 'Without the right nobody learns of the rule either.' );
 	}
 
 	public function test_what_is_a_sender_is_not_deleted(): void {

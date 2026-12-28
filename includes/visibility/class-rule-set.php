@@ -87,6 +87,21 @@ final class Rule_Set {
 	}
 
 	/**
+	 * Returns the condition for contents that have a rule at all, for those in the set.
+	 *
+	 * @since 0.1.0
+	 *
+	 * @param string $posts Name of the table of the posts in the query.
+	 * @return string Prepared SQL, or `ALL` if every content in the set has one.
+	 */
+	public function where_some( string $posts ): string {
+		$wpdb = DB::wpdb();
+
+		return ! $this->is_open ? self::ALL
+			: (string) $wpdb->prepare( 'EXISTS ( SELECT 1 FROM %i AS chosen INNER JOIN %i AS kind ON kind.term_taxonomy_id = chosen.term_taxonomy_id WHERE chosen.object_id = %i.ID AND kind.taxonomy = %s )', $wpdb->term_relationships, $wpdb->term_taxonomy, $posts, $this->taxonomy );
+	}
+
+	/**
 	 * Returns the condition for contents that are in the set.
 	 *
 	 * @since 0.1.0

@@ -9,6 +9,7 @@
 namespace IntraPress\Audience;
 
 use IntraPress\Audit\Audience_Changes;
+use IntraPress\Audit\Log;
 use IntraPress\Database\Lock;
 use IntraPress\Permissions\Access;
 use IntraPress\Permissions\Scope;
@@ -31,7 +32,7 @@ defined( 'ABSPATH' ) || exit;
 final class Editor {
 
 	/**
-	 * Replaces the rules of a content that this version knows.
+	 * Replaces the rules of a content. For whoever acts for somebody those this version does not know stay.
 	 *
 	 * @since 0.1.0
 	 *
@@ -154,8 +155,7 @@ final class Editor {
 		if ( array( $key ) === $before ) {
 			return $sender;
 		}
-		$areas = null === $may ? array() : Areas::of_content( $post_id );
-		$error = $areas instanceof WP_Error ? $areas : Senders::check( $sender, $before, $areas, $may );
+		$error = Senders::check( $sender, $before, null === $may ? array() : Areas::of_content( $post_id ), $may );
 		if ( null !== $error ) {
 			return $error;
 		}
@@ -168,6 +168,7 @@ final class Editor {
 		// As with the audience, the log says what is true now.
 		$after = Term_Store::stored( $post_id, Senders::TAXONOMY );
 		if ( $after instanceof WP_Error ) {
+			Log::miss();
 			return $after;
 		}
 		Audience_Changes::sender_changed( $post_id, $before, $after );
@@ -215,6 +216,7 @@ final class Editor {
 		// Other code can change what WordPress stores, and the database can refuse it. The log says what is true now.
 		$after = Audiences::keys( $post_id );
 		if ( $after instanceof WP_Error ) {
+			Log::miss();
 			return $after;
 		}
 		Audience_Changes::changed( $post_id, $before, $after );

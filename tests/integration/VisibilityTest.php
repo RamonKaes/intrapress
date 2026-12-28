@@ -177,6 +177,7 @@ final class VisibilityTest extends WP_UnitTestCase {
 			return true;
 		}
 		$has_sender = Notices::TYPE === $post->post_type;
+		$is_out     = 'publish' === $post->post_status && array() !== $rules;
 		$senders    = $has_sender ? array_map( array( Senders::class, 'from_key' ), Term_Store::stored( $post->ID, Senders::TAXONOMY ) ) : array();
 		$is_closed  = static fn ( ?Rule $rule ): bool => null === $rule || Rule_Type::Committee === $rule->type;
 		$writes     = static fn ( ?Scope $sender, Right $right ): bool => null !== $sender && Access::may( $user_id, $module, $right, array( $sender ) );
@@ -185,7 +186,7 @@ final class VisibilityTest extends WP_UnitTestCase {
 			$has_everything = Access::may( $user_id, $module, $right, array( Scope::organization() ) );
 			$is_sender      = array() === $senders ? $has_everything : array() === array_filter( $senders, static fn ( ?Scope $sender ): bool => ! $writes( $sender, $right ) );
 			$is_reached     = array() === $rules ? $has_everything : array() === array_filter( $rules, static fn ( ?Rule $rule ): bool => ! $reads( $rule, $right ) );
-			if ( $is_reached && ( ! $has_sender || $is_sender || 'publish' === $post->post_status ) ) {
+			if ( $is_reached && ( ! $has_sender || $is_sender || $is_out ) ) {
 				return true;
 			}
 			$is_in_own_name = array() !== $senders && array() === array_filter( $senders, static fn ( ?Scope $sender ): bool => ! in_array( $sender?->type, array( Scope_Type::Human_Resources, Scope_Type::Committee ), true ) );
@@ -196,7 +197,7 @@ final class VisibilityTest extends WP_UnitTestCase {
 		$is_opened = static fn ( ?Rule $rule ): bool => $is_in( $rule ) || array() !== array_filter( $rights, static fn ( Right $right ): bool => $reads( $rule, $right ) );
 		$is_hidden = static fn ( ?Scope $sender ): bool => null === $sender || Scope_Type::Committee === $sender->type;
 
-		return $user_id === (int) $post->post_author && ( 'publish' === $post->post_status || array() === array_filter( $senders, $is_hidden ) ) && array() === array_filter( $rules, static fn ( ?Rule $rule ): bool => $is_closed( $rule ) && ! $is_opened( $rule ) );
+		return $user_id === (int) $post->post_author && ( $is_out || array() === array_filter( $senders, $is_hidden ) ) && array() === array_filter( $rules, static fn ( ?Rule $rule ): bool => $is_closed( $rule ) && ! $is_opened( $rule ) );
 	}
 
 	/**
@@ -361,6 +362,8 @@ final class VisibilityTest extends WP_UnitTestCase {
 			'no rule, draft by Sales'               => array( array(), 'draft', array( 'author', ...$everyone ), "department-$sales" ),
 			'a committee, draft by human resources' => array( array( 'committee-4' ), 'draft', array(), 'human_resources' ),
 			'everybody, published by a committee'   => array( array( 'organization' ), 'publish', array( 'member', 'author', 'chair', ...$everyone ), 'committee-4' ),
+			'no rule, published by a committee'     => array( array(), 'publish', array( 'chair' ), 'committee-4' ),
+			'no rule, published by Sales'           => array( array(), 'publish', array( 'author', ...$everyone ), "department-$sales" ),
 			'everybody, draft by a committee'       => array( array( 'organization' ), 'draft', array( 'chair' ), 'committee-4' ),
 			'another committee, by a committee'     => array( array( 'committee-5' ), 'publish', array(), 'committee-4' ),
 			'Sales, draft by a later version'       => array( array( "departments-$sales" ), 'draft', array(), 'future-7' ),
