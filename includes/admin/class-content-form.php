@@ -320,7 +320,8 @@ final class Content_Form {
 	 */
 	public static function store( int $post_id ): void {
 		$sent = self::$sent[ $post_id ] ?? null;
-		if ( null === $sent || $sent['is_stored'] || ! $sent['is_begun'] ) {
+		// If the request died right after the text was stored, the content is taken back with what it had.
+		if ( null === $sent || $sent['is_stored'] || ! $sent['is_begun'] || Publication::is_withdrawn( $post_id ) ) {
 			return;
 		}
 		self::$sent[ $post_id ]['is_stored'] = true;
@@ -361,9 +362,11 @@ final class Content_Form {
 		if ( null === $sent ) {
 			return;
 		}
-		self::$sent[ $post_id ]['status'] = null;
+		self::$sent[ $post_id ]['status']        = null;
+		$is_lost                                 = ! $sent['is_stored'] && ! $sent['is_stopped'] && $sent['exchange']->has_new_text();
+		self::$sent[ $post_id ]['is_incomplete'] = $sent['is_incomplete'] || $is_lost;
 		// If WordPress could not store the text at all, the audience is that of before again.
-		$sent['exchange']->end( $sent['is_stored'] || $sent['exchange']->has_new_text() );
+		$sent['exchange']->end( $sent['is_stored'] || $is_lost );
 		if ( null !== $sent['status'] && null === $sent['error'] && $sent['is_stored'] && ! $sent['is_incomplete'] ) {
 			Publication::finish( $post_id, $sent['status'], $sent['was'] );
 		}

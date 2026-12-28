@@ -376,7 +376,7 @@ final class Publication {
 			return self::not_allowed( __( 'Sorry, you are not allowed to move this to the Trash or out of it.', 'intrapress' ) );
 		}
 		if ( ! self::is_out( $status ) ) {
-			return 0 === $id || ! self::is_out( $was ) || 'trash' === $status || isset( self::$withdrawn[ $id ] ) || current_user_can( 'edit_post', $id ) ? null : self::not_allowed( __( 'Sorry, you are not allowed to withdraw this.', 'intrapress' ) );
+			return 0 === $id || ! self::is_out( $was ) || 'trash' === $status || self::is_withdrawn( $id ) || current_user_can( 'edit_post', $id ) ? null : self::not_allowed( __( 'Sorry, you are not allowed to withdraw this.', 'intrapress' ) );
 		}
 		$error = self::refusal( $type, $title, $id > 0 ? Senders::of( $id, true ) : null, $id > 0 ? Areas::of_content( $id ) : array() );
 		if ( null !== $error ) {
@@ -489,6 +489,18 @@ final class Publication {
 	}
 
 	/**
+	 * Tells whether `withdraw()` takes a content back right now.
+	 *
+	 * @since 0.1.0
+	 *
+	 * @param int $post_id ID of the content.
+	 * @return bool
+	 */
+	public static function is_withdrawn( int $post_id ): bool {
+		return isset( self::$withdrawn[ $post_id ] );
+	}
+
+	/**
 	 * Makes a draft of a content that is out, since its new audience could not be stored and the old one must not see the new text. Whoever saved it was allowed to change it before, but now it can have nobody whose right could be asked.
 	 *
 	 * @since 0.1.0
@@ -500,9 +512,8 @@ final class Publication {
 		try {
 			wp_update_post(
 				array(
-					'ID'            => $post_id,
-					'post_status'   => 'draft',
-					'page_template' => '',
+					'ID'          => $post_id,
+					'post_status' => 'draft',
 				)
 			);
 		} finally {

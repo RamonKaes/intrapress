@@ -216,11 +216,10 @@ final class Content_List {
 	 */
 	public static function count( mixed $updated ): void {
 		$ids        = is_array( $updated ) ? array_filter( $updated, 'is_int' ) : array();
-		$types      = array_filter( $ids, static fn ( int $id ): bool => null !== Publication::text_with_other_type( $id ) );
 		self::$kept = array_filter(
 			array(
-				self::KEPT      => count( array_filter( array_diff( $ids, $types ), static fn ( int $id ): bool => null !== Publication::refusal_of( $id ) ) ),
-				self::SAME_TYPE => count( $types ),
+				self::KEPT      => count( array_filter( $ids, static fn ( int $id ): bool => null !== Publication::refusal_of( $id ) ) ),
+				self::SAME_TYPE => count( array_filter( $ids, static fn ( int $id ): bool => null !== Publication::text_with_other_type( $id ) ) ),
 			)
 		);
 		if ( array() !== self::$kept ) {

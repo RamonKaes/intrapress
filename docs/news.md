@@ -90,6 +90,7 @@ Two functions of WordPress write into the database without that filter: `wp_publ
 
 **The type stays.** Plugins that turn a post into a page can turn neither an item into something else nor something else into an item. As a post it would have no audience, so everybody could read it. If a form or a program asks for it,
 nothing at all is stored: the new text may be meant for few people and would stand in a post for everybody, and what WordPress stores with it, such as categories, would belong to the other type. In the classic editor the text becomes an autosave.
+If a plugin changes the type only while WordPress stores a form, WordPress still stores the featured image that was chosen, and nobody can stop it there.
 
 **The author** says who typed it and gives no right. Nobody chooses another one: WordPress offers only accounts that may write posts, which people who write news need not be, and readers see the sender. The list in the admin names the author. Other code can
 change them for somebody with the right to edit in the whole organization.

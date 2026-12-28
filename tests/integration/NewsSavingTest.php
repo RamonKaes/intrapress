@@ -520,14 +520,17 @@ final class NewsSavingTest extends WP_UnitTestCase {
 	}
 
 	/**
-	 * WordPress counts too many hooks after somebody has caught an exception from one.
+	 * Returns a plugin that catches an exception from one of its own hooks. WordPress counts too many hooks from then on.
+	 *
+	 * @return callable
 	 */
-	public function test_an_exception_that_another_plugin_catches_changes_nothing(): void {
+	private static function catching(): callable {
 		$throw = static function (): void {
 			throw new RuntimeException( 'Caught.' );
 		};
 		add_action( 'plugin_inner', $throw );
-		$catch = static function ( mixed $value = null ): mixed {
+
+		return static function ( mixed $value = null ): mixed {
 			try {
 				do_action( 'plugin_inner' ); // phpcs:ignore WordPress.NamingConventions.PrefixAllGlobals -- Of another plugin.
 			} catch ( RuntimeException ) {
@@ -536,8 +539,12 @@ final class NewsSavingTest extends WP_UnitTestCase {
 
 			return $value;
 		};
+	}
+
+	public function test_an_exception_that_another_plugin_catches_changes_nothing(): void {
+		$catch = self::catching();
 		$hooks = $GLOBALS['wp_current_filter'];
-		foreach ( array( 'wp_insert_post_parent', 'wp_insert_post_data', 'transition_post_status', 'save_post' ) as $hook ) {
+		foreach ( array( 'wp_insert_post_parent', 'wp_insert_post_data', 'pre_post_update', 'transition_post_status', 'save_post' ) as $hook ) {
 			add_filter( $hook, $catch, 1 );
 			foreach ( array( 'form', 'rest' ) as $way ) {
 				foreach ( array( 'publish', 'private' ) as $status ) {
@@ -649,11 +656,12 @@ final class NewsSavingTest extends WP_UnitTestCase {
 				list( $was, $status ) = explode( ' ', $change );
 				$id                   = $this->add( $was );
 				$this->log_in_colleague();
+				update_post_meta( $id, '_thumbnail_id', '5' );
 				$switch = static fn ( array $data ): array => Post_Type::NAME === $data['post_type'] ? array( 'post_type' => 'post' ) + $data : $data;
 				add_filter( 'wp_insert_post_data', $switch );
-				$text   = $this->save( $way, $id, $status );
+				$text   = $this->save( $way, $id, $status, null, 'rest' === $way ? array( 'featured_media' => 0 ) : array() );
 				remove_filter( 'wp_insert_post_data', $switch );
-				if ( "$was, text Old, for Sales" !== $this->state( $id ) || Details::of( $id )->is_pinned || '' === $text ) {
+				if ( "$was, text Old, for Sales" !== $this->state( $id ) || '5' !== get_post_meta( $id, '_thumbnail_id', true ) || Details::of( $id )->is_pinned || '' === $text ) {
 					$wrong[] = "$way, $change: " . $this->state( $id ) . ( Details::of( $id )->is_pinned ? ', pinned' : '' ) . ". Told: '$text'";
 				}
 			}
@@ -819,13 +827,13 @@ final class NewsSavingTest extends WP_UnitTestCase {
 	}
 
 	/**
-	 * Another plugin stops the request with `wp_die()` between the rules that go and the new text. The fiber stands for it: nothing after that hook is carried out but `shutdown`.
+	 * Another plugin stops the request with `wp_die()` between the rules that go and the new ones. The fiber stands for it: nothing after that hook is carried out but `shutdown`.
 	 */
 	public function test_an_item_is_not_left_for_nobody_if_the_request_dies(): void {
 		remove_action( 'shutdown', 'wp_ob_end_flush_all', 1 );
-		$wrong  = array();
+		$states = array();
 		$fibers = array();
-		foreach ( array( 'form pre_post_update', 'rest wp_insert_post_data', 'rest pre_post_update' ) as $case ) {
+		foreach ( array( 'form pre_post_update', 'rest wp_insert_post_data', 'rest pre_post_update', 'form transition_post_status', 'rest transition_post_status' ) as $case ) {
 			list( $way, $hook ) = explode( ' ', $case );
 			$id                 = $this->add();
 			$this->log_in_colleague();
@@ -845,12 +853,29 @@ final class NewsSavingTest extends WP_UnitTestCase {
 			remove_filter( $hook, $die );
 			$GLOBALS['wp_current_filter'] = $hooks; // phpcs:ignore WordPress.WP.GlobalVariablesOverride.Prohibited -- As at the beginning of a request.
 			$GLOBALS['wp_rest_server']    = null;
+			// Before the lock is released.
+			$look = function () use ( &$states, $case, $id ): void {
+				$states[ $case ] = $this->state( $id );
+			};
+			add_action( 'shutdown', $look, 9 );
 			do_action( 'shutdown' );
-			if ( 'publish, text Old, for nobody' === $this->state( $id ) ) {
-				$wrong[] = $case;
-			}
+			remove_action( 'shutdown', $look, 9 );
 		}
-		$this->assertSame( array(), $wrong, 'They are published with the old text for nobody, and nobody is told.' );
+		$this->assertSame(
+			array(
+				'form pre_post_update'        => 'publish, text Old, for Sales',
+				'rest wp_insert_post_data'    => 'publish, text Old, for Sales',
+				'rest pre_post_update'        => 'publish, text Old, for Sales',
+				'form transition_post_status' => 'draft, text New, for Sales',
+				'rest transition_post_status' => 'draft, text New, for Sales',
+			),
+			$states
+		);
+
+		$id = $this->add();
+		$this->log_in_colleague();
+		$this->assertSame( '', $this->save( 'rest', $id, 'publish' ) );
+		$this->assertArrayNotHasKey( 0, $GLOBALS['wp_filter']['shutdown']->callbacks, 'Nothing is left to do after a save.' );
 	}
 
 	/**
@@ -950,23 +975,41 @@ final class NewsSavingTest extends WP_UnitTestCase {
 		$this->assertSame( array( 'publish, text Old, for Sales', Post_Type::NAME ), array( $this->state( $ids[0] ), get_post_type( $ids[0] ) ) );
 		$address = (string) apply_filters( 'wp_redirect', 'http://example.org/edit.php?updated=' . count( $done['updated'] ), 302 ); // phpcs:ignore WordPress.NamingConventions.PrefixAllGlobals -- A hook of WordPress.
 		remove_filter( 'wp_redirect', array( Content_List::class, 'add_kept' ) );
-		$this->assertStringNotContainsString( 'updated=2', $address );
+		parse_str( (string) wp_parse_url( $address, PHP_URL_QUERY ), $_GET );
+		$this->assertSame( array( 'updated' => '0', 'intrapress_type_kept' => '2' ), $_GET ); // phpcs:ignore WordPress.Arrays.ArrayDeclarationSpacing -- A pair.
+		$this->assertContains( 'intrapress_type_kept', wp_removable_query_args() );
+		set_current_screen( 'edit-' . Post_Type::NAME );
+		ob_start();
+		Content_List::show_kept();
+		$this->assertSame( '2 were not changed, since their type would have changed: an audience belongs to the type, and without one everybody could read the text.', trim( wp_strip_all_tags( (string) ob_get_clean() ) ) );
 	}
 
 	public function test_the_form_says_that_the_end_was_not_stored(): void {
-		$wrong = array();
 		$block = static fn ( mixed $check, int $post_id, string $key ): mixed => Field::End->key() === $key ? false : $check;
-		foreach ( array( 'draft', 'publish' ) as $was ) {
+		foreach ( array(
+			'draft'   => array( 'Not everything could be stored. Please look at what is here now before you publish it.', 'draft, text New, for IT' ),
+			'publish' => array( 'Not everything could be stored. Please look at what is here now.', 'publish, text New, for IT' ),
+		) as $was => $expected ) {
 			$id = $this->add( $was );
 			$this->log_in_colleague();
 			add_filter( 'update_post_metadata', $block, 10, 3 );
 			$text = $this->save( 'form', $id, 'publish', null, array( 'intrapress_news' => array( 'end' => get_date_from_gmt( $this->day( 2 ), 'Y-m-d\TH:i' ) ) ) );
 			remove_filter( 'update_post_metadata', $block, 10 );
-			if ( null === Details::of( $id )->end && '' === $text ) {
-				$wrong[] = "$was: " . $this->state( $id ) . ', without an end.';
-			}
+			$this->assertSame( $expected, array( $text, $this->state( $id ) ) );
 		}
-		$this->assertSame( array(), $wrong );
+	}
+
+	/**
+	 * Somebody has taken the box with sender and audience away from the form. The rest is stored in the same order.
+	 */
+	public function test_the_rest_of_the_form_is_stored_without_the_box_of_the_audience(): void {
+		foreach ( array( 'publish publish', 'publish private', 'draft publish' ) as $change ) {
+			list( $was, $status ) = explode( ' ', $change );
+			$id                   = $this->add( $was );
+			$this->log_in_colleague();
+			$this->assertSame( '', $this->save( 'form', $id, $status, null, array( 'intrapress_audience_nonce' => '' ) ) );
+			$this->assertSame( array( "$status, text New, for Sales", true ), array( $this->state( $id ), Details::of( $id )->is_pinned ) );
+		}
 	}
 
 	/**
@@ -990,28 +1033,67 @@ final class NewsSavingTest extends WP_UnitTestCase {
 	}
 
 	public function test_an_item_becomes_a_draft_for_nobody_in_one_step(): void {
-		$id = $this->add();
+		$rule = "departments-{$this->departments[0]}";
+		foreach ( array(
+			'rest' => array( 'audience' => array() ),
+			'form' => array( 'intrapress_audience' => array( 'shown' => array( $rule ) ) ),
+		) as $way => $fields ) {
+			$id = $this->add();
+			$this->log_in_colleague();
+			$this->assertSame( '', $this->save( $way, $id, 'draft', null, $fields ) );
+			$this->assertSame( 'draft, text New, for nobody', $this->state( $id ) );
+		}
+	}
+
+	/**
+	 * WordPress calls two hooks after it has stored the text of a request. The fields are stored on the first one only.
+	 */
+	public function test_what_another_plugin_changes_after_the_fields_stays(): void {
+		$id    = $this->add();
+		$unpin = static function ( int $post_id ): void {
+			delete_post_meta( $post_id, Field::Pinned->key() );
+		};
 		$this->log_in_colleague();
-		$this->assertSame( '', $this->save( 'rest', $id, 'draft', null, array( 'audience' => array() ) ) );
+		add_action( 'save_post_' . Post_Type::NAME, $unpin );
+		$this->assertSame( '', $this->save( 'rest', $id, 'publish' ) );
+		$this->assertFalse( Details::of( $id )->is_pinned );
+	}
+
+	/**
+	 * A plugin that comes after all others changes the text, or has caught an exception right before the text is stored, or both. In the last case nobody can say whose save it is.
+	 */
+	public function test_a_text_that_is_changed_at_the_last_moment_reaches_nobody_too_early(): void {
+		$catch  = self::catching();
+		$change = static fn ( array $data ): array => array( 'post_content' => 'Changed' ) + $data;
+		$hooks  = $GLOBALS['wp_current_filter'];
+		$told   = 'Not everything could be stored. Please look at what is here now before you publish it.';
+		foreach ( array(
+			array( true, false, 'publish', array( '', 'publish, text Changed, for IT' ) ),
+			array( false, true, 'publish', array( 'What is published needs a title. The old one was kept.', 'publish, text New, for IT' ) ),
+			array( true, true, 'publish', array( "$told " . self::DRAFT, 'draft, text Changed, for Sales' ) ),
+			array( true, true, 'draft', array( $told, 'draft, text Changed, for Sales' ) ),
+		) as list( $is_changed, $is_caught, $was, $expected ) ) {
+			$id = $this->add( $was );
+			$this->log_in_colleague();
+			if ( $is_changed ) {
+				add_filter( 'wp_insert_post_data', $change, PHP_INT_MAX );
+			}
+			if ( $is_caught ) {
+				add_action( 'pre_post_update', $catch, 1 );
+			}
+			$text = $this->save( 'form', $id, 'publish', null, $is_changed ? array() : array( 'post_title' => '' ) );
+			remove_filter( 'wp_insert_post_data', $change, PHP_INT_MAX );
+			remove_action( 'pre_post_update', $catch, 1 );
+			$GLOBALS['wp_current_filter'] = $hooks; // phpcs:ignore WordPress.WP.GlobalVariablesOverride.Prohibited -- As at the beginning of a request.
+			$this->assertSame( $expected, array( $text, $this->state( $id ) ) );
+		}
 	}
 
 	/**
 	 * The database refuses the excerpt, and WordPress tries it once more. Another plugin has caught an exception before, so WordPress counts its hooks too high.
 	 */
 	public function test_the_second_attempt_after_an_exception_is_held_as_well(): void {
-		$throw = static function (): void {
-			throw new RuntimeException( 'Caught.' );
-		};
-		add_action( 'plugin_inner', $throw );
-		$catch = static function ( mixed $value ): mixed {
-			try {
-				do_action( 'plugin_inner' ); // phpcs:ignore WordPress.NamingConventions.PrefixAllGlobals -- Of another plugin.
-			} catch ( RuntimeException ) {
-				return $value;
-			}
-
-			return $value;
-		};
+		$catch = self::catching();
 		$id    = $this->add( 'private' );
 		$this->log_in_colleague();
 		$hooks = $GLOBALS['wp_current_filter'];

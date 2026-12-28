@@ -610,6 +610,14 @@ final class NewsFormTest extends WP_UnitTestCase {
 		$this->assertSame( 'What is published needs a title.', $this->quick_edit( $id, 'publish', ' ' ) );
 		$this->quick_edit( $id, 'publish', 'New' );
 		$this->assertSame( array( 'publish', 'New' ), array( get_post_status( $id ), get_post( $id )->post_title ) );
+		$switch = static fn ( array $data ): array => array( 'post_type' => 'page' ) + $data;
+		add_filter( 'wp_insert_post_data', $switch );
+		$this->assertSame( 'The type was not changed, and nothing else was either: an audience belongs to the type, and without one everybody could read the text.', $this->quick_edit( $id, 'publish', 'Newer' ) );
+		remove_filter( 'wp_insert_post_data', $switch );
+		$this->assertSame( array( Post_Type::NAME, 'New' ), array( get_post_type( $id ), get_post( $id )->post_title ) );
+
+		// Of another item, since an answer stays until the end of the request.
+		$id = News::add( $this->keys()[0], array( $this->keys()[1] ), array( 'post_author' => get_current_user_id() ) ); // phpcs:ignore WordPress.Arrays.ArrayDeclarationSpacing -- One line.
 		$this->quick_edit( $id, 'draft', 'New' );
 		$this->assertSame( 'draft', get_post_status( $id ) );
 		$this->quick_edit( $id, 'publish', 'New' );
