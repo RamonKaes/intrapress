@@ -28,6 +28,12 @@ a plugin or theme:
 
 A query for posts without an audience, such as blog posts, is left as it is. On a site without a content type that has an audience, all of this does nothing.
 
+## Arguments of `WP_Query`
+
+| Argument | Effect | Since |
+| --- | --- | --- |
+| `'intrapress_news_list' => true` | With `'post_type' => 'intrapress_news'`: urgent and pinned items first, without what has ended, see [news.md](news.md#lists). The archive and the block Query Loop have it by themselves. | 0.1.0 |
+
 ## Arguments of a content type
 
 | What it says | Argument of `register_post_type()` | Since |

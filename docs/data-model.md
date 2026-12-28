@@ -326,6 +326,24 @@ So with MySQL the target is met by the newest news and by a single content for e
 
 Not measured: databases older than these two. The integration tests do run on MariaDB 5.5, see [review.md](review.md).
 
+### News
+
+Measured on 2026-12-28 with the same people and contents: 40,000 news, of which 35,000 are published. 2,000 of them are urgent, 40 at the moment, 400 are pinned, and 7,500 have an end. That is far more than an organization has. Each time contains the
+question which items stand in front, 13 ms, which a persistent object cache keeps for a minute.
+
+| Page 1 of the news with the total | In the order of the date: median / 95 % | Urgent and pinned first, without what has ended |
+| --- | --- | --- |
+| An employee | 31.2 / 32.2 ms | 57.4 / 58.1 ms |
+| Somebody who wrote every tenth content | 31.7 / 33.9 ms | 57.9 / 60.3 ms |
+| Somebody in human resources | 43.8 / 44.3 ms | 69.4 / 70.5 ms |
+| The head of the largest division | 61.5 / 64.6 ms | 87.7 / 89.8 ms |
+| An intranet administrator | 45.1 / 47.2 ms | 79.8 / 81.5 ms |
+
+- **What stands in front is looked for first,** and the list is ordered by these IDs. To ask each item in the order took 65 to 305 ms.
+- **The end is asked with `NOT EXISTS`.** That adds 10 ms. The end is compared with a whole minute, so the statement stays the same for a minute and `WP_Query` can keep its result.
+- **A list names the status.** Without it WordPress asks for `post_status = 'publish' OR ( post_author = … AND post_status = 'private' )` as soon as somebody is logged in. No index has type, status, date and author, so the database reads all items: 351 ms for
+  the first page and 854 ms for the newest ten, instead of 16 and 0.1, in WordPress alone and without an audience. The tables above name the status as well.
+
 ## Tables
 
 Each site has its own tables, with its table prefix. Dates are in UTC. A reference to nothing is

@@ -72,7 +72,11 @@ Regions can be an audience as well. Switch that on under **Settings > IntraPress
 
 A content is seen by its audience, by whoever wrote it, and by those with a right for all areas it names, such as the head of the department. For everybody else it does not exist: it is in no list, search, number, feed, menu or answer of the REST API, and its address says "not found". That holds for administrators of WordPress as well, and what is meant for a committee is closed to intranet administrators too. The files of a content stay closed when it is deleted. A test asks on every way WordPress has, with and without the content, and expects the same answer. What a plugin cannot prevent, and what a theme has to do, stands in [docs/visibility.md](docs/visibility.md).
 
-The first contents with an audience, news, come with a later version; all of this is ready for them.
+## News
+
+Under **News**, people write messages for their area: a head of department for the department, human resources for everybody. Each item names a sender, such as "Sales, Hamburg", which everybody reads who gets it, and an audience. Nothing goes live without both, on no way WordPress has, and whoever publishes needs the right for both. An item can be urgent until its end, or pinned; these stand first in the lists. After its end it is in no list any more, but its audience still finds it by search and by its address. Its address has a number and not the title, since addresses end up in logs. More in [docs/news.md](docs/news.md).
+
+News can be switched off under **Settings > IntraPress**. Nothing is deleted by that, see [docs/modules.md](docs/modules.md).
 
 ## Audit log
 
@@ -91,7 +95,7 @@ The source is in English, and a German translation (informal "du") comes with th
 | `includes/` | Classes in the namespace `IntraPress` |
 | `assets/` | Scripts for the browser, without a build step |
 | `languages/` | Translations, written by `npm run i18n` |
-| `docs/` | [Data model](docs/data-model.md), [locations](docs/locations.md), [departments](docs/departments.md), [assignments](docs/assignments.md), [permissions](docs/permissions.md), [audiences](docs/audiences.md), [modules](docs/modules.md), [who sees a content](docs/visibility.md), [audit log](docs/audit-log.md), [hooks](docs/hooks.md) and the [review matrix](docs/review.md) |
+| `docs/` | [Data model](docs/data-model.md), [locations](docs/locations.md), [departments](docs/departments.md), [assignments](docs/assignments.md), [permissions](docs/permissions.md), [audiences](docs/audiences.md), [modules](docs/modules.md), [news](docs/news.md), [who sees a content](docs/visibility.md), [audit log](docs/audit-log.md), [hooks](docs/hooks.md) and the [review matrix](docs/review.md) |
 | `tests/support/` | Shared code of the guards |
 | `tests/unit/` | Tests without WordPress |
 | `tests/integration/` | Tests with the WordPress test suite |

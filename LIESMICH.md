@@ -72,7 +72,11 @@ Auch Regionen können Zielgruppe sein. Das schaltest du unter **Einstellungen > 
 
 Einen Inhalt sieht seine Zielgruppe, wer ihn geschrieben hat, und wer ein Recht für alle Bereiche hat, die er nennt, zum Beispiel die Leitung der Abteilung. Für alle anderen gibt es ihn nicht: Er steht in keiner Liste, Suche, Zahl, keinem Feed, Menü und keiner Antwort der REST-API, und unter seiner Adresse steht „nicht gefunden“. Das gilt auch für die Administration von WordPress, und was für ein Gremium bestimmt ist, bleibt auch der Intranet-Administration verschlossen. Wird ein Inhalt gelöscht, bleiben seine Dateien verschlossen. Ein Test fragt auf jedem Weg, den WordPress hat, einmal mit und einmal ohne den Inhalt, und erwartet dieselbe Antwort. Was ein Plugin nicht verhindern kann und was ein Theme beachten muss, steht in [docs/visibility.md](docs/visibility.md) (auf Englisch).
 
-Die ersten Inhalte mit einer Zielgruppe, die News, kommen mit einer späteren Version; all das ist dafür vorbereitet.
+## News
+
+Unter **News** schreiben Personen Nachrichten für ihren Bereich: die Leitung einer Abteilung für die Abteilung, die Personalabteilung für alle. Jeder Beitrag nennt einen Absender, zum Beispiel „Vertrieb, Hamburg“, den alle lesen, die ihn bekommen, und eine Zielgruppe. Ohne beides geht nichts online, auf keinem Weg, den WordPress hat, und wer veröffentlicht, braucht das Recht für beides. Ein Beitrag kann bis zu seinem Ende dringend sein oder angeheftet; diese stehen in den Listen vorn. Nach seinem Ende steht er in keiner Liste mehr, seine Zielgruppe findet ihn aber weiter über die Suche und seine Adresse. In der Adresse steht eine Nummer und nicht der Titel, weil Adressen in Protokollen landen. Mehr dazu in [docs/news.md](docs/news.md) (auf Englisch).
+
+News lassen sich unter **Einstellungen > IntraPress** ausschalten. Gelöscht wird dadurch nichts, siehe [docs/modules.md](docs/modules.md) (auf Englisch).
 
 ## Änderungsprotokoll
 
@@ -91,7 +95,7 @@ Die Texte im Code sind englisch, eine deutsche Übersetzung mit „du“ liegt d
 | `includes/` | Klassen im Namensraum `IntraPress` |
 | `assets/` | Skripte für den Browser, ohne Build-Schritt |
 | `languages/` | Übersetzungen, geschrieben von `npm run i18n` |
-| `docs/` | [Datenmodell](docs/data-model.md), [Standorte](docs/locations.md), [Abteilungen](docs/departments.md), [Zuordnungen](docs/assignments.md), [Rechte](docs/permissions.md), [Zielgruppen](docs/audiences.md), [Module](docs/modules.md), [Wer einen Inhalt sieht](docs/visibility.md), [Protokoll](docs/audit-log.md), [Hooks](docs/hooks.md) und die [Prüfmatrix](docs/review.md), alle auf Englisch |
+| `docs/` | [Datenmodell](docs/data-model.md), [Standorte](docs/locations.md), [Abteilungen](docs/departments.md), [Zuordnungen](docs/assignments.md), [Rechte](docs/permissions.md), [Zielgruppen](docs/audiences.md), [Module](docs/modules.md), [News](docs/news.md), [Wer einen Inhalt sieht](docs/visibility.md), [Protokoll](docs/audit-log.md), [Hooks](docs/hooks.md) und die [Prüfmatrix](docs/review.md), alle auf Englisch |
 | `tests/support/` | Gemeinsamer Code der Wachen |
 | `tests/unit/` | Tests ohne WordPress |
 | `tests/integration/` | Tests mit der WordPress-Testsuite |

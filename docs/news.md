@@ -25,6 +25,35 @@ There are no comments, categories or tags.
 
 The end is stored in UTC and entered in the time of the site. An item cannot go live after its end. An end in the past on an item that is out means that it ends now.
 
+## Lists
+
+A list of news has the urgent items first, then the pinned ones, then the rest, each from the newest to the oldest. What has ended is left out. `News\Lists` does this, also for the pages of a list and their number:
+
+| Way | Ended items | Order |
+| --- | --- | --- |
+| Archive `/news/`, also of a month or an author | Left out | Urgent, pinned, date |
+| Block **Query Loop** that shows news only | Left out | The same, unless the block sorts in another way than from the newest |
+| Previous and next item, list of the months | Left out | Date |
+| Search, address of an item, feed readers and programs with the REST API | Shown | As WordPress has it |
+| List in the admin | Shown, with a filter | As WordPress has it |
+
+- **Private items** are not in these lists either, also not for whoever wrote them. They find them in the admin.
+- **This is no protection.** Who sees an item is decided by [the audience](visibility.md) alone, and an item that has ended keeps its audience.
+- An end counts from the beginning of its minute, without a scheduled task. A page that a cache keeps for longer shows the item until the cache is over.
+- A plugin or theme gets the same list with `new WP_Query( array( 'post_type' => 'intrapress_news', 'intrapress_news_list' => true ) )`. The variable cannot be set with an address.
+- If the database does not say which items stand in front, the list is in the order of the date.
+
+The times with 50,000 contents are in [data-model.md](data-model.md#news).
+
+## In the admin
+
+- **The list** names sender, audience and end of each item. Beside the title it says Urgent, Pinned or Ended, whichever counts at the moment: an urgent item that has ended is only called Ended. A filter shows those that have ended or those that have not. Whoever sees an item
+  without being allowed to edit it reads its sender, and in the column of the audience a dash.
+- **The block editor** has the panels **Sender and audience** and **Place in lists**. The audience that is offered follows the sender: in the name of human resources everybody, otherwise the areas somebody may write to. Before publishing, WordPress asks once more, and there stand
+  the sender, the audience and how many people that reaches. If an item is refused, the message says why.
+- **The classic editor** has the same in two boxes. It cannot adapt the audience to the sender, so it offers all that is possible with any of them, and says after saving what did not fit.
+- **Pictures** need the right of WordPress to upload files, which the roles Author, Editor and Administrator have. A head of department whose account is a Subscriber writes news without that button. Files with an audience come with a later version.
+
 ## Going live
 
 An item is out when its status is `publish`, `private` or `future`, or one of another plugin. Before that it needs a title, a sender, an audience, and whoever publishes it the right for the sender and everybody it is meant for.
