@@ -403,6 +403,8 @@ An entry that fits no row is a new row.
     the button for administrators of WordPress, the time zone as text and the assignments without the list followed, each as the people who get to see
     it, in English and German. The two lists of roles and the form to grant one were also seen with WordPress 6.7, at 320 pixels as well.
     Since then the list of roles by position says why somebody cannot confirm one.
+    On 2026-12-28 the list of assignments of a team, of two teams and of a department was seen as the people who get to see it, and all of it as Human Resources: in English and German, at 1,280 and 320 pixels, with
+    the keyboard, and with WordPress 6.7.
     Missing: a test in a browser, a screen reader, the other screens with WordPress 6.7.
   - Multisite: the suite runs on a network as well. On 2026-12-26 the settings, the departments and the roles by position were seen as a super admin who is
     not a member of the site, and the role of the administrator was taken there with the keyboard. Missing: the other screens as such a super admin.
