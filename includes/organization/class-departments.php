@@ -9,6 +9,8 @@
 namespace IntraPress\Organization;
 
 use IntraPress\Capabilities;
+use IntraPress\Database\DB;
+use IntraPress\Database\Lock;
 use IntraPress\REST\Departments_Controller;
 use WP_Error;
 use WP_Term;
@@ -39,6 +41,15 @@ final class Departments {
 	public const NAME = 'intrapress_department';
 
 	/**
+	 * Whether a change of a department that is not written yet holds the lock.
+	 *
+	 * @since 0.1.0
+	 *
+	 * @var bool
+	 */
+	private static bool $is_locked = false;
+
+	/**
 	 * Registers the hooks.
 	 *
 	 * @since 0.1.0
@@ -48,6 +59,7 @@ final class Departments {
 		add_filter( 'pre_insert_term', array( self::class, 'refuse_parent' ), 10, 3 );
 		// Before WordPress looks for loops, which it ends by taking the parent away.
 		add_filter( 'wp_update_term_parent', array( self::class, 'keep_parent' ), 5, 3 );
+		add_action( 'saved_term', array( self::class, 'unlock' ), 10, 3 );
 	}
 
 	/**
@@ -84,6 +96,7 @@ final class Departments {
 		foreach ( Department_Field::cases() as $field ) {
 			$field->register();
 		}
+		Archive::register( self::NAME );
 	}
 
 	/**
@@ -134,8 +147,74 @@ final class Departments {
 			return true;
 		}
 
-		return get_term( $parent_id, self::NAME ) instanceof WP_Term
-			&& ! in_array( $term_id, array( $parent_id, ...get_ancestors( $parent_id, self::NAME, 'taxonomy' ) ), true );
+		$parents = self::parents();
+		$seen    = array();
+		for ( $id = $parent_id; 0 !== $id; $id = $parents[ $id ] ?? 0 ) {
+			if ( $id === $term_id || ! isset( $parents[ $id ] ) || isset( $seen[ $id ] ) ) {
+				return false;
+			}
+			$seen[ $id ] = true;
+		}
+
+		return true;
+	}
+
+	/**
+	 * Returns the parent of every department as it is in the database now. A cache could be older than the move of
+	 * somebody else.
+	 *
+	 * @since 0.1.0
+	 *
+	 * @return array<int, int> Empty as well if the database does not answer, so that no move is possible.
+	 */
+	private static function parents(): array {
+		$wpdb = DB::wpdb();
+		// phpcs:ignore WordPress.DB.DirectDatabaseQuery -- See above.
+		$rows = $wpdb->get_results( $wpdb->prepare( 'SELECT term_id, parent FROM %i WHERE taxonomy = %s', $wpdb->term_taxonomy, self::NAME ), ARRAY_A );
+
+		$parents = array();
+		foreach ( is_array( $rows ) ? $rows : array() as $row ) {
+			if ( is_array( $row ) && is_numeric( $row['term_id'] ?? null ) && is_numeric( $row['parent'] ?? null ) ) {
+				$parents[ (int) $row['term_id'] ] = (int) $row['parent'];
+			}
+		}
+
+		return $parents;
+	}
+
+	/**
+	 * Makes sure that nobody else moves or deletes a department until this change is written.
+	 *
+	 * @since 0.1.0
+	 *
+	 * @param int $parent_id ID of the parent. Without one nothing can go wrong.
+	 * @return bool False if somebody else kept the lock too long.
+	 */
+	private static function lock( int $parent_id ): bool {
+		// Kept from a change that WordPress refused after ours let it through.
+		self::unlock( 0, 0, self::NAME );
+		if ( 0 === $parent_id ) {
+			return true;
+		}
+		self::$is_locked = Lock::take();
+
+		return self::$is_locked;
+	}
+
+	/**
+	 * Lets others change the organization again after a department was written.
+	 *
+	 * @since 0.1.0
+	 *
+	 * @param int    $term_id  ID of the term.
+	 * @param int    $tt_id    ID of the term in its taxonomy.
+	 * @param string $taxonomy Taxonomy.
+	 */
+	public static function unlock( int $term_id, int $tt_id, string $taxonomy ): void {
+		if ( self::$is_locked && self::NAME === $taxonomy ) {
+			self::$is_locked = false;
+			Lock::release();
+		}
 	}
 
 	/**
@@ -147,6 +226,17 @@ final class Departments {
 	 */
 	public static function parent_refusal(): string {
 		return __( 'A department cannot be put under itself, one of its sub-departments or a department that does not exist.', 'intrapress' );
+	}
+
+	/**
+	 * Says why a possible parent was not taken.
+	 *
+	 * @since 0.1.0
+	 *
+	 * @return string
+	 */
+	public static function lock_refusal(): string {
+		return __( 'The department was not moved, because somebody else is changing the organization right now. Please try again.', 'intrapress' );
 	}
 
 	/**
@@ -165,7 +255,16 @@ final class Departments {
 			return $name;
 		}
 
-		return self::is_possible_parent( self::parent_id( is_array( $args ) ? $args['parent'] ?? 0 : 0 ), 0 ) ? $name : new WP_Error( 'missing_parent', self::parent_refusal() );
+		$parent_id = self::parent_id( is_array( $args ) ? $args['parent'] ?? 0 : 0 );
+		if ( ! self::lock( $parent_id ) ) {
+			return Lock::refusal();
+		}
+		if ( self::is_possible_parent( $parent_id, 0 ) ) {
+			return $name;
+		}
+		self::unlock( 0, 0, self::NAME );
+
+		return new WP_Error( 'missing_parent', self::parent_refusal() );
 	}
 
 	/**
@@ -179,7 +278,11 @@ final class Departments {
 	 * @return mixed
 	 */
 	public static function keep_parent( mixed $parent_id, int $term_id, string $taxonomy ): mixed {
-		if ( self::NAME !== $taxonomy || self::is_possible_parent( self::parent_id( $parent_id ), $term_id ) ) {
+		if ( self::NAME !== $taxonomy ) {
+			return $parent_id;
+		}
+		$new = self::parent_id( $parent_id );
+		if ( self::lock( $new ) && self::is_possible_parent( $new, $term_id ) ) {
 			return $parent_id;
 		}
 		$term = get_term( $term_id, self::NAME );

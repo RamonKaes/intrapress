@@ -57,6 +57,7 @@ WordPress 6.7, PHP 8.3 and MariaDB 5.5, the oldest combination. The unit tests r
 | Audit log | – | – | partly | partly | partly | partly | partly | – | ✓ | ✓ |
 | REST API | ✓ | ✓ | ✓ | partly | partly | partly | partly | – | partly | ✓ |
 | Post types and taxonomies | partly | ✓ | ✓ | partly | partly | ✓ | partly | partly | partly | ✓ |
+| Assignments | partly | ✓ | partly | partly | partly | partly | partly | partly | partly | ✓ |
 | Admin screens | partly | ✓ | partly | partly | partly | partly | partly | partly | partly | ✓ |
 | Search, feeds, sitemaps | *step 11* | *step 11* | *step 11* | *step 11* | *step 11* | *step 11* | *step 11* | *step 11* | *step 11* | *step 11* |
 | Files | *step 14* | *step 14* | *step 14* | *step 14* | *step 14* | *step 14* | *step 14* | *step 14* | *step 14* | *step 14* |
@@ -112,14 +113,15 @@ An entry that fits no row is a new row.
   - Input: `AuditLogTest` hands `Log::record()` undeclared fields, wrong types, and roles that are
     too long or not UTF-8. `RetentionTest` and `AuditPrivacyTest` have broken values of the options
     and of the lists of other plugins. Examples, therefore `partly`.
-  - At once: an entry is one statement, and deleting twice deletes nothing more. No test starts two
-    requests at the same time.
+  - At once: an entry is one statement, and deleting twice deletes nothing more. The processes of `ParallelTest` write entries
+    at the same time, but no test reads them.
   - Volume: measured with 100,000 and 1,000,000 entries, see
     [data-model.md](data-model.md#the-audit-log). `RetentionTest` holds the batches and that a run
     ends in time. Missing: a real run over many entries that are over at once.
   - State: `AuditLogTest` has a site without the table and a change without a difference,
     `WordPressChangesTest` deleted users, `AuditQueryTest` entries that are over and an ID that was
-    given again. Missing: a guard that finds a change of rights without an entry; it needs the
+    given again. `AssignmentsTest` has the entries of each way to change an assignment.
+    Missing: a guard that finds a change of rights without an entry; it needs the
     changes of the later steps. A single capability given to a user and a change of a role have no
     entry; step 8 has to decide about them.
   - Failure: `AuditLogTest` holds that the change stays and that the loss is noted, also while the
@@ -132,7 +134,7 @@ An entry that fits no row is a new row.
   - Core: roles are recorded on the hooks of WordPress, the values in the table are held by
     `DataModelGuardTest`, and `AuditLogTest` that each key fits its column and has a label.
 - **REST API:** `RestGuardTest` takes the routes of all versions, their parameters and their schemas
-  from the server: those of the audit log, of locations with their revisions, of regions, departments and positions, with an
+  from the server: those of the audit log, of locations with their revisions, of regions, departments, positions and assignments, with an
   object behind each. What a request changes is taken back before the next. It does not see `admin-ajax.php` and
   `admin-post.php`: the plugin uses neither, and an action there would be a new row.
   - Audience: no route answers a visitor, not even with a count, and no refusal tells whether an
@@ -143,7 +145,9 @@ An entry that fits no row is a new row.
     route without such a line is red.
   - Input: wrong types, missing, too long, not UTF-8 and huge values, in parameters and in the path,
     neither fail nor cause an error of the database.
-  - At once: see the post types. Missing: as in WordPress, the later of two changes wins without a word.
+  - At once: `ParallelTest` holds that a department is not added, moved or deleted while somebody else has the lock, and that the
+    answer is 503. That a move answered 200 and kept the old parent was a finding of step 6. Missing: as in WordPress,
+    the later of two changes wins without a word.
   - Volume: `AuditLogControllerTest` and `LocationsControllerTest` count queries with more entries,
     `DepartmentsControllerTest` with 200 departments on three levels and 5,000 people.
     WordPress asks for the revisions of each location in a list one by one, as for posts. Missing: a guard
@@ -175,10 +179,11 @@ An entry that fits no row is a new row.
   - Input: one rule for each field, `Field::normalize()` and `Department_Field::normalize()`. `LocationsTest` and
     `DepartmentsTest` hold it for wrong types, unknown, too
     long and not UTF-8, and that everything offered is accepted; `RestGuardTest` tries every parameter.
-  - At once: WordPress warns if somebody else has the form open. It does not for terms: the later of two changes wins. Missing:
-    an assignment that is added in the moment in which its location, department or position is deleted, a department that is
-    put below another one in the moment in which that is deleted, and two moves at once that make a loop. Step 6 has to
-    look at all three when it stores an assignment.
+  - At once: `ParallelTest` starts real processes: an assignment that is added in the moment in which its location, department or
+    position is deleted, a department that is put below another one in the moment in which that is deleted, and moves at once
+    that would make a loop. Without the lock each of them went wrong. WordPress warns if somebody else has the form of a location open. It does not for
+    terms: the later of two changes wins. Missing: a location that goes to the Trash, a department that is archived or taken off a
+    location in the moment in which somebody is assigned; the assignment then stays, as one from before would.
   - Volume: list and REST API are counted with 54 locations, and with 200 departments on three levels and 5,000 people.
     Missing: more locations than that, and the Trash, which asks for
     each of its locations whether it is in use.
@@ -193,35 +198,68 @@ An entry that fits no row is a new row.
     locations. Missing: a test that looks for those of another site.
   - Core: post type, taxonomy, registered post meta, revisions and meta capabilities of WordPress.
     `ContentTypeGuardTest` holds that each type and field is documented.
+- **Assignments:** the rules, the questions about them, their upkeep and the privacy tools; what they do stands in
+  [assignments.md](assignments.md). Their routes are held by the guard of the REST API as well, their screens by that of the
+  menu.
+  - Audience: `AssignmentsControllerTest` and `AssignmentsScreenTest` hold that everybody reads their own, and learns nothing of those
+    of others, not even whether one exists. `People` and `Query` ask for no rights; who calls them has to. Missing: a guard that finds a
+    caller that does not. The number of people that a rule reaches can tell something as well; step 10 has to look at it.
+  - Rights: `LocationsTest` asks every right of the plugin for each role, `RestGuardTest` each route, and
+    `AssignmentsScreenTest` each form, without the right and without the nonce. Scopes and grants come with step 8.
+  - Input: `Rules::values()` is the one way in. `AssignmentsTest` has wrong types, days that do not exist, and values that are too
+    large, `RestGuardTest` every parameter, `AssignmentsScreenTest` the fields of the form. That a last day that is not
+    UTF-8 became an open end was a finding of step 6. Examples, therefore `partly`.
+  - At once: `ParallelTest` starts up to eight processes at the same moment: two main locations, two marks, a double click on
+    "Transfer", an account that is deleted, a lock whose request died, and one that somebody keeps. Each was red without the lock.
+    That many requests which add and delete the same row are a deadlock for InnoDB was a finding of the same test. `AssignmentsScreenTest`
+    has the form that is open in two tabs. Missing: a cluster of databases, and a request that lives longer than the minute after
+    which its lock passes on.
+  - Volume: measured with 5,000 people, 200 departments and 50 locations, see
+    [data-model.md](data-model.md#assignments). Tests count the queries of each question, of the list, the profile, the list of users and the
+    REST API. Missing: a person with thousands of assignments, and the deletion of many accounts at once.
+  - State: `AssignmentsTest` has assignments that begin and end without a write, days on which the clocks change, in nine cases, and places that are
+    archived, drafts, in the Trash or gone. `AssignmentUpkeepTest` has deleted accounts, those deleted while the plugin was off,
+    and time zones that change, also so that one day takes the moment of the next.
+  - Failure: if the database does not answer, there is an error and never an empty list, in all classes, on the screen, in the REST
+    API and in the privacy tools. A refusal names the field, and what was typed stays. Missing: a form names one mistake
+    at a time; and if the database fails between the end of the old assignment and the removal of the new one, both are there.
+  - Display: see the admin screens.
+  - Multisite: the suite runs on a network, and `AssignmentUpkeepTest` holds that somebody who leaves a site keeps the assignments of the
+    others. Missing: a guard that asks the classes on two sites.
+  - Core: the counterparts stand in the document. `DataModelGuardTest` holds that each column, option and user meta is documented.
 - **Admin screens:** the audit log under Tools and the settings in `AuditLogScreenTest`; the choice to delete the data in
-  `SettingsScreenTest`; locations and regions in `LocationsScreenTest`, departments and positions in `DepartmentsScreenTest`.
+  `SettingsScreenTest`; locations and regions in `LocationsScreenTest`, departments and positions in `DepartmentsScreenTest`,
+  assignments with the profile and the list of users in `AssignmentsScreenTest`.
   - Audience: as the REST API. The names of people from other sites are not told for an ID in the
     address either; an example, therefore `partly`.
   - Rights: takes the screens from the menu, for each role of WordPress; WordPress refuses the address
     of a screen that is not in the menu of a user, and checks who may save settings. Not seen: a
     screen without a place in the menu.
   - Input: each value of the address as an array, too long, not UTF-8 and huge; wrong values in each field
-    of the forms for a location and a department.
+    of the forms for a location, a department and an assignment.
   - At once: the audit log only reads, and settings are single values as in WordPress. The form for a location has the
-    lock of WordPress; no test opens it twice. Those for terms have none.
+    lock of WordPress; no test opens it twice. Those for terms have none. A form for an assignment that is out of date changes
+    nothing and says what has changed.
   - Volume: the number of queries is the same with more entries. The list of 200 departments with 5,000
-    people took 71 ms by hand. Missing: the time of the other screens with many entries.
+    people took 71 ms by hand. A page of 14,000 assignments takes the database 20 ms. Missing: the time of the
+    other screens with many entries.
   - State: deleted accounts and unknown keys are shown. Missing: a page that no longer exists because
     entries were deleted. A location in use has no link to delete it, and "Empty Trash" goes on with the others.
     A department or position in use has neither link nor box, and the row says why. If several are deleted at once from a list
     that is out of date, WordPress stops at the first one in use, with the reason.
   - Failure: a wrong period is refused with a reason and the old one stays. As in all settings of
     WordPress the typed value is gone, and the same holds for a refused field of a location or department; the reason is shown.
+    The form for an assignment keeps it.
     Missing: without a reload of the page, as WordPress adds a term, a refused field is not named; the new row shows what is stored. Missing entries, a log that cannot be read and a search with too many
     matches are said.
   - Display: tried by hand on 2026-12-22 with WordPress 7.2 in Chromium: 1,280 and 320 pixels without
     scrolling sideways, all of it with the keyboard, and right to left. Locations, regions,
-    departments, positions and the settings were tried in the same way. On narrow screens a row does not say why a
+    departments, positions, assignments, the profile and the settings were tried in the same way. On narrow screens a row does not say why a
     department cannot be deleted; its form does. Missing: a test in a browser,
     a screen reader, WordPress 6.7.
   - Multisite: the suite runs on a network as well. Missing: the screens as a super admin who is not
     a member of the site.
-  - Core: `WP_List_Table`, the Settings API, screen options and help tabs. There is no stylesheet and
-    no script of our own.
+  - Core: `WP_List_Table`, the Settings API, screen options and help tabs. There is no script of our own, and
+    one rule of style: since WordPress 7.2 an opened row on a narrow screen expects a column of boxes, which our lists do not have.
 - **Version numbers:** `PluginTest` compares the header, the constant, `readme.txt` and
   `package.json`.

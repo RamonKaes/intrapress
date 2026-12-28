@@ -8,6 +8,7 @@
 namespace IntraPress\Tests\Support;
 
 use IntraPress\Database\Schema;
+use IntraPress\Organization\Archive;
 use IntraPress\Organization\Department_Field;
 use IntraPress\Organization\Departments as Type;
 use IntraPress\Organization\Positions;
@@ -25,6 +26,8 @@ final class Departments {
 			foreach ( Department_Field::cases() as $field ) {
 				$field->register();
 			}
+			Archive::register( Type::NAME );
+			Archive::register( Positions::NAME );
 		}
 	}
 
@@ -53,6 +56,8 @@ final class Departments {
 	 * @return int ID.
 	 */
 	public static function add_position( string $name = 'Team Lead' ): int {
+		self::restore_fields();
+
 		return wp_insert_term( $name, Positions::NAME )['term_id'];
 	}
 
@@ -67,9 +72,9 @@ final class Departments {
 		global $wpdb;
 		$rows = array();
 		for ( $i = 1; $i <= $count; $i++ ) {
-			$rows[] = $wpdb->prepare( '( %d, 0, %d, %d, %s, %s )', $i, $department_id, $position_id, '2020-01-01 00:00:00', '2021-01-01 00:00:00' );
+			$rows[] = $wpdb->prepare( '( %d, 0, %d, %d, %s, %s, %s, %s )', $i, $department_id, $position_id, '2020-01-01', '2020-12-31', '2020-01-01 00:00:00', '2021-01-01 00:00:00' );
 		}
-		$wpdb->query( $wpdb->prepare( 'INSERT INTO %i ( user_id, location_id, department_id, position_id, starts_at, ends_at ) VALUES ', Schema::table( 'assignments' ) ) . implode( ',', $rows ) ); // phpcs:ignore WordPress.DB.PreparedSQL.NotPrepared -- Prepared above.
+		$wpdb->query( $wpdb->prepare( 'INSERT INTO %i ( user_id, location_id, department_id, position_id, first_day, last_day, starts_at, ends_at ) VALUES ', Schema::table( 'assignments' ) ) . implode( ',', $rows ) ); // phpcs:ignore WordPress.DB.PreparedSQL.NotPrepared -- Prepared above.
 	}
 
 	/**

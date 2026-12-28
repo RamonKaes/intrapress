@@ -45,7 +45,7 @@ final class People {
 			foreach ( $own as $index => $row ) {
 				$slug = sprintf( '%010d-%010d-%010d', $row[0], $row[1], $row[2] );
 
-				$assignments[ "$person $slug $row[3]" ] = array( $person, $row[0], $row[1], $row[2], (int) ( 1 === $index ), $row[3], $row[4] );
+				$assignments[ "$person $slug $row[3]" ] = array( $person, $row[0], $row[1], $row[2], (int) ( 1 === $index ), substr( $row[3], 0, 10 ), null === $row[4] ? null : substr( $row[4], 0, 10 ), $row[3], $row[4] );
 				$terms[ "$person d$slug" ]              = array( $person, "d$slug" );
 				$terms[ "$person l$slug" ]              = array( $person, sprintf( 'l%010d-%010d-%010d', $row[1], $row[0], $row[2] ) );
 				$terms[ "$person p$slug" ]              = array( $person, sprintf( 'p%010d-%010d-%010d', $row[2], $row[0], $row[1] ) );
@@ -58,7 +58,7 @@ final class People {
 		}
 
 		if ( 'tables' === $this->way ) {
-			Rows::insert( "{$wpdb->prefix}intrapress_assignments", 'user_id,department_id,location_id,position_id,is_primary,starts_at,ends_at', $assignments );
+			Rows::insert( "{$wpdb->prefix}intrapress_assignments", 'user_id,department_id,location_id,position_id,is_primary,first_day,last_day,starts_at,ends_at', $assignments );
 			Rows::insert( "{$wpdb->prefix}intrapress_committee_members", 'committee_id,user_id,duty,starts_at,ends_at', $members );
 		} elseif ( 'meta' === $this->way ) {
 			Rows::insert( $wpdb->usermeta, 'user_id,meta_key,meta_value', $meta );

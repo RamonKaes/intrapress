@@ -68,6 +68,7 @@ final class DepartmentsControllerTest extends WP_UnitTestCase {
 			array(
 				'locations'   => array(),
 				'inheritance' => true,
+				'archived'    => false,
 			),
 			$sales['meta'],
 			'Not stated yet, and inheritance is on.'

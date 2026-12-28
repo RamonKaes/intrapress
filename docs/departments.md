@@ -48,6 +48,7 @@ The form offers active locations, and those that are chosen already in any statu
 | Deleted with sub-departments | Refused. WordPress would move them up a level, and rights would go with them. | – |
 | Deleted while people are or were assigned | Refused. Otherwise nobody could say any more who worked where, and as what. | The default category cannot be deleted |
 | The database does not answer | Refused | – |
+| Archived | It is no longer offered for new assignments. Whoever is assigned stays assigned, and its sub-departments are not archived with it. | A location in the Trash |
 | One of its locations goes to the Trash | None. The list shows "(Trash)" behind the name. | – |
 | One of its locations is deleted for good | Refused as long as the department exists there, see [locations.md](locations.md#what-happens-to-a-location). A department at all locations keeps none of them. | – |
 
@@ -59,8 +60,14 @@ those before it are gone and those after it are not.
 Two sub-departments of one parent cannot be added with the same name. As with categories, renaming one can still make
 two of them equal.
 
-**Not there yet:** a department that no longer exists but once had people can only be renamed. Terms have no
-Trash and no status. Step 6 decides how to take one out of the choice; a term meta is enough for it.
+**One that no longer exists** but once had people cannot be deleted. Archive it: the box **Do not offer for new
+assignments** is in its form, and `meta.archived` in the REST API. Terms have no Trash and no status, so this is a term meta. It
+changes nobody's rights and is not in the audit log.
+
+**At the same moment.** A department that gets a parent and one that is deleted wait for each other and for changes of assignments, see
+[assignments.md](assignments.md#one-change-at-a-time). So two moves cannot make a loop, and nobody is assigned to a department that is gone.
+If somebody else takes too long, the REST API answers with 503. `wp_update_term()` cannot refuse a parent: it keeps the old one, and
+the form says why.
 
 ## Who may do what
 
@@ -104,6 +111,7 @@ They work as `/wp/v2/categories` and `/wp/v2/tags`, with these differences:
 
 - `DELETE` answers 409 for one that is in use, and 500 if that cannot be found out. The list answers with 500 then as well,
   since WordPress says for each entry whether it can be deleted.
+- `POST`, `PUT`, `PATCH` and `DELETE` answer 503 if somebody else is changing the organization for too long; for positions only `DELETE`.
 - A wrong parent is refused with 400.
 
 ## Why it is built this way
@@ -125,6 +133,7 @@ site. An import does not translate them.
 ## For the code of later steps
 
 - `Department_Field::Locations->of( $term_id )` and `Department_Field::Inheritance->of( $term_id )` return the values.
+- `Archive::has( $term_id )` says whether one is archived. Show its name where it is chosen already, but do not offer it.
 - `Term_Deletion::obstacle( $term_id, $taxonomy )` says why a term has to stay. It looks into the table of assignments. A step
   that refers to departments or positions from another place has to add it there.
 - `Term_Deletion::prime( $taxonomy )` answers it for a whole list with two queries.

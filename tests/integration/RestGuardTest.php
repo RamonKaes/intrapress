@@ -10,6 +10,7 @@ namespace IntraPress\Tests\Integration;
 use IntraPress\Database\Schema;
 use IntraPress\Locations\Field;
 use IntraPress\Locations\Post_Type;
+use IntraPress\Tests\Support\Assignments;
 use IntraPress\Tests\Support\Departments;
 use IntraPress\Tests\Support\Locations;
 use IntraPress\Tests\Support\Log_Data;
@@ -36,12 +37,16 @@ final class RestGuardTest extends WP_UnitTestCase {
 	 * guard is red until somebody has decided who may use it.
 	 */
 	private const ROLES = array(
+		'DELETE /intrapress/v1/assignments/(?P<id>[\d]+)' => array( 'administrator' ),
 		'DELETE /intrapress/v1/departments/(?P<id>[\d]+)' => array( 'administrator' ),
 		'DELETE /intrapress/v1/locations/(?P<id>[\d]+)'   => array( 'administrator' ),
 		// WordPress lets nobody delete a single revision.
 		'DELETE /intrapress/v1/locations/(?P<parent>[\d]+)/revisions/(?P<id>[\d]+)' => array(),
 		'DELETE /intrapress/v1/positions/(?P<id>[\d]+)'   => array( 'administrator' ),
 		'DELETE /intrapress/v1/regions/(?P<id>[\d]+)'     => array( 'administrator' ),
+		// Those of others. That everybody may read their own holds AssignmentsControllerTest.
+		'GET /intrapress/v1/assignments'                  => array( 'administrator' ),
+		'GET /intrapress/v1/assignments/(?P<id>[\d]+)'    => array( 'administrator' ),
 		'GET /intrapress/v1/audit-log'                    => array( 'administrator' ),
 		'GET /intrapress/v1/audit-log/(?P<id>[\d]+)'      => array( 'administrator' ),
 		'GET /intrapress/v1/departments'                  => array( 'administrator' ),
@@ -54,10 +59,13 @@ final class RestGuardTest extends WP_UnitTestCase {
 		'GET /intrapress/v1/positions/(?P<id>[\d]+)'      => array( 'administrator' ),
 		'GET /intrapress/v1/regions'                      => array( 'administrator' ),
 		'GET /intrapress/v1/regions/(?P<id>[\d]+)'        => array( 'administrator' ),
+		'PATCH /intrapress/v1/assignments/(?P<id>[\d]+)'  => array( 'administrator' ),
 		'PATCH /intrapress/v1/departments/(?P<id>[\d]+)'  => array( 'administrator' ),
 		'PATCH /intrapress/v1/locations/(?P<id>[\d]+)'    => array( 'administrator' ),
 		'PATCH /intrapress/v1/positions/(?P<id>[\d]+)'    => array( 'administrator' ),
 		'PATCH /intrapress/v1/regions/(?P<id>[\d]+)'      => array( 'administrator' ),
+		'POST /intrapress/v1/assignments'                 => array( 'administrator' ),
+		'POST /intrapress/v1/assignments/(?P<id>[\d]+)'   => array( 'administrator' ),
 		'POST /intrapress/v1/departments'                 => array( 'administrator' ),
 		'POST /intrapress/v1/departments/(?P<id>[\d]+)'   => array( 'administrator' ),
 		'POST /intrapress/v1/locations'                   => array( 'administrator' ),
@@ -66,6 +74,7 @@ final class RestGuardTest extends WP_UnitTestCase {
 		'POST /intrapress/v1/positions/(?P<id>[\d]+)'     => array( 'administrator' ),
 		'POST /intrapress/v1/regions'                     => array( 'administrator' ),
 		'POST /intrapress/v1/regions/(?P<id>[\d]+)'       => array( 'administrator' ),
+		'PUT /intrapress/v1/assignments/(?P<id>[\d]+)'    => array( 'administrator' ),
 		'PUT /intrapress/v1/departments/(?P<id>[\d]+)'    => array( 'administrator' ),
 		'PUT /intrapress/v1/locations/(?P<id>[\d]+)'      => array( 'administrator' ),
 		'PUT /intrapress/v1/positions/(?P<id>[\d]+)'      => array( 'administrator' ),
@@ -103,6 +112,16 @@ final class RestGuardTest extends WP_UnitTestCase {
 		$position = Departments::add_position();
 		// With a department above it, so that no field is empty.
 		$department = Departments::add( 'Field Sales', Departments::add(), array( 'locations' => array( $location ) ) );
+		$assignment = Assignments::add(
+			1,
+			array(
+				'department' => Departments::add( 'IT' ),
+				'location'   => Locations::add(),
+				'position'   => Departments::add_position( 'Deputy' ),
+				'main_task'  => true,
+				'last_day'   => '2199-12-31',
+			)
+		);
 		if ( $in_use ) {
 			Locations::assign( $location );
 			Departments::assign( $department, $position );
@@ -111,6 +130,7 @@ final class RestGuardTest extends WP_UnitTestCase {
 			rest_get_server(),
 			'intrapress/',
 			array(
+				'/intrapress/v1/assignments/(?P<id>[\d]+)' => array( 'id' => $assignment->id ),
 				'/intrapress/v1/audit-log/(?P<id>[\d]+)'   => array( 'id' => $entry ),
 				'/intrapress/v1/locations/(?P<id>[\d]+)'   => array( 'id' => $location ),
 				'/intrapress/v1/locations/(?P<parent>[\d]+)/revisions' => array( 'parent' => $location ),

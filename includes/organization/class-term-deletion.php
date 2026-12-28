@@ -9,6 +9,7 @@
 namespace IntraPress\Organization;
 
 use IntraPress\Database\DB;
+use IntraPress\Database\Lock;
 use IntraPress\Database\Schema;
 use WP_Term;
 
@@ -58,6 +59,22 @@ final class Term_Deletion {
 	public static function register(): void {
 		add_filter( 'map_meta_cap', array( self::class, 'refuse' ), 10, 4 );
 		add_action( 'pre_delete_term', array( self::class, 'stop' ), 10, 2 );
+		add_action( 'delete_term', array( self::class, 'unlock' ), 10, 3 );
+	}
+
+	/**
+	 * Lets others change the organization again after a department or position is gone.
+	 *
+	 * @since 0.1.0
+	 *
+	 * @param int    $term_id  ID of the term.
+	 * @param int    $tt_id    ID of the term in its taxonomy.
+	 * @param string $taxonomy Taxonomy.
+	 */
+	public static function unlock( int $term_id, int $tt_id, string $taxonomy ): void {
+		if ( isset( self::COLUMNS[ $taxonomy ] ) ) {
+			Lock::release();
+		}
 	}
 
 	/**
@@ -89,10 +106,18 @@ final class Term_Deletion {
 	 * @param string $taxonomy Taxonomy.
 	 */
 	public static function stop( int $term_id, string $taxonomy ): void {
+		if ( ! isset( self::COLUMNS[ $taxonomy ] ) ) {
+			return;
+		}
 		self::forget();
-		$obstacle = self::obstacle( $term_id, $taxonomy );
+		// Nobody can be assigned to it, and no department put below it, between this look and the deletion.
+		$has_lock = Lock::take();
+		$obstacle = $has_lock ? self::obstacle( $term_id, $taxonomy ) : Obstacle::Locked;
 		if ( null === $obstacle ) {
 			return;
+		}
+		if ( $has_lock ) {
+			Lock::release();
 		}
 		$term = get_term( $term_id, $taxonomy );
 		wp_die(

@@ -7,12 +7,17 @@
 
 namespace IntraPress\Tests\Integration;
 
+use IntraPress\Admin\Assignments_Screen;
 use IntraPress\Admin\Audit_Log_Screen;
 use IntraPress\Admin\Settings_Screen;
 use IntraPress\Admin\Site_Health;
+use IntraPress\Assignments\Editor;
+use IntraPress\Assignments\Labels;
 use IntraPress\Audit\Retention;
 use IntraPress\Capabilities;
 use IntraPress\Options;
+use IntraPress\Tests\Support\Assignments;
+use IntraPress\Tests\Support\Departments;
 use IntraPress\Tests\Support\Locations;
 use IntraPress\Tests\Support\Log_Data;
 use IntraPress\Tests\Support\Query_Count;
@@ -139,6 +144,7 @@ final class AuditLogScreenTest extends WP_UnitTestCase {
 		$expected = array(
 			Audit_Log_Screen::PAGE                       => Capabilities::READ_AUDIT_LOG,
 			Settings_Screen::PAGE                        => 'manage_options',
+			Assignments_Screen::PAGE                     => Capabilities::READ_ASSIGNMENTS,
 			'edit.php?post_type=intrapress_location'     => Capabilities::EDIT_LOCATIONS,
 			'post-new.php?post_type=intrapress_location' => Capabilities::CREATE_LOCATIONS,
 			'edit-tags.php?taxonomy=intrapress_region&amp;post_type=intrapress_location' => Capabilities::MANAGE_REGIONS,
@@ -366,6 +372,36 @@ final class AuditLogScreenTest extends WP_UnitTestCase {
 		$this->assertStringNotContainsString( 'Köln', $this->show() );
 	}
 
+	public function test_an_assignment_is_shown_with_its_names_to_those_who_may_see_it(): void {
+		$anna   = self::factory()->user->create( array( 'display_name' => 'Anna' ) );
+		$values = array(
+			'department' => Departments::add( 'Sales & Service' ),
+			'location'   => Locations::add( array(), array( 'post_title' => 'Hamburg' ) ),
+			'position'   => Departments::add_position( 'Driver' ),
+			'last_day'   => '2020-12-31',
+		);
+		Log_Data::clear();
+		$kept = Assignments::add( $anna, $values );
+		$gone = Assignments::add( $anna, array( 'first_day' => '2021-01-01' ) + array_diff_key( $values, array( 'last_day' => 1 ) ) );
+		$this->assertSame( $gone->id, Editor::delete( $gone->id )->id );
+
+		$html  = $this->show( array( 'order' => 'asc' ) );
+		$cells = $this->cells( $html, 'change' );
+		$this->assertStringStartsWith( 'Assignment added | ', $cells[0] );
+		$this->assertStringStartsWith( 'Assignment deleted | ', $cells[2] );
+		foreach ( array( 'Sales &amp; Service', 'Hamburg', 'Driver', '2020' ) as $word ) {
+			$this->assertStringContainsString( $word, $cells[0] );
+		}
+		$this->assertStringContainsString( 'Driver', $cells[2], 'What is left of a deleted one.' );
+		$about = $this->cells( $html, 'about' );
+		$this->assertStringContainsString( 'Sales &amp; Service', $about[0] );
+		$this->assertStringContainsString( 'Anna', $about[0] );
+
+		$deny = static fn ( array $caps, string $cap ): array => Capabilities::READ_ASSIGNMENTS === $cap ? array( 'do_not_allow' ) : $caps;
+		add_filter( 'map_meta_cap', $deny, 20, 2 );
+		$this->assertStringNotContainsString( Labels::text( $kept ), $this->cells( $this->show(), 'about' )[2] );
+	}
+
 	public function test_more_entries_need_no_more_queries(): void {
 		update_user_meta( $this->reader, User_Options::AUDIT_LOG_PER_PAGE, 200 );
 		$add = static function ( int $count ): void {
@@ -381,6 +417,14 @@ final class AuditLogScreenTest extends WP_UnitTestCase {
 						'action'      => 'location_added',
 						'object_type' => 'location',
 						'object_id'   => Locations::add(),
+					)
+				);
+				Assignments::add(
+					$id,
+					array(
+						'department' => Departments::add( "Department $id" ),
+						'location'   => Locations::add(),
+						'position'   => Departments::add_position( "Position $id" ),
 					)
 				);
 			}

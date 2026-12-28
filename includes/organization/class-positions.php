@@ -71,6 +71,7 @@ final class Positions {
 				),
 			)
 		);
+		Archive::register( self::NAME );
 	}
 
 	/**

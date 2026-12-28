@@ -39,6 +39,13 @@ enum Obstacle {
 	case Unknown;
 
 	/**
+	 * Somebody else is changing the organization, and could put it to use.
+	 *
+	 * @since 0.1.0
+	 */
+	case Locked;
+
+	/**
 	 * Says it in a few words, for a list.
 	 *
 	 * @since 0.1.0
@@ -49,7 +56,8 @@ enum Obstacle {
 		return match ( $this ) {
 			self::Children    => __( 'Has sub-departments', 'intrapress' ),
 			self::Assignments => __( 'People are or were assigned', 'intrapress' ),
-			self::Unknown     => __( 'Cannot be deleted now', 'intrapress' ),
+			self::Unknown,
+			self::Locked      => __( 'Cannot be deleted now', 'intrapress' ),
 		};
 	}
 
@@ -68,6 +76,7 @@ enum Obstacle {
 				? __( 'A position cannot be deleted while people are or were assigned to it.', 'intrapress' )
 				: __( 'A department cannot be deleted while people are or were assigned to it.', 'intrapress' ),
 			self::Unknown     => __( 'The assignments could not be read, so nothing was deleted.', 'intrapress' ),
+			self::Locked      => __( 'Somebody else is changing the organization right now, so nothing was deleted. Please try again.', 'intrapress' ),
 		};
 	}
 }

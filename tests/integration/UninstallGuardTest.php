@@ -7,6 +7,7 @@
 
 namespace IntraPress\Tests\Integration;
 
+use IntraPress\Assignments\Upkeep;
 use IntraPress\Audit\Retention;
 use IntraPress\Database\Schema;
 use IntraPress\Options;
@@ -58,7 +59,10 @@ final class UninstallGuardTest extends WP_UnitTestCase {
 			update_user_meta( 1, $name, '1' );
 		}
 		Retention::schedule();
+		Upkeep::schedule();
 		Table_Audit::add_content();
+		// Adding content has taken the lock. Here a request died that had it.
+		update_option( Options::ORGANIZATION_LOCK, '1' );
 	}
 
 	public function tear_down(): void {
@@ -83,7 +87,7 @@ final class UninstallGuardTest extends WP_UnitTestCase {
 		$this->assertSame( Schema::table_names( $GLOBALS['wpdb']->prefix ), $data[0] );
 		$this->assertCount( count( Options::names() ), $data[1] );
 		$this->assertCount( count( User_Options::names() ), $data[2] );
-		$this->assertSame( array( Retention::CRON_HOOK ), $data[3] );
+		$this->assertSame( array( Retention::CRON_HOOK, Upkeep::CRON_HOOK ), $data[3] );
 		$this->assertSame( $data[4], array_filter( $data[4] ), 'A guard without content sees nothing.' );
 
 		Uninstaller::run();

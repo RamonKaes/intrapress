@@ -38,14 +38,20 @@ final class Plugin {
 		Organization\Positions::register();
 		Organization\Term_Deletion::register();
 		Organization\Hidden_Terms::register();
+		Assignments\Upkeep::register();
+		Assignments\Privacy::register();
 		REST\Null_Parameters::register();
 		REST\Audit_Log_Controller::register();
+		REST\Assignments_Controller::register();
 		Admin\Settings_Screen::register();
 		Admin\Audit_Log_Screen::register();
 		Admin\Locations_Screen::register();
 		Admin\Location_Form::register();
 		Admin\Departments_Screen::register();
 		Admin\Positions_Screen::register();
+		Admin\Archive_Box::register();
+		Admin\Assignments_Screen::register();
+		Admin\User_Assignments::register();
 		Admin\Site_Health::register();
 
 		/**
