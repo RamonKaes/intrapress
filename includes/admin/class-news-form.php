@@ -144,7 +144,7 @@ final class News_Form {
 	}
 
 	/**
-	 * Stores what was sent. WordPress has checked its own nonce before; this one says that the fields come from this box.
+	 * Stores what was sent. WordPress has checked its own nonce before; this one says that the fields come from this box. `Content_Form` has asked for the right to edit the item before anything was changed: whoever takes the last audience away can have lost it by now.
 	 *
 	 * @since 0.1.0
 	 *
@@ -153,7 +153,7 @@ final class News_Form {
 	 */
 	public static function save( int $post_id ): bool {
 		$nonce = sanitize_key( wp_unslash( $_POST[ self::FORM . '_nonce' ] ?? '' ) );
-		if ( $post_id < 1 || false === wp_verify_nonce( $nonce, self::FORM . '_' . $post_id ) || ! current_user_can( 'edit_post', $post_id ) ) {
+		if ( $post_id < 1 || false === wp_verify_nonce( $nonce, self::FORM . '_' . $post_id ) ) {
 			return true;
 		}
 		// phpcs:ignore WordPress.Security.ValidatedSanitizedInput -- Only a one and a date are taken from it.

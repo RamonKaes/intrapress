@@ -315,7 +315,10 @@ final class NewsSavingTest extends WP_UnitTestCase {
 					add_filter( $hook, $stop, 10, 2 );
 					$text = $this->save( $way, $id, $status );
 					remove_filter( $hook, $stop );
-					$this->assertSame( 'rest' === $way, '' !== $text, "$hook, $way" );
+					// If another plugin refuses the text before anybody has looked at it, the form says of any post that it was updated.
+					$is_told = 'rest' === $way || 'wp_insert_post_data' === $hook;
+					$this->assertSame( $is_told, '' !== $text, "$hook, $way" );
+					$this->assertSame( ! $is_told, 'form' === $way && isset( $_GET['message'] ) );
 					$this->assert_old( $id, $was );
 				}
 			}
@@ -739,6 +742,10 @@ final class NewsSavingTest extends WP_UnitTestCase {
 				if ( in_array( 'publish, text Old, for IT', array( ...$seen, $this->state( $id ) ), true ) ) {
 					$wrong[] = "$change" . ( $is_refused ? ', the database refuses the text' : '' ) . ': ' . implode( ' > ', $seen ) . ' > in the end ' . $this->state( $id ) . ". Told: '$text'";
 				}
+				if ( ! $is_refused ) {
+					$this->assertSame( '', $text );
+					$this->assert_new( $id, $status );
+				}
 			}
 		}
 		$this->assertSame( array(), $wrong );
@@ -950,6 +957,128 @@ final class NewsSavingTest extends WP_UnitTestCase {
 		$text = $this->save( 'form', $id, 'publish', null, array( 'intrapress_audience' => array( 'sender' => 'organization' ) ) );
 		$this->assertStringEndsWith( 'What you have written is kept as an autosave.', $text );
 		$this->assertSame( 'New', wp_get_post_autosave( $id, get_current_user_id() )->post_content );
+	}
+
+	/**
+	 * The database takes the text neither the first nor the second time. The old one was saved right after that, and it got the new audience.
+	 */
+	public function test_the_old_text_does_not_get_the_new_audience_if_wordpress_saves_the_links_to_files(): void {
+		$this->set_permalink_structure( '/%postname%/' );
+		update_option( 'wp_attachment_pages_enabled', 1 );
+		$file  = self::factory()->attachment->create( array( 'post_title' => 'Plan' ) );
+		$link  = '<p>Old</p><a href="' . home_url( "/?attachment_id=$file" ) . '" rel="attachment wp-att-' . $file . '">Plan</a>';
+		$id    = News::add( "department-{$this->departments[0]}", array( "departments-{$this->departments[0]}" ), array( 'post_content' => $link ) );
+		$fixed = false;
+		$note  = static function () use ( &$fixed ): void {
+			$fixed = true;
+		};
+		$break = static fn ( array $data ): array => ( 'New' === $data['post_content'] ? array( 'post_mime_type' => str_repeat( 'x', 200 ) ) : array() ) + $data;
+		$this->log_in_colleague();
+		add_filter( 'wp_insert_post_data', $break );
+		add_action( 'edit_post_' . Post_Type::NAME, $note );
+		$text = $this->save( 'form', $id, 'publish' );
+		$this->assertTrue( $fixed );
+		$this->assertSame( 'Not everything could be stored. Please look at what is here now.', $text );
+		$this->assertStringContainsString( '<p>Old</p>', get_post( $id )->post_content );
+		$this->assertStringEndsWith( ', for Sales', $this->state( $id ) );
+		$this->assertFalse( Details::of( $id )->is_pinned );
+	}
+
+	/**
+	 * The block editor stores the item with the REST API and sends the boxes of other plugins after it. That form names neither sender nor audience, and the item was taken back and planned again each time.
+	 */
+	public function test_the_boxes_of_the_block_editor_change_nothing(): void {
+		foreach ( array( 'draft', 'future', 'private', 'publish' ) as $was ) {
+			$id = $this->add( $was );
+			$this->log_in_colleague();
+			$heard                   = array();
+			$note                    = static function ( string $after, string $before, WP_Post $post ) use ( &$heard, $id ): void {
+				if ( $id === $post->ID ) {
+					$heard[] = "$before $after";
+				}
+			};
+			$_GET['meta-box-loader'] = '1';
+			$_POST                   = array(
+				'action'               => 'editpost',
+				'post_ID'              => $id,
+				'post_type'            => Post_Type::NAME,
+				'original_post_status' => $was,
+			);
+			add_action( 'transition_post_status', $note, 10, 3 );
+			edit_post();
+			remove_action( 'transition_post_status', $note );
+			$this->assertSame( array( array( "$was $was" ), "$was, text Old, for Sales" ), array( $heard, $this->state( $id ) ) );
+			unset( $_GET['meta-box-loader'] );
+		}
+	}
+
+	/**
+	 * Without the last rule a colleague of the author may not edit the draft any more. They could when they sent the form.
+	 */
+	public function test_the_place_is_stored_with_a_draft_for_nobody(): void {
+		$id = $this->add();
+		$this->log_in_colleague();
+		$end = $this->day( 2 );
+		$this->assertSame( '', $this->save( 'form', $id, 'draft', null, array( 'intrapress_audience' => array( 'shown' => array( "departments-{$this->departments[0]}" ) ), 'intrapress_news' => array( 'pinned' => '1', 'end' => get_date_from_gmt( $end, 'Y-m-d\TH:i' ) ) ) ) ); // phpcs:ignore WordPress.Arrays.ArrayDeclarationSpacing -- One form.
+		$this->assertFalse( current_user_can( 'edit_post', $id ) );
+		$this->assertSame( array( 'draft, text New, for nobody', true, substr( $end, 0, 16 ) ), array( $this->state( $id ), Details::of( $id )->is_pinned, substr( (string) Details::of( $id )->end, 0, 16 ) ) );
+	}
+
+	/**
+	 * Another plugin hands the form to WordPress without asking whether whoever sent it may still edit the item.
+	 */
+	public function test_nothing_of_the_form_is_stored_for_somebody_who_may_not_edit_the_item(): void {
+		$id = $this->add( 'draft' );
+		wp_set_current_user( self::factory()->user->create() );
+		$_POST = wp_slash(
+			array(
+				'action'                => 'editpost',
+				'post_ID'               => $id,
+				'intrapress_news'       => array( 'pinned' => '1' ),
+				'intrapress_news_nonce' => wp_create_nonce( "intrapress_news_$id" ),
+			)
+		);
+		wp_update_post( array( 'ID' => $id, 'post_content' => 'New' ) + $_POST ); // phpcs:ignore WordPress.Arrays.ArrayDeclarationSpacing -- One step.
+		$this->assertSame( array( 'draft, text New, for Sales', false ), array( $this->state( $id ), Details::of( $id )->is_pinned ) );
+	}
+
+	/**
+	 * The form asks for a draft or the Trash, and the item stays out all the same.
+	 */
+	public function test_what_stays_out_does_not_lose_its_last_rule(): void {
+		$nobody = array(
+			'publish'             => '',
+			'intrapress_audience' => array( 'shown' => array( "departments-{$this->departments[0]}" ) ),
+		);
+		$hooks  = array(
+			'trash' => array( 'map_meta_cap', static fn ( array $caps, string $cap ): array => 'delete_post' === $cap ? array( 'do_not_allow' ) : $caps ),
+			'draft' => array( 'wp_insert_post_data', static fn ( array $data ): array => ( Post_Type::NAME === $data['post_type'] ? array( 'post_status' => 'publish' ) : array() ) + $data ),
+		);
+		foreach ( $hooks as $status => list( $hook, $change ) ) {
+			$id = $this->add();
+			$this->log_in_colleague();
+			add_filter( $hook, $change, 'trash' === $status ? PHP_INT_MAX : 10, 2 );
+			$text = $this->save( 'form', $id, $status, null, $nobody );
+			remove_filter( $hook, $change, 'trash' === $status ? PHP_INT_MAX : 10 );
+			$this->assertStringContainsString( self::DRAFT, $text );
+			$this->assertSame( 'draft, text New, for Sales', $this->state( $id ) );
+		}
+	}
+
+	/**
+	 * Others fire the hooks of WordPress as well, and do not always know what belongs to them.
+	 */
+	public function test_other_code_may_say_less_on_the_hooks(): void {
+		$post = self::factory()->post->create_and_get();
+		foreach ( array(
+			array( 'save_post', $post->ID ),
+			array( 'save_post', $post->ID, $post ),
+			array( 'save_post', $post->ID, $post, null ),
+			array( 'pre_post_update', $post->ID ),
+		) as $arguments ) {
+			do_action( ...$arguments ); // phpcs:ignore WordPress.NamingConventions.PrefixAllGlobals -- Hooks of WordPress.
+		}
+		$this->assertSame( 'publish', get_post_status( $post ) );
 	}
 
 	public function test_a_title_that_is_kept_is_told_if_wordpress_saves_the_links_to_files(): void {

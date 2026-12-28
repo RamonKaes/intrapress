@@ -429,12 +429,12 @@ final class Publication {
 	 *
 	 * @since 0.1.0
 	 *
-	 * @param int     $post_id   ID of the content.
-	 * @param WP_Post $post      Content.
-	 * @param bool    $is_update Whether it was there before.
+	 * @param int   $post_id   ID of the content.
+	 * @param mixed $post      Content. Another plugin can fire the hook without it.
+	 * @param mixed $is_update Whether it was there before.
 	 */
-	public static function name_refused( int $post_id, WP_Post $post, bool $is_update ): void {
-		if ( ! $is_update && isset( self::$refused[0] ) && self::concerns( $post->post_type ) ) {
+	public static function name_refused( int $post_id, mixed $post = null, mixed $is_update = true ): void {
+		if ( false === $is_update && $post instanceof WP_Post && isset( self::$refused[0] ) && self::concerns( $post->post_type ) ) {
 			self::$refused[ $post_id ] = self::$refused[0];
 			unset( self::$refused[0] );
 		}

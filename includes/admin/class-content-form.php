@@ -78,6 +78,7 @@ final class Content_Form {
 	 * - `error`: why they were refused
 	 * - `is_stopped`: whether nothing at all is stored because of that
 	 * - `is_incomplete`: whether something else of the form could not be stored
+	 * - `may_edit`: whether they might edit the content before
 	 * - `was`, `status`: status it had, and the one that is held back until everything is stored
 	 * - `is_out`: whether it would be out then
 	 * - `data`: what WordPress is about to store
@@ -88,7 +89,7 @@ final class Content_Form {
 	 *
 	 * @since 0.1.0
 	 *
-	 * @var array<int, array{sender: Scope|null, added: list<Rule>, gone: list<string>, error: WP_Error|null, is_stopped: bool, is_incomplete: bool, was: string, status: string|null, is_out: bool, data: mixed[], is_begun: bool, is_stored: bool, exchange: Exchange, level: int}>
+	 * @var array<int, array{sender: Scope|null, added: list<Rule>, gone: list<string>, error: WP_Error|null, is_stopped: bool, is_incomplete: bool, may_edit: bool, was: string, status: string|null, is_out: bool, data: mixed[], is_begun: bool, is_stored: bool, exchange: Exchange, level: int}>
 	 */
 	private static array $sent = array();
 
@@ -116,7 +117,7 @@ final class Content_Form {
 	 * @since 0.1.0
 	 *
 	 * @param string              $type  Post type.
-	 * @param callable(int): bool $store Gets the ID of a content, stores what the form has sent, and tells whether it is stored.
+	 * @param callable(int): bool $store Gets the ID of a content, stores what the form has sent, and tells whether it is stored. It is asked only for somebody who might edit the content before it was changed.
 	 */
 	public static function add_fields( string $type, callable $store ): void {
 		self::$fields[ $type ] = $store;
@@ -140,13 +141,23 @@ final class Content_Form {
 		$post = $id > 0 ? get_post( $id ) : null;
 		$open = self::$sent[ $id ] ?? null;
 		if ( ! is_array( $postarr ) || null === $post || ! isset( $postarr['post_ID'] ) ) {
+			if ( null !== $open && Exchange::level() === $open['level'] ) {
+				// WordPress is done with the form, whether it could store it or not. Now it saves the content once more by itself, for the links to files in it.
+				$open['exchange']->end( false );
+				self::$sent[ $id ]['is_begun'] = false;
+				self::$sent[ $id ]['data']     = array();
+				self::$sent[ $id ]['status']   = null;
+			}
+
 			return $is_empty;
 		}
 		// WordPress tries it once more without the characters the database did not take.
 		( $open['exchange'] ?? null )?->end( $open['is_stored'] ?? false );
 		unset( self::$sent[ $id ] );
 		$sent = (bool) $is_empty ? null : Audience_Box::sent( $id, $post->post_type );
-		if ( null === $sent && ! (bool) $is_empty && 'editpost' === ( $postarr['action'] ?? '' ) && in_array( $post->post_type, Audiences::types(), true ) ) {
+		// The block editor stores the content with the REST API first, and sends the boxes of other plugins after it in a form that says nothing about the content.
+		$is_whole = 'editpost' === ( $postarr['action'] ?? '' ) && ! isset( $_GET['meta-box-loader'] ); // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- WordPress has checked the nonce of the form.
+		if ( null === $sent && ! (bool) $is_empty && $is_whole && in_array( $post->post_type, Audiences::types(), true ) ) {
 			// Another plugin has taken the box away. The rest of the form is stored in the same order.
 			$sent = array(
 				'sender' => null,
@@ -169,6 +180,8 @@ final class Content_Form {
 			'error'         => $error,
 			'is_stopped'    => $is_stopped,
 			'is_incomplete' => false,
+			// Asked before the audience changes. Without the old one a colleague of the author can lose the right by what they do here.
+			'may_edit'      => current_user_can( 'edit_post', $id ),
 			'was'           => $post->post_status,
 			'status'        => null,
 			'is_out'        => false,
@@ -238,7 +251,8 @@ final class Content_Form {
 		self::$sent[ $id ]['is_out'] = true;
 		if ( $wanted === $was && 'future' !== $was ) {
 			// If it was to become a draft, another plugin can keep it out here although its audience was refused.
-			$error = $sent['error'] ?? $sent['exchange']->take( $sent['gone'] );
+			// Or it was to become a draft for nobody, and stays out.
+			$error = $sent['error'] ?? self::refusal( $id, $sent ) ?? $sent['exchange']->take( $sent['gone'] );
 			if ( null !== $error ) {
 				self::$sent[ $id ]['error'] = $error;
 				$data['post_status']        = 'draft';
@@ -262,12 +276,12 @@ final class Content_Form {
 	 *
 	 * @since 0.1.0
 	 *
-	 * @param int     $post_id ID of the content.
-	 * @param mixed[] $data    What is stored.
+	 * @param int   $post_id ID of the content.
+	 * @param mixed $data    What is stored. Another plugin can fire the hook without it.
 	 */
-	public static function begin( int $post_id, array $data ): void {
+	public static function begin( int $post_id, mixed $data = null ): void {
 		$sent = self::$sent[ $post_id ] ?? null;
-		if ( null === $sent || array() === $sent['data'] ) {
+		if ( null === $sent || array() === $sent['data'] || ! is_array( $data ) ) {
 			return;
 		}
 		$texts = Publication::texts( wp_unslash( $sent['data'] ) );
@@ -334,7 +348,7 @@ final class Content_Form {
 			}
 		}
 		$store                                   = self::$fields[ (string) get_post_type( $post_id ) ] ?? null;
-		self::$sent[ $post_id ]['is_incomplete'] = null !== $store && ! $store( $post_id );
+		self::$sent[ $post_id ]['is_incomplete'] = null !== $store && ! ( $sent['may_edit'] && $store( $post_id ) );
 	}
 
 	/**
@@ -362,9 +376,10 @@ final class Content_Form {
 		if ( null === $sent ) {
 			return;
 		}
-		self::$sent[ $post_id ]['status']        = null;
-		$is_lost                                 = ! $sent['is_stored'] && ! $sent['is_stopped'] && $sent['exchange']->has_new_text();
-		self::$sent[ $post_id ]['is_incomplete'] = $sent['is_incomplete'] || $is_lost;
+		self::$sent[ $post_id ]['status'] = null;
+		$is_lost                          = ! $sent['is_stored'] && ! $sent['is_stopped'] && $sent['exchange']->has_new_text();
+		// Also if WordPress has not stored the text at all: it does not say so.
+		self::$sent[ $post_id ]['is_incomplete'] = $sent['is_incomplete'] || ( ! $sent['is_stored'] && ! $sent['is_stopped'] );
 		// If WordPress could not store the text at all, the audience is that of before again.
 		$sent['exchange']->end( $sent['is_stored'] || $is_lost );
 		if ( null !== $sent['status'] && null === $sent['error'] && $sent['is_stored'] && ! $sent['is_incomplete'] ) {
@@ -412,7 +427,7 @@ final class Content_Form {
 			)
 		);
 
-		if ( ( $sent['is_stopped'] ?? false ) || null !== $text ) {
+		if ( false === ( $sent['is_stored'] ?? true ) || null !== $text ) {
 			// WordPress would say that it was updated.
 			$location = remove_query_arg( 'message', $location );
 		}
