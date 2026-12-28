@@ -53,7 +53,7 @@ final class Content_Blocks {
 			'audience'      => array( Texts::class, 'audience' ),
 			'news-urgent'   => static fn ( mixed $post_id ): string => Texts::urgent( $post_id ),
 			'news-end'      => static fn ( mixed $post_id ): string => Texts::end( $post_id ),
-			'news-channels' => static fn ( mixed $post_id ): string => Texts::channels( $post_id ),
+			'news-channels' => array( Texts::class, 'channels' ),
 		);
 	}
 

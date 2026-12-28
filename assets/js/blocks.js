@@ -22,6 +22,18 @@
 	const NOTHING = [];
 
 	/**
+	 * Says what the names are: the text with the word in front, and the switch that leaves it out.
+	 */
+	const LABELS = {
+		/* translators: %s: name of the area in whose name a news item is written, such as "Sales, Hamburg". */
+		'intrapress/sender': [ __( 'From: %s', 'intrapress' ), __( 'Show “From:” in front', 'intrapress' ) ],
+		/* translators: %s: for whom a news item is meant, such as "Sales with sub-departments at Hamburg". */
+		'intrapress/audience': [ __( 'For: %s', 'intrapress' ), __( 'Show “For:” in front', 'intrapress' ) ],
+		/* translators: %s: names of the channels in which a news item stands, such as "IT Notices, Staff Magazine". */
+		'intrapress/news-channels': [ __( 'Channels: %s', 'intrapress' ), __( 'Show “Channels:” in front', 'intrapress' ) ],
+	};
+
+	/**
 	 * Returns the text of a block from a news item in the form of the REST API, empty for none. The end stands there in the time of the site and without a time zone, as in its panel.
 	 */
 	const TEXTS = {
@@ -59,11 +71,10 @@
 			[ name, postId, postType ]
 		);
 		const { title } = getBlockType( name );
-		const hasLabel = undefined !== attributes.hasLabel;
+		const [ label, switchLabel ] = LABELS[ name ] || NOTHING;
 		let shown = text;
 		if ( text && attributes.hasLabel ) {
-			/* translators: %s: name of the area in whose name a news item is written, such as "Sales, Hamburg". */
-			shown = sprintf( 'intrapress/sender' === name ? __( 'From: %s', 'intrapress' ) : __( 'For: %s', 'intrapress' ), text );
+			shown = sprintf( label, text );
 		} else if ( ! text ) {
 			// A template has no item and shows the name of the block. An item without such a text shows nothing, as on the page, until somebody chooses the block in the list view.
 			shown = title;
@@ -79,15 +90,15 @@
 		return el(
 			Fragment,
 			null,
-			hasLabel && el(
+			label && el(
 				InspectorControls,
 				null,
 				el(
 					PanelBody,
 					{ title: __( 'Settings', 'intrapress' ) },
 					el( ToggleControl, {
-						label: 'intrapress/sender' === name ? __( 'Show “From:” in front', 'intrapress' ) : __( 'Show “For:” in front', 'intrapress' ),
-						help: __( 'Sender and audience are both names of areas. Without the word in front, nobody knows which of them is meant.', 'intrapress' ),
+						label: switchLabel,
+						help: __( 'Sender, audience and channels are all names. Without the word in front, nobody knows which of them is meant.', 'intrapress' ),
 						checked: attributes.hasLabel,
 						onChange: ( isChecked ) => setAttributes( { hasLabel: isChecked } ),
 						__nextHasNoMarginBottom: true,

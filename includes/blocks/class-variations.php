@@ -66,13 +66,8 @@ final class Variations {
 	 * @return array<string, mixed>
 	 */
 	private static function of( Section $section ): array {
-		list( $title, $description, $icon ) = match ( $section ) {
-			Section::Urgent       => array( __( 'Urgent News', 'intrapress' ), __( 'What is urgent now and meant for the reader. If there is nothing, the whole block with its heading is absent. Lists of news below it leave out what it shows.', 'intrapress' ), 'warning' ),
-			Section::Organization => array( __( 'News for Everybody', 'intrapress' ), __( 'News that is meant for the whole organization.', 'intrapress' ), 'megaphone' ),
-			Section::Own_Area     => array( __( 'News for the Area of the Reader', 'intrapress' ), __( 'News that is meant for the department, the location or the position of the reader, and not for everybody. The editor shows what is meant for you.', 'intrapress' ), 'groups' ),
-			Section::Channel      => array( __( 'News of a Channel', 'intrapress' ), __( 'News of a channel that you choose in the settings of the block, including the channels below it.', 'intrapress' ), 'category' ),
-		};
-		$name = 'intrapress/news-' . str_replace( '_', '-', $section->value );
+		list( $title, $description, $icon ) = self::words( $section );
+		$name                               = self::name( $section );
 
 		return array(
 			'name'            => $name,
@@ -90,6 +85,35 @@ final class Variations {
 			),
 			'innerBlocks'     => self::blocks( $section ),
 		);
+	}
+
+	/**
+	 * Returns title, description and icon of a list.
+	 *
+	 * @since 0.1.0
+	 *
+	 * @param Section $section Section.
+	 * @return array{string, string, string}
+	 */
+	public static function words( Section $section ): array {
+		return match ( $section ) {
+			Section::Urgent       => array( __( 'Urgent News', 'intrapress' ), __( 'What is urgent now and meant for the reader. If there is nothing, the whole block with its heading is absent. Lists of news below it leave out what it shows.', 'intrapress' ), 'warning' ),
+			Section::Organization => array( __( 'News for Everybody', 'intrapress' ), __( 'News that is meant for the whole organization.', 'intrapress' ), 'megaphone' ),
+			Section::Own_Area     => array( __( 'News for the Area of the Reader', 'intrapress' ), __( 'News that is meant for the department, the location or the position of the reader, and not for everybody. The editor shows what is meant for you.', 'intrapress' ), 'groups' ),
+			Section::Channel      => array( __( 'News of a Channel', 'intrapress' ), __( 'News of a channel that you choose in the settings of the block, including the channels below it.', 'intrapress' ), 'category' ),
+		};
+	}
+
+	/**
+	 * Returns the name of the variation for a section.
+	 *
+	 * @since 0.1.0
+	 *
+	 * @param Section $section Section.
+	 * @return string
+	 */
+	public static function name( Section $section ): string {
+		return 'intrapress/news-' . str_replace( '_', '-', $section->value );
 	}
 
 	/**
@@ -123,22 +147,23 @@ final class Variations {
 	 *
 	 * @param Section|null $section Section, or null for all news.
 	 * @param string|null  $heading Heading in place of the usual one, or empty for none. The titles stand one level below it.
+	 * @param bool         $is_full Whether to show date and excerpt beside title and sender.
 	 * @return list<array{0: string, 1?: array<string, mixed>, 2?: list<mixed>}>
 	 */
-	public static function blocks( ?Section $section, ?string $heading = null ): array {
+	public static function blocks( ?Section $section, ?string $heading = null, bool $is_full = true ): array {
 		list( $usual, $nothing ) = match ( $section ) {
 			Section::Urgent       => array( __( 'Urgent', 'intrapress' ), '' ),
-			Section::Organization => array( __( 'News for Everybody', 'intrapress' ), __( 'There is nothing new for everybody at the moment.', 'intrapress' ) ),
+			Section::Organization => array( __( 'News for Everybody', 'intrapress' ), __( 'There is nothing new here for you at the moment.', 'intrapress' ) ),
 			Section::Own_Area     => array( __( 'News for Your Area', 'intrapress' ), __( 'There is nothing new for your area at the moment.', 'intrapress' ) ),
-			Section::Channel      => array( __( 'News', 'intrapress' ), __( 'There is nothing new in this channel at the moment.', 'intrapress' ) ),
-			null                  => array( __( 'News', 'intrapress' ), __( 'There is nothing new at the moment.', 'intrapress' ) ),
+			Section::Channel      => array( __( 'News', 'intrapress' ), __( 'There is nothing new for you in this channel at the moment.', 'intrapress' ) ),
+			null                  => array( __( 'News', 'intrapress' ), __( 'There is nothing new for you at the moment.', 'intrapress' ) ),
 		};
 		$heading ??= $usual;
 		$title     = array(
 			'level'  => '' === $heading ? 2 : 3,
 			'isLink' => true,
 		);
-		$item      = array( array( 'core/post-title', $title ), array( 'intrapress/sender' ), array( 'core/post-date' ), array( 'core/post-excerpt' ) );
+		$item      = array( array( 'core/post-title', $title ), array( 'intrapress/sender' ), ...( $is_full ? array( array( 'core/post-date' ), array( 'core/post-excerpt' ) ) : array() ) );
 		if ( Section::Urgent !== $section || '' === $heading ) {
 			// Otherwise the heading says it. It stands after the title, since whoever goes from heading to heading with a screen reader does not hear what stands before one.
 			array_splice( $item, 1, 0, array( array( 'intrapress/news-urgent' ) ) );

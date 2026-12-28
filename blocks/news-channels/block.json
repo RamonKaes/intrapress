@@ -11,6 +11,12 @@
 		"categories"
 	],
 	"textdomain": "intrapress",
+	"attributes": {
+		"hasLabel": {
+			"type": "boolean",
+			"default": true
+		}
+	},
 	"usesContext": [
 		"postId",
 		"postType"

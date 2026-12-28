@@ -146,7 +146,7 @@ final class Templates {
 
 <!-- wp:query-no-results -->
 <!-- wp:paragraph -->
-<p>' . esc_html__( 'There is nothing new at the moment.', 'intrapress' ) . '</p>
+<p>' . esc_html__( 'There is nothing new for you at the moment.', 'intrapress' ) . '</p>
 <!-- /wp:paragraph -->
 <!-- /wp:query-no-results --></div>
 <!-- /wp:query -->';

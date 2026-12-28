@@ -61,6 +61,9 @@ They are not separated from each other: an item for everybody can stand in a cha
 
 In the editor each section is offered as a variation of the block **Query Loop** of WordPress: Urgent News, News for Everybody, News for the Area of the Reader and News of a Channel. Whoever builds the page can change everything in it, as in any Query Loop. The name of the chosen channel becomes the heading of its list, unless somebody has written another one there.
 
+**Change design** at such a list offers two designs: with excerpts, and titles and senders only. The editor takes everything but the type from the chosen pattern, so a channel has to be chosen again afterwards. Another plugin or a theme can add more with a pattern whose `blockTypes` has
+`core/query/intrapress/news-urgent`, `…/news-organization`, `…/news-own-area` or `…/news-channel`. Its `query` has to name the `section`, or the list shows all news. The patterns for posts are not offered: they have no sender.
+
 - **What an urgent block shows is left out by the lists below it,** so that nothing stands on the page twice. So it has to be the first one. Lists above it do not know yet what it will show.
 - **The preview in the editor** shows the same items as the page does for whoever edits it. Only what the urgent block shows is not left out there, and an urgent block without items stays visible, or nobody could edit it.
 - **An unknown section is an empty list,** not one with all news, since the heading above it says something else. The same holds for a channel that was deleted, and for all channels while they are off.
@@ -78,9 +81,9 @@ Five small blocks stand beside the title of an item, in a Query Loop or in the t
 | **Audience** `intrapress/audience` | "For: Sales at Hamburg" or "For: everybody at Hamburg". Readers get the rules that apply to themselves, and not who else gets the item. Whoever may edit it gets all of them. It is empty for somebody who sees an item only because they wrote it. |
 | **Urgent Mark** `intrapress/news-urgent` | "Urgent" as a word, not only as a color, while the item is urgent |
 | **End of a News Item** `intrapress/news-end` | "Current until …" or "No longer current since …". Whoever finds an old item by search sees that it does not hold any more. |
-| **Channels of a News Item** `intrapress/news-channels` | The names of its channels |
+| **Channels of a News Item** `intrapress/news-channels` | "Channels: IT Notices, Staff Magazine" |
 
-"From" and "For" can be left out in the settings of the block. Sender and audience are areas both, so the page should then say in another way which is which. A block says nothing about an item its reader does not see, also not in the preview of the editor, and an empty one leaves no gap.
+"From", "For" and "Channels" can be left out in the settings of the block. All of them are names, so the page should then say in another way which is which. A block says nothing about an item its reader does not see, also not in the preview of the editor, and an empty one leaves no gap.
 
 ## Pages
 

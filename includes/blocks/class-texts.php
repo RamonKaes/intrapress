@@ -139,12 +139,15 @@ final class Texts {
 	 *
 	 * @since 0.1.0
 	 *
-	 * @param mixed $post_id ID of the item.
+	 * @param mixed $post_id   ID of the item.
+	 * @param bool  $has_label Whether to say what it is. Without that the names look like more of the audience.
 	 * @return string Empty if it stands in none, or if the site has none.
 	 */
-	public static function channels( mixed $post_id ): string {
-		$post = self::readable( $post_id, array( Post_Type::NAME ) );
+	public static function channels( mixed $post_id, bool $has_label = true ): string {
+		$post  = self::readable( $post_id, array( Post_Type::NAME ) );
+		$names = null === $post ? '' : implode( wp_get_list_item_separator(), Channels::names_of( $post->ID ) );
 
-		return null === $post ? '' : implode( wp_get_list_item_separator(), Channels::names_of( $post->ID ) );
+		/* translators: %s: names of the channels in which a news item stands, such as "IT Notices, Staff Magazine". */
+		return '' === $names || ! $has_label ? $names : sprintf( __( 'Channels: %s', 'intrapress' ), $names );
 	}
 }

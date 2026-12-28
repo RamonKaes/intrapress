@@ -8,7 +8,7 @@ msgstr ""
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "MIME-Version: 1.0\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
-"POT-Creation-Date: 2026-12-28T18:59:45+00:00\n"
+"POT-Creation-Date: 2026-12-28T19:11:18+00:00\n"
 "Project-Id-Version: IntraPress 0.1.0\n"
 "Report-Msgid-Bugs-To: https://wordpress.org/support/plugin/intrapress\n"
 "X-Domain: intrapress\n"
@@ -2244,6 +2244,16 @@ msgstr ""
 msgid "Scheduled task"
 msgstr ""
 
+#. translators: %s: name of a list, such as "News for Everybody".
+#, php-format
+msgid "%s, with excerpts"
+msgstr ""
+
+#. translators: %s: name of a list, such as "News for Everybody".
+#, php-format
+msgid "%s, titles and senders only"
+msgstr ""
+
 msgid "News Item"
 msgstr ""
 
@@ -2256,7 +2266,7 @@ msgstr ""
 msgid "Shows all news the reader may see that have not ended."
 msgstr ""
 
-msgid "There is nothing new at the moment."
+msgid "There is nothing new for you at the moment."
 msgstr ""
 
 #. translators: %s: name of the area in whose name a news item is written, such as "Sales, Hamburg".
@@ -2278,6 +2288,11 @@ msgstr ""
 
 #, php-format
 msgid "Current until %1$s, %2$s"
+msgstr ""
+
+#. translators: %s: names of the channels in which a news item stands, such as "IT Notices, Staff Magazine".
+#, js-format,php-format
+msgid "Channels: %s"
 msgstr ""
 
 msgid "Urgent News"
@@ -2304,7 +2319,7 @@ msgstr ""
 msgid "News of a channel that you choose in the settings of the block, including the channels below it."
 msgstr ""
 
-msgid "There is nothing new for everybody at the moment."
+msgid "There is nothing new here for you at the moment."
 msgstr ""
 
 msgid "News for Your Area"
@@ -2313,7 +2328,7 @@ msgstr ""
 msgid "There is nothing new for your area at the moment."
 msgstr ""
 
-msgid "There is nothing new in this channel at the moment."
+msgid "There is nothing new for you in this channel at the moment."
 msgstr ""
 
 msgid "Somebody else is changing the organization right now, so nothing was changed. Please try again."
@@ -3352,6 +3367,15 @@ msgstr ""
 msgid "Meant for:"
 msgstr ""
 
+msgid "Show “From:” in front"
+msgstr ""
+
+msgid "Show “For:” in front"
+msgstr ""
+
+msgid "Show “Channels:” in front"
+msgstr ""
+
 #. translators: %s: name of a block, such as "Urgent Mark".
 #, js-format
 msgid "%s: works only in a news item and in a list of news"
@@ -3365,13 +3389,7 @@ msgstr ""
 msgid "Settings"
 msgstr ""
 
-msgid "Show “From:” in front"
-msgstr ""
-
-msgid "Show “For:” in front"
-msgstr ""
-
-msgid "Sender and audience are both names of areas. Without the word in front, nobody knows which of them is meant."
+msgid "Sender, audience and channels are all names. Without the word in front, nobody knows which of them is meant."
 msgstr ""
 
 msgid "Channel"

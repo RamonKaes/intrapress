@@ -131,7 +131,7 @@ final class NewsPagesTest extends WP_UnitTestCase {
 		update_option( 'date_format', 'Y-m-d' );
 		update_option( 'time_format', 'H:i' );
 		$details = '<p class="intrapress-news-details"><strong class="intrapress-news-urgent">Urgent</strong><br><span class="intrapress-news-sender">From: Sales</span><br><span class="intrapress-news-audience">For: Sales</span><br><span class="intrapress-news-end">Current until 2199-12-31, 12:00</span>';
-		$this->assertSame( "$details<br><span class=\"intrapress-news-channels\">Staff [gallery] Magazine</span></p>\n<p>We move in May.</p>", trim( $this->classic( $this->url(), 'the_content' ) ) );
+		$this->assertSame( "$details<br><span class=\"intrapress-news-channels\">Channels: Staff [gallery] Magazine</span></p>\n<p>We move in May.</p>", trim( $this->classic( $this->url(), 'the_content' ) ) );
 
 		// In a list with whole texts, with excerpts WordPress makes, and with those somebody wrote.
 		$list = home_url( '/?post_type=' . Post_Type::NAME );
@@ -199,12 +199,12 @@ final class NewsPagesTest extends WP_UnitTestCase {
 		}
 		$this->assertMatchesRegularExpression( '~<h1 [^>]*>News</h1>~', $html );
 		$this->assertGreaterThan( strpos( $html, '</h2>' ), strpos( $html, '>Urgent<' ) );
-		$this->assertStringNotContainsString( 'There is nothing new at the moment.', $html );
+		$this->assertStringNotContainsString( 'There is nothing new for you at the moment.', $html );
 		$this->assertStringNotContainsString( 'intrapress-news-details', $html );
 
 		wp_set_current_user( self::factory()->user->create() );
 		$html = $this->page( home_url( '/?post_type=' . Post_Type::NAME ), 'archive' );
-		$this->assertStringContainsString( 'There is nothing new at the moment.', $html );
+		$this->assertStringContainsString( 'There is nothing new for you at the moment.', $html );
 		$this->assertStringNotContainsString( 'Sales', $html );
 	}
 

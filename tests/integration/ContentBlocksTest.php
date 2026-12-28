@@ -8,6 +8,7 @@
 namespace IntraPress\Tests\Integration;
 
 use IntraPress\Blocks\Content_Blocks;
+use IntraPress\Blocks\Patterns;
 use IntraPress\Blocks\Texts;
 use IntraPress\News\Channels;
 use IntraPress\News\Details;
@@ -20,6 +21,7 @@ use IntraPress\Tests\Support\Departments;
 use IntraPress\Tests\Support\Grants;
 use IntraPress\Tests\Support\Locations;
 use IntraPress\Tests\Support\News;
+use WP_Block_Patterns_Registry;
 use WP_Block_Type_Registry;
 use WP_UnitTestCase;
 
@@ -28,6 +30,7 @@ use WP_UnitTestCase;
  *
  * @covers \IntraPress\Blocks\Content_Blocks
  * @covers \IntraPress\Blocks\Texts
+ * @covers \IntraPress\Blocks\Patterns
  * @covers \IntraPress\Blocks\Variations
  */
 final class ContentBlocksTest extends WP_UnitTestCase {
@@ -79,6 +82,19 @@ final class ContentBlocksTest extends WP_UnitTestCase {
 			unregister_block_type( "intrapress/$name" );
 		}
 		Content_Blocks::register_types();
+		foreach ( array_keys( $this->patterns() ) as $name ) {
+			unregister_block_pattern( $name );
+		}
+		Patterns::add();
+	}
+
+	/**
+	 * Returns the patterns of the plugin.
+	 *
+	 * @return array<string, array<string, mixed>>
+	 */
+	private function patterns(): array {
+		return array_filter( array_column( WP_Block_Patterns_Registry::get_instance()->get_all_registered(), null, 'name' ), static fn ( string $name ): bool => str_starts_with( $name, 'intrapress/' ), ARRAY_FILTER_USE_KEY );
 	}
 
 	/**
@@ -203,7 +219,8 @@ final class ContentBlocksTest extends WP_UnitTestCase {
 		foreach ( array( 'Tips & Tricks', 'IT Notices' ) as $name ) {
 			wp_set_object_terms( $this->item, array( self::factory()->term->create( array( 'taxonomy' => Channels::NAME, 'name' => $name ) ) ), Channels::NAME, true ); // phpcs:ignore WordPress.Arrays.ArrayDeclarationSpacing -- One channel.
 		}
-		$this->assertSame( 'IT Notices, Tips &amp; Tricks', $this->text( 'news-channels', $this->item ) );
+		$this->assertSame( 'Channels: IT Notices, Tips &amp; Tricks', $this->text( 'news-channels', $this->item ) );
+		$this->assertSame( 'IT Notices, Tips &amp; Tricks', $this->text( 'news-channels', $this->item, '{"hasLabel":false}' ) );
 		$this->reset( array( Options::NEWS_CHANNELS => '0' ) );
 		$this->assertSame( '', $this->text( 'news-channels', $this->item ) );
 	}
@@ -283,12 +300,40 @@ final class ContentBlocksTest extends WP_UnitTestCase {
 			preg_match_all( '~<h3 class="wp-block-post-title"><a [^>]*>(.*?)</a></h3>~', $html, $titles );
 			$this->assertSame( $expected[ $name ], $titles[1], $name );
 			$this->assertStringContainsString( (string) $variation['innerBlocks'][0][1]['content'], $html );
-			$this->assertSame( array() === $titles[1], str_contains( $html, 'There is nothing new in this channel at the moment.' ) );
+			$this->assertSame( array() === $titles[1], str_contains( $html, 'There is nothing new for you in this channel at the moment.' ) );
 			if ( 'intrapress/news-own-area' === $name ) {
 				$this->assertGreaterThan( strpos( $html, 'Fire drill' ), strpos( $html, '<strong>Urgent</strong>' ), 'After its title, or a screen reader that goes from heading to heading leaves it out.' );
 			}
 		}
 		$this->assertGreaterThan( 0, $urgent );
+	}
+
+	/**
+	 * The editor offers other designs for a list: those that name its variation, and if there are none, those for posts. It keeps the type and the variation of the list and takes the rest from the pattern. So a pattern without the section would make a list with all news of it.
+	 */
+	public function test_each_list_has_designs_that_leave_it_what_it_is(): void {
+		wp_set_current_user( $this->employee( array( 'department' => $this->areas['it'] ) ) );
+		News::add( post: array( 'post_title' => 'For all' ) );
+		$patterns = $this->patterns();
+		$names    = array();
+		foreach ( $this->variations() as $name => $variation ) {
+			$found = array_filter( $patterns, static fn ( array $pattern ): bool => array( "core/query/$name" ) === $pattern['blockTypes'] );
+			$this->assertSame( array( "$name-full", "$name-titles" ), array_keys( $found ) );
+			$names = array( ...$names, ...array_keys( $found ) );
+			foreach ( $found as $key => $pattern ) {
+				list( $list ) = parse_blocks( $pattern['content'] );
+				$this->assertSame( 'core/query', $list['blockName'] );
+				$this->assertSame( array( $name, $variation['attributes']['query'] ), array( $list['attrs']['namespace'], $list['attrs']['query'] ), $key );
+				$this->assertStringContainsString( '<!-- wp:intrapress/sender /-->', $pattern['content'], $key );
+				$this->assertSame( str_ends_with( $key, '-full' ), str_contains( $pattern['content'], '<!-- wp:post-excerpt /-->' ), $key );
+			}
+		}
+		$this->assertSame( array_keys( $patterns ), $names, 'Each belongs to a list.' );
+
+		$html = do_blocks( $patterns['intrapress/news-organization-titles']['content'] );
+		$this->assertStringContainsString( 'For all', $html );
+		$this->assertStringContainsString( 'From: Organization', $html );
+		$this->assertStringNotContainsString( 'News item', $html, 'That one is for some areas.' );
 	}
 
 	public function test_while_channels_or_the_module_are_off_nothing_of_them_is_offered(): void {
@@ -297,8 +342,10 @@ final class ContentBlocksTest extends WP_UnitTestCase {
 		$this->reset( array( Options::NEWS_CHANNELS => '0' ) );
 		$this->assertArrayNotHasKey( 'intrapress/news-channel', $this->variations() );
 		$this->assertCount( 3, $this->variations() );
+		$this->assertCount( 6, $this->patterns() );
 		$this->reset( array( Options::MODULE_NEWS => '0' ) );
 		$this->assertSame( array(), $this->variations() );
+		$this->assertSame( array(), $this->patterns() );
 		$this->assertSame( array_fill( 0, 5, false ), $inserter() );
 		wp_set_current_user( Grants::administrator() );
 		$this->assertSame( '', $this->text( 'sender', $this->item ) );

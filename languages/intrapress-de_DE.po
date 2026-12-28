@@ -6,7 +6,7 @@ msgstr ""
 "Language-Team: German\n"
 "Last-Translator: Ramon Kaes\n"
 "MIME-Version: 1.0\n"
-"PO-Revision-Date: 2026-12-28T18:59:47+00:00\n"
+"PO-Revision-Date: 2026-12-28T19:11:24+00:00\n"
 "POT-Creation-Date: 2026-12-22T18:59:36+00:00\n"
 "Plural-Forms: nplurals=2; plural=(n != 1);\n"
 "Project-Id-Version: IntraPress 0.1.0\n"
@@ -2244,6 +2244,16 @@ msgstr "WP-CLI"
 msgid "Scheduled task"
 msgstr "Geplante Aufgabe"
 
+#. translators: %s: name of a list, such as "News for Everybody".
+#, php-format
+msgid "%s, with excerpts"
+msgstr "%s, mit Auszügen"
+
+#. translators: %s: name of a list, such as "News for Everybody".
+#, php-format
+msgid "%s, titles and senders only"
+msgstr "%s, nur Titel und Absender"
+
 msgid "News Item"
 msgstr "News-Beitrag"
 
@@ -2256,8 +2266,8 @@ msgstr "News-Archiv"
 msgid "Shows all news the reader may see that have not ended."
 msgstr "Zeigt alle News, die der Leser sehen darf und die nicht abgelaufen sind."
 
-msgid "There is nothing new at the moment."
-msgstr "Zurzeit gibt es nichts Neues."
+msgid "There is nothing new for you at the moment."
+msgstr "Im Moment gibt es nichts Neues für dich."
 
 #. translators: %s: name of the area in whose name a news item is written, such as "Sales, Hamburg".
 #, js-format,php-format
@@ -2279,6 +2289,11 @@ msgstr "Nicht mehr aktuell seit %1$s, %2$s"
 #, php-format
 msgid "Current until %1$s, %2$s"
 msgstr "Aktuell bis %1$s, %2$s"
+
+#. translators: %s: names of the channels in which a news item stands, such as "IT Notices, Staff Magazine".
+#, js-format,php-format
+msgid "Channels: %s"
+msgstr "Kanäle: %s"
 
 msgid "Urgent News"
 msgstr "Dringende News"
@@ -2304,8 +2319,8 @@ msgstr "News eines Kanals"
 msgid "News of a channel that you choose in the settings of the block, including the channels below it."
 msgstr "News eines Kanals, den du in den Einstellungen des Blocks wählst, einschließlich der Kanäle darunter."
 
-msgid "There is nothing new for everybody at the moment."
-msgstr "Zurzeit gibt es nichts Neues für alle."
+msgid "There is nothing new here for you at the moment."
+msgstr "Hier gibt es im Moment nichts Neues für dich."
 
 msgid "News for Your Area"
 msgstr "News für deinen Bereich"
@@ -2313,8 +2328,8 @@ msgstr "News für deinen Bereich"
 msgid "There is nothing new for your area at the moment."
 msgstr "Zurzeit gibt es nichts Neues für deinen Bereich."
 
-msgid "There is nothing new in this channel at the moment."
-msgstr "Zurzeit gibt es nichts Neues in diesem Kanal."
+msgid "There is nothing new for you in this channel at the moment."
+msgstr "In diesem Kanal gibt es im Moment nichts Neues für dich."
 
 msgid "Somebody else is changing the organization right now, so nothing was changed. Please try again."
 msgstr "Jemand anderes ändert gerade die Organisation, deshalb wurde nichts geändert. Bitte versuche es noch einmal."
@@ -3352,6 +3367,15 @@ msgstr "Die Zielgruppe konnte nicht gelesen werden. Lade die Seite neu, bevor du
 msgid "Meant for:"
 msgstr "Gedacht für:"
 
+msgid "Show “From:” in front"
+msgstr "„Von:“ davor zeigen"
+
+msgid "Show “For:” in front"
+msgstr "„Für:“ davor zeigen"
+
+msgid "Show “Channels:” in front"
+msgstr "„Kanäle:“ davor zeigen"
+
 #. translators: %s: name of a block, such as "Urgent Mark".
 #, js-format
 msgid "%s: works only in a news item and in a list of news"
@@ -3365,14 +3389,8 @@ msgstr "%s: nichts bei diesem Beitrag"
 msgid "Settings"
 msgstr "Einstellungen"
 
-msgid "Show “From:” in front"
-msgstr "„Von:“ davor zeigen"
-
-msgid "Show “For:” in front"
-msgstr "„Für:“ davor zeigen"
-
-msgid "Sender and audience are both names of areas. Without the word in front, nobody knows which of them is meant."
-msgstr "Absender und Zielgruppe sind beide Namen von Bereichen. Ohne das Wort davor weiß niemand, was gemeint ist."
+msgid "Sender, audience and channels are all names. Without the word in front, nobody knows which of them is meant."
+msgstr "Absender, Zielgruppe und Kanäle sind alle nur Namen. Ohne das Wort davor weiß niemand, was gemeint ist."
 
 msgid "Channel"
 msgstr "Kanal"
