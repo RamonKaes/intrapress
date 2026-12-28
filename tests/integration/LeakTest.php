@@ -114,6 +114,9 @@ final class LeakTest extends WP_UnitTestCase {
 		$GLOBALS['wp_rest_server'] = null;
 		restore_error_handler();
 		parent::tear_down();
+		// WordPress keeps the schema of a type in the REST API as long as the type is registered, and there the taxonomy above would stand for all other tests.
+		wp_cache_flush();
+		Post_Type::register_type();
 		// A constant stays for the rest of the process, and with one of these WordPress behaves in another way in the tests that follow.
 		foreach ( array( 'DOING_AUTOSAVE', 'DOING_AJAX', 'DOING_CRON', 'IFRAME_REQUEST', 'REST_REQUEST', 'XMLRPC_REQUEST', 'WP_ADMIN' ) as $constant ) {
 			$this->assertFalse( defined( $constant ), "$constant is set for all other tests." );
