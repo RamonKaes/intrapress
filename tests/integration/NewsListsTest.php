@@ -93,16 +93,31 @@ final class NewsListsTest extends WP_UnitTestCase {
 	}
 
 	/**
-	 * Plugin Check cannot look at this: it opens an item without a login, and nobody sees it then.
+	 * Holds what five checks of Plugin Check look for: files on pages that do not need them, their size, and scripts that block the page. It opens an item without a login, and nobody sees it then. Asked are the same addresses in the same way, and
+	 * what the theme prints around the page as well.
 	 */
 	public function test_the_pages_of_the_site_load_no_files_of_the_plugin(): void {
-		foreach ( array( home_url( '/' ), get_post_type_archive_link( Post_Type::NAME ), get_permalink( $this->items['old'] ) ) as $address ) {
+		$addresses = array(
+			home_url( '/' ),
+			get_search_link( 'News' ),
+			get_author_posts_url( (int) get_post( self::factory()->post->create() )->post_author ),
+			get_permalink( self::factory()->post->create() ),
+			get_permalink( self::factory()->post->create( array( 'post_type' => 'page' ) ) ),
+			get_post_type_archive_link( Post_Type::NAME ),
+			get_permalink( $this->items['old'] ),
+		);
+		foreach ( $addresses as $address ) {
+			unset( $GLOBALS['wp_scripts'], $GLOBALS['wp_styles'] );
 			$this->go_to( $address );
 			$this->assertFalse( is_404(), $address );
-			do_action( 'wp_enqueue_scripts' ); // phpcs:ignore WordPress.NamingConventions.PrefixAllGlobals -- A hook of WordPress.
+			ob_start();
+			wp_head();
+			wp_footer();
+			ob_end_clean();
 			$loaded = array();
+			// Also what is there only because something else needs it.
 			foreach ( array( wp_scripts(), wp_styles() ) as $files ) {
-				foreach ( $files->queue as $handle ) {
+				foreach ( $files->done as $handle ) {
 					$loaded[] = $handle . ' ' . $files->registered[ $handle ]->src;
 				}
 			}
