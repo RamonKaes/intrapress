@@ -54,7 +54,7 @@ final class Post_Type {
 	public static function register(): void {
 		add_action( 'init', array( self::class, 'register_type' ) );
 		add_filter( 'pre_wp_unique_post_slug', array( self::class, 'slug' ), 10, 5 );
-		add_filter( 'wp_insert_post_data', array( self::class, 'keep_address' ), 10, 2 );
+		add_filter( 'wp_insert_post_data', array( self::class, 'normalize' ), 10, 2 );
 		add_filter( 'get_sample_permalink', array( self::class, 'sample_address' ), 10, 5 );
 	}
 
@@ -99,7 +99,8 @@ final class Post_Type {
 					'delete_published_posts' => Capabilities::DELETE_SOME_NEWS,
 				),
 				// The block editor has footnotes only for a type with custom fields.
-				'supports'                        => array( 'title', 'editor', 'excerpt', 'thumbnail', 'revisions', 'author', 'custom-fields' ),
+				// Nobody chooses an author: WordPress offers only accounts that may write posts, and an item is written in the name of its sender.
+				'supports'                        => array( 'title', 'editor', 'excerpt', 'thumbnail', 'revisions', 'custom-fields' ),
 				'taxonomies'                      => Term_Store::names(),
 				'rewrite'                         => $is_on ? array(
 					'slug'       => self::SLUG,
@@ -179,7 +180,7 @@ final class Post_Type {
 	}
 
 	/**
-	 * Stores the ID as slug also where WordPress does not ask for one, as for a draft and in the Trash, whatever was sent.
+	 * Stores the ID as slug also where WordPress does not ask for one, as for a draft and in the Trash, whatever was sent. Comments stay closed: WordPress opens them for any type if somebody asks for it.
 	 *
 	 * @since 0.1.0
 	 *
@@ -187,10 +188,12 @@ final class Post_Type {
 	 * @param mixed $postarr Slashed data as it was handed to WordPress.
 	 * @return mixed
 	 */
-	public static function keep_address( mixed $data, mixed $postarr ): mixed {
+	public static function normalize( mixed $data, mixed $postarr ): mixed {
 		if ( is_array( $data ) && self::NAME === ( $data['post_type'] ?? '' ) ) {
-			$id                = is_array( $postarr ) ? $postarr['ID'] ?? 0 : 0;
-			$data['post_name'] = is_numeric( $id ) && (int) $id > 0 ? (string) (int) $id : '';
+			$id                     = is_array( $postarr ) ? $postarr['ID'] ?? 0 : 0;
+			$data['post_name']      = is_numeric( $id ) && (int) $id > 0 ? (string) (int) $id : '';
+			$data['comment_status'] = 'closed';
+			$data['ping_status']    = 'closed';
 		}
 
 		return $data;

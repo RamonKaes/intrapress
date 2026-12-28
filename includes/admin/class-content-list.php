@@ -10,7 +10,6 @@ namespace IntraPress\Admin;
 
 use IntraPress\Assignments\Labels;
 use IntraPress\Audience\Audiences;
-use IntraPress\Audience\Authors;
 use IntraPress\Audience\Publication;
 use IntraPress\Audience\Rule;
 use IntraPress\Audience\Senders;
@@ -84,7 +83,6 @@ final class Content_List {
 		add_action( 'manage_pages_custom_column', array( self::class, 'show_column' ), 10, 2 );
 		// After `Publication`, which has the same priority.
 		add_filter( 'wp_insert_post_data', array( self::class, 'refuse_quick_edit' ), PHP_INT_MAX, 2 );
-		add_filter( 'quick_edit_dropdown_authors_args', array( self::class, 'remove_authors' ) );
 		add_action( 'bulk_edit_posts', array( self::class, 'count' ) );
 		add_filter( 'removable_query_args', array( self::class, 'add_removable' ) );
 		add_action( 'admin_notices', array( self::class, 'show_kept' ) );
@@ -195,22 +193,6 @@ final class Content_List {
 		}
 
 		return $data;
-	}
-
-	/**
-	 * Takes the list of authors out of quick edit and bulk edit for whoever may not choose another one. WordPress shows none if there is nobody in it.
-	 *
-	 * @since 0.1.0
-	 *
-	 * @param mixed $arguments Arguments of `wp_dropdown_users()`.
-	 * @return mixed
-	 */
-	public static function remove_authors( mixed $arguments ): mixed {
-		if ( is_array( $arguments ) && ! Authors::may_choose( get_current_screen()->post_type ?? '' ) ) {
-			$arguments['include'] = array( 0 );
-		}
-
-		return $arguments;
 	}
 
 	/**

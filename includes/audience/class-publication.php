@@ -68,6 +68,24 @@ final class Publication {
 	private static array $kept_title = array();
 
 	/**
+	 * Contents that keep their type in this request, since they would lose their audience with it, by their ID.
+	 *
+	 * @since 0.1.0
+	 *
+	 * @var array<int, true>
+	 */
+	private static array $kept_type = array();
+
+	/**
+	 * Status the contents had that are a draft only while they are saved, by their ID.
+	 *
+	 * @since 0.1.0
+	 *
+	 * @var array<int, string>
+	 */
+	private static array $before = array();
+
+	/**
 	 * Registers the hook. It comes last, so that nobody changes the status after it was checked.
 	 *
 	 * @since 0.1.0
@@ -198,10 +216,12 @@ final class Publication {
 	}
 
 	/**
-	 * Checks a change of the status with what is stored about the content.
+	 * Checks a change of the status with what is stored about the content, and another date of one that is scheduled.
 	 *
 	 * WordPress asks its callers for the right to publish, but not to withdraw what is published. It does not ask either who writes the Trash into a form as status. That needs the right to delete, as
 	 * the way out of it does.
+	 *
+	 * A content keeps its type if one of the two is checked here. It would be open to everybody with a type without an audience, and would have come out without this check the other way round.
 	 *
 	 * @since 0.1.0
 	 *
@@ -210,33 +230,55 @@ final class Publication {
 	 * @return mixed
 	 */
 	public static function guard( mixed $data, mixed $postarr ): mixed {
-		$type = is_array( $data ) && is_string( $data['post_type'] ?? null ) ? $data['post_type'] : '';
-		if ( ! is_array( $data ) || ! self::concerns( $type ) || ! is_user_logged_in() ) {
+		if ( ! is_array( $data ) || ! is_user_logged_in() ) {
 			return $data;
 		}
 		$postarr = is_array( $postarr ) ? $postarr : array();
 		$id      = is_numeric( $postarr['ID'] ?? null ) ? (int) $postarr['ID'] : 0;
 		$old     = $id > 0 ? get_post( $id ) : null;
-		$was     = $old->post_status ?? 'new';
-		$new     = is_string( $data['post_status'] ?? null ) ? $data['post_status'] : '';
-		$title   = is_string( $data['post_title'] ?? null ) ? wp_unslash( $data['post_title'] ) : '';
-		unset( self::$refused[ $id ], self::$kept_title[ $id ] );
-		if ( $was === $new ) {
-			if ( null !== $old && self::is_out( $new ) && ! self::is_title( $title ) && self::is_title( $old->post_title ) ) {
-				$data['post_title']      = wp_slash( $old->post_title );
-				self::$kept_title[ $id ] = true;
+		$type    = is_string( $data['post_type'] ?? null ) ? $data['post_type'] : '';
+		unset( self::$refused[ $id ], self::$kept_title[ $id ], self::$kept_type[ $id ] );
+		if ( null !== $old && $old->post_type !== $type && ( self::concerns( $type ) || self::concerns( $old->post_type ) ) ) {
+			$type                   = $old->post_type;
+			$data['post_type']      = $type;
+			$data['post_name']      = $old->post_name;
+			self::$kept_type[ $id ] = true;
+		}
+		if ( ! self::concerns( $type ) ) {
+			return $data;
+		}
+		$was   = $old->post_status ?? 'new';
+		$new   = is_string( $data['post_status'] ?? null ) ? $data['post_status'] : '';
+		$title = is_string( $data['post_title'] ?? null ) ? wp_unslash( $data['post_title'] ) : '';
+		$date  = is_string( $data['post_date_gmt'] ?? null ) ? $data['post_date_gmt'] : '';
+		if ( $was !== $new || ( 'future' === $new && null !== $old && $old->post_date_gmt !== $date ) ) {
+			$error = self::check( $old, $type, $title, $was, $new, self::start( self::$before[ $id ] ?? $was, $new, $date ) );
+			if ( null !== $error ) {
+				self::$refused[ $id ] = $error;
+				$data                 = self::with_status( $data, $postarr, $old );
+				$new                  = $data['post_status'];
 			}
-
-			return $data;
+		}
+		if ( null !== $old && is_string( $new ) && self::is_out( $new ) && ! self::is_title( $title ) && self::is_title( $old->post_title ) ) {
+			$data['post_title']      = wp_slash( $old->post_title );
+			self::$kept_title[ $id ] = true;
 		}
 
-		$error = self::check( $old, $type, $title, $was, $new, is_string( $data['post_date_gmt'] ?? null ) ? $data['post_date_gmt'] : '' );
-		if ( null === $error ) {
-			return $data;
-		}
-		self::$refused[ $id ] = $error;
+		return $data;
+	}
 
-		return self::with_status( $data, $postarr, $old );
+	/**
+	 * Returns the moment at which a content goes live.
+	 *
+	 * @since 0.1.0
+	 *
+	 * @param string $was    Status it has.
+	 * @param string $status Status it gets.
+	 * @param string $date   Date it gets, in UTC.
+	 * @return int|null Unix time, now if there is no date or it is over. Null if it is there already and stays.
+	 */
+	public static function start( string $was, string $status, string $date ): ?int {
+		return self::is_live( $was ) && 'future' !== $status ? null : max( time(), (int) strtotime( "$date UTC" ) );
 	}
 
 	/**
@@ -249,10 +291,10 @@ final class Publication {
 	 * @param string       $title  Title it will have.
 	 * @param string       $was    Status it has.
 	 * @param string       $status Status it would get.
-	 * @param string       $start  Date it would get, in UTC.
+	 * @param int|null     $start  Moment at which it goes live, or null if it is there already.
 	 * @return WP_Error|null
 	 */
-	private static function check( ?WP_Post $old, string $type, string $title, string $was, string $status, string $start ): ?WP_Error {
+	private static function check( ?WP_Post $old, string $type, string $title, string $was, string $status, ?int $start ): ?WP_Error {
 		$id = $old->ID ?? 0;
 		if ( $id > 0 && in_array( 'trash', array( $was, $status ), true ) && ! current_user_can( 'delete_post', $id ) ) {
 			return self::not_allowed( __( 'Sorry, you are not allowed to move this to the Trash or out of it.', 'intrapress' ) );
@@ -264,7 +306,7 @@ final class Publication {
 		if ( null !== $error ) {
 			return $error;
 		}
-		$more = self::check_of( $type )?->__invoke( $id, self::is_live( $was ) ? null : max( time(), (int) strtotime( "$start UTC" ) ) );
+		$more = self::check_of( $type )?->__invoke( $id, $start );
 
 		return $more instanceof WP_Error ? $more : null;
 	}
@@ -331,6 +373,18 @@ final class Publication {
 	}
 
 	/**
+	 * Tells whether a content keeps its type in this request, since somebody wanted to give it another one.
+	 *
+	 * @since 0.1.0
+	 *
+	 * @param int $post_id ID of the content.
+	 * @return bool
+	 */
+	public static function has_kept_type( int $post_id ): bool {
+		return isset( self::$kept_type[ $post_id ] );
+	}
+
+	/**
 	 * Says why whoever is logged in may not let a content out as it is stored.
 	 *
 	 * @since 0.1.0
@@ -339,7 +393,7 @@ final class Publication {
 	 * @return WP_Error|null Null if they may.
 	 */
 	public static function obstacle( WP_Post $post ): ?WP_Error {
-		return self::check( $post, $post->post_type, $post->post_title, $post->post_status, 'publish', $post->post_date_gmt );
+		return self::check( $post, $post->post_type, $post->post_title, $post->post_status, 'publish', self::start( $post->post_status, 'publish', $post->post_date_gmt ) );
 	}
 
 	/**
@@ -347,18 +401,24 @@ final class Publication {
 	 *
 	 * @since 0.1.0
 	 *
-	 * @param int    $post_id ID of the content.
+	 * @param int    $post_id ID of the content, which is a draft now.
 	 * @param string $status  Status it gets.
+	 * @param string $was     Status it had before it was saved. One that was live already may have an end that is over.
 	 * @return WP_Error|null Null if it is out.
 	 */
-	public static function finish( int $post_id, string $status ): ?WP_Error {
-		$saved = wp_update_post(
-			array(
-				'ID'          => $post_id,
-				'post_status' => $status,
-			),
-			true
-		);
+	public static function finish( int $post_id, string $status, string $was ): ?WP_Error {
+		self::$before[ $post_id ] = $was;
+		try {
+			$saved = wp_update_post(
+				array(
+					'ID'          => $post_id,
+					'post_status' => $status,
+				),
+				true
+			);
+		} finally {
+			unset( self::$before[ $post_id ] );
+		}
 
 		return $saved instanceof WP_Error ? $saved : self::refusal_of( $post_id );
 	}

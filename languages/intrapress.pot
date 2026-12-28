@@ -8,7 +8,7 @@ msgstr ""
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "MIME-Version: 1.0\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
-"POT-Creation-Date: 2026-12-28T14:13:30+00:00\n"
+"POT-Creation-Date: 2026-12-28T14:36:25+00:00\n"
 "Project-Id-Version: IntraPress 0.1.0\n"
 "Report-Msgid-Bugs-To: https://wordpress.org/support/plugin/intrapress\n"
 "X-Domain: intrapress\n"
@@ -619,6 +619,9 @@ msgstr ""
 msgid "What is published needs a title. The old one was kept."
 msgstr ""
 
+msgid "The type was not changed. The audience belongs to the type, and without it everybody could read the text."
+msgstr ""
+
 msgid "Please try again."
 msgstr ""
 
@@ -628,6 +631,9 @@ msgstr ""
 
 #, php-format
 msgid "The audience was not changed. %s"
+msgstr ""
+
+msgid "The status and the date were not changed."
 msgstr ""
 
 #. translators: %s: reason, a whole sentence.
@@ -1130,6 +1136,9 @@ msgid "%s news item restored from the Trash."
 msgid_plural "%s news items restored from the Trash."
 msgstr[0] ""
 msgstr[1] ""
+
+msgid "Author"
+msgstr ""
 
 msgid "Ended"
 msgstr ""
@@ -2953,9 +2962,6 @@ msgstr ""
 #. translators: %s: reason, a whole sentence.
 #, php-format
 msgid "%s It is saved as a draft."
-msgstr ""
-
-msgid "Sorry, you are not allowed to choose another author."
 msgstr ""
 
 msgid "The name of a template is a text."

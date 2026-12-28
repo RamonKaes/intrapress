@@ -6,7 +6,7 @@ msgstr ""
 "Language-Team: German\n"
 "Last-Translator: Ramon Kaes\n"
 "MIME-Version: 1.0\n"
-"PO-Revision-Date: 2026-12-28T14:13:31+00:00\n"
+"PO-Revision-Date: 2026-12-28T14:36:26+00:00\n"
 "POT-Creation-Date: 2026-12-22T18:59:36+00:00\n"
 "Plural-Forms: nplurals=2; plural=(n != 1);\n"
 "Project-Id-Version: IntraPress 0.1.0\n"
@@ -619,6 +619,9 @@ msgstr "Es ist veröffentlicht, deshalb wurde auch sonst nichts geändert: Der n
 msgid "What is published needs a title. The old one was kept."
 msgstr "Was veröffentlicht ist, braucht einen Titel. Der alte wurde behalten."
 
+msgid "The type was not changed. The audience belongs to the type, and without it everybody could read the text."
+msgstr "Der Inhaltstyp wurde nicht geändert. Die Zielgruppe gehört zum Inhaltstyp, und ohne sie könnten alle den Text lesen."
+
 msgid "Please try again."
 msgstr "Bitte versuche es noch einmal."
 
@@ -629,6 +632,9 @@ msgstr "Absender und Zielgruppe wurden nicht geändert. %s"
 #, php-format
 msgid "The audience was not changed. %s"
 msgstr "Die Zielgruppe wurde nicht geändert. %s"
+
+msgid "The status and the date were not changed."
+msgstr "Status und Datum wurden nicht geändert."
 
 #. translators: %s: reason, a whole sentence.
 #, php-format
@@ -1130,6 +1136,9 @@ msgid "%s news item restored from the Trash."
 msgid_plural "%s news items restored from the Trash."
 msgstr[0] "%s News-Beitrag aus dem Papierkorb wiederhergestellt."
 msgstr[1] "%s News-Beiträge aus dem Papierkorb wiederhergestellt."
+
+msgid "Author"
+msgstr "Autor"
 
 msgid "Ended"
 msgstr "Beendet"
@@ -2954,9 +2963,6 @@ msgstr "Den Inhalt gibt es nicht mehr."
 #, php-format
 msgid "%s It is saved as a draft."
 msgstr "%s Der Inhalt ist als Entwurf gespeichert."
-
-msgid "Sorry, you are not allowed to choose another author."
-msgstr "Du bist leider nicht berechtigt, einen anderen Autor zu wählen."
 
 msgid "The name of a template is a text."
 msgstr "Der Name eines Templates ist ein Text."

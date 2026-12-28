@@ -124,7 +124,7 @@ final class Lists {
 	}
 
 	/**
-	 * Leaves out what has ended when WordPress looks for the item before or after one.
+	 * Leaves out what has ended, and private items, when WordPress looks for the item before or after one.
 	 *
 	 * @since 0.1.0
 	 *
@@ -136,7 +136,7 @@ final class Lists {
 	 * @return mixed
 	 */
 	public static function limit_neighbours( mixed $where, mixed $in_same_term, mixed $excluded_terms, mixed $taxonomy, WP_Post $post ): mixed {
-		return is_string( $where ) && Post_Type::NAME === $post->post_type ? "$where AND " . self::has_not_ended( 'p' ) : $where;
+		return is_string( $where ) && Post_Type::NAME === $post->post_type ? "$where AND p.post_status <> 'private' AND " . self::has_not_ended( 'p' ) : $where;
 	}
 
 	/**

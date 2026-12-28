@@ -10,7 +10,6 @@ namespace IntraPress\Admin;
 
 use Closure;
 use IntraPress\Audience\Audiences;
-use IntraPress\Audience\Authors;
 use IntraPress\Audience\Editor;
 use IntraPress\Audience\Publication;
 use IntraPress\Audience\Rule;
@@ -25,7 +24,8 @@ defined( 'ABSPATH' ) || exit;
 /**
  * Stores sender and audience from `Audience_Box`, and lets a content out after that.
  *
- * WordPress stores the text with its status first and asks the boxes after it. So the status is held back until all boxes have stored what is theirs. A content that is out already loses the rules that go before its new text is stored.
+ * WordPress stores the text with its status first and asks the boxes after it. So a content that goes live or gets another status is a draft until all boxes have stored what is theirs. One that is out and stays so loses the rules that go before
+ * its new text is stored.
  *
  * If sender or audience are refused, a content that is not out is saved without them and stays as it is. One that is out is changed as a whole or not at all, since those who should no longer get it would read the new text. A form cannot
  * give back what was typed, so the text becomes an autosave, and WordPress offers it on the next page.
@@ -62,12 +62,12 @@ final class Content_Form {
 	private const SENDER = 'sender.';
 
 	/**
-	 * What was sent for the contents of this request, by their ID: sender and rules, why they were refused, whether nothing at all is stored because of that, the status that is held back, whether sender and rules are stored, and how often
-	 * the content is being saved right now. Other plugins save it once more while it is saved, and that is no new form.
+	 * What was sent for the contents of this request, by their ID: sender and rules, why they were refused, whether nothing at all is stored because of that, the status that is held back, the one before, whether sender and rules are stored,
+	 * and how often the content is being saved right now. Other plugins save it once more while it is saved, and that is no new form.
 	 *
 	 * @since 0.1.0
 	 *
-	 * @var array<int, array{sender: Scope|null, added: list<Rule>, gone: list<string>, error: WP_Error|null, is_stopped: bool, status: string|null, is_stored: bool, depth: int}>
+	 * @var array<int, array{sender: Scope|null, added: list<Rule>, gone: list<string>, error: WP_Error|null, is_stopped: bool, status: string|null, was: string, is_stored: bool, depth: int}>
 	 */
 	private static array $sent = array();
 
@@ -80,24 +80,11 @@ final class Content_Form {
 		add_filter( 'wp_insert_post_empty_content', array( self::class, 'check' ), 10, 2 );
 		add_filter( 'wp_insert_post_data', array( self::class, 'hold' ), 10, 2 );
 		add_action( 'save_post', array( self::class, 'store' ) );
+		add_action( 'wp_insert_post', array( self::class, 'leave' ), PHP_INT_MAX );
 		add_action( 'wp_after_insert_post', array( self::class, 'finish' ), PHP_INT_MAX );
-		add_action( 'add_meta_boxes', array( self::class, 'remove_author' ), PHP_INT_MAX );
 		add_filter( 'redirect_post_location', array( self::class, 'add_refused' ), 10, 2 );
 		add_filter( 'removable_query_args', array( self::class, 'add_removable' ) );
 		add_action( 'admin_notices', array( self::class, 'show_refused' ) );
-	}
-
-	/**
-	 * Takes the box for the author away from whoever may not choose another one.
-	 *
-	 * @since 0.1.0
-	 *
-	 * @param string $type Name of the post type.
-	 */
-	public static function remove_author( string $type ): void {
-		if ( ! Authors::may_choose( $type ) ) {
-			remove_meta_box( 'authordiv', $type, 'normal' );
-		}
 	}
 
 	/**
@@ -134,6 +121,7 @@ final class Content_Form {
 			'error'      => $error,
 			'is_stopped' => $is_stopped,
 			'status'     => null,
+			'was'        => $post->post_status,
 			'is_stored'  => false,
 			'depth'      => 0,
 		);
@@ -162,7 +150,7 @@ final class Content_Form {
 	}
 
 	/**
-	 * Holds the status back until everything about the content is stored.
+	 * Holds the status back until everything about the content is stored. So does one that is scheduled: its end is stored after its date.
 	 *
 	 * @since 0.1.0
 	 *
@@ -181,16 +169,14 @@ final class Content_Form {
 		}
 		$was    = $post->post_status;
 		$wanted = $data['post_status'];
-		// Whoever makes it private or schedules it takes it away from its readers. Only that need not wait.
-		$is_less = Publication::is_live( $was ) && in_array( $wanted, array( 'private', 'future' ), true );
-		if ( $wanted === $was || $is_less || ! Publication::is_out( $wanted ) ) {
+		if ( ( $wanted === $was && 'future' !== $was ) || ! Publication::is_out( $wanted ) ) {
 			return $data;
 		}
 		self::$sent[ $id ]['status'] = $wanted;
 		if ( ! Publication::is_out( $was ) ) {
 			return Publication::with_status( $data, $postarr, $post );
 		}
-		$data['post_status'] = Publication::is_live( $was ) ? $was : 'draft';
+		$data['post_status'] = 'draft';
 
 		return $data;
 	}
@@ -246,6 +232,19 @@ final class Content_Form {
 	}
 
 	/**
+	 * Notes that somebody who has saved the content in between is done. They can leave out `wp_after_insert_post`, but not this hook. The form itself is done with `finish()`.
+	 *
+	 * @since 0.1.0
+	 *
+	 * @param int $post_id ID of the content.
+	 */
+	public static function leave( int $post_id ): void {
+		if ( ( self::$sent[ $post_id ]['depth'] ?? 0 ) > 1 ) {
+			--self::$sent[ $post_id ]['depth'];
+		}
+	}
+
+	/**
 	 * Gives the content its status after everybody else has stored what belongs to it.
 	 *
 	 * @since 0.1.0
@@ -253,15 +252,16 @@ final class Content_Form {
 	 * @param int $post_id ID of the content.
 	 */
 	public static function finish( int $post_id ): void {
-		if ( ( self::$sent[ $post_id ]['depth'] ?? 0 ) < 1 || --self::$sent[ $post_id ]['depth'] > 0 ) {
+		$sent = self::$sent[ $post_id ] ?? null;
+		if ( null === $sent || 1 !== $sent['depth'] ) {
 			return;
 		}
-		$sent = self::$sent[ $post_id ];
+		self::$sent[ $post_id ]['status'] = null;
 		if ( null !== $sent['status'] && null === $sent['error'] ) {
-			self::$sent[ $post_id ]['depth'] = 1;
-			Publication::finish( $post_id, $sent['status'] );
-			self::$sent[ $post_id ]['depth'] = 0;
+			// This saves it once more, and is no new form.
+			Publication::finish( $post_id, $sent['status'], $sent['was'] );
 		}
+		self::$sent[ $post_id ]['depth'] = 0;
 	}
 
 	/**
@@ -291,6 +291,7 @@ final class Content_Form {
 					'text'    => $sent['is_stopped'] ?? false,
 					'publish' => null !== Publication::refusal_of( $post_id ),
 					'title'   => Publication::has_kept_title( $post_id ),
+					'type'    => Publication::has_kept_type( $post_id ),
 				)
 			)
 		);
@@ -335,6 +336,7 @@ final class Content_Form {
 				'text'    => __( 'It is published, so nothing else was changed either: the new text would have reached the wrong people. What you have written is kept as an autosave.', 'intrapress' ),
 				'publish' => self::publication_text( $post ),
 				'title'   => __( 'What is published needs a title. The old one was kept.', 'intrapress' ),
+				'type'    => __( 'The type was not changed. The audience belongs to the type, and without it everybody could read the text.', 'intrapress' ),
 				default   => '',
 			};
 		}
@@ -390,11 +392,11 @@ final class Content_Form {
 	 * @since 0.1.0
 	 *
 	 * @param WP_Post $post Content.
-	 * @return string Empty if it is out.
+	 * @return string
 	 */
 	private static function publication_text( WP_Post $post ): string {
 		if ( Publication::is_out( $post->post_status ) ) {
-			return '';
+			return __( 'The status and the date were not changed.', 'intrapress' );
 		}
 		$error = Publication::obstacle( $post );
 

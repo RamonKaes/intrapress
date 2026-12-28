@@ -7,6 +7,7 @@
 
 namespace IntraPress\Tests\Integration;
 
+use Closure;
 use IntraPress\Admin\Audience_Box;
 use IntraPress\Admin\Content_Form;
 use IntraPress\Admin\Content_List;
@@ -359,23 +360,20 @@ final class NewsFormTest extends WP_UnitTestCase {
 	}
 
 	/**
-	 * Fewer people read a private item than before, so that waits for nothing.
+	 * It is a draft for a moment, and as one it could not go live after its end.
 	 */
-	public function test_an_item_is_taken_back_at_once(): void {
+	public function test_an_item_that_is_over_can_still_be_made_private(): void {
 		$this->log_in();
-		$seen = array();
-		add_action(
-			'save_post_' . Post_Type::NAME,
-			static function ( int $post_id, WP_Post $post ) use ( &$seen ): void {
-				$seen[] = $post->post_status;
-			},
-			1,
-			2
+		$end = Details::moment( time() - DAY_IN_SECONDS );
+		$id  = News::add();
+		( new Details( end: $end ) )->store( $id );
+		$private = array(
+			'save'        => 'Update',
+			'visibility'  => 'private',
+			'post_status' => 'private',
 		);
-		$id   = News::add();
-		$seen = array();
-		$this->assertSame( '', $this->send( $id, array( 'save' => 'Update', 'visibility' => 'private', 'post_status' => 'private', 'content' => 'New' ) ) ); // phpcs:ignore WordPress.Arrays.ArrayDeclarationSpacing -- One line.
-		$this->assertSame( array( 'private' ), $seen );
+		$this->assertSame( '', $this->send( $id, $private, array(), array( 'end' => get_date_from_gmt( $end, 'Y-m-d\TH:i' ) ) ) );
+		$this->assertSame( 'private', get_post_status( $id ) );
 	}
 
 	public function test_nobody_is_kept_from_withdrawing_an_item(): void {
@@ -405,14 +403,20 @@ final class NewsFormTest extends WP_UnitTestCase {
 
 	public function test_another_plugin_that_saves_once_more_changes_nothing_of_the_order(): void {
 		$this->log_in( 'head_of_department' );
-		$id    = $this->open();
-		$twice = static function ( int $post_id ) use ( &$twice ): void {
-			remove_action( 'save_post', $twice, 1 );
-			wp_update_post( array( 'ID' => $post_id, 'post_excerpt' => 'Added' ) ); // phpcs:ignore WordPress.Arrays.ArrayDeclarationSpacing -- One step.
-		};
-		add_action( 'save_post', $twice, 1 );
-		$this->assertSame( '', $this->send( $id, array( 'post_title' => 'Party', 'publish' => 'Publish' ), $this->fields(), array( 'pinned' => '1' ) ) ); // phpcs:ignore WordPress.Arrays.ArrayDeclarationSpacing -- A pair.
-		$this->assertEquals( array( array( 'publish', array( $this->keys()[0] ), array( $this->keys()[1] ), new Details( false, true ) ) ), $this->published );
+		foreach ( array( 'save_post', 'wp_insert_post', 'wp_after_insert_post' ) as $hook ) {
+			// Whoever saves it can also leave out the last hook.
+			foreach ( array( true, false ) as $has_last_hook ) {
+				$this->published = array();
+				$id              = $this->open();
+				$twice           = static function ( int $post_id ) use ( &$twice, $hook, $has_last_hook ): void {
+					remove_action( $hook, $twice, 1 );
+					wp_update_post( array( 'ID' => $post_id, 'post_excerpt' => 'Added' ), false, $has_last_hook ); // phpcs:ignore WordPress.Arrays.ArrayDeclarationSpacing -- One step.
+				};
+				add_action( $hook, $twice, 1 );
+				$this->assertSame( '', $this->send( $id, array( 'post_title' => 'Party', 'publish' => 'Publish' ), $this->fields(), array( 'pinned' => '1' ) ) ); // phpcs:ignore WordPress.Arrays.ArrayDeclarationSpacing -- A pair.
+				$this->assertEquals( array( array( 'publish', array( $this->keys()[0] ), array( $this->keys()[1] ), new Details( false, true ) ) ), $this->published, $hook );
+			}
+		}
 	}
 
 	public function test_the_box_offers_the_senders_somebody_may_write_for(): void {
@@ -518,52 +522,81 @@ final class NewsFormTest extends WP_UnitTestCase {
 		$GLOBALS['wp_scripts'] = null; // phpcs:ignore WordPress.WP.GlobalVariablesOverride.Prohibited -- As it was.
 	}
 
-	public function test_only_who_may_choose_the_author_has_the_list_of_authors(): void {
-		$id = $this->open_as( '' );
-		$this->assertTrue( $this->has_author_box( $id ) );
-		$this->assertArrayNotHasKey( 'include', $this->author_list() );
-
-		$id = $this->open_as( 'head_of_department' );
-		$this->assertFalse( $this->has_author_box( $id ) );
-		$this->assertSame( array( 0 ), $this->author_list()['include'] );
-	}
-
 	/**
-	 * Logs somebody in and opens a new item.
-	 *
-	 * @param string $role Role.
-	 * @return int ID.
+	 * WordPress would offer the accounts that may write posts, and those who write news need not be among them.
 	 */
-	private function open_as( string $role ): int {
-		$this->log_in( $role );
-
-		return $this->open();
-	}
-
-	/**
-	 * Tells whether the form has the box for the author.
-	 *
-	 * @param int $post_id ID of the item.
-	 * @return bool
-	 */
-	private function has_author_box( int $post_id ): bool {
+	public function test_nobody_is_offered_another_author(): void {
 		require_once ABSPATH . 'wp-admin/includes/meta-boxes.php';
+		$this->log_in();
 		$GLOBALS['wp_meta_boxes'] = array(); // phpcs:ignore WordPress.WP.GlobalVariablesOverride.Prohibited -- As at the beginning of a request.
 		set_current_screen( Post_Type::NAME );
-		register_and_do_post_meta_boxes( get_post( $post_id ) );
-
-		return is_array( $GLOBALS['wp_meta_boxes'][ Post_Type::NAME ]['normal']['core']['authordiv'] ?? null );
+		register_and_do_post_meta_boxes( get_post( $this->open() ) );
+		$this->assertArrayNotHasKey( 'authordiv', $GLOBALS['wp_meta_boxes'][ Post_Type::NAME ]['normal']['core'] );
 	}
 
 	/**
-	 * Returns the arguments of the list of authors in quick edit.
-	 *
-	 * @return array<string, mixed>
+	 * The text was stored while the old audience still read it, or the new status was refused since no audience was left for a moment.
 	 */
-	private function author_list(): array {
-		set_current_screen( 'edit-' . Post_Type::NAME );
+	public function test_a_new_text_waits_for_the_new_status(): void {
+		$this->log_in();
+		list( $sender, $rule ) = $this->keys();
+		$later                 = time() + YEAR_IN_SECONDS;
+		$statuses              = array(
+			'private' => array(
+				'visibility'  => 'private',
+				'post_status' => 'private',
+			),
+			'future'  => array(
+				'edit_date' => '1',
+				'aa'        => wp_date( 'Y', $later ),
+				'mm'        => wp_date( 'm', $later ),
+				'jj'        => wp_date( 'd', $later ),
+				'hh'        => wp_date( 'H', $later ),
+				'mn'        => wp_date( 'i', $later ),
+				'ss'        => '00',
+			),
+		);
+		foreach ( $statuses as $status => $fields ) {
+			$id       = News::add( $sender, array( $rule ), array( 'post_content' => 'Old' ) );
+			$seen     = array();
+			$look     = static function ( int $post_id, WP_Post $post ) use ( &$seen, $id ): void {
+				if ( $post_id === $id ) {
+					$seen[] = array( $post->post_status, $post->post_content );
+				}
+			};
+			$audience = array(
+				'shown' => array( $rule ),
+				'kept'  => array(),
+			) + $this->fields( 1 );
+			add_action( 'wp_after_insert_post', $look, 10, 2 );
+			$this->assertSame( '', $this->send( $id, array( 'content' => 'New', 'publish' => 'Update' ) + $fields, $audience ), $status ); // phpcs:ignore WordPress.Arrays.ArrayDeclarationSpacing -- A pair.
+			remove_action( 'wp_after_insert_post', $look );
+			$this->assertSame( array( array( 'draft', 'New' ), array( $status, 'New' ) ), $seen );
+			$this->assertSame( array( $status, array( $this->keys( 1 )[0] ), array( $this->keys( 1 )[1] ) ), News::stored( $id ) );
+		}
 
-		return apply_filters( 'quick_edit_dropdown_authors_args', array( 'name' => 'post_author' ), false ); // phpcs:ignore WordPress.NamingConventions.PrefixAllGlobals -- A hook of WordPress.
+		// It is scheduled now. With an end before its date it would go live into no list.
+		$text = 'It was not published. Choose an end that is later than the moment of publishing. Otherwise nobody finds the news item in a list.';
+		$this->assertSame( $text, $this->send( $id, $fields + array( 'publish' => 'Update' ), array(), array( 'end' => wp_date( 'Y-m-d\TH:i', time() + DAY_IN_SECONDS ) ) ) );
+		$this->assertSame( 'draft', get_post_status( $id ) );
+	}
+
+	public function test_a_refused_status_and_type_are_told_also_if_the_item_is_out(): void {
+		$this->log_in();
+		$id     = News::add();
+		$change = static fn ( string $key, string $value ): Closure => static fn ( array $data ): array => array( $key => $value ) + $data;
+		foreach ( array(
+			'The status and the date were not changed.' => $change( 'post_status', 'trash' ),
+			'The type was not changed. The audience belongs to the type, and without it everybody could read the text.' => $change( 'post_type', 'post' ),
+		) as $text => $filter ) {
+			add_filter( 'wp_insert_post_data', $filter, 1000 );
+			$forbid = static fn ( array $caps, string $cap ): array => 'delete_post' === $cap ? array( 'do_not_allow' ) : $caps;
+			add_filter( 'map_meta_cap', $forbid, PHP_INT_MAX, 2 );
+			$this->assertSame( $text, $this->send( $id, array( 'save' => 'Update' ) ) );
+			remove_filter( 'map_meta_cap', $forbid, PHP_INT_MAX );
+			remove_filter( 'wp_insert_post_data', $filter, 1000 );
+			$this->assertSame( array( 'publish', Post_Type::NAME ), array( get_post_status( $id ), get_post_type( $id ) ) );
+		}
 	}
 
 	public function test_quick_edit_stops_with_the_reason(): void {

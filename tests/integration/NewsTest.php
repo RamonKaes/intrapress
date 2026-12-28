@@ -433,6 +433,61 @@ final class NewsTest extends WP_UnitTestCase {
 		$this->assertSame( array( 'draft', 'end' ), $this->change( $post_id, 'future', array( 'post_date' => '2199-01-01 08:00:00', 'post_date_gmt' => '2199-01-01 08:00:00', 'edit_date' => true ) ), 'It would be over before it begins.' ); // phpcs:ignore WordPress.Arrays.ArrayDeclarationSpacing -- One step.
 	}
 
+	/**
+	 * Cron would let it out all the same, into no list.
+	 */
+	public function test_no_item_is_scheduled_for_a_moment_after_its_end(): void {
+		wp_set_current_user( $this->people['administrator'] );
+		$day     = static fn ( int $days ): array => array( 'post_date' => Details::moment( time() + $days * DAY_IN_SECONDS ), 'post_date_gmt' => Details::moment( time() + $days * DAY_IN_SECONDS ), 'edit_date' => true ); // phpcs:ignore WordPress.Arrays.ArrayDeclarationSpacing -- One date.
+		$details = new Details( end: Details::moment( time() + 5 * DAY_IN_SECONDS ) );
+		$post_id = News::add( post: array( 'post_status' => 'future' ) + $day( 1 ), details: $details );
+		$this->assertSame( array( 'future', null ), $this->change( $post_id, 'future', $day( 3 ) ) );
+		$this->assertSame( array( 'future', 'end' ), $this->change( $post_id, 'future', $day( 7 ) ) );
+		$this->assertSame( $day( 3 )['post_date_gmt'], get_post( $post_id )->post_date_gmt );
+		$this->assertSame( array( 'publish', null ), $this->change( $post_id, 'publish', $day( 0 ) ) );
+		$this->assertSame( array( 'publish', 'end' ), $this->change( $post_id, 'future', $day( 7 ) ), 'What is out as well.' );
+		$this->assertSame( array( 'future', null ), $this->change( $post_id, 'future', $day( 3 ) ) );
+	}
+
+	/**
+	 * A post has no audience: what was meant for a few would be open to everybody.
+	 */
+	public function test_an_item_keeps_its_type_and_nothing_else_becomes_one(): void {
+		wp_set_current_user( $this->people['administrator'] );
+		$item = News::add();
+		$post = self::factory()->post->create( array( 'post_title' => 'About us' ) );
+		foreach ( array( $item => 'post', $post => Post_Type::NAME ) as $post_id => $type ) { // phpcs:ignore WordPress.Arrays.ArrayDeclarationSpacing -- A pair.
+			$before = get_post( $post_id );
+			wp_update_post( array( 'ID' => $post_id, 'post_type' => $type, 'post_content' => 'New' ) ); // phpcs:ignore WordPress.Arrays.ArrayDeclarationSpacing -- One step.
+			$after = get_post( $post_id );
+			$this->assertSame( array( $before->post_type, $before->post_name, 'New' ), array( $after->post_type, $after->post_name, $after->post_content ) );
+			$this->assertTrue( Publication::has_kept_type( $post_id ) );
+		}
+		wp_update_post( array( 'ID' => $post, 'post_type' => 'page' ) ); // phpcs:ignore WordPress.Arrays.ArrayDeclarationSpacing -- One step.
+		$this->assertSame( 'page', get_post( $post )->post_type );
+	}
+
+	public function test_nobody_opens_comments(): void {
+		$post_id = News::add( post: array( 'comment_status' => 'open', 'ping_status' => 'open' ) ); // phpcs:ignore WordPress.Arrays.ArrayDeclarationSpacing -- A pair.
+		wp_update_post( array( 'ID' => $post_id, 'comment_status' => 'open' ) ); // phpcs:ignore WordPress.Arrays.ArrayDeclarationSpacing -- One step.
+		$this->assertSame( array( 'closed', 'closed' ), array( get_post( $post_id )->comment_status, get_post( $post_id )->ping_status ) );
+	}
+
+	public function test_an_item_that_is_out_keeps_its_title_also_if_its_new_status_is_refused(): void {
+		wp_set_current_user( $this->people['administrator'] );
+		$post_id = News::add();
+		$this->assertSame( array( 'publish', 'title' ), $this->change( $post_id, 'private', array( 'post_title' => '' ) ) );
+		$this->assertSame( 'News item', get_post( $post_id )->post_title );
+		wp_set_current_user( $this->people['WordPress'] );
+		$this->assertSame( array( 'publish', '403' ), $this->change( $post_id, 'draft', array( 'post_title' => '' ) ) );
+		$this->assertSame( 'News item', get_post( $post_id )->post_title );
+
+		wp_set_current_user( $this->people['administrator'] );
+		$draft = News::add( post: array( 'post_status' => 'draft' ) );
+		$this->assertSame( array( 'draft', 'title' ), $this->change( $draft, 'publish', array( 'post_title' => '' ) ) );
+		$this->assertSame( '', get_post( $draft )->post_title, 'A draft may be without one.' );
+	}
+
 	public function test_only_what_is_set_is_stored(): void {
 		$post_id = News::add();
 		$rows    = static fn (): array => array_filter( array_keys( get_post_meta( $post_id ) ), static fn ( string $key ): bool => str_contains( $key, 'intrapress' ) );

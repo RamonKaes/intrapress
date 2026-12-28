@@ -228,6 +228,8 @@ final class NewsListsTest extends WP_UnitTestCase {
 		$this->go_to( get_post_type_archive_link( Post_Type::NAME ) );
 		$this->assertSame( array_values( array_diff( self::LISTED, array( 'old' ) ) ), $this->names( $GLOBALS['wp_query']->posts ) );
 		$this->assertStringNotContainsString( "'private'", $GLOBALS['wp_query']->request, 'It would read all items for that.' );
+		$this->go_to( get_permalink( $this->items['pinned, soon over'] ) );
+		$this->assertSame( $this->items['urgent'], get_previous_post()->ID );
 		$private = new WP_Query( array( 'post_type' => Post_Type::NAME, 'post_status' => 'private', Lists::VARIABLE => true ) ); // phpcs:ignore WordPress.Arrays.ArrayDeclarationSpacing -- One line.
 		$this->assertSame( array( 'old' ), $this->names( $private->posts ) );
 	}
@@ -368,6 +370,8 @@ final class NewsListsTest extends WP_UnitTestCase {
 		wp_set_current_user( Grants::administrator() );
 		$html   = $this->admin_list();
 		$sender = self::cells( $html, 'intrapress_sender' );
+		preg_match_all( '/<th[^>]* id=[\'"]([a-z_]+)[\'"]/', $html, $columns );
+		$this->assertSame( array( 'author', 'date' ), array_slice( $columns[1], (int) array_search( 'author', $columns[1], true ), 2 ), 'WordPress leaves the author out, since nobody can choose another one.' );
 		$this->assertSame( array( 'Sales & Service, Hamburg', 'Human Resources', '—None' ), array( $sender['From Sales'], $sender['From HR'], $sender['Begun'] ) );
 		$audience = self::cells( $html, 'intrapress_audience' );
 		$this->assertSame( array( 'Sales & Service without sub-departments, Hamburg|Sales & Service with sub-departments', '—None', 'The whole organization' ), array( $audience['From Sales'], $audience['Begun'], $audience['old'] ) );

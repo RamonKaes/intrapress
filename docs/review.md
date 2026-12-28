@@ -378,17 +378,18 @@ An entry that fits no row is a new row.
   - Rights: `NewsTest` and `NewsControllerTest` have a head, an editor, human resources and somebody without a role, for items of their own area, of another one and for everybody, as a draft, live and in the Trash. `NewsFormTest` has quick edit, bulk edit and XML-RPC.
     That having written an item gives no right is held for each of them. Examples, therefore `partly`.
   - Input: `RestGuardTest` tries every parameter, `NewsFormTest` the fields of the form. Examples, therefore `partly`.
-  - At once: `NewsControllerTest` has a right that is lost while an item is saved, `NewsFormTest` a plugin that saves once more in between. Missing: two people who publish and change the same item at the same moment. Each of them needs the right for
+  - At once: `NewsControllerTest` has a right that is lost while an item is saved, `NewsFormTest` a plugin that saves once more in between, on three hooks. A new text that was out before its new audience, if the status changed with it, was the
+    main finding of the cross-check on 2026-12-28, together with three others of that kind; both tests hold the order now. Missing: two people who publish and change the same item at the same moment. Each of them needs the right for
     what is stored when their request asks; what the other one stores after that question has been asked with the right of the other one.
   - Volume: `NewsListsTest` counts the queries of a list with pictures and of the list in the admin with more items. That each picture took two queries more, and that a list without a status read all items, were findings of step 12, see [data-model.md](data-model.md#news).
     Missing: the time on MySQL.
   - State: drafts, items that are scheduled, private, out, over and in the Trash; an end that passes while the object cache is full; an item with a sender or a rule of a later version.
   - Failure: `NewsControllerTest` and `NewsFormTest` hold that a refusal leaves what is out as it was, names the reason and keeps the text. If the database does not say what stands in front, the list is in the order of the date. Missing: XML-RPC and
-    bulk edit do not name the reason, since WordPress has no place for it there.
+    bulk edit do not name the reason, since WordPress has no place for it there. An autosave with a sender or an audience that is refused is answered by WordPress as if it was stored; nothing is, and the block editor sends neither of them with one.
   - Display: seen by hand on 2026-12-28 in Chromium with WordPress 7.2: the list with its filter, both editors and the check before publishing, in English and German, the list and the panels at 320 pixels as well, as an administrator, a head and somebody in human resources. The panel
-    with the place in the lists with the keyboard; each field has its label and its help. That WordPress 7.2 hides the reason of a refusal behind **Show details** was seen there. Missing: a test in a browser, a screen reader, WordPress 6.7, right to left. The pages
+    with the place in the lists with the keyboard; each field has its label and its help. That WordPress 7.2 hides the reason of a refusal behind **Show details** was seen there. The list and the panels were seen with WordPress 6.7 as well. Missing: a test in a browser, a screen reader, right to left. The pages
     of the site follow with the third part of step 12.
-  - Multisite: the suite and the leak test run on a network. Missing: a test on two sites.
+  - Multisite: the suite and the leak test run on a network. `NetworkTest` holds that every site makes its addresses again. Missing: news on two sites.
   - Core: the counterparts stand in the document: `wp_insert_post_data`, `save_post`, post states, the date panel of the block editor.
 - **Switches for modules:** what is closed while a module is off, and what stays, stands in [modules.md](modules.md). `ModulesTest` takes the modules with a switch from the plugin and registers a type of each.
   - Audience: contents, drafts, files, revisions, comments and the files of a deleted content are gone for a member, the author, a head, the intranet administrator, an administrator of WordPress and a super admin, and their

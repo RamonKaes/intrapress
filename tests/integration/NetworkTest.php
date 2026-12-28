@@ -142,6 +142,22 @@ final class NetworkTest extends WP_UnitTestCase {
 		$this->assertSame( Schema::table_names( $GLOBALS['wpdb']->get_blog_prefix( $site_id ) ), $this->tables( $site_id ) );
 	}
 
+	/**
+	 * A site that made its list of addresses while the plugin was off had none for the news.
+	 */
+	public function test_all_sites_make_their_addresses_again(): void {
+		$this->activate_for_network();
+		$site_id = self::factory()->blog->create();
+		foreach ( array( 'activate_', 'deactivate_' ) as $hook ) {
+			foreach ( array( true, false ) as $is_network ) {
+				update_blog_option( $site_id, 'rewrite_rules', array( 'about/?$' => 'index.php' ) );
+				update_option( 'rewrite_rules', array( 'about/?$' => 'index.php' ) );
+				do_action( $hook . plugin_basename( PLUGIN_FILE ), $is_network );
+				$this->assertSame( array( false, ! $is_network ), array( false !== get_option( 'rewrite_rules' ), false !== get_blog_option( $site_id, 'rewrite_rules' ) ), $hook );
+			}
+		}
+	}
+
 	public function test_a_deleted_site_takes_its_tables_with_it(): void {
 		$site_id = $this->site_with_tables();
 		wp_delete_site( $site_id );

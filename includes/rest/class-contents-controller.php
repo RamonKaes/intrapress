@@ -8,7 +8,6 @@
 
 namespace IntraPress\REST;
 
-use IntraPress\Audience\Authors;
 use IntraPress\Audience\Field;
 use IntraPress\Audience\Publication;
 use stdClass;
@@ -22,8 +21,8 @@ defined( 'ABSPATH' ) || exit;
 /**
  * The controller of WordPress, in another order: a content goes live last.
  *
- * WordPress stores the text with its status first, and sender, audience and other fields after it. Here the content as it will be is checked before anything is stored. Then everything is stored while it still has the status it had, or
- * is a draft, and the new status comes at the end. A content that is out already loses the rules that go before its new text is stored, and gets new ones after it. So at no moment does somebody see a text that is not meant for them.
+ * WordPress stores the text with its status first, and sender, audience and other fields after it. Here the content as it will be is checked before anything is stored. If it goes live or gets another status, everything is stored while it
+ * is a draft, and the status comes at the end. If it is out and stays so, it loses the rules that go before its new text is stored, and gets new ones after it. So at no moment does somebody see a text that is not meant for them.
  *
  * @since 0.1.0
  */
@@ -53,13 +52,31 @@ abstract class Contents_Controller extends Posts_Controller {
 	private ?string $wanted = null;
 
 	/**
-	 * ID of the content that was saved last.
+	 * Whether the content that is being saved is a draft until everything is stored.
+	 *
+	 * @since 0.1.0
+	 *
+	 * @var bool
+	 */
+	private bool $is_held = false;
+
+	/**
+	 * ID of the content whose text was stored last, or 0 if none was in this request.
 	 *
 	 * @since 0.1.0
 	 *
 	 * @var int
 	 */
 	private int $saved = 0;
+
+	/**
+	 * Why its fields could not be stored.
+	 *
+	 * @since 0.1.0
+	 *
+	 * @var WP_Error|null
+	 */
+	private ?WP_Error $failure = null;
 
 	/**
 	 * Says what a content lacks to be out, besides title, sender and audience.
@@ -126,28 +143,43 @@ abstract class Contents_Controller extends Posts_Controller {
 	 * @phpstan-param WP_REST_Request<array<string, mixed>> $request
 	 */
 	private function save( WP_REST_Request $request, ?WP_Post $before ): WP_REST_Response|WP_Error {
+		// Another plugin can send a request of its own while this one is carried out, and WordPress has one controller for both.
+		$outer        = array( $this->wanted, $this->is_held, $this->saved, $this->failure );
+		$is_outer     = false === has_action( "rest_insert_$this->post_type", array( $this, 'store_fields' ) );
 		$was          = $before->post_status ?? 'new';
 		$this->wanted = $this->status_after( $request, $before );
-		$last         = Publication::is_out( $this->wanted ) && $this->wanted !== $was ? $this->wanted : null;
-		$sent         = $request['status'];
+		// With another date, what is scheduled is checked with the new end, which is stored later.
+		$is_moved      = 'future' === $was && null !== $before && self::start( $request, $before ) !== (int) strtotime( "$before->post_date_gmt UTC" );
+		$last          = Publication::is_out( $this->wanted ) && ( $this->wanted !== $was || $is_moved ) ? $this->wanted : null;
+		$sent          = $request['status'];
+		$this->is_held = null !== $last;
+		$this->saved   = 0;
+		$this->failure = null;
 		if ( null !== $last ) {
-			// A scheduled content whose date is moved into the past goes live by itself when it is saved.
-			$request->set_param( 'status', in_array( $was, array( 'draft', 'pending', 'publish', 'private' ), true ) ? $was : 'draft' );
+			$request->set_param( 'status', 'pending' === $was ? $was : 'draft' );
 		}
+		add_action( "rest_insert_$this->post_type", array( $this, 'store_fields' ), PHP_INT_MIN, 2 );
 		try {
 			$response = null === $before ? parent::create_item( $request ) : parent::update_item( $request );
 		} finally {
-			$this->wanted = null;
+			if ( $is_outer ) {
+				remove_action( "rest_insert_$this->post_type", array( $this, 'store_fields' ), PHP_INT_MIN );
+			}
+			$saved = $this->saved;
+			list( $this->wanted, $this->is_held, $this->saved, $this->failure ) = $outer;
 			if ( null !== $last ) {
 				$request->set_param( 'status', $sent );
 			}
 		}
-		if ( null === $last || $response instanceof WP_Error ) {
+		if ( null === $last ) {
 			return $response;
 		}
+		if ( $response instanceof WP_Error ) {
+			return $saved > 0 ? $this->explain( $response, get_post( $saved ) ) : $response;
+		}
 
-		$error = Publication::finish( $this->saved, $last );
-		$post  = get_post( $this->saved );
+		$error = Publication::finish( $saved, $last, $was );
+		$post  = get_post( $saved );
 		if ( null !== $error || ! $post instanceof WP_Post ) {
 			return $this->explain( $error ?? new WP_Error( 'rest_post_invalid_id', __( 'The content is gone.', 'intrapress' ), array( 'status' => 404 ) ), $post );
 		}
@@ -160,7 +192,7 @@ abstract class Contents_Controller extends Posts_Controller {
 	}
 
 	/**
-	 * Adds to a refusal what has become of the content. Its text is saved, and only the last step failed.
+	 * Adds to a refusal what has become of the content. Its text is saved, and a later step failed.
 	 *
 	 * @since 0.1.0
 	 *
@@ -251,9 +283,6 @@ abstract class Contents_Controller extends Posts_Controller {
 				return self::invalid( $name, $refusal );
 			}
 		}
-		if ( isset( $post->post_author ) && is_numeric( $post->post_author ) && Authors::before( $id ) !== (int) $post->post_author && ! Authors::may_choose( $this->post_type ) ) {
-			return new WP_Error( 'rest_cannot_edit_others', __( 'Sorry, you are not allowed to choose another author.', 'intrapress' ), array( 'status' => rest_authorization_required_code() ) );
-		}
 
 		return null === $this->wanted ? $post : $this->check( $request, $id, $title, $this->wanted ) ?? $post;
 	}
@@ -283,12 +312,31 @@ abstract class Contents_Controller extends Posts_Controller {
 		list( $sender, $areas ) = Field::after( $request, $post_id );
 
 		return Publication::refusal( $this->post_type, $title ?? $before->post_title ?? '', $sender, $areas )
-			?? $this->missing( $request, $post_id, Publication::is_live( $was ) ? null : max( time(), self::start( $request, $before ) ) )
-			?? ( Publication::is_out( $was ) ? Field::withhold( $request, $post_id ) : null );
+			?? $this->missing( $request, $post_id, Publication::start( $was, $wanted, gmdate( 'Y-m-d H:i:s', self::start( $request, $before ) ) ) )
+			?? ( Publication::is_out( $was ) && ! $this->is_held ? Field::withhold( $request, $post_id ) : null );
 	}
 
 	/**
-	 * Stores the fields of the type, then sender and audience, which are fields of the REST API like those of other plugins.
+	 * Stores the fields of the type, sender and audience right after the text. WordPress stores custom fields next and stops if one of them is refused; a content that is out would be left without its audience.
+	 *
+	 * @since 0.1.0
+	 *
+	 * @param WP_Post         $post    Content.
+	 * @param WP_REST_Request $request Request.
+	 *
+	 * @phpstan-param WP_REST_Request<array<string, mixed>> $request
+	 */
+	public function store_fields( WP_Post $post, WP_REST_Request $request ): void {
+		if ( null === $this->wanted || $this->saved > 0 ) {
+			// Another plugin saves one more content in between.
+			return;
+		}
+		$this->saved   = $post->ID;
+		$this->failure = $this->store( $request, $post->ID ) ?? Field::store( $request, $post );
+	}
+
+	/**
+	 * Says what could not be stored, and has the fields of other plugins stored.
 	 *
 	 * @since 0.1.0
 	 *
@@ -300,9 +348,10 @@ abstract class Contents_Controller extends Posts_Controller {
 		if ( ! $data_object instanceof WP_Post ) {
 			return true;
 		}
-		$this->saved = $data_object->ID;
+		$rest = clone $request;
+		unset( $rest[ Field::NAME ], $rest[ Field::SENDER ] );
 
-		return $this->store( $request, $data_object->ID ) ?? parent::update_additional_fields_for_object( $data_object, $request );
+		return $this->failure ?? parent::update_additional_fields_for_object( $data_object, $rest );
 	}
 
 	/**
@@ -336,20 +385,5 @@ abstract class Contents_Controller extends Posts_Controller {
 		}
 
 		return parent::prepare_item_for_response( $item, $request );
-	}
-
-	/**
-	 * Returns what whoever is logged in may do with a content. The block editor asks it whether to offer another author.
-	 *
-	 * @since 0.1.0
-	 *
-	 * @param WP_Post         $post    Content.
-	 * @param WP_REST_Request $request Request.
-	 * @return array<mixed> Names of the links.
-	 */
-	protected function get_available_actions( $post, $request ) {
-		$actions = parent::get_available_actions( $post, $request );
-
-		return Authors::may_choose( $this->post_type ) ? $actions : array_values( array_filter( $actions, static fn ( mixed $action ): bool => 'https://api.w.org/action-assign-author' !== $action ) );
 	}
 }

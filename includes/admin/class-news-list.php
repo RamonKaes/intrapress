@@ -66,7 +66,14 @@ final class News_List {
 	 * @return mixed
 	 */
 	public static function columns( mixed $columns ): mixed {
-		return is_array( $columns ) ? $columns + array( self::COLUMN => Field::End->label() ) : $columns;
+		if ( ! is_array( $columns ) ) {
+			return $columns;
+		}
+		// WordPress shows who wrote an item only if one can choose somebody else.
+		$place = array_search( 'date', array_keys( $columns ), true );
+		$ours  = array( 'author' => __( 'Author', 'intrapress' ) );
+
+		return ( false === $place ? $columns + $ours : array_slice( $columns, 0, $place, true ) + $ours + $columns ) + array( self::COLUMN => Field::End->label() );
 	}
 
 	/**

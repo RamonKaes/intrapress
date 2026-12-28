@@ -307,7 +307,6 @@ final class NewsControllerTest extends WP_UnitTestCase {
 			$this->assertSame( array( 400, $name ), self::error( $this->send( array( 'content' => 'New' ) + $values, $post_id ) ) );
 		}
 		$this->assertSame( 403, $this->send( array( 'content' => 'New', 'audience' => $this->rules( 1 ) ), $post_id )->get_status() ); // phpcs:ignore WordPress.Arrays.ArrayDeclarationSpacing -- One change.
-		$this->assertSame( 403, $this->send( array( 'content' => 'New', 'audience' => $this->rules( 1 ), 'author' => 1 ), $post_id )->get_status() ); // phpcs:ignore WordPress.Arrays.ArrayDeclarationSpacing -- One change.
 		$this->assertSame( array( 'publish', array( "department-{$this->departments[0]}" ), array( $sales ) ), News::stored( $post_id ) );
 		$this->assertSame( 'Old', get_post( $post_id )->post_content );
 	}
@@ -362,7 +361,8 @@ final class NewsControllerTest extends WP_UnitTestCase {
 		$this->assertSame( array( 200, 'publish', '2026-01-01T08:00:00' ), array( $response->get_status(), $response->get_data()['status'], $response->get_data()['date_gmt'] ) );
 		$this->assertSame(
 			array(
-				array( 'draft', 'Now', array( "department-$sales" ), array(), null ),
+				// A draft, so those it was meant for until now do not see the new text.
+				array( 'draft', 'Now', array( "department-$sales" ), array( "departments-$sales" ), null ),
 				array( 'publish', 'Now', array( "department-$sales" ), array( "departments-{$this->departments[1]}" ), null ),
 			),
 			$notes()
@@ -419,26 +419,111 @@ final class NewsControllerTest extends WP_UnitTestCase {
 	/**
 	 * Whoever wrote an item sees it. Another author is a way to show it to somebody it is not meant for.
 	 */
-	public function test_only_the_whole_organization_chooses_another_author(): void {
+	public function test_nobody_chooses_another_author(): void {
 		$other   = Grants::person();
 		$user_id = $this->log_in( 'head_of_department' );
-		$this->assertSame( 403, $this->send( $this->item( array( 'author' => $other ) ) )->get_status() );
-		$response = $this->send( $this->item( array( 'author' => $user_id ) ) );
-		$this->assertSame( 201, $response->get_status() );
-		$post_id = $response->get_data()['id'];
-		$this->assertArrayNotHasKey( 'https://api.w.org/action-assign-author', $response->get_links() );
-		$this->assertArrayHasKey( 'https://api.w.org/action-publish', $response->get_links() );
+		$post_id = $this->send( $this->item( array( 'author' => $other ) ) )->get_data()['id'];
+		$this->assertSame( $user_id, (int) get_post( $post_id )->post_author );
 		wp_update_post( array( 'ID' => $post_id, 'post_author' => $other ) ); // phpcs:ignore WordPress.Arrays.ArrayDeclarationSpacing -- One step.
 		$this->assertSame( $user_id, (int) get_post( $post_id )->post_author, 'Nor on another way.' );
-		$colleague = $this->log_in();
-		$this->assertSame( 200, $this->send( array( 'title' => 'Corrected', 'author' => $user_id ), $post_id )->get_status(), 'It stays with whoever wrote it.' ); // phpcs:ignore WordPress.Arrays.ArrayDeclarationSpacing -- One change.
-		$this->assertSame( $user_id, (int) get_post( $post_id )->post_author );
-		$this->assertSame( 403, $this->send( array( 'author' => $colleague ), $post_id )->get_status() );
+		$request = new WP_REST_Request( 'GET', '/wp/v2/users' );
+		$request->set_param( 'who', 'authors' );
+		$this->assertSame( 403, rest_do_request( $request )->get_status(), 'The list of authors is not theirs.' );
 
 		$this->log_in( 'administrator', null );
-		$response = $this->send( array( 'author' => $other ), $post_id );
-		$this->assertSame( array( 200, $other ), array( $response->get_status(), $response->get_data()['author'] ) );
-		$this->assertArrayHasKey( 'https://api.w.org/action-assign-author', $response->get_links() );
+		wp_update_post( array( 'ID' => $post_id, 'post_author' => $other ) ); // phpcs:ignore WordPress.Arrays.ArrayDeclarationSpacing -- One step.
+		$this->assertSame( $other, (int) get_post( $post_id )->post_author, 'Other code can do it for those with the right for everything.' );
+	}
+
+	/**
+	 * The text was stored with the old status, and after that came the new audience and the new status.
+	 */
+	public function test_a_new_text_waits_for_the_new_status(): void {
+		$sales = $this->departments[0];
+		$this->log_in( 'administrator', null );
+		foreach ( array(
+			'private' => array(),
+			'future'  => array( 'date_gmt' => '2199-01-01T00:00:00' ),
+		) as $status => $values ) {
+			foreach ( array( $this->rules( 1 ), $this->rules( 0, 1 ) ) as $rules ) {
+				$post_id       = News::add( "department-$sales", array( "departments-$sales" ), array( 'post_content' => 'Old' ) );
+				list( $notes ) = $this->watch();
+				$response      = $this->send( array( 'content' => 'New', 'status' => $status, 'audience' => $rules ) + $values, $post_id ); // phpcs:ignore WordPress.Arrays.ArrayDeclarationSpacing -- One change.
+				$this->assertSame( array( 200, $status ), array( $response->get_status(), $response->get_data()['status'] ) );
+				$this->assertSame( array( 'draft', $status ), array_column( $notes(), 0 ) );
+				$this->assertSame( array( $status, array( "department-$sales" ), array_map( static fn ( array $rule ): string => "departments-{$rule['department']}", $rules ) ), News::stored( $post_id ) );
+			}
+		}
+	}
+
+	public function test_an_item_that_is_over_can_still_be_made_private(): void {
+		$this->log_in( 'administrator', null );
+		$post_id = News::add();
+		( new Details( end: Details::moment( time() - DAY_IN_SECONDS ) ) )->store( $post_id );
+		$this->assertSame( 200, $this->send( array( 'status' => 'private' ), $post_id )->get_status() );
+		$this->assertSame( 'private', get_post_status( $post_id ) );
+	}
+
+	public function test_no_item_is_scheduled_for_a_moment_after_its_end(): void {
+		$this->log_in( 'administrator', null );
+		$day     = static fn ( int $days ): string => str_replace( ' ', 'T', Details::moment( time() + $days * DAY_IN_SECONDS ) );
+		$post_id = News::add( details: new Details( end: Details::moment( time() + 5 * DAY_IN_SECONDS ) ) );
+		foreach ( array( 'publish', 'future' ) as $status ) {
+			$this->assertSame( $status, get_post_status( $post_id ) );
+			$this->assertSame( array( 400, 'end' ), self::error( $this->send( array( 'status' => 'future', 'date_gmt' => $day( 7 ) ), $post_id ) ) ); // phpcs:ignore WordPress.Arrays.ArrayDeclarationSpacing -- One change.
+			$this->assertSame( 200, $this->send( array( 'status' => 'future', 'date_gmt' => $day( 3 ) ), $post_id )->get_status() ); // phpcs:ignore WordPress.Arrays.ArrayDeclarationSpacing -- One change.
+		}
+		$response = $this->send( array( 'date_gmt' => $day( 7 ), 'end_gmt' => $day( 9 ) ), $post_id ); // phpcs:ignore WordPress.Arrays.ArrayDeclarationSpacing -- One change.
+		$data     = $response->get_data();
+		$this->assertSame( array( 200, 'future', $day( 7 ), $day( 9 ) ), array( $response->get_status(), $data['status'], $data['date_gmt'], $data['end_gmt'] ), 'Both together.' );
+	}
+
+	/**
+	 * WordPress stores the custom fields of others after the text, and stops if one is refused. The item had lost its audience by then.
+	 */
+	public function test_a_custom_field_that_is_refused_takes_no_audience_away(): void {
+		register_post_meta( Post_Type::NAME, 'colour', array( 'show_in_rest' => true, 'single' => true, 'type' => 'string', 'auth_callback' => '__return_false' ) ); // phpcs:ignore WordPress.Arrays.ArrayDeclarationSpacing -- One field.
+		$GLOBALS['wp_rest_server'] = null;
+		$sales                     = $this->departments[0];
+		$post_id                   = News::add( "department-$sales", array( "departments-$sales" ) );
+		$this->log_in( 'administrator', null );
+		$values   = array( 'content' => 'New', 'audience' => $this->rules( 1 ), 'meta' => array( 'colour' => 'red' ) ); // phpcs:ignore WordPress.Arrays.ArrayDeclarationSpacing -- One change.
+		$response = $this->send( $values, $post_id );
+		$this->assertSame( array( 403, 'rest_cannot_update' ), array( $response->get_status(), $response->get_data()['code'] ) );
+		$this->assertStringNotContainsString( 'draft', $response->get_data()['message'] );
+		$this->assertSame( array( 'publish', array( "department-$sales" ), array( "departments-{$this->departments[1]}" ) ), News::stored( $post_id ) );
+
+		$response = $this->send( array( 'status' => 'private' ) + $values, $post_id );
+		$this->assertSame( 403, $response->get_status() );
+		$this->assertStringEndsWith( 'It is saved as a draft.', $response->get_data()['message'] );
+		$this->assertSame( 'draft', get_post_status( $post_id ) );
+	}
+
+	/**
+	 * WordPress has one controller for all requests to a route.
+	 */
+	public function test_a_request_within_a_request_stores_its_own_item(): void {
+		$this->log_in();
+		$inner = 0;
+		$send  = function () use ( &$inner ): void {
+			if ( 0 === $inner ) {
+				$inner = -1;
+				$inner = $this->send( $this->item( array( 'title' => 'Inner' ) ) )->get_data()['id'];
+			}
+		};
+		foreach ( array( 'rest_insert_', 'rest_pre_insert_' ) as $hook ) {
+			$inner = 0;
+			$look  = static function ( mixed $value ) use ( $send ): mixed {
+				$send();
+				return $value;
+			};
+			add_filter( $hook . Post_Type::NAME, $look );
+			$data = $this->send( $this->item( array( 'title' => 'Outer' ) ) )->get_data();
+			remove_filter( $hook . Post_Type::NAME, $look );
+			$this->assertSame( array( 'publish', 'Outer' ), array( $data['status'], $data['title']['raw'] ), $hook );
+			$this->assertSame( array( 'publish', 'Inner' ), array( get_post_status( $inner ), get_post( $inner )->post_title ) );
+			$this->assertSame( News::stored( $inner ), News::stored( $data['id'] ) );
+		}
 	}
 
 	public function test_the_trash(): void {

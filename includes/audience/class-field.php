@@ -339,9 +339,29 @@ final class Field {
 		if ( self::SENDER === $name && isset( $request[ self::NAME ] ) ) {
 			return true;
 		}
+
+		return self::store( $request, $post ) ?? true;
+	}
+
+	/**
+	 * Stores the sender and the rules of a request.
+	 *
+	 * @since 0.1.0
+	 *
+	 * @param WP_REST_Request $request Request.
+	 * @param WP_Post         $post    Content.
+	 * @return WP_Error|null
+	 *
+	 * @phpstan-param WP_REST_Request<array<string, mixed>> $request
+	 */
+	public static function store( WP_REST_Request $request, WP_Post $post ): ?WP_Error {
 		$sent = self::sent( $request, $post->ID );
 
-		return ( $sent instanceof WP_Error ? $sent : Editor::address( $post->ID, $sent[0], $sent[1], Capabilities::may_send_as( $post->ID ) ) ) ?? true;
+		return match ( true ) {
+			$sent instanceof WP_Error     => $sent,
+			array( null, null ) === $sent => null,
+			default                       => Editor::address( $post->ID, $sent[0], $sent[1], Capabilities::may_send_as( $post->ID ) ),
+		};
 	}
 
 	/**
