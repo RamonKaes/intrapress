@@ -8,6 +8,8 @@
 
 namespace IntraPress;
 
+use IntraPress\Locations\Post_Type;
+
 defined( 'ABSPATH' ) || exit;
 
 /**
@@ -46,6 +48,30 @@ final class User_Options {
 	 * @return string[]
 	 */
 	public static function names(): array {
-		return array( self::AUDIT_LOG_PER_PAGE, self::AUDIT_LOG_COLUMNS );
+		return array( self::AUDIT_LOG_PER_PAGE, self::AUDIT_LOG_COLUMNS, ...self::of_post_type( Post_Type::NAME ), ...self::of_list( Post_Type::REGION ) );
+	}
+
+	/**
+	 * Returns the names WordPress uses for the list and the form of a post type.
+	 *
+	 * @since 0.1.0
+	 *
+	 * @param string $type Name of the post type.
+	 * @return string[]
+	 */
+	private static function of_post_type( string $type ): array {
+		return array( ...self::of_list( $type ), "closedpostboxes_$type", "metaboxhidden_$type", "meta-box-order_$type", "screen_layout_$type" );
+	}
+
+	/**
+	 * Returns the names WordPress uses for the list of a post type or taxonomy.
+	 *
+	 * @since 0.1.0
+	 *
+	 * @param string $name Name of the post type or taxonomy.
+	 * @return string[]
+	 */
+	private static function of_list( string $name ): array {
+		return array( "edit_{$name}_per_page", "manageedit-{$name}columnshidden" );
 	}
 }

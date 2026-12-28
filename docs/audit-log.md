@@ -11,6 +11,7 @@ what, and why. The screen is under **Tools > Audit Log**.
 | A user is deleted or removed from a site of a network | One entry per role they had there |
 | Super admin granted or revoked | One entry, in the log of the main site |
 | The period after which entries are deleted, and whether deleting the plugin deletes its data | One entry if the effect changes |
+| A location is added, becomes active or a draft, goes to the Trash or comes back, or is deleted | One entry with its status |
 
 Later steps add their own changes, such as assignments, granted roles and audiences.
 
@@ -25,6 +26,8 @@ after.
 - **What happens in protected areas,** such as those of committees. The log says that something
   changed and who did it, but not what. This is decided once for each kind of object, in
   `Object_Type::is_protected()`, and `Log::record()` drops the values whatever it is given.
+- Name, address and the other fields of a location, and its regions. They change nobody's rights, and name and address are free
+  text. Who changed them is in the revisions of the location. The log shows its name of today.
 - Single capabilities that code or `wp user add-cap` gives a user, and changes of what a role may do.
   Somebody can become as powerful as an administrator this way without an entry.
 - Changes before the plugin had its table: the first administrator of a new site is not in its log.

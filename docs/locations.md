@@ -1,0 +1,120 @@
+# Locations and regions
+
+The places at which people of an organization work. News, documents and rights of later steps refer to
+them. The screens are under **Organization > Locations** and **Organization > Regions**.
+
+## What a location has
+
+Only the name is required.
+
+| Field | In the REST API | Rule |
+| --- | --- | --- |
+| Name | `title` | An active location always has one. Without a name the old one stays, and a new location stays a draft. |
+| Status | `status` | `publish`, shown as "Active", or `draft`, a location in preparation |
+| Address | `meta.address` | Text with line breaks, at most 500 characters. No separate fields for street and town: their order and number differ from country to country. |
+| Country | `meta.country` | Code of ISO 3166-1, such as `DE`; also `XK` for Kosovo |
+| Time zone | `meta.time_zone` | Name such as `Europe/Berlin`. Without one, that of the site holds. Offsets such as UTC+2 are refused: they know no daylight saving time. |
+| Languages | `meta.languages` | Language tags such as `de` or `zh-Hans`, at most 20, the main one first |
+| Regions | `regions` | Any number |
+
+`Field::normalize()` has the rule for every field, and the form, the REST API and the database use it. The
+form keeps the old value and says why, the REST API answers with 400 and names the parameter, and
+`update_post_meta()` stores nothing instead of a wrong value.
+
+**Where the values come from.** The plugin has no lists of its own that somebody would have to keep up to
+date:
+
+- Countries: the time zones of PHP name the country they hold in. Two uninhabited islands, Bouvet
+  Island and Heard Island and McDonald Islands, have no time zone and are missing.
+- Time zones: `wp_timezone_choice()`, as under Settings > General.
+- Languages, and the names of languages and countries in the language of the user: the PHP extension intl. Without it
+  codes are shown instead of names, and only the languages WordPress is installed in are offered.
+
+## Regions
+
+Regions group locations, for example by country or sales area, and can contain other regions. A location can
+be in several. A region gives nobody rights, and deleting one keeps its locations.
+
+## What happens to a location
+
+| Event | Effect | Counterpart in WordPress |
+| --- | --- | --- |
+| Renamed | None for its people: everything refers to the ID. | A renamed term |
+| Trash | It is no longer offered where a location is chosen. Assignments stay as they are. | Posts |
+| Restored | It has the status it had before. | `wp_untrash_post_set_previous_status()`, as for attachments |
+| Deleted for good | Only if nobody is or was assigned to it. Otherwise nobody could say any more who worked where. | – |
+| The account of whoever added it is deleted | None: a location has no author. On a network WordPress would delete it together with the account otherwise. The audit log knows who added it. | `delete_with_user` |
+
+The refusal holds for the screens, the REST API, WP-CLI and the daily `wp_scheduled_delete`, since it is in
+the filter `pre_delete_post`. "Empty Trash" deletes the others and says how many it kept. If the database
+cannot say whether a location is in use, it is not deleted either.
+
+There is no location that stands for "all locations". That is the 0 in the column `location_id`, see
+[data-model.md](data-model.md#intrapress_assignments).
+
+## Who may do what
+
+| Right | For |
+| --- | --- |
+| `intrapress_read_locations` | See locations and regions in the admin and the REST API |
+| `intrapress_create_locations` | Add a location |
+| `intrapress_edit_locations` | Edit locations, make them active, put them into regions |
+| `intrapress_delete_locations` | Trash, restore and delete |
+| `intrapress_manage_regions` | Add, rename and delete regions |
+
+All are meta capabilities that `Capabilities` maps to `manage_options`, so only administrators have them for
+now. For a single location ask with `edit_post`, `read_post` or `delete_post` and its ID, as for any post.
+
+Nobody else learns of a location. The post type is not public: it has no address in the front end and is in no search, feed,
+sitemap or embed. WordPress takes what is published for public, though: its REST controllers would show
+locations to visitors, and answer 404 or 401 depending on whether an ID exists. Ours ask for the right to read first.
+
+While the plugin is deactivated, WordPress does not know the post type and shows nothing of it. One way
+stays open, and no code of the plugin runs that could close it: an editor who knows the ID of a location
+can read its name with XML-RPC, because WordPress takes the rights of posts for a type it does not know.
+
+## History
+
+The revisions of a location have its name and fields, and the screen that compares them shows both. The audit log
+records when a location is added, changes its status or is deleted, see [audit-log.md](audit-log.md).
+
+## REST API
+
+| Route | Methods |
+| --- | --- |
+| `/intrapress/v1/locations` | `GET`, `POST` |
+| `/intrapress/v1/locations/<id>` | `GET`, `POST`, `PUT`, `PATCH`, `DELETE` |
+| `/intrapress/v1/locations/<id>/revisions` | `GET` |
+| `/intrapress/v1/locations/<id>/revisions/<id>` | `GET`; WordPress lets nobody delete a single revision |
+| `/intrapress/v1/regions` | `GET`, `POST` |
+| `/intrapress/v1/regions/<id>` | `GET`, `POST`, `PUT`, `PATCH`, `DELETE` |
+
+They work as `/wp/v2/posts` and `/wp/v2/categories`, with these differences:
+
+- `DELETE` with `force` answers 409 for a location that is in use, and 500 if that cannot be found out.
+- A location has neither `password` nor `template`.
+- A parameter that is `null` counts as not given. WordPress leaves it unchecked and can fail over it.
+  Within `meta`, `null` deletes the value, as everywhere in WordPress.
+
+## Why it is built this way
+
+- **Post type and taxonomy.** Fifty locations with a few fields need no table, and lists, trash,
+  revisions, REST API, import and export are there already. The names are `Post_Type::NAME` and
+  `Post_Type::REGION`.
+- **Form with meta boxes instead of the block editor.** A location is a set of fields without a text. The
+  post type does not support `editor`, and WordPress then shows this form. It needs no script.
+- **Languages as several lists.** A list for multiple choices needs the Ctrl key and shows no order.
+- **No own menu for every type.** The menu "Organization" is that of the post type. Departments and positions join it
+  with `'show_in_menu' => 'edit.php?post_type=intrapress_location'`.
+- **No entries for the privacy tools.** An address of a location is that of a workplace, not of a person.
+
+## For the code of later steps
+
+- `Time_Zones::of( $post_id )` returns the time zone of a location or that of the site. Store UTC and show
+  it with `wp_date( $format, $timestamp, $zone )`.
+- `Field::Country->of( $post_id )` returns the value, `->text( $post_id )` the text for people.
+- Offer only active locations for a new choice, but show the name of a chosen one in any status.
+- `Deletion::is_used()` looks into `intrapress_assignments`. A step that refers to locations from another place
+  has to add it there.
+- `REST\Posts_Controller`, `REST\Revisions_Controller` and `REST\Terms_Controller` are for every post type and
+  taxonomy of the plugin, not only for these.

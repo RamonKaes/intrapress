@@ -50,6 +50,13 @@ enum Field: string {
 	case Delete_Data = 'delete_data_on_uninstall';
 
 	/**
+	 * Status of a post, such as a location.
+	 *
+	 * @since 0.1.0
+	 */
+	case Status = 'status';
+
+	/**
 	 * Brings a value into the form the log keeps.
 	 *
 	 * @since 0.1.0
@@ -59,8 +66,8 @@ enum Field: string {
 	 */
 	public function normalize( mixed $value ): string|int|bool|null {
 		return match ( $this ) {
-			// WordPress does not limit the names of roles, but nothing longer than the key of a meta is one.
-			self::Role                           => is_string( $value ) && '' !== $value ? mb_substr( $value, 0, 191 ) : null,
+			// WordPress does not limit the names of roles, but nothing longer than the key of a meta is one. A status of a post has at most 20 characters.
+			self::Role, self::Status             => is_string( $value ) && '' !== $value ? mb_substr( $value, 0, 191 ) : null,
 			self::Super_Admin, self::Delete_Data => is_bool( $value ) ? $value : null,
 			self::Retention_Days                 => is_int( $value ) ? $value : null,
 		};
@@ -78,6 +85,7 @@ enum Field: string {
 			self::Role           => __( 'Role', 'intrapress' ),
 			self::Super_Admin    => __( 'Super Admin', 'intrapress' ),
 			self::Retention_Days => __( 'Days to keep entries of the audit log', 'intrapress' ),
+			self::Status         => __( 'Status', 'intrapress' ),
 			self::Delete_Data    => __( 'Delete all data with the plugin', 'intrapress' ),
 		};
 	}
@@ -96,6 +104,14 @@ enum Field: string {
 			$name = wp_roles()->role_names[ $value ] ?? $value;
 
 			return translate_user_role( is_string( $name ) ? $name : (string) $value );
+		}
+		if ( self::Status === $this ) {
+			return match ( $value ) {
+				'publish' => __( 'Active', 'intrapress' ),
+				'draft'   => __( 'Draft', 'intrapress' ),
+				'trash'   => __( 'Trash', 'intrapress' ),
+				default   => (string) $value,
+			};
 		}
 		if ( is_bool( $value ) ) {
 			return $value ? __( 'Yes', 'intrapress' ) : __( 'No', 'intrapress' );

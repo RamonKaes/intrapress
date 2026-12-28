@@ -8,6 +8,9 @@
 namespace IntraPress\Tests\Integration;
 
 use IntraPress\Database\Schema;
+use IntraPress\Locations\Field;
+use IntraPress\Locations\Post_Type;
+use IntraPress\Tests\Support\Locations;
 use IntraPress\Tests\Support\Log_Data;
 use IntraPress\Tests\Support\Rest_Audit;
 use WP_Error;
@@ -32,8 +35,26 @@ final class RestGuardTest extends WP_UnitTestCase {
 	 * guard is red until somebody has decided who may use it.
 	 */
 	private const ROLES = array(
-		'GET /intrapress/v1/audit-log'               => array( 'administrator' ),
-		'GET /intrapress/v1/audit-log/(?P<id>[\d]+)' => array( 'administrator' ),
+		'DELETE /intrapress/v1/locations/(?P<id>[\d]+)' => array( 'administrator' ),
+		// WordPress lets nobody delete a single revision.
+		'DELETE /intrapress/v1/locations/(?P<parent>[\d]+)/revisions/(?P<id>[\d]+)' => array(),
+		'DELETE /intrapress/v1/regions/(?P<id>[\d]+)'   => array( 'administrator' ),
+		'GET /intrapress/v1/audit-log'                  => array( 'administrator' ),
+		'GET /intrapress/v1/audit-log/(?P<id>[\d]+)'    => array( 'administrator' ),
+		'GET /intrapress/v1/locations'                  => array( 'administrator' ),
+		'GET /intrapress/v1/locations/(?P<id>[\d]+)'    => array( 'administrator' ),
+		'GET /intrapress/v1/locations/(?P<parent>[\d]+)/revisions' => array( 'administrator' ),
+		'GET /intrapress/v1/locations/(?P<parent>[\d]+)/revisions/(?P<id>[\d]+)' => array( 'administrator' ),
+		'GET /intrapress/v1/regions'                    => array( 'administrator' ),
+		'GET /intrapress/v1/regions/(?P<id>[\d]+)'      => array( 'administrator' ),
+		'PATCH /intrapress/v1/locations/(?P<id>[\d]+)'  => array( 'administrator' ),
+		'PATCH /intrapress/v1/regions/(?P<id>[\d]+)'    => array( 'administrator' ),
+		'POST /intrapress/v1/locations'                 => array( 'administrator' ),
+		'POST /intrapress/v1/locations/(?P<id>[\d]+)'   => array( 'administrator' ),
+		'POST /intrapress/v1/regions'                   => array( 'administrator' ),
+		'POST /intrapress/v1/regions/(?P<id>[\d]+)'     => array( 'administrator' ),
+		'PUT /intrapress/v1/locations/(?P<id>[\d]+)'    => array( 'administrator' ),
+		'PUT /intrapress/v1/regions/(?P<id>[\d]+)'      => array( 'administrator' ),
 	);
 
 	public function set_up(): void {
@@ -53,13 +74,30 @@ final class RestGuardTest extends WP_UnitTestCase {
 	 * @return Rest_Audit
 	 */
 	private function audit(): Rest_Audit {
-		$entry = Log_Data::add(
+		$entry    = Log_Data::add(
 			array(
 				'user_id'    => 1,
 				'old_values' => '{"role":"author"}',
 			)
 		);
-		$audit = new Rest_Audit( rest_get_server(), 'intrapress/', array( '/intrapress/v1/audit-log/(?P<id>[\d]+)' => $entry ) );
+		$location = Locations::add( array( Field::Country->value => 'DE' ) );
+		$region   = self::factory()->term->create( array( 'taxonomy' => Post_Type::REGION ) );
+		wp_set_object_terms( $location, array( $region ), Post_Type::REGION );
+		$revision = wp_save_post_revision( $location );
+		$audit    = new Rest_Audit(
+			rest_get_server(),
+			'intrapress/',
+			array(
+				'/intrapress/v1/audit-log/(?P<id>[\d]+)' => array( 'id' => $entry ),
+				'/intrapress/v1/locations/(?P<id>[\d]+)' => array( 'id' => $location ),
+				'/intrapress/v1/locations/(?P<parent>[\d]+)/revisions' => array( 'parent' => $location ),
+				'/intrapress/v1/locations/(?P<parent>[\d]+)/revisions/(?P<id>[\d]+)' => array(
+					'parent' => $location,
+					'id'     => $revision,
+				),
+				'/intrapress/v1/regions/(?P<id>[\d]+)'   => array( 'id' => $region ),
+			)
+		);
 		$this->assertNotEmpty( $audit->endpoints(), 'A guard without routes sees nothing.' );
 
 		return $audit;
@@ -191,6 +229,30 @@ final class RestGuardTest extends WP_UnitTestCase {
 		$this->assertSame( 0, $ran, 'The probe runs no callback.' );
 	}
 
+	public function test_no_refusal_tells_what_exists(): void {
+		$audit = $this->audit();
+		foreach ( array( 0, self::factory()->user->create( array( 'role' => 'editor' ) ) ) as $user_id ) {
+			wp_set_current_user( $user_id );
+			$this->assertSame( array(), $audit->tell_what_exists() );
+		}
+	}
+
+	public function test_the_guard_sees_a_refusal_that_tells_what_exists(): void {
+		wp_set_current_user( 0 );
+		$route = static fn ( callable $check ): array => array(
+			'callback'            => '__return_null',
+			'permission_callback' => $check,
+		);
+		$audit = $this->fixture(
+			array(
+				'/tells/(?P<id>[\d]+)' => $route( static fn ( WP_REST_Request $request ): bool|WP_Error => '1' === $request['id'] ? false : new WP_Error( 'missing', 'Missing', array( 'status' => 404 ) ) ),
+				'/quiet/(?P<id>[\d]+)' => $route( '__return_false' ),
+			)
+		);
+
+		$this->assertSame( array( 'GET /' . self::FIXTURE . '/tells/(?P<id>[\d]+): id, 401 and 404' ), $audit->tell_what_exists() );
+	}
+
 	/**
 	 * Finds endpoints that let somebody through, for each role.
 	 *
@@ -285,6 +347,55 @@ final class RestGuardTest extends WP_UnitTestCase {
 		);
 	}
 
+	public function test_the_guard_looks_at_every_context(): void {
+		wp_set_current_user( self::factory()->user->create( array( 'role' => 'administrator' ) ) );
+		$audit = $this->fixture(
+			array(
+				'/contexts' => array(
+					array(
+						'callback'            => static fn (): array => array( 'id' => 1 ),
+						'permission_callback' => 'is_user_logged_in',
+						'args'                => array( 'context' => array( 'enum' => array( 'view', 'edit' ) ) ),
+					),
+					'schema' => static fn (): array => array(
+						'type'       => 'object',
+						'properties' => array(
+							'id'  => array( 'type' => 'integer' ),
+							'raw' => array(
+								'type'    => 'string',
+								'context' => array( 'edit' ),
+							),
+						),
+					),
+				),
+			)
+		);
+
+		$this->assertSame( array( 'GET /' . self::FIXTURE . '/contexts (edit): raw is missing' ), $audit->mismatches() );
+	}
+
+	public function test_the_guard_takes_back_what_a_request_changes(): void {
+		wp_set_current_user( self::factory()->user->create( array( 'role' => 'administrator' ) ) );
+		$post_id = self::factory()->post->create();
+		$seen    = 0;
+		$audit   = $this->fixture(
+			array(
+				'/delete' => array(
+					'methods'             => 'DELETE',
+					'callback'            => static function () use ( $post_id, &$seen ): void {
+						$seen += false === wp_delete_post( $post_id, true ) || null === get_post( $post_id ) ? 1 : 0;
+					},
+					'permission_callback' => 'is_user_logged_in',
+					'args'                => array( 'a' => array( 'type' => 'string' ) ),
+				),
+			)
+		);
+
+		$audit->crashes();
+		$this->assertGreaterThan( 1, $seen );
+		$this->assertNotNull( get_post( $post_id ) );
+	}
+
 	public function test_no_route_fails_on_malformed_values(): void {
 		wp_set_current_user( self::factory()->user->create( array( 'role' => 'administrator' ) ) );
 
@@ -330,7 +441,7 @@ final class RestGuardTest extends WP_UnitTestCase {
 		$crashes = $audit->crashes();
 		$this->assertContains( 'GET /' . self::FIXTURE . '/unsafe: a, list: TypeError', $crashes );
 		$this->assertContains( 'GET /' . self::FIXTURE . '/query: offset, negative: error of the database', $crashes );
-		$this->assertContains( 'GET /' . self::FIXTURE . '/items/(?P<id>[\d]+): 99999999999999999999 in the path: TypeError', $crashes );
+		$this->assertContains( 'GET /' . self::FIXTURE . '/items/(?P<id>[\d]+): 99999999999999999999 as id in the path: TypeError', $crashes );
 		$this->assertSame( array(), preg_grep( '#/safe#', $crashes ) );
 	}
 

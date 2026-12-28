@@ -40,6 +40,12 @@ Rules:
 | Multisite | Each site on its own, new and deleted sites, super admins? |
 | Core | Is it done as WordPress does it, and is the counterpart named? |
 
+## Where the tests run
+
+The continuous integration runs the integration tests, on a single site and on a network, with the
+latest WordPress on PHP 8.3 to 8.5 and the latest MariaDB with long support, on MySQL 8.4, and with
+WordPress 6.7, PHP 8.3 and MariaDB 5.5, the oldest combination. The unit tests run on PHP 8.3 to 8.6.
+
 ## Matrix
 
 | Entry | Audience | Rights | Input | At once | Volume | State | Failure | Display | Multisite | Core |
@@ -49,9 +55,9 @@ Rules:
 | Requests to other servers | – | ✓ | – | – | – | – | – | – | – | – |
 | Tables, install, upgrade, uninstall | – | – | partly | partly | partly | ✓ | partly | – | partly | ✓ |
 | Audit log | – | – | partly | partly | partly | partly | partly | – | ✓ | ✓ |
-| REST API | ✓ | ✓ | ✓ | – | partly | partly | partly | – | partly | ✓ |
-| Post types and taxonomies | *step 4* | *step 4* | *step 4* | *step 4* | *step 4* | *step 4* | *step 4* | *step 4* | *step 4* | *step 4* |
-| Admin screens | partly | ✓ | partly | – | partly | partly | partly | partly | partly | ✓ |
+| REST API | ✓ | ✓ | ✓ | partly | partly | partly | partly | – | partly | ✓ |
+| Post types and taxonomies | partly | ✓ | ✓ | partly | partly | ✓ | partly | partly | partly | ✓ |
+| Admin screens | partly | ✓ | partly | partly | partly | partly | partly | partly | partly | ✓ |
 | Search, feeds, sitemaps | *step 11* | *step 11* | *step 11* | *step 11* | *step 11* | *step 11* | *step 11* | *step 11* | *step 11* | *step 11* |
 | Files | *step 14* | *step 14* | *step 14* | *step 14* | *step 14* | *step 14* | *step 14* | *step 14* | *step 14* | *step 14* |
 | Emails | *step 18* | *step 18* | *step 18* | *step 18* | *step 18* | *step 18* | *step 18* | *step 18* | *step 18* | *step 18* |
@@ -123,44 +129,78 @@ An entry that fits no row is a new row.
   - Core: roles are recorded on the hooks of WordPress, the values in the table are held by
     `DataModelGuardTest`, and `AuditLogTest` that each key fits its column and has a label.
 - **REST API:** `RestGuardTest` takes the routes of all versions, their parameters and their schemas
-  from the server. So far they are those of the audit log. It does not see `admin-ajax.php` and
+  from the server: those of the audit log, of locations with their revisions, and of regions, with an
+  object behind each. What a request changes is taken back before the next. It does not see `admin-ajax.php` and
   `admin-post.php`: the plugin uses neither, and an action there would be a new row.
-  - Audience: no route answers a visitor, not even with a count, and the audit log has no audience
-    but its readers. `AuditQueryTest` holds that a search tells nothing about the addresses of people
+  - Audience: no route answers a visitor, not even with a count, and no refusal tells whether an
+    object exists. The audit log has no audience but its readers. `AuditQueryTest` holds that a search tells nothing about the addresses of people
     the reader may not list, nor how many of them there are on other sites. Audiences of contents
     come with step 11.
   - Rights: each role of WordPress is let through or refused as the guard has it written down; a new
     route without such a line is red.
   - Input: wrong types, missing, too long, not UTF-8 and huge values, in parameters and in the path,
     neither fail nor cause an error of the database.
-  - At once: the routes only read.
-  - Volume: `AuditLogControllerTest` counts queries with more entries. Missing: a guard for all
-    routes.
-  - State: `AuditLogControllerTest` has entries that are over and deleted accounts.
+  - At once: see the post types. Missing: as in WordPress, the later of two changes wins without a word.
+  - Volume: `AuditLogControllerTest` and `LocationsControllerTest` count queries with more entries.
+    WordPress asks for the revisions of each location in a list one by one, as for posts. Missing: a guard
+    for all routes.
+  - State: `AuditLogControllerTest` has entries that are over and deleted accounts,
+    `LocationsControllerTest` a location that is in use, in the Trash or gone.
   - Failure: refused values have a status and a reason, and a route that hides that the tables of the
     plugin cannot be read is red. Missing: a search for people whose own query fails finds nobody.
   - Display: it shows nothing.
   - Multisite: the suite runs on a network as well; `AuditQueryTest` and `WordPressChangesTest` hold
     that a site reads its own log. Missing: a guard that asks each route on two sites.
   - Core: routes without a schema, a description, a permission check or a true answer to their own
-    schema are red.
-- **Admin screens:** the audit log under Tools and the settings, both in `AuditLogScreenTest`.
+    schema, in each context they offer, are red. The routes of locations and regions are the controllers of
+    WordPress.
+- **Post types and taxonomies:** locations and regions; the rules stand in [locations.md](locations.md).
+  `ContentTypeGuardTest` takes the types and their fields from WordPress and puts words into them that
+  stand nowhere else.
+  - Audience: a visitor, a subscriber and an editor find none of the words, neither in the front end by ID,
+    name, type, author, archive, preview, search or feed, nor in any REST route of any plugin, a sitemap, an embed, the links
+    of the editor or XML-RPC. The same holds while the plugin is off, except that an editor who knows an ID can
+    read a name with XML-RPC; WordPress decides that alone. Visitors can see the names of the
+    types in `/wp/v2/types`, as those of WordPress. Not seen: `admin-ajax.php`, response times, themes and other plugins that
+    query without asking for rights.
+  - Rights: types with the rights of posts or outside of `intrapress/v1` are red. `LocationsTest` asks
+    every right of the plugin for each role. Scopes and grants come with step 8.
+  - Input: one rule for each field, `Field::normalize()`. `LocationsTest` holds it for wrong types, unknown, too
+    long and not UTF-8, and that everything offered is accepted; `RestGuardTest` tries every parameter.
+  - At once: WordPress warns if somebody else has the form open. Missing: an assignment that is added in the moment
+    in which its location is deleted; step 6 has to look at the location when it stores one.
+  - Volume: list and REST API are counted with 54 locations. Missing: more than that, and the Trash, which asks for
+    each of its locations whether it is in use.
+  - State: `LocationsTest` has drafts, the Trash and back, a location in use, also if that is over, the
+    daily deletion, and the deleted account of whoever added it. The log is held against each of these changes.
+  - Failure: if the database does not answer, nothing is deleted. Missing: WordPress does not notice a post meta that could
+    not be stored.
+  - Display: see the admin screens.
+  - Multisite: the suite runs on a network, `UninstallGuardTest` for a site of its own. Each site has its own
+    locations. Missing: a test that looks for those of another site.
+  - Core: post type, taxonomy, registered post meta, revisions and meta capabilities of WordPress.
+    `DataModelGuardTest` holds that each type and field is documented.
+- **Admin screens:** the audit log under Tools and the settings in `AuditLogScreenTest`; locations and regions in
+  `LocationsScreenTest`.
   - Audience: as the REST API. The names of people from other sites are not told for an ID in the
     address either; an example, therefore `partly`.
   - Rights: takes the screens from the menu, for each role of WordPress; WordPress refuses the address
     of a screen that is not in the menu of a user, and checks who may save settings. Not seen: a
     screen without a place in the menu.
-  - Input: each value of the address as an array, too long, not UTF-8 and huge.
-  - At once: the audit log only reads, and settings are single values as in WordPress.
+  - Input: each value of the address as an array, too long, not UTF-8 and huge; wrong values in each field
+    of the form for a location.
+  - At once: the audit log only reads, and settings are single values as in WordPress. The form for a location has the
+    lock of WordPress; no test opens it twice.
   - Volume: the number of queries is the same with more entries. Missing: the time with many of them
     is measured for the query, not for the screen.
   - State: deleted accounts and unknown keys are shown. Missing: a page that no longer exists because
-    entries were deleted.
+    entries were deleted. A location in use has no link to delete it, and "Empty Trash" goes on with the others.
   - Failure: a wrong period is refused with a reason and the old one stays. As in all settings of
-    WordPress the typed value is gone. Missing entries, a log that cannot be read and a search with too many
+    WordPress the typed value is gone, and the same holds for a refused field of a location; the reason is shown. Missing entries, a log that cannot be read and a search with too many
     matches are said.
   - Display: tried by hand on 2026-12-22 with WordPress 7.2 in Chromium: 1,280 and 320 pixels without
-    scrolling sideways, all of it with the keyboard, and right to left. Missing: a test in a browser,
+    scrolling sideways, all of it with the keyboard, and right to left. Locations and regions
+    were tried in the same way, also with 320 pixels and right to left. Missing: a test in a browser,
     a screen reader, WordPress 6.7.
   - Multisite: the suite runs on a network as well. Missing: the screens as a super admin who is not
     a member of the site.
@@ -168,11 +208,3 @@ An entry that fits no row is a new row.
     no script of our own.
 - **Version numbers:** `PluginTest` compares the header, the constant, `readme.txt` and
   `package.json`.
-
-## Guards that wait for their entry
-
-This one runs already and is shown a breach in each run, but the plugin has nothing for it to
-check yet. It carries a cell only once the entry exists.
-
-- `ContentTypeGuardTest`: every post type and taxonomy has its own rights and stays in
-  `intrapress/v1`.

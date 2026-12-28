@@ -14,9 +14,11 @@ use IntraPress\Audit\Object_Type;
 use IntraPress\Audit\Origin;
 use IntraPress\Audit\People;
 use IntraPress\Audit\Query;
+use IntraPress\Locations\Post_Type;
 use IntraPress\User_Options;
 use WP_Error;
 use WP_List_Table;
+use WP_Post;
 
 defined( 'ABSPATH' ) || exit;
 
@@ -44,6 +46,15 @@ final class Audit_Log_List_Table extends WP_List_Table {
 	 * @var string
 	 */
 	private string $error = '';
+
+	/**
+	 * Locations of the page that still exist.
+	 *
+	 * @since 0.1.0
+	 *
+	 * @var array<int, WP_Post> ID to location.
+	 */
+	private array $locations = array();
 
 	/**
 	 * Sets up the list.
@@ -159,12 +170,66 @@ final class Audit_Log_List_Table extends WP_List_Table {
 		}
 		$this->items = $found['entries'];
 		People::prime( $found['entries'] );
+		$this->load_locations( $found['entries'] );
 		$this->set_pagination_args(
 			array(
 				'total_items' => $found['total'],
 				'per_page'    => $per_page,
 			)
 		);
+	}
+
+	/**
+	 * Loads the locations of the page at once.
+	 *
+	 * @since 0.1.0
+	 *
+	 * @param Entry[] $entries Entries.
+	 */
+	private function load_locations( array $entries ): void {
+		$ids = array();
+		foreach ( $entries as $entry ) {
+			if ( Object_Type::Location->value === $entry->object_type ) {
+				$ids[ $entry->object_id ] = $entry->object_id;
+			}
+		}
+		$found = array() === $ids ? array() : get_posts(
+			array(
+				'post_type'              => Post_Type::NAME,
+				'post__in'               => $ids,
+				'post_status'            => array( 'publish', 'draft', 'trash' ),
+				'posts_per_page'         => count( $ids ),
+				'update_post_meta_cache' => false,
+				'update_post_term_cache' => false,
+			)
+		);
+
+		$this->locations = array_column( $found, null, 'ID' );
+	}
+
+	/**
+	 * Returns what a change is about, if it is not a person. A location has its name of today, for those who may
+	 * see it.
+	 *
+	 * @since 0.1.0
+	 *
+	 * @param Entry $entry Entry.
+	 * @return string HTML.
+	 */
+	private function object( Entry $entry ): string {
+		$label    = $entry->object_label();
+		$location = Object_Type::Location->value === $entry->object_type ? $this->locations[ $entry->object_id ] ?? null : null;
+		if ( null !== $location && current_user_can( 'read_post', $location->ID ) ) {
+			$name = '' === $location->post_title ? __( '(no name)', 'intrapress' ) : $location->post_title;
+			$link = 'trash' === $location->post_status ? null : get_edit_post_link( $location, 'raw' );
+			$name = null === $link ? esc_html( $name ) : sprintf( '<a href="%1$s">%2$s</a>', esc_url( $link ), esc_html( $name ) );
+
+			/* translators: 1: kind of object, such as "Location", 2: its name. */
+			return sprintf( esc_html__( '%1$s: %2$s', 'intrapress' ), esc_html( $label ), $name );
+		}
+
+		/* translators: 1: kind of object, 2: its ID. */
+		return esc_html( 0 === $entry->object_id ? $label : sprintf( __( '%1$s (ID %2$d)', 'intrapress' ), $label, $entry->object_id ) );
 	}
 
 	/**
@@ -329,12 +394,7 @@ final class Audit_Log_List_Table extends WP_List_Table {
 			$lines[] = self::person( 'about', $entry->user_id, $entry->created_at );
 		}
 		if ( Object_Type::User->value !== $entry->object_type ) {
-			$lines[] = esc_html(
-				0 === $entry->object_id
-					? $entry->object_label()
-					/* translators: 1: kind of object, 2: its ID. */
-					: sprintf( __( '%1$s (ID %2$d)', 'intrapress' ), $entry->object_label(), $entry->object_id )
-			);
+			$lines[] = $this->object( $entry );
 		}
 
 		return implode( '<br />', $lines );
