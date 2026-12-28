@@ -145,7 +145,7 @@ final class Content_Form {
 			array(
 				'post_ID'   => $post->ID,
 				'post_type' => $post->post_type,
-			) + array_intersect_key( $postarr, _wp_post_revision_fields( $post ) )
+			) + array_intersect_key( $postarr, array_flip( array( 'post_title', 'post_content', 'post_excerpt' ) ) )
 		);
 	}
 
