@@ -8,6 +8,8 @@
 namespace IntraPress\Tests\Support;
 
 use IntraPress\Audience\Audiences;
+use IntraPress\Audience\Rule;
+use IntraPress\Visibility\Files;
 
 /**
  * A content with everything WordPress hangs on one: a draft next to it, an attachment, revisions, comments, a menu item. Each text is a word that stands nowhere else, and each ID a
@@ -36,6 +38,11 @@ final class Secret {
 	 * ID of a revision.
 	 */
 	public const REVISION = 918273004;
+
+	/**
+	 * ID of a file whose content was deleted.
+	 */
+	public const LEFT = 918273005;
 
 	/**
 	 * ID of an approved comment.
@@ -68,7 +75,7 @@ final class Secret {
 	 */
 	public function __construct( public readonly string $type, string $rule, public readonly int $author ) {
 		global $wpdb;
-		foreach ( array( 'title', 'text', 'excerpt', 'slug', 'old_slug', 'key', 'value', 'draft_title', 'draft_text', 'draft_slug', 'file_title', 'file_text', 'file_slug', 'file_alt', 'file_name', 'revision_title', 'revision_text', 'comment', 'commenter', 'held_comment', 'held_commenter' ) as $place ) {
+		foreach ( array( 'title', 'text', 'excerpt', 'slug', 'old_slug', 'key', 'value', 'draft_title', 'draft_text', 'draft_slug', 'file_title', 'file_text', 'file_slug', 'file_alt', 'file_name', 'left_title', 'left_text', 'left_slug', 'left_name', 'revision_title', 'revision_text', 'comment', 'commenter', 'held_comment', 'held_commenter' ) as $place ) {
 			$this->words[ $place ] = 'leak' . substr( md5( "$type $place" ), 0, 10 ) . 'leak';
 		}
 		$common = array(
@@ -113,6 +120,25 @@ final class Secret {
 				'post_date'      => '2024-03-16 12:00:00',
 				'comment_status' => 'open',
 				'ping_status'    => 'open',
+			)
+		);
+		$this->post(
+			array(
+				'import_id'      => self::LEFT,
+				'post_type'      => 'attachment',
+				// The account of whoever uploaded it is gone as well.
+				'post_author'    => 0,
+				'post_status'    => 'inherit',
+				'post_title'     => $this->words['left_title'],
+				'post_content'   => $this->words['left_text'],
+				'post_name'      => $this->words['left_slug'],
+				'post_mime_type' => 'image/jpeg',
+				'post_date'      => '2024-03-16 14:00:00',
+				'comment_status' => 'open',
+				'meta_input'     => array(
+					Files::MARK         => '1:' . ( Rule::is_closed( $rule ) ? Files::of_uploader( 0 ) : $type ),
+					'_wp_attached_file' => "2024/03/{$this->words['left_name']}.jpg",
+				),
 			)
 		);
 		update_post_meta( self::ATTACHMENT, '_wp_attached_file', "2024/03/{$this->words['file_name']}.jpg" );
@@ -186,7 +212,7 @@ final class Secret {
 	 * @return int[]
 	 */
 	public static function posts(): array {
-		return array( self::CONTENT, self::DRAFT, self::ATTACHMENT, self::REVISION );
+		return array( self::CONTENT, self::DRAFT, self::ATTACHMENT, self::REVISION, self::LEFT );
 	}
 
 	/**

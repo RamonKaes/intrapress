@@ -58,7 +58,7 @@ final class LeakTest extends WP_UnitTestCase {
 	/**
 	 * Finds an ID of what is hidden, with some words around it.
 	 */
-	private const IDS = '/.{0,90}91827300[1-4].{0,60}/s';
+	private const IDS = '/.{0,90}91827300[1-5].{0,60}/s';
 
 	/**
 	 * IDs of people by the name of their role in the test.
@@ -455,7 +455,7 @@ final class LeakTest extends WP_UnitTestCase {
 				array(
 					'list of contents'     => array( 'title', 'draft_title' ),
 					'list of drafts'       => array( 'draft_title' ),
-					'list of the media'    => array( 'file_title' ),
+					'list of the media'    => array( 'file_title', 'left_title' ),
 					'list of the comments' => array( 'title', 'comment', 'held_comment' ),
 					"comments of $content" => array( 'title', 'comment', 'held_comment' ),
 					'dashboard'            => array( 'title', 'comment' ),
@@ -464,7 +464,7 @@ final class LeakTest extends WP_UnitTestCase {
 					'custom fields'        => array( 'key' ),
 					'links'                => array( 'title' ),
 					'export of all'        => array( 'title', 'text', 'comment', 'file_title', 'key', 'value' ),
-					'export of attachment' => array( 'file_title' ),
+					'export of attachment' => array( 'file_title', 'left_title' ),
 				),
 			),
 		);
@@ -515,6 +515,9 @@ final class LeakTest extends WP_UnitTestCase {
 		$this->prepare( $group );
 		foreach ( Audiences::types() as $type ) {
 			list( , $ways ) = $this->site( $type );
+			// The file of a deleted content is seen by whoever uploaded it.
+			$GLOBALS['wpdb']->update( $GLOBALS['wpdb']->posts, array( 'post_author' => $this->people['author'] ), array( 'ID' => Secret::LEFT ) );
+			clean_post_cache( Secret::LEFT );
 			// WordPress does some things only once in a request, such as printing a style.
 			$this->ask( $ways, 'author', $group );
 			$here = array_map( array( self::class, 'without_counters' ), $this->ask( $ways, 'author', $group ) );

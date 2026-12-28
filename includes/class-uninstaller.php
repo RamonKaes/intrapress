@@ -19,6 +19,7 @@ use IntraPress\Locations\Post_Type;
 use IntraPress\Organization\Departments;
 use IntraPress\Organization\Positions;
 use IntraPress\Organization\Term_Deletion;
+use IntraPress\Visibility\Files;
 
 defined( 'ABSPATH' ) || exit;
 
@@ -126,6 +127,7 @@ final class Uninstaller {
 		}
 
 		self::remove_content();
+		delete_post_meta_by_key( Files::MARK );
 		Schema::drop( DB::wpdb()->prefix );
 		// The version goes first, since without it nothing writes to the audit log any more. The choice
 		// goes last, so that a removal that dies can be repeated.

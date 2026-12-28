@@ -53,13 +53,13 @@ final class Single {
 		add_filter( 'the_title', array( self::class, 'hide_text' ), PHP_INT_MAX, 2 );
 		add_filter( 'get_the_excerpt', array( self::class, 'hide_text' ), PHP_INT_MAX, 2 );
 		add_filter( 'post_type_link', array( self::class, 'hide_address' ), PHP_INT_MAX, 2 );
-		add_filter( 'post_link', array( self::class, 'hide_address' ), PHP_INT_MAX, 2 );
 		add_filter( 'page_link', array( self::class, 'hide_address' ), PHP_INT_MAX, 2 );
 		add_filter( 'attachment_link', array( self::class, 'hide_address' ), PHP_INT_MAX, 2 );
 		add_filter( 'get_page_uri', array( self::class, 'hide_path' ), PHP_INT_MAX, 2 );
 		add_filter( 'wp_get_attachment_url', array( self::class, 'hide_text' ), PHP_INT_MAX, 2 );
+		add_filter( 'wp_get_attachment_caption', array( self::class, 'hide_text' ), PHP_INT_MAX, 2 );
 		add_filter( 'rest_route_for_post', array( self::class, 'hide_text' ), PHP_INT_MAX, 2 );
-		add_filter( 'wp_get_attachment_image_src', array( self::class, 'close' ), PHP_INT_MAX, 2 );
+		add_filter( 'wp_get_attachment_image_src', array( self::class, 'hide_image' ), PHP_INT_MAX, 4 );
 		add_filter( 'comments_open', array( self::class, 'close' ), PHP_INT_MAX, 2 );
 		add_filter( 'pings_open', array( self::class, 'close' ), PHP_INT_MAX, 2 );
 	}
@@ -210,6 +210,21 @@ final class Single {
 		$above = get_post_ancestors( $post );
 
 		return in_array( $post->post_type, Audiences::types(), true ) ? in_array( Known_Ids::NONE, array_map( static fn ( int $id ): int => Known_Ids::post( $id ), $above ), true ) : array() !== array_filter( $above, array( self::class, 'is_hidden' ) );
+	}
+
+	/**
+	 * Says about a hidden file what WordPress says about one that is not there. If somebody wants an icon, that is another one than for the kind of the file.
+	 *
+	 * @since 0.1.0
+	 *
+	 * @param mixed $image   Address and size.
+	 * @param mixed $file_id ID of the file.
+	 * @param mixed $size    Name of the size, or width and height.
+	 * @param mixed $icon    Whether an icon will do.
+	 * @return mixed
+	 */
+	public static function hide_image( mixed $image, mixed $file_id = 0, mixed $size = 'thumbnail', mixed $icon = false ): mixed {
+		return self::is_hidden( $file_id ) ? wp_get_attachment_image_src( Known_Ids::NONE, is_string( $size ) ? $size : 'thumbnail', (bool) $icon ) : $image;
 	}
 
 	/**

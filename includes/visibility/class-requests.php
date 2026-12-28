@@ -47,7 +47,7 @@ final class Requests {
 		'post.php'          => array(
 			'post'          => Id_Kind::Post,
 			'post_ID'       => Id_Kind::Post,
-			'_thumbnail_id' => Id_Kind::Post,
+			'_thumbnail_id' => Id_Kind::Picture,
 		),
 		'edit.php'          => array( 'post' => Id_Kind::Post ),
 		'upload.php'        => array(
@@ -90,7 +90,7 @@ final class Requests {
 		'post_ID'         => Id_Kind::Post,
 		'postid'          => Id_Kind::Post,
 		'attachment_id'   => Id_Kind::Post,
-		'thumbnail_id'    => Id_Kind::Post,
+		'thumbnail_id'    => Id_Kind::Picture,
 		'comment_post_ID' => Id_Kind::Post,
 		'comment_ID'      => Id_Kind::Comment,
 	);

@@ -8,6 +8,7 @@
 namespace IntraPress\Tests\Support;
 
 use IntraPress\Database\Schema;
+use IntraPress\Visibility\Files;
 
 /**
  * Reads the database as it is, not what the plugin says about it.
@@ -86,6 +87,15 @@ final class Table_Audit {
 			// These may not be deleted while the plugin runs either.
 			Departments::assign( $term, $term );
 		}
+		// A file whose content was deleted belongs to the site, and only the mark is of the plugin.
+		$GLOBALS['wpdb']->insert(
+			$GLOBALS['wpdb']->postmeta,
+			array(
+				'post_id'    => wp_insert_post( array( 'post_type' => 'attachment', 'post_title' => 'Kept' ) ), // phpcs:ignore WordPress.Arrays.ArrayDeclarationSpacing -- A pair.
+				'meta_key'   => Files::MARK, // phpcs:ignore WordPress.DB.SlowDBQuery -- Written, not searched.
+				'meta_value' => 'x', // phpcs:ignore WordPress.DB.SlowDBQuery -- Written, not searched.
+			)
+		);
 	}
 
 	/**

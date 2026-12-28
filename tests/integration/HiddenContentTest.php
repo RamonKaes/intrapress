@@ -191,7 +191,7 @@ final class HiddenContentTest extends WP_UnitTestCase {
 		$GLOBALS['post'] = get_post( $id ); // phpcs:ignore WordPress.WP.GlobalVariablesOverride.Prohibited -- WordPress takes it for the ID 0.
 		$nowhere         = self::factory()->comment->create( array( 'comment_post_ID' => 0 ) );
 		$this->assertSame( $nowhere, Known_Ids::in( $nowhere, Id_Kind::Comment ) );
-		foreach ( array( 0, '0', '', 'word', null, false, "$free", "{$free}x" ) as $value ) {
+		foreach ( array( 0, '0', '', 'word', null, false, "$free", "{$free}x", 'two words', "$free, $free" ) as $value ) {
 			$this->assertSame( $value, Known_Ids::in( $value, Id_Kind::Post ), 'What is no hidden ID stays as it is.' );
 		}
 		wp_set_current_user( $this->member );
@@ -199,6 +199,27 @@ final class HiddenContentTest extends WP_UnitTestCase {
 			$this->assertSame( $value, Known_Ids::in( $value, Id_Kind::Post ) );
 		}
 		$this->assertSame( $this->comment, Known_Ids::in( $this->comment, Id_Kind::Comment ) );
+	}
+
+	/**
+	 * For a picture above a post -1 means that there is none. As an ID it would be that of the first post, which is deleted on most sites.
+	 */
+	public function test_a_picture_is_taken_away_where_the_first_post_was_deleted(): void {
+		require_once ABSPATH . 'wp-admin/includes/admin.php';
+		$this->assertNull( get_post( 1 ) );
+		$post = self::factory()->post->create();
+		update_post_meta( $post, '_thumbnail_id', self::factory()->attachment->create_upload_object( DIR_TESTDATA . '/images/canola.jpg' ) );
+		foreach ( array( -1, '-1' ) as $none ) {
+			$this->assertSame( $none, $this->request( 'post.php', array( '_thumbnail_id' => $none ) )['_thumbnail_id'] );
+			$this->assertSame( Known_Ids::NONE, $this->request( 'post.php', array( 'post_ID' => $none ) )['post_ID'], 'Elsewhere WordPress takes it for the ID 1.' );
+		}
+		add_filter( 'wp_doing_ajax', '__return_true' );
+		foreach ( array( 'set-post-thumbnail', 'get-post-thumbnail-html' ) as $action ) {
+			$this->assertSame( '-1', $this->request( 'admin-ajax.php', array( 'action' => $action, 'thumbnail_id' => '-1' ) )['thumbnail_id'], $action ); // phpcs:ignore WordPress.Arrays.ArrayDeclarationSpacing -- A pair.
+		}
+		remove_filter( 'wp_doing_ajax', '__return_true' );
+		wp_update_post( array( 'ID' => $post ) + $this->request( 'post.php', array( '_thumbnail_id' => '-1' ) ) );
+		$this->assertFalse( has_post_thumbnail( $post ) );
 	}
 
 	/**
@@ -411,6 +432,10 @@ final class HiddenContentTest extends WP_UnitTestCase {
 			array( '/wp/v2/block-renderer/core/post-title', '/wp/v2/block-renderer/core/post-title', $as_term ),
 			array( "/wp/v2/menu-items/$item", "/wp/v2/menu-items/$item", array( 'object_id' => $none ) + $as_post ),
 			array( '/wp/v2/menu-items', '/wp/v2/menu-items', $as_post ),
+			array( '/wp/v2/templates/2021//index', '/wp/v2/templates/2021//index', array() ),
+			array( "/wp/v2/template-parts/2021theme//header/revisions/$hidden", "/wp/v2/template-parts/2021theme//header/revisions/$none", array( 'id' => $none ) ),
+			array( "/wp/v2/templates/2021theme//index/Autosaves/$post/", "/wp/v2/templates/2021theme//index/Autosaves/$post/", array( 'id' => $none ) ),
+			array( '/wp/v2/templates/2021theme//index/revisions', '/wp/v2/templates/2021theme//index/revisions', array() ),
 		) as list( $route, $path, $changed ) ) {
 			$expected = array( $path, array_replace( $all, $changed ) );
 			$this->assertSame( array( $expected, $expected, $expected, 'nothing', false ), $ask( $route, $all ), $route );
@@ -420,6 +445,8 @@ final class HiddenContentTest extends WP_UnitTestCase {
 		}
 		$given = array( 'type' => 'post_type', 'object_id' => $hidden ); // phpcs:ignore WordPress.Arrays.ArrayDeclarationSpacing -- A pair.
 		$this->assertSame( $given, $ask( '/wp/v2/posts', $given )[0][1], 'Only a menu item leads to something.' );
+		$given = array( 'id' => '2021theme//index' );
+		$this->assertSame( $given, $ask( '/wp/v2/templates/2021theme//index', $given )[0][1], 'The editor sends the name of a template along.' );
 		$given = array( 'id' => $this->comment );
 		$this->assertSame( array( 'id' => $none ), $ask( "/wp/v2/comments/$comment", $given )[0][1] );
 		// Another plugin takes the route of the terms away.
@@ -1074,6 +1101,20 @@ final class HiddenContentTest extends WP_UnitTestCase {
 		wp_set_current_user( $this->other );
 		$this->assertSame( 0, get_post_thumbnail_id( $post ) );
 		$this->assertFalse( has_post_thumbnail( $post ) );
+		add_filter( 'post_thumbnail_id', static fn (): int => $picture );
+		$this->assertSame( 0, get_post_thumbnail_id( $post ), 'Another plugin has a picture for posts without one.' );
+		$this->assertFalse( has_post_thumbnail( $post ) );
+	}
+
+	public function test_a_file_of_a_hidden_content_has_no_icon(): void {
+		$icon = static fn ( int $id ): array|bool => wp_get_attachment_image_src( $id, 'thumbnail', true );
+		wp_set_current_user( $this->member );
+		$file = self::factory()->attachment->create( array( 'post_parent' => $this->content, 'post_mime_type' => 'audio/mpeg' ) ); // phpcs:ignore WordPress.Arrays.ArrayDeclarationSpacing -- A pair.
+		$this->assertStringContainsString( 'audio', implode( ' ', (array) $icon( $file ) ) );
+		wp_set_current_user( $this->other );
+		$this->assertStringContainsString( 'default', implode( ' ', (array) $icon( $file ) ), 'It says what kind of file it is.' );
+		$this->assertSame( $icon( self::MISSING ), $icon( $file ), 'Nor does it say that there is one.' );
+		$this->assertFalse( wp_get_attachment_image_src( $file ) );
 	}
 
 	/**

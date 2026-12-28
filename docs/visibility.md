@@ -13,8 +13,8 @@ REST API and wherever else it hands out posts.
 
 - **A visitor sees nothing,** and neither does an account without a role on this site.
 - **No rule means nobody.** Such a content is seen by its author and by those with a right for the whole organization, who have to be able to finish it.
-- **A committee is closed.** A content that names one, or a rule this version does not know, is seen only by those who belong to that committee or have a right in it. A right for the whole organization
-  does not open it, nor does having written it, nor being a super admin.
+- **A committee is closed.** A content that names one, or a rule this version does not know, is closed to those with a right for the whole organization, to whoever wrote it and to a super admin. It is seen by those who belong
+  to that committee or have a right in it. If it has other rules as well, their audience sees it too once it is published, since one rule is enough: "Sales or the works council" is for Sales.
 - **If the database does not answer, nobody sees anything.**
 - **A right to see is no right to change.** Who may edit is decided by the capabilities of the content type. The other way around it is stricter than WordPress: whoever does not see a content cannot
   edit, publish or delete it either, whatever role they have in WordPress.
@@ -49,11 +49,17 @@ REST API, `admin-ajax.php`, the screens and XML-RPC. It gives no right and chang
 
 **Parts follow their content.** Files that are attached to a content and its revisions are seen by those who see the content.
 
+**A file stays closed when its content is deleted.** WordPress keeps the files then and attaches them to nothing, also when it empties the Trash after 30 days, and everybody would find their titles and addresses. The rules are gone with the
+content, so nobody can say any more who belonged to the audience. Such a file is seen by whoever uploaded it and by those with a right for the whole organization, if the content was for a committee only by the former. If the files cannot be
+closed, the content is not deleted. If WordPress attaches the file to the content above, or to a post with its address in the text that comes through XML-RPC, it is seen only by those who see that one as well. Whoever sees such a file can attach it to something
+else, and then it follows that. `Visibility\Files` does this, with a custom field that counts from the moment the content is gone. A picture that is cropped or turned in the editor becomes a file of its own, and so does the cover of a sound or a
+video: they go to the content the first file is attached to.
+
 ## The ways, and how each is closed
 
 | Way | How WordPress asks | What happens here |
 | --- | --- | --- |
-| Lists, search, archives, sticky posts, single pages, the admin lists, blocks and widgets that query, the ability `core/content-query` | `WP_Query` | The condition in `posts_where`. `suppress_filters`, which `get_posts()` sets, is switched off for queries that can find contents. If the condition is missing all the same, or another plugin answers instead of the database (`posts_pre_query`), the query finds nothing |
+| Lists, search, archives, sticky posts, single pages, the admin lists, blocks and widgets that query, the ability `core/content-query` | `WP_Query` | The condition in `posts_where`. `suppress_filters`, which `get_posts()` sets, is switched off for queries that can find contents. If the condition is missing all the same, the query finds nothing. If another plugin answers instead of the database (`posts_pre_query`), its answer is thrown away and the database is asked |
 | Previous and next, lists of months | Statements of their own with a hook for the condition | The condition |
 | Numbers above lists and in filters, months, MIME types, names of custom fields, last changes | Statements of their own, mostly one answer for everybody | Worked out again with the condition and kept for each condition (`Counts`). For "Mine", which has no hook, the condition is put into the statement |
 | One content by its ID | `get_post()`, without a hook | `read_post` and the rights to edit, publish and delete come from the `Reader`. The title, the excerpt, the address, the status, whether comments are open and the image are empty or closed for a content that is hidden |
@@ -65,7 +71,9 @@ REST API, `admin-ajax.php`, the screens and XML-RPC. It gives no right and chang
 | Calendar | A statement without a hook | Empty for contents |
 | Number of posts of a term | One stored number for everybody | Contents are not counted in it, in every taxonomy they have, as `_update_post_term_count()` counts otherwise |
 | Rules of the audience | The hidden taxonomy | In no list of terms, not in `the_taxonomies()`, in the REST API only for whoever edits the content |
-| Menus and blocks that keep an ID | `get_post()` | The item is invalid, the block shows what it shows for a post that was deleted. Labels somebody wrote themselves stay for those who edit the menu |
+| Menus and blocks that keep an ID | `get_post()` | The item is invalid, also in the Customizer, and the block shows what it shows for a post that was deleted. Labels somebody wrote themselves stay for those who edit the menu |
+| Pictures and videos in a text | The ID in the block or in the class of the picture | WordPress adds neither the size nor the other sizes of a hidden file, and has no caption for it |
+| Files WordPress attaches to nothing | A content that is deleted, a cropped picture, the cover of a sound or a video | They stay closed, see above |
 | A content above another one, or above a page | Its slug in the address, its ID in the REST API, in XML-RPC and in the ability that lists posts, its title in the breadcrumbs | The address is the plain one with the ID, as WordPress has it for drafts, and what stands below seems to stand below none. Nobody puts a post below a content they do not see, and saving does not take one away from there |
 | A picture above a post | `get_post_thumbnail_id()`, and the custom field `_thumbnail_id` in the media window, the box of the classic editor, XML-RPC and the export | None if the picture belongs to a hidden content (`Fields`). Whoever does not see it cannot take it away either, since a form sends back that there is none. A widget with such a file is left out, as for a file that was deleted |
 | Tools > Export | Statements of its own, without a hook but `query` | The condition is put into them while the export runs. If a hidden content comes along all the same, the export stops before a word of it is written. What stands below a hidden content is in the file as standing below none, and rules of an audience are never in it |
@@ -105,7 +113,9 @@ WordPress functions that query are safe as they are. What takes a shortcut is no
   title and the address are empty then, `$post->post_title` and `$post->post_content` are not.
 - **A route of its own in the REST API** needs the same question in its `permission_callback`.
 - **Nothing that was made for one person may be kept for all,** as in a transient with the HTML of a list. `WP_Query` keeps its results in the right way.
-- **No search service** can answer for contents: a query that is answered by another plugin finds none.
+- **No search service** can answer for contents: for every query that can find some, also for one that asks for posts and contents together, its answer is thrown away and the database is asked.
+- **Queries with `suppress_filters`** are asked with all filters if they can find contents or files, since there is no other way to add the condition. Filters of other plugins then change these as well. Queries for
+  posts and pages alone stay as they are.
 - `the_title`, `get_the_excerpt` and the other hooks above are asked at the very end (`PHP_INT_MAX`). Whoever adds a hook with the same number after them can undo what they do.
 
 ## What remains
@@ -126,7 +136,18 @@ A plugin cannot prevent the following. It is written down so that nobody relies 
 - **`get_lastcommentmodified()`** counts comments on contents if a theme calls it by itself.
 - **WordPress 6.7** has no hook for `count_many_users_posts()`. WordPress shows it for posts only, in the list of users.
 - **The network admin** says when a site was last updated.
-- **Personal data:** whoever may export it gets the comments of that person on every content, since the person has a right to them. The title is left out.
+- **Personal data:** whoever may export it gets the comments of that person on every content, since the person has a right to them. The title is left out. Files the person uploaded to a content are in the export only if whoever runs it sees them.
+- **Whoever deletes an account and takes over its contents** has written them from then on for WordPress, and sees them in every status. The ones of a committee stay closed, and so do the files that are left of them.
+- **A file that is attached to nothing** is for everybody, as in WordPress. That holds for one that was uploaded in the media library, and for one that somebody takes away from a content by hand. Only what is uploaded to a content is protected with it.
+- **A picture that is cropped for the logo, the header or the icon of the site** is for everybody, also if the first one belongs to a content. WordPress attaches such a picture to the first one, and a file that is attached to a file is open.
+- **Two sounds or videos with the same cover** share one file in WordPress. It follows the first of them, so whoever does not see that one gets the second without a cover.
+- **The name of a file that is taken.** Whoever uploads `layoffs.pdf` gets `layoffs-1.pdf` if there is one from the same month.
+- **Whether there is a content with this title and this date** the importers of WordPress ask the database without a hook (`post_exists()`), and `get_objects_in_term()` gives a theme the IDs of contents, without a word of them.
+- **A class with the ID of the one above.** WordPress writes `parent-pageid-12` into the page of a page that stands below a hidden content.
+- **Numbers in the organization.** The settings say how many contents name a region, and a location, department or position that a content names cannot be deleted. The message says so, but not which content it is.
+- **While the plugin is switched off** nothing here is in force. The contents have no type then and no page, but their files and comments are for everybody. The same holds for a content type that is no longer registered. If a content is deleted in that time, its files stay open also later. That can happen by itself: WordPress empties the Trash
+  after 30 days, and when a network administrator deletes an account, WordPress deletes its contents on every site with the plugins of the main site.
+- **A plugin that deletes contents with statements of its own** leaves their files behind without the mark, and they are open.
 - **Files** are protected as posts are: whoever does not see the content does not find them. Whoever has the address of the file itself gets it from the web server; that is what protected files are for (step 14).
 
 ## The leak test
@@ -142,7 +163,8 @@ answers have to be the same.** So it finds not only words of the content but als
 - Routes and content types are taken from WordPress. One that is new and that the test does not know turns it red.
 - Others name the content as well: a menu, a page with its address, sticky posts, a picture above a post that everybody sees, and in one round a content that everybody sees stands below it. Where the ID stands in an answer although nobody asked for it, that is red too.
 
-It takes some minutes. `INTRAPRESS_LEAK_TEST=all` has everybody ask on every way, `--exclude-group leak,ms-required` leaves it out while working, on a multisite `--exclude-group leak,ms-excluded`. The second group stands in the configuration of PHPUnit, which does not count any more once one is named here.
+It takes some minutes. Whoever may do the least asks on every way, an employee and a visitor, the latter without the admin, which needs a login, and so does whoever may do the most: an administrator of WordPress, and for a content of a committee the Intranet Administrator and its author. Those in between, an editor,
+the head of another department and somebody without an assignment, ask on pages, in blocks and in the admin only, and `INTRAPRESS_LEAK_TEST=all` has them ask on every way as well, `--exclude-group leak,ms-required` leaves it out while working, on a multisite `--exclude-group leak,ms-excluded`. The second group stands in the configuration of PHPUnit, which does not count any more once one is named here.
 
 What it does not see: how long an answer takes, what another plugin adds, headers that only a web server sends, and the two requests that end the process of the test, the export of a theme and the image editor for a
 file that is no image.

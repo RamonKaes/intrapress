@@ -144,8 +144,8 @@ final class REST_Requests {
 		$parts    = explode( '/', substr( $route, strlen( $base ) ) );
 		$previous = '';
 		foreach ( $parts as $index => $part ) {
-			// The first part is the post. A template has a name there, which can be a number as well.
-			if ( ctype_digit( $part ) && ( 1 === $index || in_array( strtolower( $previous ), array( 'revisions', 'autosaves' ), true ) ) ) {
+			// The first part is the post. A template has the name of its theme there, which can be a number as well.
+			if ( ctype_digit( $part ) && ( ( 1 === $index && ! self::is_of_templates( $base ) ) || in_array( strtolower( $previous ), array( 'revisions', 'autosaves' ), true ) ) ) {
 				$known           = Known_Ids::in( $part, $kind );
 				$parts[ $index ] = is_scalar( $known ) ? (string) $known : $part;
 			}
@@ -168,6 +168,10 @@ final class REST_Requests {
 		list( $base, $kind ) = self::base( $route );
 		if ( '' === $base ) {
 			return array();
+		}
+		if ( self::is_of_templates( $base ) ) {
+			// The editor sends the name along as `id`, and WordPress takes `2021theme` for a number. For a revision it is an ID, and counts more than the one in the path.
+			return 1 === preg_match( '#/(revisions|autosaves)/\d+/?$#i', $route ) ? array( 'id' => Id_Kind::Post ) : array();
 		}
 		if ( Id_Kind::Comment === $kind ) {
 			return array(
@@ -216,6 +220,18 @@ final class REST_Requests {
 		}
 
 		return array( '', null );
+	}
+
+	/**
+	 * Tells whether a path is that of templates or their parts. They have no ID there, only their revisions do.
+	 *
+	 * @since 0.1.0
+	 *
+	 * @param string $base Path of the posts of a type.
+	 * @return bool
+	 */
+	private static function is_of_templates( string $base ): bool {
+		return in_array( $base, array( self::of_type( 'wp_template' ), self::of_type( 'wp_template_part' ) ), true );
 	}
 
 	/**

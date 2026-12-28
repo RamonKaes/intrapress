@@ -304,6 +304,42 @@ trait Admin_Ways {
 				}
 				return array( \_WP_Editors::wp_link_query( array( 's' => 'leak' ) ), \_WP_Editors::wp_link_query() );
 			},
+			'customizer'           => static function () use ( $type ): string {
+				require_once ABSPATH . WPINC . '/class-wp-customize-manager.php';
+				$hooks   = array_map( static fn ( \WP_Hook $hook ): \WP_Hook => clone $hook, $GLOBALS['wp_filter'] );
+				$menu    = (int) wp_get_nav_menu_object( 'Ways' )->term_id;
+				$manager = new \WP_Customize_Manager();
+				// phpcs:ignore WordPress.WP.GlobalVariablesOverride.Prohibited -- As WordPress sets it.
+				$GLOBALS['wp_customize'] = $manager;
+				$manager->start_previewing_theme();
+				$manager->set_post_value(
+					'nav_menu_item[-5]',
+					array(
+						'object_id'        => Secret::CONTENT,
+						'object'           => $type,
+						'type'             => 'post_type',
+						'title'            => '',
+						'nav_menu_term_id' => $menu,
+						'position'         => 1,
+						'status'           => 'publish',
+						'url'              => '',
+					)
+				);
+				do_action( 'customize_register', $manager );
+				$said = array();
+				foreach ( $manager->settings() as $setting ) {
+					if ( $setting instanceof \WP_Customize_Nav_Menu_Item_Setting ) {
+						$setting->preview();
+						$said[] = $setting->json();
+					}
+				}
+				$said[] = array_map( static fn ( \WP_Post $item ): array => array( $item->ID, $item->title, $item->post_title, $item->url, $item->original_title ?? '' ), wp_get_nav_menu_items( $menu ) );
+				$manager->stop_previewing_theme();
+				unset( $GLOBALS['wp_customize'] );
+				$GLOBALS['wp_filter'] = $hooks; // phpcs:ignore WordPress.WP.GlobalVariablesOverride.Prohibited -- As before.
+				// The menu says where its items lead.
+				return str_replace( '"object_id":' . Secret::CONTENT, '', (string) wp_json_encode( $said ) );
+			},
 			'one content'          => static function (): string {
 				require_once ABSPATH . 'wp-admin/includes/meta-boxes.php';
 				return self::printed(
