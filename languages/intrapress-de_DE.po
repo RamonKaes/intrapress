@@ -6,7 +6,7 @@ msgstr ""
 "Language-Team: German\n"
 "Last-Translator: Ramon Kaes\n"
 "MIME-Version: 1.0\n"
-"PO-Revision-Date: 2026-12-26T20:31:46+00:00\n"
+"PO-Revision-Date: 2026-12-28T08:06:21+00:00\n"
 "POT-Creation-Date: 2026-12-22T18:59:36+00:00\n"
 "Plural-Forms: nplurals=2; plural=(n != 1);\n"
 "Project-Id-Version: IntraPress 0.1.0\n"
@@ -211,23 +211,31 @@ msgstr "Zuordnungen von: %s"
 msgid "Show all assignments"
 msgstr "Alle Zuordnungen anzeigen"
 
+#. translators: %s: area, such as "Sales, Hamburg".
+#, php-format
+msgid "You see the assignments in your area: %s. People can have other assignments elsewhere."
+msgstr "Du siehst die Zuordnungen in deinem Bereich: %s. Personen können anderswo weitere Zuordnungen haben."
+
+msgid "You see the assignments in your areas. People can have other assignments elsewhere."
+msgstr "Du siehst die Zuordnungen in deinen Bereichen. Personen können anderswo weitere Zuordnungen haben."
+
+msgid "Main locations only"
+msgstr "Nur Hauptstandorte"
+
+msgid "Assigned to all locations"
+msgstr "Allen Standorten zugeordnet"
+
 msgid "Filter by department"
 msgstr "Nach Abteilung filtern"
 
 msgid "All departments"
 msgstr "Alle Abteilungen"
 
-msgid "Main locations only"
-msgstr "Nur Hauptstandorte"
-
 msgid "Filter by location"
 msgstr "Nach Standort filtern"
 
 msgid "Any location"
 msgstr "Beliebiger Standort"
-
-msgid "Assigned to all locations"
-msgstr "Allen Standorten zugeordnet"
 
 msgid "Filter by position"
 msgstr "Nach Position filtern"
@@ -269,9 +277,6 @@ msgstr "Zuordnung hinzugefügt."
 msgid "Assignment corrected."
 msgstr "Zuordnung korrigiert."
 
-msgid "Person transferred."
-msgstr "Person versetzt."
-
 msgid "Person transferred. The list has the old assignment and the new one."
 msgstr "Person versetzt. In der Liste stehen die alte und die neue Zuordnung."
 
@@ -301,20 +306,6 @@ msgstr "Die Rolle %s, die zur Position gehört, gilt nur an den bestätigten Tag
 msgid "The role %s that comes with the position was declined. The person is assigned without it."
 msgstr "Die Rolle %s, die zur Position gehört, wurde abgelehnt. Die Person ist ohne sie zugeordnet."
 
-#. translators: %s: area, such as "Sales, Hamburg".
-#, php-format
-msgid "You can assign people in your area: %s."
-msgstr "Du kannst Personen in deinem Bereich zuordnen: %s."
-
-msgid "You can assign people in your areas."
-msgstr "Du kannst Personen in deinen Bereichen zuordnen."
-
-msgid "The list of all assignments is only for those who may see the whole organization."
-msgstr "Die Liste aller Zuordnungen ist nur für diejenigen, die die ganze Organisation sehen dürfen."
-
-msgid "Last change"
-msgstr "Letzte Änderung"
-
 msgid "Overview"
 msgstr "Übersicht"
 
@@ -323,6 +314,9 @@ msgstr "Eine Zuordnung sagt, in welcher Abteilung, an welchem Standort und in we
 
 msgid "The main location is where somebody has their place, whatever department they work in. Everybody has one at a time at most."
 msgstr "Der Hauptstandort ist der Ort, an dem jemand seinen Platz hat, egal in welcher Abteilung. Jeder hat höchstens einen zur selben Zeit."
+
+msgid "Whoever leads a department or a team sees the assignments there, also those in its sub-departments unless the inheritance of a department is switched off. Somebody who is assigned to all locations belongs to the department as a whole, so the lead of a team at one location does not see that assignment."
+msgstr "Wer eine Abteilung oder ein Team leitet, sieht die Zuordnungen dort, auch die in den Unterabteilungen, solange die Vererbung einer Abteilung nicht ausgeschaltet ist. Wer allen Standorten zugeordnet ist, gehört zur Abteilung als Ganzes. Diese Zuordnung sieht die Leitung eines Teams an einem einzelnen Standort deshalb nicht."
 
 msgid "Everybody sees their own assignments in their profile."
 msgstr "Jeder sieht die eigenen Zuordnungen in seinem Profil."
@@ -2447,8 +2441,8 @@ msgstr "Die ID des Standorts oder 0 für alle Standorte."
 msgid "The ID of the position, or 0 for none."
 msgstr "Die ID der Position oder 0 für keine."
 
-msgid "Whether it is marked as the main task. If several are at the same time, the one that began last counts, and if none is, the one that began first."
-msgstr "Ob sie als Hauptaufgabe markiert ist. Sind es mehrere zugleich, zählt die, die zuletzt begonnen hat, und ist es keine, die, die zuerst begonnen hat."
+msgid "Whether it is marked as the main task. If several are at the same time, the one that began last counts, and if none is, the one that began first. Only for those who may see all assignments of the person."
+msgstr "Ob sie als Hauptaufgabe markiert ist. Sind es mehrere zugleich, zählt die, die zuletzt begonnen hat, und ist es keine, die, die zuerst begonnen hat. Nur für diejenigen, die alle Zuordnungen der Person sehen dürfen."
 
 msgid "The first day, such as 2027-07-01, by the clock at the location."
 msgstr "Der erste Tag, zum Beispiel 2027-07-01, nach der Uhr am Standort."

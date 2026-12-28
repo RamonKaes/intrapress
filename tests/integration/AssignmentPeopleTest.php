@@ -14,6 +14,7 @@ use IntraPress\Assignments\Query;
 use IntraPress\Assignments\Status;
 use IntraPress\Assignments\Unit;
 use IntraPress\Database\Schema;
+use IntraPress\Permissions\Scope;
 use IntraPress\Tests\Support\Assignments;
 use IntraPress\Tests\Support\Departments;
 use IntraPress\Tests\Support\Grants;
@@ -180,7 +181,7 @@ final class AssignmentPeopleTest extends WP_UnitTestCase {
 				'first_day' => '2199-01-01',
 			)
 		)->id;
-		$ids   = static fn ( array $filters, string $by = 'person', bool $is_up = true ): array => array_column( Query::find( $filters, 1, 20, $by, $is_up )['items'], 'id' );
+		$ids   = static fn ( array $filters, string $by = 'person', bool $is_up = true ): array => array_column( Query::find( array( Scope::organization() ), $filters, 1, 20, $by, $is_up )['items'], 'id' );
 		$this->assertSame( array( $now, $ended, $later ), $ids( array() ) );
 		$this->assertSame( array( $ended, $later, $now ), $ids( array(), 'person', false ) );
 		$this->assertSame( array( $later, $now, $ended ), $ids( array(), 'first_day', false ) );
@@ -199,6 +200,7 @@ final class AssignmentPeopleTest extends WP_UnitTestCase {
 				'ended'   => 1,
 			),
 			Query::count_by_status(
+				array( Scope::organization() ),
 				array(
 					'user'   => $ben,
 					'status' => Status::Ended,
@@ -233,7 +235,7 @@ final class AssignmentPeopleTest extends WP_UnitTestCase {
 		$time = time();
 		foreach ( Status::cases() as $status ) {
 			$expected = array_column( array_filter( Reader::read( array( $person ) ), static fn ( Assignment $it ): bool => $status === $it->status( $time ) ), 'id' );
-			$found    = array_column( Query::find( array( 'status' => $status ), 1, 100 )['items'], 'id' );
+			$found    = array_column( Query::find( array( Scope::organization() ), array( 'status' => $status ), 1, 100 )['items'], 'id' );
 			$this->assertNotEmpty( $expected );
 			$this->assertEqualsCanonicalizing( $expected, $found );
 		}
@@ -241,9 +243,10 @@ final class AssignmentPeopleTest extends WP_UnitTestCase {
 
 	public function test_a_database_that_does_not_answer_is_no_nobody(): void {
 		$units    = array( new Unit( array( 1 ) ) );
+		$all      = array( Scope::organization() );
 		$suppress = $GLOBALS['wpdb']->suppress_errors();
 		add_filter( 'query', array( Table_Audit::class, 'break_reading' ) );
-		$answers = array( People::find( $units ), People::count( $units ), Query::find( array(), 1, 20 ), Query::count_by_status( array() ) );
+		$answers = array( People::find( $units ), People::count( $units ), Query::find( $all, array(), 1, 20 ), Query::count_by_status( $all, array() ) );
 		remove_filter( 'query', array( Table_Audit::class, 'break_reading' ) );
 		$GLOBALS['wpdb']->suppress_errors( $suppress );
 		foreach ( $answers as $key => $answer ) {
@@ -257,7 +260,7 @@ final class AssignmentPeopleTest extends WP_UnitTestCase {
 		$ask   = static function () use ( $units ): void {
 			People::find( $units );
 			People::count( $units );
-			Query::find( array(), 1, 20 );
+			Query::find( array( Scope::organization() ), array(), 1, 20 );
 		};
 		Departments::assign( $sales, 0, 3 );
 		$few = Query_Count::of( $ask );

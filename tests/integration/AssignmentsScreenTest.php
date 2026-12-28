@@ -643,24 +643,30 @@ final class AssignmentsScreenTest extends WP_UnitTestCase {
 	}
 
 	/**
-	 * A Team Lead has no list yet. They assign people in their team, and get to what they have done.
+	 * A Team Lead sees their team, assigns people in it, and gets to what they have done. What the list has of others holds `AssignmentListsTest`.
 	 */
 	public function test_a_team_lead_assigns_people_in_their_team(): void {
 		$field   = Departments::add( 'Field Sales', $this->sales );
 		$service = Departments::add( 'Service' );
 		Locations::add( array(), array( 'post_title' => 'Munich' ) );
-		$elsewhere = Assignments::add( $this->ann, array( 'department' => $service ) );
+		$elsewhere = Assignments::add( $this->ann, array( 'department' => $service ) + array( 'position' => Departments::add_position( 'Leads', 'team_lead' ) ) );
 		$lead      = Grants::person( 'team_lead', Scope::team( $this->sales, $this->hamburg ) );
 		wp_set_current_user( $lead );
 
 		$html = $this->show();
-		$this->assertStringContainsString( 'You can assign people in your area: Sales, Hamburg.', $html );
+		$this->assertStringContainsString( '<p>You see the assignments in your area: Sales, Hamburg. People can have other assignments elsewhere.</p>', $html );
 		$this->assertStringContainsString( 'Add Assignment', $html );
 		$this->assertStringNotContainsString( 'Add Main Location', $html );
-		$this->assertStringNotContainsString( '<table', $html );
+		$this->assertStringContainsString( 'No assignments', $html );
 		$this->assertStringNotContainsString( 'Ann', $html );
-		foreach ( array( 'user', 'id', 's', 'department' ) as $name ) {
-			$this->assertSame( $html, $this->show( array( $name => (string) ( 'id' === $name ? $elsewhere->id : $this->ann ) ) ), 'Nothing of somebody they may not see.' );
+		foreach ( array(
+			'user'       => $this->ann,
+			'department' => $service,
+			'id'         => $elsewhere->id,
+		) as $name => $id ) {
+			$there = $this->show( array( $name => (string) $id ) + array( 'message' => 'edit' ) );
+			$this->assertStringNotContainsString( 'Ann', $there );
+			$this->assertSame( str_replace( '999999', (string) $id, $this->show( array( $name => '999999' ) + array( 'message' => 'edit' ) ) ), $there, "The same as for a $name that does not exist." );
 		}
 
 		$form = $this->show( array( 'do' => 'add' ) );
@@ -700,13 +706,14 @@ final class AssignmentsScreenTest extends WP_UnitTestCase {
 		$this->assertCount( 1, Assignments::of( $this->ann ) );
 
 		$address = $this->send( array( 'do' => 'add' ), $this->fields( array( 'person' => 'ann' ) + array( 'department' => (string) $field ) ) );
-		$this->assertStringNotContainsString( 'user=', $address );
+		$this->assertStringContainsString( "user=$this->ann&message=add", $address );
 		$this->assertContains( "$field at $this->hamburg as 0: 2020-01-01 to open", Assignments::of( $this->ann ) );
 		wp_parse_str( (string) wp_parse_url( $address, PHP_URL_QUERY ), $query );
 		$html = $this->show( $query );
 		$this->assertStringContainsString( 'Assignment added.', $html );
-		$this->assertStringContainsString( 'Ann &amp; Archer', $html );
-		$this->assertStringContainsString( 'Field Sales (Sales), Hamburg, since January 1, 2020', $html );
+		$this->assertStringContainsString( 'Assignments of: Ann &amp; Archer', $html );
+		$this->assertSame( 1, $this->rows( $html ), 'The other one is not theirs to see.' );
+		$this->assertStringContainsString( 'Field Sales (Sales)', $html );
 		preg_match_all( '/do=(\w+)&#038;id=(\d+)/', $html, $links );
 		$this->assertSame( array( 'transfer', 'end', 'edit' ), $links[1], 'No right to delete.' );
 		$this->assertSame( array( $query['id'] ), array_values( array_unique( $links[2] ) ) );
@@ -729,7 +736,9 @@ final class AssignmentsScreenTest extends WP_UnitTestCase {
 			$address = $this->send( $form, array( 'state' => $only->state() ) + $this->fields( 'edit' === $do ? array( 'first_day' => '2020-02-01' ) : array( 'first_day' => '2021-01-01' ) + array( 'department' => (string) $field ) ) );
 			$this->assertStringContainsString( "message=$do", $address );
 			wp_parse_str( (string) wp_parse_url( $address, PHP_URL_QUERY ), $done );
-			$this->assertStringContainsString( 'edit' === $do ? 'Assignment corrected.' : '<p>Person transferred.</p>', $this->show( $done ), 'They have no list that has both.' );
+			$html = $this->show( $done );
+			$this->assertStringContainsString( 'edit' === $do ? 'Assignment corrected.' : 'Person transferred. The list has the old assignment and the new one.', $html );
+			$this->assertSame( 'edit' === $do ? 1 : 2, $this->rows( $html ) );
 			$only = \IntraPress\Assignments\Assignments::get( $only->id );
 		}
 		$this->assertSame( array( "$this->sales at $this->hamburg as 0: 2020-02-01 to 2020-12-31", "$field at $this->hamburg as 0: 2021-01-01 to open" ), Assignments::of( $ben ) );

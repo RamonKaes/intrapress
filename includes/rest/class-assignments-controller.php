@@ -14,6 +14,9 @@ use IntraPress\Assignments\Editor;
 use IntraPress\Assignments\Query;
 use IntraPress\Assignments\Status;
 use IntraPress\Capabilities;
+use IntraPress\Permissions\Access;
+use IntraPress\Permissions\Module;
+use IntraPress\Permissions\Right;
 use IntraPress\Permissions\Role_By_Position;
 use IntraPress\Permissions\Role_Status;
 use IntraPress\Permissions\Scope;
@@ -27,6 +30,9 @@ defined( 'ABSPATH' ) || exit;
 
 /**
  * Lets those with the right read and change assignments, and everybody read their own.
+ *
+ * The list has what somebody may see and is no longer than that, as the list of users in WordPress has only authors for those who may not list all
+ * users. Whatever is outside is neither in it nor in a number, and asking for it gives the same answer as asking for something that does not exist.
  *
  * It works as the routes of WordPress for posts and users. A transfer is a new assignment that says which one it `replaces`, so
  * that both changes are made or none.
@@ -184,7 +190,7 @@ final class Assignments_Controller extends WP_REST_Controller {
 	}
 
 	/**
-	 * Checks whether the list may be read. Everybody may ask for their own.
+	 * Checks whether the list may be read: by those who may see assignments somewhere. Everybody may ask for their own.
 	 *
 	 * @since 0.1.0
 	 *
@@ -196,7 +202,24 @@ final class Assignments_Controller extends WP_REST_Controller {
 	public function get_items_permissions_check( $request ) {
 		$user_id = self::int( $request['user'] );
 
-		return current_user_can( Capabilities::READ_ASSIGNMENTS ) || ( $user_id > 0 && current_user_can( Capabilities::READ_ASSIGNMENTS, $user_id ) ) ? true : self::forbidden();
+		return current_user_can( Capabilities::READ_SOME_ASSIGNMENTS ) || ( $user_id > 0 && current_user_can( Capabilities::READ_ASSIGNMENTS, $user_id ) ) ? true : self::forbidden();
+	}
+
+	/**
+	 * Returns the areas whose assignments the list has: those of whoever is logged in, and all of their own if they ask for these.
+	 *
+	 * @since 0.1.0
+	 *
+	 * @param WP_REST_Request $request Request.
+	 * @return list<Scope>|WP_Error
+	 *
+	 * @phpstan-param WP_REST_Request<array<string, mixed>> $request
+	 */
+	private static function areas( WP_REST_Request $request ): array|WP_Error {
+		$reader = get_current_user_id();
+		$areas  = Access::areas( $reader, Module::Assignments, Right::Read );
+
+		return $areas instanceof WP_Error || self::int( $request['user'] ) !== $reader ? $areas : array( ...$areas, Scope::person( $reader ) );
 	}
 
 	/**
@@ -277,6 +300,10 @@ final class Assignments_Controller extends WP_REST_Controller {
 	 * @phpstan-param WP_REST_Request<array<string, mixed>> $request
 	 */
 	public function get_items( $request ) {
+		$areas = self::areas( $request );
+		if ( $areas instanceof WP_Error ) {
+			return $areas;
+		}
 		$filters = array();
 		foreach ( array( 'user', 'location', 'position' ) as $name ) {
 			if ( isset( $request[ $name ] ) ) {
@@ -293,7 +320,7 @@ final class Assignments_Controller extends WP_REST_Controller {
 		$filters['search'] = trim( self::text( $request['search'] ) );
 
 		list( $page, $per_page ) = self::page( $request );
-		$found                   = Query::find( $filters, $page, $per_page, 'first_day' === $request['orderby'] ? 'first_day' : 'person', 'desc' !== $request['order'] );
+		$found                   = Query::find( $areas, $filters, $page, $per_page, 'first_day' === $request['orderby'] ? 'first_day' : 'person', 'desc' !== $request['order'] );
 
 		return $found instanceof WP_Error ? $found : $this->answer_with_list( $request, $found['items'], $found['total'], fn ( Assignment $item ): WP_REST_Response|WP_Error => $this->prepare_item_for_response( $item, $request ) );
 	}
@@ -445,12 +472,22 @@ final class Assignments_Controller extends WP_REST_Controller {
 		if ( $role instanceof WP_Error ) {
 			return $role;
 		}
-		$values  = $item->values();
+		$values = $item->values();
+		if ( ! current_user_can( Capabilities::READ_ASSIGNMENTS, $item->user_id ) ) {
+			// It is about all tasks of the person: a mark that is missing or goes away would tell of another one.
+			unset( $values['main_task'] );
+		}
 		$objects = array(
 			'user'       => $item->user_id,
 			'department' => $item->department_id,
 			'location'   => $item->location_id,
 			'position'   => $item->position_id,
+		);
+		// The same rights the routes ask for, about the assignment that is here already.
+		$allowed = array_merge(
+			current_user_can( Capabilities::READ_ASSIGNMENTS, $item ) ? array( 'GET' ) : array(),
+			current_user_can( Capabilities::EDIT_ASSIGNMENTS, $item ) ? array( 'POST', 'PUT', 'PATCH' ) : array(),
+			current_user_can( Capabilities::DELETE_ASSIGNMENTS, $item ) ? array( 'DELETE' ) : array()
 		);
 
 		return $this->answer_with_item(
@@ -462,7 +499,8 @@ final class Assignments_Controller extends WP_REST_Controller {
 				'role'          => $role->role->key ?? '',
 				'role_status'   => $role?->status()->value ?? '',
 			),
-			$objects
+			$objects,
+			$allowed
 		);
 	}
 
@@ -501,7 +539,7 @@ final class Assignments_Controller extends WP_REST_Controller {
 				'location'      => array( 'description' => __( 'The ID of the location, or 0 for all locations.', 'intrapress' ) ) + $id,
 				'position'      => array( 'description' => __( 'The ID of the position, or 0 for none.', 'intrapress' ) ) + $id,
 				'main_task'     => array(
-					'description' => __( 'Whether it is marked as the main task. If several are at the same time, the one that began last counts, and if none is, the one that began first.', 'intrapress' ),
+					'description' => __( 'Whether it is marked as the main task. If several are at the same time, the one that began last counts, and if none is, the one that began first. Only for those who may see all assignments of the person.', 'intrapress' ),
 					'type'        => 'boolean',
 				),
 				'first_day'     => array(

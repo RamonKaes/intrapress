@@ -124,11 +124,12 @@ trait List_Routes {
 	 * @param WP_REST_Request      $request Request.
 	 * @param array<string, mixed> $values  Values by field, with the `id`.
 	 * @param array<string, int>   $objects IDs of the objects it refers to by the name of their field, 0 for none.
+	 * @param string[]             $allowed Methods the user may use for the item. Without them WordPress asks for each one, which reads the item again.
 	 * @return WP_REST_Response
 	 *
 	 * @phpstan-param WP_REST_Request<array<string, mixed>> $request
 	 */
-	protected function answer_with_item( WP_REST_Request $request, array $values, array $objects ): WP_REST_Response {
+	protected function answer_with_item( WP_REST_Request $request, array $values, array $objects, array $allowed = array() ): WP_REST_Response {
 		$fields   = $this->get_fields_for_response( $request );
 		$data     = array_filter( $values, static fn ( string $name ): bool => rest_is_field_included( $name, $fields ), ARRAY_FILTER_USE_KEY );
 		$context  = self::text( $request['context'] );
@@ -137,7 +138,7 @@ trait List_Routes {
 		if ( rest_is_field_included( '_links', $fields ) || rest_is_field_included( '_embedded', $fields ) ) {
 			$base  = rest_url( $this->namespace . '/' . $this->rest_base );
 			$links = array(
-				'self'       => array( 'href' => $base . '/' . self::int( $values['id'] ?? 0 ) ),
+				'self'       => array( 'href' => $base . '/' . self::int( $values['id'] ?? 0 ) ) + ( array() === $allowed ? array() : array( 'targetHints' => array( 'allow' => $allowed ) ) ),
 				'collection' => array( 'href' => $base ),
 			);
 			foreach ( array_filter( $objects ) as $name => $id ) {

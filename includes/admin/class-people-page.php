@@ -97,16 +97,16 @@ final class People_Page {
 	 *
 	 * @since 0.1.0
 	 *
-	 * @param People_List_Table|null $table   List, or null if the page has none.
-	 * @param array<string, string>  $buttons Text of each button to its address.
-	 * @param string                 $message What was done, or an empty text.
+	 * @param People_List_Table     $table   List.
+	 * @param array<string, string> $buttons Text of each button to its address.
+	 * @param string                $message What was done, or an empty text.
 	 */
-	public static function begin( ?People_List_Table $table, array $buttons, string $message ): void {
+	public static function begin( People_List_Table $table, array $buttons, string $message ): void {
 		echo '<div class="wrap"><h1 class="wp-heading-inline">' . esc_html( get_admin_page_title() ) . '</h1>';
 		foreach ( $buttons as $text => $address ) {
 			printf( ' <a href="%1$s" class="page-title-action">%2$s</a>', esc_url( $address ), esc_html( $text ) );
 		}
-		$subtitle = (string) $table?->subtitle();
+		$subtitle = $table->subtitle();
 		if ( '' !== $subtitle ) {
 			echo '<span class="subtitle">' . esc_html( $subtitle ) . '</span>';
 		}
@@ -120,7 +120,7 @@ final class People_Page {
 				)
 			);
 		}
-		if ( null !== $table && '' !== $table->error() ) {
+		if ( '' !== $table->error() ) {
 			wp_admin_notice( esc_html( $table->error() ), array( 'type' => 'error' ) );
 		}
 	}

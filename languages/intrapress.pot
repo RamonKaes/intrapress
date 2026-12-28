@@ -8,7 +8,7 @@ msgstr ""
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "MIME-Version: 1.0\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
-"POT-Creation-Date: 2026-12-26T20:31:44+00:00\n"
+"POT-Creation-Date: 2026-12-28T08:06:21+00:00\n"
 "Project-Id-Version: IntraPress 0.1.0\n"
 "Report-Msgid-Bugs-To: https://wordpress.org/support/plugin/intrapress\n"
 "X-Domain: intrapress\n"
@@ -211,22 +211,30 @@ msgstr ""
 msgid "Show all assignments"
 msgstr ""
 
+#. translators: %s: area, such as "Sales, Hamburg".
+#, php-format
+msgid "You see the assignments in your area: %s. People can have other assignments elsewhere."
+msgstr ""
+
+msgid "You see the assignments in your areas. People can have other assignments elsewhere."
+msgstr ""
+
+msgid "Main locations only"
+msgstr ""
+
+msgid "Assigned to all locations"
+msgstr ""
+
 msgid "Filter by department"
 msgstr ""
 
 msgid "All departments"
 msgstr ""
 
-msgid "Main locations only"
-msgstr ""
-
 msgid "Filter by location"
 msgstr ""
 
 msgid "Any location"
-msgstr ""
-
-msgid "Assigned to all locations"
 msgstr ""
 
 msgid "Filter by position"
@@ -269,9 +277,6 @@ msgstr ""
 msgid "Assignment corrected."
 msgstr ""
 
-msgid "Person transferred."
-msgstr ""
-
 msgid "Person transferred. The list has the old assignment and the new one."
 msgstr ""
 
@@ -301,20 +306,6 @@ msgstr ""
 msgid "The role %s that comes with the position was declined. The person is assigned without it."
 msgstr ""
 
-#. translators: %s: area, such as "Sales, Hamburg".
-#, php-format
-msgid "You can assign people in your area: %s."
-msgstr ""
-
-msgid "You can assign people in your areas."
-msgstr ""
-
-msgid "The list of all assignments is only for those who may see the whole organization."
-msgstr ""
-
-msgid "Last change"
-msgstr ""
-
 msgid "Overview"
 msgstr ""
 
@@ -322,6 +313,9 @@ msgid "An assignment says in which department, at which location and in which po
 msgstr ""
 
 msgid "The main location is where somebody has their place, whatever department they work in. Everybody has one at a time at most."
+msgstr ""
+
+msgid "Whoever leads a department or a team sees the assignments there, also those in its sub-departments unless the inheritance of a department is switched off. Somebody who is assigned to all locations belongs to the department as a whole, so the lead of a team at one location does not see that assignment."
 msgstr ""
 
 msgid "Everybody sees their own assignments in their profile."
@@ -2447,7 +2441,7 @@ msgstr ""
 msgid "The ID of the position, or 0 for none."
 msgstr ""
 
-msgid "Whether it is marked as the main task. If several are at the same time, the one that began last counts, and if none is, the one that began first."
+msgid "Whether it is marked as the main task. If several are at the same time, the one that began last counts, and if none is, the one that began first. Only for those who may see all assignments of the person."
 msgstr ""
 
 msgid "The first day, such as 2027-07-01, by the clock at the location."

@@ -198,7 +198,8 @@ final class Assignment_Form {
 			return '';
 		}
 
-		$is_listed = current_user_can( Capabilities::READ_ASSIGNMENTS );
+		// The list shows the person, if it still has something of them that the user may see.
+		$is_listed = current_user_can( Capabilities::READ_ASSIGNMENTS, 'delete' === $this->does ? $result->user_id : $result );
 
 		return Assignments_Screen::url(
 			( $is_listed ? array( 'user' => $result->user_id ) : array() ) + array(

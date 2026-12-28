@@ -28,7 +28,9 @@ use IntraPress\Organization\Position_Role;
 use IntraPress\Organization\Positions;
 use IntraPress\Permissions\Access;
 use IntraPress\Permissions\Editor as Grants_Editor;
+use IntraPress\Permissions\Module;
 use IntraPress\Permissions\Position_Role_Query;
+use IntraPress\Permissions\Right;
 use IntraPress\Permissions\Role_By_Position;
 use IntraPress\Permissions\Role_Status;
 use IntraPress\Permissions\Scope;
@@ -169,12 +171,14 @@ require_once __DIR__ . '/class-rows.php';
 		$ask( "How many people: $label", static fn ( array $asked ): int => People::count( $asked[ $key ] ), $right );
 		$ask( "First 20 people by name, with the total: $label", static fn ( array $asked ): int => People::find( $asked[ $key ] )['total'], $right );
 	}
-	$pages = (int) ceil( count( $all ) / 20 );
-	$ask( 'List: a page of all by name', static fn ( array $asked ): int => Query::find( array(), $asked['page'], 20 )['total'], $answers( static fn (): int => count( $all ) ) );
-	$ask( 'List: the last page', static fn (): int => Query::find( array(), $pages, 20 )['total'], $answers( static fn (): int => count( $all ) ) );
+	$pages      = (int) ceil( count( $all ) / 20 );
+	$everything = array( Scope::organization() );
+	$ask( 'List: a page of all by name', static fn ( array $asked ): int => Query::find( $everything, array(), $asked['page'], 20 )['total'], $answers( static fn (): int => count( $all ) ) );
+	$ask( 'List: the last page', static fn (): int => Query::find( $everything, array(), $pages, 20 )['total'], $answers( static fn (): int => count( $all ) ) );
 	$ask(
 		'List: a division, current',
 		static fn ( array $asked ): int => Query::find(
+			$everything,
 			array(
 				'departments' => $asked['top'][0]->department_ids,
 				'status'      => Status::Current,
@@ -184,13 +188,14 @@ require_once __DIR__ . '/class-rows.php';
 		)['total'],
 		$answers( static fn ( array $asked ): int => count( array_filter( $current, array( $asked['top'][0], 'has' ) ) ) )
 	);
-	$ask( 'List: a search by name', static fn ( array $asked ): int => Query::find( array( 'search' => $asked['number'] ), 1, 20 )['total'], $answers( static fn ( array $asked ): int => count( array_filter( $all, static fn ( Assignment $it ): bool => str_contains( $people[ $it->user_id - 1 ][2], $asked['number'] ) ) ) ) );
-	// An administrator, and the head of a division. The number in the menu is asked on every screen of theirs.
-	foreach ( array( 1, 2 ) as $person ) {
+	$ask( 'List: a search by name', static fn ( array $asked ): int => Query::find( $everything, array( 'search' => $asked['number'] ), 1, 20 )['total'], $answers( static fn ( array $asked ): int => count( array_filter( $all, static fn ( Assignment $it ): bool => str_contains( $people[ $it->user_id - 1 ][2], $asked['number'] ) ) ) ) );
+	// An administrator, the head of a division, and the lead of a team. The number in the menu is asked on every screen of the first two.
+	foreach ( array( 1, 2, 3 ) as $person ) {
 		update_user_meta( $person, $wpdb->get_blog_prefix() . 'capabilities', array( 'subscriber' => true ) );
 	}
 	Grants_Editor::add( 1, 'administrator', Scope::organization(), '2020-01-01' );
 	Grants_Editor::add( 2, 'head_of_department', Scope::department( 1 ), '2020-01-01' );
+	Grants_Editor::add( 3, 'team_lead', Scope::team( 9, 1 ), '2020-01-01' );
 	foreach ( array(
 		'an administrator'       => 1,
 		'the head of a division' => 2,
@@ -198,7 +203,21 @@ require_once __DIR__ . '/class-rows.php';
 		$waiting = count( array_filter( array_map( array( Role_By_Position::class, 'of' ), array_filter( $all, static fn ( Assignment $it ): bool => Status::Ended !== $it->status( $time ) ) ), static fn ( ?Role_By_Position $role ): bool => null !== $role && Role_Status::Waiting === $role->status() && Access::may_give( $person, $role->wanted() ) ) );
 		$ask( "How many roles wait for $who", static fn (): int => Position_Role_Query::count_for( $person ), array_fill( 0, 5, $waiting ) );
 	}
-	$ask( 'List: the number of each status', static fn (): int => array_sum( Query::count_by_status( array() ) ), $answers( static fn (): int => count( $all ) ) );
+	// What somebody gets who may see some areas only: the rights are asked each time, as in every request.
+	foreach ( array(
+		'the head of a division' => array( 2, static fn ( Assignment $it ): bool => in_array( $it->department_id, $below[1], true ) ),
+		'the lead of a team'     => array( 3, static fn ( Assignment $it ): bool => 1 === $it->location_id && in_array( $it->department_id, $below[9], true ) ),
+	) as $who => list( $person, $is_theirs ) ) {
+		$theirs = array_values( array_filter( $all, $is_theirs ) );
+		$areas  = static function () use ( $person ): array|WP_Error {
+			Access::forget();
+			return Access::areas( $person, Module::Assignments, Right::Read );
+		};
+		$ask( "List of $who: a page by name", static fn ( array $asked ): int => Query::find( $areas(), array(), min( 2, $asked['page'] ), 20 )['total'], array_fill( 0, 5, count( $theirs ) ) );
+		$ask( "List of $who: the number of each status", static fn (): int => array_sum( Query::count_by_status( $areas(), array() ) ), array_fill( 0, 5, count( $theirs ) ) );
+		$ask( "List of $who: a search by name", static fn ( array $asked ): int => Query::find( $areas(), array( 'search' => $asked['number'] ), 1, 20 )['total'], $answers( static fn ( array $asked ): int => count( array_filter( $theirs, static fn ( Assignment $it ): bool => str_contains( $people[ $it->user_id - 1 ][2], $asked['number'] ) ) ) ) );
+	}
+	$ask( 'List: the number of each status', static fn (): int => array_sum( Query::count_by_status( $everything, array() ) ), $answers( static fn (): int => count( $all ) ) );
 
 	$clock = static function ( Closure $work, int $times ): array {
 		$taken = array();
