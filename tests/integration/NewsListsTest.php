@@ -212,6 +212,26 @@ final class NewsListsTest extends WP_UnitTestCase {
 		$this->assertSame( self::LISTED, $this->listed(), 'It is asked again.' );
 	}
 
+	public function test_private_items_are_in_no_list_unless_they_are_asked_for(): void {
+		$reader = get_current_user_id();
+		// Nobody is asked for a right.
+		wp_set_current_user( 0 );
+		wp_update_post(
+			array(
+				'ID'          => $this->items['old'],
+				'post_status' => 'private',
+				'post_author' => $reader,
+			)
+		);
+		wp_set_current_user( $reader );
+		$this->assertSame( 'private', get_post_status( $this->items['old'] ) );
+		$this->go_to( get_post_type_archive_link( Post_Type::NAME ) );
+		$this->assertSame( array_values( array_diff( self::LISTED, array( 'old' ) ) ), $this->names( $GLOBALS['wp_query']->posts ) );
+		$this->assertStringNotContainsString( "'private'", $GLOBALS['wp_query']->request, 'It would read all items for that.' );
+		$private = new WP_Query( array( 'post_type' => Post_Type::NAME, 'post_status' => 'private', Lists::VARIABLE => true ) ); // phpcs:ignore WordPress.Arrays.ArrayDeclarationSpacing -- One line.
+		$this->assertSame( array( 'old' ), $this->names( $private->posts ) );
+	}
+
 	public function test_lists_of_other_contents_are_left_alone(): void {
 		foreach ( array( '/', '/?s=over', '/?post_type=any' ) as $address ) {
 			$this->go_to( home_url( $address ) );

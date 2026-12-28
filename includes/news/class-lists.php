@@ -57,7 +57,10 @@ final class Lists {
 	}
 
 	/**
-	 * Makes the archive of the news such a list, also that of a month or an author.
+	 * Makes the archive of the news such a list, also that of a month or an author, and asks for published items only in each of them.
+	 *
+	 * If no status is named, WordPress adds the private posts of whoever is logged in. No index has the author, so the database reads all items for that: 250 ms and more for 40,000 of them. The block Latest Posts
+	 * and the widget Recent Posts name the status as well.
 	 *
 	 * @since 0.1.0
 	 *
@@ -66,6 +69,9 @@ final class Lists {
 	public static function mark( WP_Query $query ): void {
 		if ( ! is_admin() && $query->is_main_query() && ! $query->is_singular() && self::is_list( $query->query_vars ) ) {
 			$query->set( self::VARIABLE, true );
+		}
+		if ( true === $query->get( self::VARIABLE ) && in_array( $query->get( 'post_status' ), array( '', array() ), true ) ) {
+			$query->set( 'post_status', array_values( get_post_stati( array( 'public' => true ) ) ) );
 		}
 	}
 
