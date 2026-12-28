@@ -265,7 +265,7 @@ An entry that fits no row is a new row.
   - Volume: measured with 5,000 people, 200 departments and 50 locations, see
     [data-model.md](data-model.md#assignments). Tests count the queries of each question, of the list, the profile, the list of users and the
     REST API, of both lists also for a Team Lead and a Head of Department. That the REST API read each assignment five times more for them, to say which methods are allowed, was a finding of
-    that test in step 11a. Missing: a person with thousands of assignments, and the deletion of many accounts at once.
+    that test in step 11a, and that both lists of roles did the same was another one; `RolesControllerTest` counts them for the head and the administrator. Missing: a person with thousands of assignments, and the deletion of many accounts at once.
   - State: `AssignmentsTest` has assignments that begin and end without a write, days on which the clocks change, in nine cases, and places that are
     archived, drafts, in the Trash or gone. `AssignmentUpkeepTest` has deleted accounts, those deleted while the plugin was off,
     and time zones that change, also so that one day takes the moment of the next. `AssignmentListsTest` holds that a department that is moved, an inheritance that is switched, a transfer and the end of a

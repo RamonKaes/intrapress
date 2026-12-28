@@ -255,7 +255,8 @@ final class Confirmations_Controller extends Roles_Controller {
 				'confirmed_first_day' => (string) $confirmed?->first_day,
 				'confirmed_last_day'  => (string) $confirmed?->last_day,
 			),
-			$objects
+			$objects,
+			self::allowed( $item->wanted(), Capabilities::READ_GRANTS, Capabilities::EDIT_GRANTS, Capabilities::DELETE_GRANTS )
 		);
 	}
 
