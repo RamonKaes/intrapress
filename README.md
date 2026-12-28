@@ -51,7 +51,7 @@ Under **Organization > Departments**, intranet administrators enter the division
 
 ## Assignments
 
-Under **Organization > Assignments**, intranet administrators and human resources say who works in which department, at which location and in which position, from when to when. Somebody can have several assignments at the same time, such as Team Lead in Sales in Hamburg and Deputy in Sales in Munich, and one of them is the main task. You can enter a transfer in advance: the old assignment ends on the day before the new one begins, and stays readable. The days hold by the time zone of the location. Team leads and heads of departments assign people in their own area. Everybody sees their own assignments in their profile; those of others need a role. They are deleted together with the account. More in [docs/assignments.md](docs/assignments.md).
+Under **Organization > Assignments**, intranet administrators and human resources say who works in which department, at which location and in which position, from when to when. Somebody can have several assignments at the same time, such as Team Lead in Sales in Hamburg and Deputy in Sales in Munich, and one of them is the main task. You can enter a transfer in advance: the old assignment ends on the day before the new one begins, and stays readable. The days hold by the time zone of the location. Team leads and heads of departments see and assign the people in their own area, and learn nothing about assignments elsewhere. Everybody sees their own assignments in their profile; those of others need a role. They are deleted together with the account. More in [docs/assignments.md](docs/assignments.md).
 
 ## Roles and rights
 

@@ -182,13 +182,14 @@ final class Capabilities {
 	public const DELETE_ASSIGNMENTS = 'intrapress_delete_assignments';
 
 	/**
-	 * Right to assign people in at least one area, or everywhere. It opens the screen and says nothing about any assignment.
+	 * Right to see who works where in at least one area, or everywhere. It opens the list, which has what is in these areas, and says nothing about any
+	 * assignment.
 	 *
 	 * @since 0.1.0
 	 *
 	 * @var string
 	 */
-	public const EDIT_SOME_ASSIGNMENTS = 'intrapress_edit_some_assignments';
+	public const READ_SOME_ASSIGNMENTS = 'intrapress_read_some_assignments';
 
 	/**
 	 * Right to see who has which role in the intranet. With the ID of a person, right to see all of theirs; with a `Grant`, right to see that one.
@@ -301,7 +302,7 @@ final class Capabilities {
 	 * @var array<string, array{Module, Right}>
 	 */
 	private const SOMEWHERE = array(
-		self::EDIT_SOME_ASSIGNMENTS => array( Module::Assignments, Right::Edit ),
+		self::READ_SOME_ASSIGNMENTS => array( Module::Assignments, Right::Read ),
 		self::READ_SOME_GRANTS      => array( Module::Grants, Right::Read ),
 		self::PUBLISH_SOME_NEWS     => array( Module::News, Right::Publish ),
 	);

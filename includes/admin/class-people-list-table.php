@@ -9,6 +9,11 @@
 namespace IntraPress\Admin;
 
 use IntraPress\Organization\Departments;
+use IntraPress\Permissions\Access;
+use IntraPress\Permissions\Module;
+use IntraPress\Permissions\Right;
+use IntraPress\Permissions\Scope;
+use IntraPress\Permissions\Scope_Type;
 use WP_Error;
 use WP_List_Table;
 use WP_User;
@@ -48,6 +53,58 @@ abstract class People_List_Table extends WP_List_Table {
 	 * @var array<string, int>
 	 */
 	private array $counts = array();
+
+	/**
+	 * Areas the list has.
+	 *
+	 * @since 0.1.0
+	 *
+	 * @var list<Scope>|WP_Error
+	 */
+	protected array|WP_Error $areas = array();
+
+	/**
+	 * What the filters offer.
+	 *
+	 * @since 0.1.0
+	 *
+	 * @var Own_Areas|WP_Error|null
+	 */
+	private Own_Areas|WP_Error|null $choice = null;
+
+	/**
+	 * Limits the list to the areas in which the user may read something. It has each of them completely and nothing else.
+	 *
+	 * @since 0.1.0
+	 *
+	 * @param Module $module Module of what the list has.
+	 */
+	protected function limit_to_areas( Module $module ): void {
+		$this->areas  = Access::areas( get_current_user_id(), $module, Right::Read );
+		$this->choice = $this->areas instanceof WP_Error ? $this->areas : Own_Areas::of( $this->areas );
+	}
+
+	/**
+	 * Returns the areas of the list if it does not have everything outside of the protected areas.
+	 *
+	 * @since 0.1.0
+	 *
+	 * @return list<Scope>
+	 */
+	protected function limited_to(): array {
+		return $this->areas instanceof WP_Error || $this->has_everybody() ? array() : $this->areas;
+	}
+
+	/**
+	 * Returns what the filters offer.
+	 *
+	 * @since 0.1.0
+	 *
+	 * @return Own_Areas|null Null if it could not be read.
+	 */
+	protected function own_areas(): ?Own_Areas {
+		return $this->choice instanceof Own_Areas ? $this->choice : null;
+	}
 
 	/**
 	 * Returns an address of the screen.
@@ -324,8 +381,8 @@ abstract class People_List_Table extends WP_List_Table {
 	 *
 	 * @return bool
 	 */
-	protected function has_everybody(): bool {
-		return true;
+	private function has_everybody(): bool {
+		return ! $this->areas instanceof WP_Error && in_array( Scope_Type::Organization, array_column( $this->areas, 'type' ), true );
 	}
 
 	/**

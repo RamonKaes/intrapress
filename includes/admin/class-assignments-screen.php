@@ -27,7 +27,8 @@ use WP_Screen;
 defined( 'ABSPATH' ) || exit;
 
 /**
- * Shows Organization > Assignments: the list, and in its place the form if somebody adds or changes one.
+ * Shows Organization > Assignments: the list, and in its place the form if somebody adds or changes one. Whoever may see assignments in some areas only
+ * gets the list of what is in these.
  *
  * After a change the list shows the person it was about, so that all of their assignments can be checked at a glance.
  *
@@ -90,9 +91,7 @@ final class Assignments_Screen {
 	 * @since 0.1.0
 	 */
 	public static function add_page(): void {
-		// Whoever assigns people in some areas only needs the forms, and gets the page without the list.
-		$right = current_user_can( Capabilities::READ_ASSIGNMENTS ) ? Capabilities::READ_ASSIGNMENTS : Capabilities::EDIT_SOME_ASSIGNMENTS;
-		$hook  = add_submenu_page( 'edit.php?post_type=' . Post_Type::NAME, __( 'Assignments', 'intrapress' ), __( 'Assignments', 'intrapress' ), $right, self::PAGE, array( self::class, 'render' ) );
+		$hook = add_submenu_page( 'edit.php?post_type=' . Post_Type::NAME, __( 'Assignments', 'intrapress' ), __( 'Assignments', 'intrapress' ), Capabilities::READ_SOME_ASSIGNMENTS, self::PAGE, array( self::class, 'render' ) );
 		if ( false !== $hook ) {
 			add_action( "load-$hook", array( self::class, 'load' ) );
 		}
@@ -122,10 +121,6 @@ final class Assignments_Screen {
 			return;
 		}
 
-		// The list is about the whole organization.
-		if ( ! current_user_can( Capabilities::READ_ASSIGNMENTS ) ) {
-			return;
-		}
 		People_Page::prepare( User_Options::ASSIGNMENTS_PER_PAGE );
 		self::$table = new Assignments_List_Table();
 		self::$table->prepare_items();
@@ -143,7 +138,7 @@ final class Assignments_Screen {
 		$done = match ( $_GET['message'] ?? '' ) {
 			'add'      => __( 'Assignment added.', 'intrapress' ),
 			'edit'     => __( 'Assignment corrected.', 'intrapress' ),
-			'transfer' => null === self::$table ? __( 'Person transferred.', 'intrapress' ) : __( 'Person transferred. The list has the old assignment and the new one.', 'intrapress' ),
+			'transfer' => __( 'Person transferred. The list has the old assignment and the new one.', 'intrapress' ),
 			'end'      => __( 'Last day set.', 'intrapress' ),
 			'delete'   => __( 'Assignment deleted.', 'intrapress' ),
 			default    => '',
@@ -198,62 +193,37 @@ final class Assignments_Screen {
 			return;
 		}
 		if ( null === self::$table ) {
-			self::render_without_list();
-
 			return;
 		}
 
-		$buttons = array();
-		$user_id = self::$table->user_id();
-		if ( current_user_can( Capabilities::EDIT_ASSIGNMENTS, $user_id ) ) {
-			$person  = array( 'do' => 'add' ) + ( 0 === $user_id ? array() : array( 'user' => $user_id ) );
-			$buttons = array(
-				__( 'Add Assignment', 'intrapress' )    => self::url( $person ),
-				__( 'Add Main Location', 'intrapress' ) => self::url( $person + array( 'kind' => 'main_location' ) ),
-			);
-		}
-		People_Page::begin( self::$table, $buttons, self::message() );
+		People_Page::begin( self::$table, self::buttons( self::$table->user_id() ), self::message() );
+		self::$table->say_areas();
 		People_Page::show( self::$table, self::PAGE );
 	}
 
 	/**
-	 * Shows the page for somebody who assigns people in some areas only: what they can do there, and what they have changed last.
+	 * Returns the buttons for what the user may add.
 	 *
 	 * @since 0.1.0
+	 *
+	 * @param int $user_id ID of the person the list is limited to, or 0.
+	 * @return array<string, string> Text of each button to its address.
 	 */
-	private static function render_without_list(): void {
-		$areas = Access::areas( get_current_user_id(), Module::Assignments, Right::Edit );
-		if ( $areas instanceof WP_Error || array() === $areas ) {
-			return;
+	private static function buttons( int $user_id ): array {
+		$is_everywhere = current_user_can( Capabilities::EDIT_ASSIGNMENTS, $user_id );
+		$areas         = Access::areas( get_current_user_id(), Module::Assignments, Right::Edit );
+		$types         = array_diff( $areas instanceof WP_Error ? array() : array_column( array_column( $areas, 'type' ), 'value' ), array( Scope_Type::Organization->value ) );
+		if ( ! $is_everywhere && array() === $types ) {
+			return array();
 		}
-		$buttons = array( __( 'Add Assignment', 'intrapress' ) => self::url( array( 'do' => 'add' ) ) );
-		if ( in_array( Scope_Type::Location, array_column( $areas, 'type' ), true ) ) {
-			$buttons[ __( 'Add Main Location', 'intrapress' ) ] = self::url(
-				array(
-					'do'   => 'add',
-					'kind' => 'main_location',
-				)
-			);
+		// The form takes a person from the address only for those who may change all of their assignments.
+		$parameters = array( 'do' => 'add' ) + ( $is_everywhere && 0 !== $user_id ? array( 'user' => $user_id ) : array() );
+		$buttons    = array( __( 'Add Assignment', 'intrapress' ) => self::url( $parameters ) );
+		if ( $is_everywhere || in_array( Scope_Type::Location->value, $types, true ) ) {
+			$buttons[ __( 'Add Main Location', 'intrapress' ) ] = self::url( $parameters + array( 'kind' => 'main_location' ) );
 		}
-		People_Page::begin( null, $buttons, self::message() );
-		People_Page::say_areas(
-			$areas,
-			/* translators: %s: area, such as "Sales, Hamburg". */
-			__( 'You can assign people in your area: %s.', 'intrapress' ),
-			__( 'You can assign people in your areas.', 'intrapress' )
-		);
-		echo '<p>' . esc_html__( 'The list of all assignments is only for those who may see the whole organization.', 'intrapress' ) . '</p>';
 
-		$changed = self::changed();
-		if ( null !== $changed ) {
-			Labels::prime( array( $changed ) );
-			echo '<h2>' . esc_html__( 'Last change', 'intrapress' ) . '</h2><p><strong>' . esc_html( People_List_Table::name( $changed->user_id ) ) . '</strong><br />' . esc_html( Labels::text( $changed ) . wp_get_list_item_separator() . $changed->period() ) . '</p>';
-			$links = Assignments_List_Table::links( $changed );
-			if ( array() !== $links ) {
-				echo '<p>' . implode( ' | ', $links ) . '</p>'; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- links() escapes them.
-			}
-		}
-		echo '</div>';
+		return $buttons;
 	}
 
 	/**
@@ -270,6 +240,7 @@ final class Assignments_Screen {
 				'title'   => __( 'Overview', 'intrapress' ),
 				'content' => '<p>' . esc_html__( 'An assignment says in which department, at which location and in which position somebody works, and from when to when. A person can have several at the same time, such as Team Lead in Sales in Hamburg and Deputy in Sales in Munich.', 'intrapress' ) . '</p>'
 					. '<p>' . esc_html__( 'The main location is where somebody has their place, whatever department they work in. Everybody has one at a time at most.', 'intrapress' ) . '</p>'
+					. '<p>' . esc_html__( 'Whoever leads a department or a team sees the assignments there, also those in its sub-departments unless the inheritance of a department is switched off. Somebody who is assigned to all locations belongs to the department as a whole, so the lead of a team at one location does not see that assignment.', 'intrapress' ) . '</p>'
 					. '<p>' . esc_html__( 'Everybody sees their own assignments in their profile.', 'intrapress' ) . '</p>',
 			)
 		);

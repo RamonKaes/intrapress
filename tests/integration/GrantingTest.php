@@ -368,7 +368,7 @@ final class GrantingTest extends WP_UnitTestCase {
 		$this->assertTrue( user_can( $this->ann, Capabilities::READ_GRANTS, $this->ann ) );
 		$this->assertSame( array( false, false, false, false ), $reads( Grants::person( 'human_resources' ) ) );
 
-		$somewhere = static fn ( int $user_id ): array => array( user_can( $user_id, Capabilities::READ_SOME_GRANTS ), user_can( $user_id, Capabilities::EDIT_SOME_ASSIGNMENTS ) );
+		$somewhere = static fn ( int $user_id ): array => array( user_can( $user_id, Capabilities::READ_SOME_GRANTS ), user_can( $user_id, Capabilities::READ_SOME_ASSIGNMENTS ) );
 		$this->assertSame( array( false, false ), $somewhere( $this->ann ), 'What is their own opens no screen.' );
 		$this->assertSame( array( true, true ), $somewhere( Grants::person( 'head_of_department', Scope::department( $this->sales ) ) ) );
 		$this->assertSame( array( true, false ), $somewhere( Grants::person( 'head_of_location', Scope::location( $this->hamburg ) ) ) );

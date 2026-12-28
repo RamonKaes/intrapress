@@ -447,7 +447,7 @@ final class PermissionsTest extends WP_UnitTestCase {
 		$GLOBALS['post'] = get_post( $this->hamburg ); // phpcs:ignore WordPress.WP.GlobalVariablesOverride.Prohibited -- As in a loop.
 		foreach ( self::capabilities() as $capability ) {
 			// These ask whether there is any area, whatever comes with the question.
-			$is_somewhere = in_array( $capability, array( Capabilities::EDIT_SOME_ASSIGNMENTS, Capabilities::READ_SOME_GRANTS, Capabilities::PUBLISH_SOME_NEWS ), true );
+			$is_somewhere = in_array( $capability, array( Capabilities::READ_SOME_ASSIGNMENTS, Capabilities::READ_SOME_GRANTS, Capabilities::PUBLISH_SOME_NEWS ), true );
 			$this->assertSame( $is_somewhere, user_can( $user_id, $capability, $about ), $capability );
 		}
 		unset( $GLOBALS['post'] );

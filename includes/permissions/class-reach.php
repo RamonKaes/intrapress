@@ -16,9 +16,9 @@ use WP_Error;
 defined( 'ABSPATH' ) || exit;
 
 /**
- * Says to the database which roles of people lie in some areas, the inheritance of the departments included.
+ * Says to the database which roles and assignments of people lie in some areas, the inheritance of the departments included.
  *
- * `Access` decides about one role, and this class finds all of them. Both have to give the same answer, which a test holds for every kind of area.
+ * `Access` decides about one of them, and this class finds all. Both have to give the same answer, which a test holds for every kind of area.
  *
  * @since 0.1.0
  */
@@ -81,6 +81,30 @@ final class Reach {
 					$has_location = in_array( $type, array( Scope_Type::Location, Scope_Type::Team ), true ) ? '>' : '=';
 					$parts[]      = $wpdb->prepare( '( item.scope = %s AND ', $type->value ) . "item.scope_id $has_id 0 AND item.location_id $has_location 0 AND $condition )";
 				}
+			}
+		}
+
+		return self::any( $parts );
+	}
+
+	/**
+	 * Returns the condition for assignments that lie in at least one area, as `Access` decides about the place of one of them, or about its person.
+	 *
+	 * @since 0.1.0
+	 *
+	 * @param self[] $reach Areas, also what belongs to a person.
+	 * @return string Prepared SQL about a row `item` of the assignments.
+	 *
+	 * @phpstan-param list<self> $reach
+	 */
+	public static function of_assignments( array $reach ): string {
+		$parts = array();
+		foreach ( $reach as $one ) {
+			// A team is the smallest place, so every area that has some of them says with these two columns which ones. The 0 of a main location is in no
+			// department, and that of all locations at no location, just as in `Scope::covers()`.
+			$condition = Scope_Type::Person === $one->area->type ? DB::wpdb()->prepare( 'item.user_id = %d', $one->area->id ) : $one->condition( Scope_Type::Team, 'department_id' );
+			if ( null !== $condition ) {
+				$parts[] = "( $condition )";
 			}
 		}
 

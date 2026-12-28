@@ -293,8 +293,6 @@ final class AssignmentsControllerTest extends WP_UnitTestCase {
 			),
 			'the mark, which is about all their work' => $this->send( 'PATCH', $path, array( 'main_task' => true ) ),
 			'deleted'                                 => $this->send( 'DELETE', $path, array( 'force' => true ) ),
-			'the list of everybody'                   => $this->send( 'GET' ),
-			'the list of a person'                    => $this->send( 'GET', '', array( 'user' => $this->ann ) ),
 			'one to read'                             => $this->send( 'GET', "/$theirs->id" ),
 		);
 		$this->assertSame( array_fill_keys( array_keys( $refused ), 403 ), array_map( static fn ( WP_REST_Response $answer ): int => $answer->get_status(), $refused ) );

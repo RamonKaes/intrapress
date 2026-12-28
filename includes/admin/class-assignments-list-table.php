@@ -14,6 +14,7 @@ use IntraPress\Assignments\Labels;
 use IntraPress\Assignments\Query;
 use IntraPress\Assignments\Status;
 use IntraPress\Capabilities;
+use IntraPress\Permissions\Module;
 use IntraPress\Permissions\Role_By_Position;
 use IntraPress\User_Options;
 use WP_Error;
@@ -22,7 +23,7 @@ use WP_User;
 defined( 'ABSPATH' ) || exit;
 
 /**
- * Shows who works where.
+ * Shows who works where, in the areas of whoever is logged in and nowhere else.
  *
  * On the profile it shows the assignments of one person, without anything around the table.
  *
@@ -31,7 +32,7 @@ defined( 'ABSPATH' ) || exit;
 final class Assignments_List_Table extends People_List_Table {
 
 	/**
-	 * IDs of the assignments that are the main task of their person now.
+	 * IDs of the assignments that are the main task of their person now, or that are marked for another time.
 	 *
 	 * @since 0.1.0
 	 *
@@ -55,6 +56,7 @@ final class Assignments_List_Table extends People_List_Table {
 			)
 		);
 		if ( null === $person ) {
+			$this->limit_to_areas( Module::Assignments );
 			$this->ask(
 				array(
 					'department' => 0,
@@ -79,6 +81,12 @@ final class Assignments_List_Table extends People_List_Table {
 			return;
 		}
 
+		$areas = $this->areas;
+		if ( $areas instanceof WP_Error ) {
+			$this->fail( $areas );
+
+			return;
+		}
 		$filters = $this->limits();
 		$status  = Status::tryFrom( $this->asked_text( 'status' ) );
 		if ( null !== $status ) {
@@ -89,9 +97,9 @@ final class Assignments_List_Table extends People_List_Table {
 			$filters['position'] = $position_id;
 		}
 		$per_page = $this->get_items_per_page( User_Options::ASSIGNMENTS_PER_PAGE );
-		$found    = Query::find( $filters, $this->get_pagenum(), $per_page, ...self::sorting() );
+		$found    = Query::find( $areas, $filters, $this->get_pagenum(), $per_page, ...self::sorting() );
 		$this->load( $found instanceof WP_Error ? $found : $found['items'] );
-		$this->take_numbers( $found instanceof WP_Error ? 0 : $found['total'], $per_page, Query::count_by_status( $filters ) );
+		$this->take_numbers( $found instanceof WP_Error ? 0 : $found['total'], $per_page, Query::count_by_status( $areas, $filters ) );
 	}
 
 	/**
@@ -106,13 +114,18 @@ final class Assignments_List_Table extends People_List_Table {
 		Labels::prime( $found );
 		$people = array_values( array_unique( array_column( $found, 'user_id' ) ) );
 		cache_users( $people );
-		// Which one is the main task depends on the others, which may be on another page.
-		Assignments::prime( $people );
+		// Which one is the main task depends on the others, which may be on another page. Whoever may not see all of them is not told, or a task that is not
+		// the main one would say that there is another.
+		$people = array_filter( $people, static fn ( int $user_id ): bool => current_user_can( Capabilities::READ_ASSIGNMENTS, $user_id ) );
+		Assignments::prime( array_values( $people ) );
+		$main = array();
 		foreach ( $people as $user_id ) {
-			$all  = Assignments::of( $user_id );
-			$main = $all instanceof WP_Error ? null : Assignments::main_task( $all, time() );
-			if ( null !== $main ) {
-				$this->main_tasks[ $main->id ] = true;
+			$all              = Assignments::of( $user_id );
+			$main[ $user_id ] = $all instanceof WP_Error ? null : Assignments::main_task( $all, time() )?->id;
+		}
+		foreach ( $found as $item ) {
+			if ( in_array( $item->user_id, $people, true ) && ( $item->holds_at( time() ) ? $item->id === $main[ $item->user_id ] : $item->is_primary ) ) {
+				$this->main_tasks[ $item->id ] = true;
 			}
 		}
 	}
@@ -182,6 +195,20 @@ final class Assignments_List_Table extends People_List_Table {
 	}
 
 	/**
+	 * Says which areas the list has if it does not have everything.
+	 *
+	 * @since 0.1.0
+	 */
+	public function say_areas(): void {
+		People_Page::say_areas(
+			$this->limited_to(),
+			/* translators: %s: area, such as "Sales, Hamburg". */
+			__( 'You see the assignments in your area: %s. People can have other assignments elsewhere.', 'intrapress' ),
+			__( 'You see the assignments in your areas. People can have other assignments elsewhere.', 'intrapress' )
+		);
+	}
+
+	/**
 	 * Returns the filters above the list.
 	 *
 	 * @since 0.1.0
@@ -189,14 +216,19 @@ final class Assignments_List_Table extends People_List_Table {
 	 * @return array<string, array{string, string}>
 	 */
 	protected function filters(): array {
+		$own = $this->own_areas();
+		// Without a whole location there is no main location in the list, and without a whole department nobody who is assigned to all locations.
+		$main_locations = true === $own?->has_all_departments ? Choices::option( 0, __( 'Main locations only', 'intrapress' ), $this->asked_id( 'department' ) ?? '' ) : '';
+		$all_locations  = true === $own?->has_all_locations ? Choices::option( 0, __( 'Assigned to all locations', 'intrapress' ), $this->asked_id( 'location' ) ?? '' ) : '';
+
 		return array(
 			'department' => array(
 				__( 'Filter by department', 'intrapress' ),
-				Choices::option( '', __( 'All departments', 'intrapress' ), null ) . Choices::option( 0, __( 'Main locations only', 'intrapress' ), $this->asked_id( 'department' ) ?? '' ) . Choices::departments( $this->asked_id( 'department' ), true ),
+				Choices::option( '', __( 'All departments', 'intrapress' ), null ) . $main_locations . Choices::departments( $this->asked_id( 'department' ), true, null === $own ? array() : $own->departments ),
 			),
 			'location'   => array(
 				__( 'Filter by location', 'intrapress' ),
-				Choices::option( '', __( 'Any location', 'intrapress' ), null ) . Choices::option( 0, __( 'Assigned to all locations', 'intrapress' ), $this->asked_id( 'location' ) ?? '' ) . Choices::locations( $this->asked_id( 'location' ), true ),
+				Choices::option( '', __( 'Any location', 'intrapress' ), null ) . $all_locations . Choices::locations( $this->asked_id( 'location' ), true, null === $own ? array() : $own->locations ),
 			),
 			'position'   => array(
 				__( 'Filter by position', 'intrapress' ),
@@ -262,11 +294,10 @@ final class Assignments_List_Table extends People_List_Table {
 	 * @return string
 	 */
 	protected function column_department( Assignment $item ): string {
-		$is_main = $item->holds_at( time() ) ? isset( $this->main_tasks[ $item->id ] ) : $item->is_primary;
-		$name    = esc_html( Labels::department( $item->department_id ) );
+		$name = esc_html( Labels::department( $item->department_id ) );
 
 		/* translators: %s: name of a department. */
-		return $is_main ? sprintf( esc_html__( '%s — Main task', 'intrapress' ), "<strong>$name</strong>" ) : $name;
+		return isset( $this->main_tasks[ $item->id ] ) ? sprintf( esc_html__( '%s — Main task', 'intrapress' ), "<strong>$name</strong>" ) : $name;
 	}
 
 	/**

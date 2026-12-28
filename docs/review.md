@@ -163,7 +163,8 @@ An entry that fits no row is a new row.
     object exists, or that it is in use. The audit log has no audience but its readers. `AuditQueryTest` holds that a search tells nothing about the addresses of people
     the reader may not list, nor how many of them there are on other sites. `RolesControllerTest` holds that a role in a committee, or one the
     plugin does not know, does not exist for anybody but the person who has it. Contents have a row of
-    their own, see the ways to a content.
+    their own, see the ways to a content. `AssignmentListsTest` asks the list of assignments with each value of each of its parameters as somebody who may see some areas only, first with nobody outside of
+    them and then with many: status, headers and data are the same. A new parameter is red until it is asked about there.
   - Rights: each role of the intranet, in an area that has the object and in another one, is let through or refused as the guard has
     it written down, and nobody is let through without a role; a new route without such a line is red. The guard showed that the head of a
     location was refused the revisions of it. That a right is missing and that the rights cannot be read have different answers. That the route
@@ -242,8 +243,10 @@ An entry that fits no row is a new row.
   [assignments.md](assignments.md). Their routes are held by the guard of the REST API as well, their screens by that of the
   menu.
   - Audience: `AssignmentsControllerTest` and `AssignmentsScreenTest` hold that everybody reads their own, and learns nothing of those
-    of others, not even whether one exists. `People` and `Query` ask for no rights; who calls them has to. Missing: a guard that finds a
-    caller that does not. What the number of people behind an audience tells stands in the row of the audiences.
+    of others, not even whether one exists. `AssignmentListsTest` holds what heads and team leads get: for each role in each area, with and without a filter, the list and its numbers have exactly the
+    assignments the core of the permissions lets them read; and no answer of the screen or the REST API differs because of somebody outside of the areas, whatever the address asks for. The main task is told only to
+    those who may see all assignments of the person, a name behind an ID only if the person is in the list. `Query` has no answer without areas. `People` asks for no rights; who calls it has to. Missing:
+    a guard that finds a caller that does not. What the number of people behind an audience tells stands in the row of the audiences.
   - Rights: `RestGuardTest` asks each route for each role, and `AssignmentsScreenTest` each form, without the right and without the nonce, and what a
     Team Lead gets to see who assigns in their team only.
     `AssignmentsControllerTest` has every way out of an area and into it, with the right for one side and for both, and an assignment that
@@ -261,12 +264,14 @@ An entry that fits no row is a new row.
     which its lock passes on.
   - Volume: measured with 5,000 people, 200 departments and 50 locations, see
     [data-model.md](data-model.md#assignments). Tests count the queries of each question, of the list, the profile, the list of users and the
-    REST API. Missing: a person with thousands of assignments, and the deletion of many accounts at once.
+    REST API, of both lists also for a Team Lead and a Head of Department. That the REST API read each assignment five times more for them, to say which methods are allowed, was a finding of
+    that test in step 11a. Missing: a person with thousands of assignments, and the deletion of many accounts at once.
   - State: `AssignmentsTest` has assignments that begin and end without a write, days on which the clocks change, in nine cases, and places that are
     archived, drafts, in the Trash or gone. `AssignmentUpkeepTest` has deleted accounts, those deleted while the plugin was off,
-    and time zones that change, also so that one day takes the moment of the next.
+    and time zones that change, also so that one day takes the moment of the next. `AssignmentListsTest` holds that a department that is moved, an inheritance that is switched, a transfer and the end of a
+    role change the list of a head at once.
   - Failure: if the database does not answer, there is an error and never an empty list, in all classes, on the screen, in the REST
-    API and in the privacy tools. A refusal names the field, and what was typed stays. Missing: a form names one mistake
+    API and in the privacy tools, also if only the tree of the departments cannot be read. A refusal names the field, and what was typed stays. Missing: a form names one mistake
     at a time; and if the database fails between the end of the old assignment and the removal of the new one, both are there.
   - Display: see the admin screens.
   - Multisite: the suite runs on a network, and `AssignmentUpkeepTest` holds that somebody who leaves a site keeps the assignments of the
@@ -275,7 +280,8 @@ An entry that fits no row is a new row.
 - **Permissions:** the core, inheritance, the granted roles, the roles by position and the last administrator; the rules stand in
   [permissions.md](permissions.md). Its routes are held by the guard of the REST API as well, its screens by that of the menu.
   - Audience: the core tells who has which rights to whoever asks for it in PHP; no answer of it reaches a visitor. `RoleQueriesTest` compares the
-    lists with the core, for each role and each area: nobody finds or counts a role the core would not let them read. `RolesScreenTest` and
+    lists with the core, for each role and each area: nobody finds or counts a role the core would not let them read. `AssignmentListsTest` does so for the assignments, with a role for a location that only
+    the test has. `RolesScreenTest` and
     `RolesControllerTest` hold that a role in a committee is shown to the person alone, and that a number in the address
     gives no name. The cross-check found that it did above the two lists of roles: the test had asked the form only.
     That the capability for all roles was enough to read one in a committee was found while step 9 was built.
@@ -369,12 +375,13 @@ An entry that fits no row is a new row.
   - Core: `admin-post.php`, `check_admin_referer()`, `wp_admin_notice()`, and a button that sends a form, not a link.
 - **Admin screens:** the audit log under Tools and the settings in `AuditLogScreenTest`; the choice to delete the data in
   `SettingsScreenTest`; locations and regions in `LocationsScreenTest`, departments and positions in `DepartmentsScreenTest`,
-  assignments with the profile and the list of users in `AssignmentsScreenTest`, granted roles and roles by position in `RolesScreenTest`.
+  assignments with the profile and the list of users in `AssignmentsScreenTest`, the list for heads and team leads in `AssignmentListsTest`, granted roles and roles by position in `RolesScreenTest`.
   - Audience: as the REST API. The names of people from other sites are not told for an ID in the
     address either; an example, therefore `partly`.
   - Rights: takes the screens from the menu, for each role of the intranet; WordPress refuses the address
     of a screen that is not in the menu of a user, and checks who may save settings. The forms of a head are named above, and `TermFormTest` holds that only intranet administrators get the lists of regions, departments and positions. Not seen: a
-    screen without a place in the menu. The forms for roles offer only what somebody may grant, and `RolesScreenTest` sends what they do not offer.
+    screen without a place in the menu. The forms for roles offer only what somebody may grant, and `RolesScreenTest` sends what they do not offer. `AssignmentListsTest` holds that the buttons and the filters of the
+    assignments are those of the own areas.
   - Input: each value of the address as an array, too long, not UTF-8 and huge; wrong values in each field
     of the forms for a location, a department, an assignment and a role.
   - At once: the audit log only reads, and settings are single values as in WordPress. The form for a location has the
@@ -382,8 +389,8 @@ An entry that fits no row is a new row.
     form that is out of date and would take the mark of the headquarters back. A form for an assignment or a role that is out of date changes
     nothing and says what has changed, as far as the person may see it. A link to confirm a role that waits is for the days and the role that were on the screen.
   - Volume: the number of queries is the same with more entries. The list of 200 departments with 5,000
-    people took 71 ms by hand. A page of 14,000 assignments takes the database 20 ms. Missing: the time of the
-    other screens with many entries.
+    people took 71 ms by hand. The whole page of 14,000 assignments takes 53 ms, that of the head of a division 28 ms, see [data-model.md](data-model.md#assignments).
+    Missing: the time of the other screens with many entries.
   - State: deleted accounts and unknown keys are shown. Missing: a page that no longer exists because
     entries were deleted. A location in use has no link to delete it, and "Empty Trash" goes on with the others.
     A department or position in use has neither link nor box, and the row says why. If several are deleted at once from a list
@@ -400,6 +407,8 @@ An entry that fits no row is a new row.
     the button for administrators of WordPress, the time zone as text and the assignments without the list followed, each as the people who get to see
     it, in English and German. The two lists of roles and the form to grant one were also seen with WordPress 6.7, at 320 pixels as well.
     Since then the list of roles by position says why somebody cannot confirm one.
+    On 2026-12-28 the list of assignments of a team, of two teams and of a department was seen as the people who get to see it, and all of it as Human Resources: in English and German, at 1,280 and 320 pixels, with
+    the keyboard, and with WordPress 6.7.
     Missing: a test in a browser, a screen reader, the other screens with WordPress 6.7.
   - Multisite: the suite runs on a network as well. On 2026-12-26 the settings, the departments and the roles by position were seen as a super admin who is
     not a member of the site, and the role of the administrator was taken there with the keyboard. Missing: the other screens as such a super admin.

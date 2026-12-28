@@ -49,8 +49,8 @@ final class RestGuardTest extends WP_UnitTestCase {
 		'DELETE /intrapress/v1/locations/(?P<parent>[\d]+)/revisions/(?P<id>[\d]+)' => array(),
 		'DELETE /intrapress/v1/positions/(?P<id>[\d]+)'    => array( 'administrator' ),
 		'DELETE /intrapress/v1/regions/(?P<id>[\d]+)'      => array( 'administrator' ),
-		// Those of others. That everybody may read their own holds AssignmentsControllerTest.
-		'GET /intrapress/v1/assignments'                   => array( 'human_resources', 'administrator' ),
+		// Those of others. That everybody may read their own holds AssignmentsControllerTest, and what heads get AssignmentListsTest.
+		'GET /intrapress/v1/assignments'                   => array( 'team_lead', 'head_of_department', 'human_resources', 'administrator' ),
 		'GET /intrapress/v1/assignments/(?P<id>[\d]+)'     => array( 'team_lead', 'head_of_department', 'human_resources', 'administrator' ),
 		'GET /intrapress/v1/audit-log'                     => array( 'auditor', 'administrator' ),
 		'GET /intrapress/v1/audit-log/(?P<id>[\d]+)'       => array( 'auditor', 'administrator' ),
@@ -439,7 +439,10 @@ final class RestGuardTest extends WP_UnitTestCase {
 
 		// Also not the administrator of WordPress.
 		$people += $this->people_of_wordpress();
-		$this->assertSame( array_fill_keys( array_keys( self::ROLES ), array() ), $this->let_through( $audit, $people ) );
+		// Heads get the list of assignments in their own area, which has nothing of the objects here.
+		$expected                                   = array_fill_keys( array_keys( self::ROLES ), array() );
+		$expected['GET /intrapress/v1/assignments'] = array( 'team_lead', 'head_of_department' );
+		$this->assertSame( $expected, $this->let_through( $audit, $people ) );
 	}
 
 	public function test_the_guard_sees_a_route_open_to_other_roles(): void {

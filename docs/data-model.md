@@ -140,6 +140,26 @@ soon, and one in a hundred works at all locations.
 | How many roles by position wait: an intranet administrator | 9.0 / 9.4 ms | 14,078 |
 | How many roles by position wait: the head of a division | 4.5 / 5.0 ms | 1,886 |
 
+The lists for those who may see some areas only were measured on 2026-12-28, with 50,000 contents in the table of the posts as well. The division has 25 departments and 1,160 assignments, the
+team is a department with five below it at one location and has five. The rights are asked anew each time.
+
+| Question | Median / 95 % | Rows (95 %) |
+| --- | --- | --- |
+| The head of a division: a page by name, with the total | 6.9 / 7.2 ms | 5,356 |
+| The head of a division: the number of each status | 3.4 / 3.6 ms | 1,811 |
+| The head of a division: a search by name | 7.7 / 8.4 ms | 5,327 |
+| The lead of a team: a page by name, with the total | 1.7 / 2.0 ms | 637 |
+| The lead of a team: the number of each status | 1.8 / 2.1 ms | 637 |
+| The lead of a team: a search by name | 1.7 / 2.0 ms | 642 |
+
+| The whole answer, 20 rows | REST API: median / 95 % | Queries | Screen: median / 95 % | Queries |
+| --- | --- | --- | --- | --- |
+| An intranet administrator | 35.6 / 37.0 ms | 12 | 53.1 / 54.8 ms | 28 |
+| The head of a division | 18.3 / 18.7 ms | 13 | 28.3 / 30.1 ms | 27 |
+| The lead of a team, five rows | 5.7 / 6.2 ms | 13 | 14.4 / 15.0 ms | 30 |
+
+A page of 100 rows takes the same number of queries; the measurement fails if it takes more. They were counted once everything WordPress keeps for the first request was loaded.
+
 | Work | Median / 95 % |
 | --- | --- |
 | Add an assignment, with the lock and the entry in the audit log | 6.4 / 12.0 ms |
