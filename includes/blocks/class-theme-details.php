@@ -226,23 +226,27 @@ final class Theme_Details {
 		}
 		$template = self::is_of_the_page( $post_id ) ? $GLOBALS['_wp_current_template_content'] ?? '' : '';
 
-		return is_string( $template ) && str_contains( $template, 'wp:intrapress/sender' ) && self::has_sender( parse_blocks( $template ) );
+		$is_behind = false;
+
+		return is_string( $template ) && str_contains( $template, 'wp:intrapress/sender' ) && self::has_sender( parse_blocks( $template ), $is_behind );
 	}
 
 	/**
-	 * Tells whether the block for the sender is among some blocks, is not hidden and does not belong to a list.
+	 * Tells whether the block for the sender stands behind the text among some blocks, is not hidden and does not belong to a list. One before the text has been rendered already and is noted, unless a plugin has left it out.
 	 *
 	 * @since 0.1.0
 	 *
-	 * @param array<mixed> $blocks Blocks as they are parsed.
+	 * @param array<mixed> $blocks    Blocks as they are parsed.
+	 * @param bool         $is_behind Whether the text has come already.
 	 * @return bool
 	 */
-	private static function has_sender( array $blocks ): bool {
+	private static function has_sender( array $blocks, bool &$is_behind ): bool {
 		foreach ( $blocks as $block ) {
 			if ( ! is_array( $block ) || 'core/query' === ( $block['blockName'] ?? '' ) || Hidden_Blocks::is_set_to_hidden( $block ) ) {
 				continue;
 			}
-			if ( 'intrapress/sender' === ( $block['blockName'] ?? '' ) || ( is_array( $block['innerBlocks'] ?? null ) && self::has_sender( $block['innerBlocks'] ) ) ) {
+			$is_behind = $is_behind || 'core/post-content' === ( $block['blockName'] ?? '' );
+			if ( ( $is_behind && 'intrapress/sender' === ( $block['blockName'] ?? '' ) ) || ( is_array( $block['innerBlocks'] ?? null ) && self::has_sender( $block['innerBlocks'], $is_behind ) ) ) {
 				return true;
 			}
 		}

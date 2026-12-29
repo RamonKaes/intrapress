@@ -307,6 +307,33 @@ final class NewsPagesTest extends WP_UnitTestCase {
 	}
 
 	/**
+	 * Plugins that hide blocks have settings of their own, which nobody else knows.
+	 */
+	public function test_a_sender_another_plugin_takes_out_does_not_count(): void {
+		$this->use_theme( 'twentytwentyfive' );
+		$hide  = static fn ( string $html, array $block ): string => isset( $block['attrs']['hidden'] ) ? '' : $html;
+		$block = '<!-- wp:intrapress/sender /-->';
+		$group = '<!-- wp:group %s--><div class="wp-block-group">%s</div><!-- /wp:group -->';
+		$text  = '<!-- wp:post-content /-->';
+		foreach ( array( 'render_block', 'render_block_core/group', 'render_block_intrapress/sender' ) as $hook ) {
+			add_filter( $hook, $hide, 10, 2 );
+			foreach ( array_filter(
+				array(
+					'itself'                => 'render_block_core/group' === $hook ? '' : '<!-- wp:intrapress/sender {"hidden":true} /-->',
+					'its group'             => 'render_block_intrapress/sender' === $hook ? '' : sprintf( $group, '{"hidden":true} ', $block ),
+					'a group around others' => 'render_block_intrapress/sender' === $hook ? '' : sprintf( $group, '{"hidden":true} ', sprintf( $group, '', $block ) . $block ),
+				)
+			) as $what => $sender ) {
+				$list = '<!-- wp:query {"query":{"inherit":true}} --><!-- wp:post-template -->' . $sender . $text . '<!-- /wp:post-template --><!-- /wp:query -->';
+				$this->assertSame( 1, substr_count( $this->page( $this->url(), 'single', $sender . $text ), 'From: Sales' ), "$hook, $what" );
+				$this->assertSame( 1, substr_count( $this->page( home_url( '/?post_type=' . Post_Type::NAME ), 'archive', $list ), 'From: Sales' ), "$hook, $what, in a list" );
+				$this->assertSame( 0, substr_count( $this->page( $this->url(), 'single', $block . $sender . $text ), 'intrapress-news-details' ), "$hook, $what, beside a visible one" );
+			}
+			remove_filter( $hook, $hide, 10 );
+		}
+	}
+
+	/**
 	 * The sender in the template belongs to the item of the page, not to those in a list beside it.
 	 */
 	public function test_other_items_beside_an_item_say_who_sends_them(): void {
