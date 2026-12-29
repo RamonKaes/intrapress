@@ -278,6 +278,26 @@ final class NewsSectionsTest extends WP_UnitTestCase {
 		$this->assertSame( array( 'all, urgent', 'sales, urgent' ), self::names( do_blocks( self::block( array( 'section' => 'urgent', 'inherit' => true ) ) ) ) ); // phpcs:ignore WordPress.Arrays.ArrayDeclarationSpacing -- One block.
 		$this->assertSame( array(), self::names( do_blocks( self::block( array( 'section' => 'else', 'inherit' => true ) ) ) ) ); // phpcs:ignore WordPress.Arrays.ArrayDeclarationSpacing -- One block.
 		$this->assertCount( 7, self::names( do_blocks( self::block( array( 'inherit' => true ) ) ) ) );
+
+		// WordPress hands the values of a block in another one on to the list before a hook can change them.
+		$ways = array(
+			'group'     => '<!-- wp:group --><div class="wp-block-group">%s</div><!-- /wp:group -->',
+			'columns'   => '<!-- wp:columns --><div class="wp-block-columns"><!-- wp:column --><div class="wp-block-column">%s</div><!-- /wp:column --></div><!-- /wp:columns -->',
+			'widgets'   => '<!-- wp:group --><div class="wp-block-group"><!-- wp:widget-group -->%s<!-- /wp:widget-group --></div><!-- /wp:group -->',
+			'something' => '<!-- wp:test/unknown -->%s<!-- /wp:test/unknown -->',
+		);
+		foreach ( $ways as $way => $around ) {
+			Sections::forget();
+			$show = static fn ( array $query, string $after = '' ): string => do_blocks( sprintf( $around, self::block( array( 'inherit' => true ) + $query, $after ) ) ); // phpcs:ignore WordPress.Arrays.ArrayDeclarationSpacing -- One block.
+			$this->assertSame( array( 'all, urgent', 'sales, urgent' ), self::names( $show( array( 'section' => 'urgent' ) ) ), $way );
+			$this->assertSame( array(), self::names( $show( array( 'section' => 'else' ) ) ), $way );
+			Sections::forget();
+			$this->assertCount( 7, self::names( $show( array() ) ), $way );
+			$html = $show( array( 'section' => 'organization', 'perPage' => 1 ), '<!-- wp:query-pagination --><!-- wp:query-pagination-numbers /--><!-- /wp:query-pagination -->' ); // phpcs:ignore WordPress.Arrays.ArrayDeclarationSpacing -- One block.
+			$this->assertSame( array( 'all, urgent' ), self::names( $html ), $way );
+			$this->assertStringContainsString( 'query-1-page=3', $html, "$way: the page numbers are those of the list." );
+			$this->assertStringNotContainsString( 'query-1-page=4', $html, $way );
+		}
 	}
 
 	public function test_without_urgent_news_the_block_and_its_heading_are_gone(): void {

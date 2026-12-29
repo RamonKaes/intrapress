@@ -86,7 +86,7 @@ final class Sections {
 		add_action( 'pre_get_posts', array( self::class, 'take_channels' ), PHP_INT_MAX );
 		add_filter( 'the_posts', array( self::class, 'remember' ), 10, 2 );
 		add_filter( 'render_block_core/query', array( self::class, 'leave_out_block' ), 10, 2 );
-		add_filter( 'render_block_data', array( self::class, 'ask_on_its_own' ) );
+		add_filter( 'render_block_context', array( self::class, 'ask_on_its_own' ), PHP_INT_MAX );
 		add_action( 'wp', array( self::class, 'forget' ) );
 		add_action( 'rest_api_init', array( self::class, 'separate_answers' ) );
 	}
@@ -119,21 +119,20 @@ final class Sections {
 	/**
 	 * Gives a list of a section a query of its own. With that of the page it would show all news under the heading of the section.
 	 *
+	 * The blocks in the list ask, with what it hands on to them. WordPress takes that from a list in another block before it asks a hook about the values of the list itself.
+	 *
 	 * @since 0.1.0
 	 *
-	 * @param mixed $block Block as it is parsed.
+	 * @param mixed $context What a block gets from those around it.
 	 * @return mixed
 	 */
-	public static function ask_on_its_own( mixed $block ): mixed {
-		if ( ! is_array( $block ) || 'core/query' !== ( $block['blockName'] ?? '' ) || ! is_array( $block['attrs'] ?? null ) || ! is_array( $block['attrs']['query'] ?? null ) ) {
-			return $block;
-		}
-		$query = $block['attrs']['query'];
-		if ( '' !== ( $query[ self::PARAMETER ] ?? '' ) && Post_Type::NAME === ( $query['postType'] ?? '' ) ) {
-			$block['attrs']['query']['inherit'] = false;
+	public static function ask_on_its_own( mixed $context ): mixed {
+		$query = is_array( $context ) ? $context['query'] ?? null : null;
+		if ( is_array( $query ) && '' !== ( $query[ self::PARAMETER ] ?? '' ) && Post_Type::NAME === ( $query['postType'] ?? '' ) ) {
+			$context['query']['inherit'] = false;
 		}
 
-		return $block;
+		return $context;
 	}
 
 	/**
