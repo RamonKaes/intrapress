@@ -12,6 +12,7 @@ use IntraPress\News\Post_Type;
 use WP_Block;
 use WP_Block_Supports;
 use WP_Post;
+use WP_Query;
 
 defined( 'ABSPATH' ) || exit;
 
@@ -43,6 +44,24 @@ final class Theme_Details {
 	private static array $before_text = array();
 
 	/**
+	 * Query whose loop has gone on to an item last.
+	 *
+	 * @since 0.1.0
+	 *
+	 * @var WP_Query|null
+	 */
+	private static ?WP_Query $loop = null;
+
+	/**
+	 * ID of the item that a theme has set up with `setup_postdata()`, without a loop, or 0.
+	 *
+	 * @since 0.1.0
+	 *
+	 * @var int
+	 */
+	private static int $set_up = 0;
+
+	/**
 	 * Registers the hooks.
 	 *
 	 * @since 0.1.0
@@ -56,7 +75,7 @@ final class Theme_Details {
 		// The block for excerpts asks none of these filters.
 		add_filter( 'render_block_core/post-excerpt', array( self::class, 'add_to_excerpt_block' ), 20, 3 );
 		add_filter( 'render_block_intrapress/sender', array( self::class, 'note_block' ), PHP_INT_MAX, 3 );
-		add_action( 'the_post', array( self::class, 'forget' ) );
+		add_action( 'the_post', array( self::class, 'go_on' ), 10, 2 );
 	}
 
 	/**
@@ -104,9 +123,14 @@ final class Theme_Details {
 	 * Forgets it as soon as the page goes on to another item, or comes back from a list to its own: the sender in a list beside the item is not the one above its text.
 	 *
 	 * @since 0.1.0
+	 *
+	 * @param mixed $post  Item.
+	 * @param mixed $query Query with the loop. `setup_postdata()` hands over that of the page, which has another item.
 	 */
-	public static function forget(): void {
-		self::$shown = 0;
+	public static function go_on( mixed $post = null, mixed $query = null ): void {
+		self::$shown  = 0;
+		self::$loop   = $query instanceof WP_Query ? $query : null;
+		self::$set_up = $post instanceof WP_Post && ( self::$loop->post->ID ?? 0 ) !== $post->ID ? $post->ID : 0;
 	}
 
 	/**
@@ -159,7 +183,7 @@ final class Theme_Details {
 	}
 
 	/**
-	 * Adds the details to a text or an excerpt that stands on a page of its own or in the list of a page. Not in other places: a program that reads the REST API has fields for them.
+	 * Adds the details to a text or an excerpt that stands on a page of its own or in a list, whether it is that of the page or one with a query of its own. Not in other places: a program that reads the REST API has fields for them, and a text in the footer is not that of the item above it.
 	 *
 	 * @since 0.1.0
 	 *
@@ -167,7 +191,9 @@ final class Theme_Details {
 	 * @return mixed
 	 */
 	public static function add( mixed $text ): mixed {
-		return in_the_loop() && is_main_query() ? self::add_to( $text, get_post() ) : $text;
+		$is_in_list = in_the_loop() || true === self::$loop?->in_the_loop || ( get_the_ID() === self::$set_up && ! wp_is_rest_endpoint() );
+
+		return $is_in_list ? self::add_to( $text, get_post() ) : $text;
 	}
 
 	/**

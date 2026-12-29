@@ -19,6 +19,8 @@ use IntraPress\Tests\Support\Departments;
 use IntraPress\Tests\Support\News;
 use IntraPress\Tests\Support\Notices;
 use WP_Block_Templates_Registry;
+use WP_Query;
+use WP_REST_Request;
 use WP_UnitTestCase;
 
 /**
@@ -331,6 +333,68 @@ final class NewsPagesTest extends WP_UnitTestCase {
 			}
 			remove_filter( $hook, $hide, 10 );
 		}
+	}
+
+	/**
+	 * Themes and page builders make lists with a query of their own, and WordPress is not in the loop of the page then.
+	 */
+	public function test_a_list_with_a_query_of_its_own_says_who_sends_an_item(): void {
+		self::factory()->post->create_many( 2 );
+		News::add( post: array( 'post_title' => 'Another one', 'post_content' => 'We meet in the yard.' ) ); // phpcs:ignore WordPress.Arrays.ArrayDeclarationSpacing -- One item.
+		$list  = static function ( callable $show ): string {
+			$query = new WP_Query( array( 'post_type' => Post_Type::NAME ) );
+			ob_start();
+			while ( $query->have_posts() ) {
+				$query->the_post();
+				$show();
+			}
+			wp_reset_postdata();
+			return (string) ob_get_clean();
+		};
+		$count = static fn ( string $html ): array => array( substr_count( $html, 'From: Sales' ), substr_count( $html, 'From: Organization' ), substr_count( $html, 'intrapress-news-details' ) );
+		foreach ( array( 'the_excerpt', 'the_content' ) as $show ) {
+			$this->classic( home_url( '/' ), '__return_null' );
+			$this->assertSame( array( 1, 1, 2 ), $count( $list( $show ) ), "$show below the posts of the page" );
+			$both = static function () use ( $list, $show ): void {
+				echo $list( $show ); // phpcs:ignore WordPress.Security.EscapeOutput -- HTML of WordPress.
+				$show();
+			};
+			$this->assertSame( array( 2, 2, 4 ), $count( $this->classic( home_url( '/' ), $both ) ), "$show beside each post" );
+			$this->assertSame( array( 2, 1, 3 ), $count( $this->classic( $this->url(), $both ) ), "$show above the item of the page" );
+		}
+	}
+
+	/**
+	 * Many classic themes make a list without a loop. The REST API does the same for each item and has fields for the sender.
+	 */
+	public function test_a_list_without_a_loop_says_who_sends_an_item(): void {
+		$others = self::factory()->post->create_many( 2 );
+		$this->classic( home_url( '/' ), '__return_null' );
+		$list = static function ( callable $show ): string {
+			ob_start();
+			foreach ( get_posts( array( 'post_type' => array( Post_Type::NAME, 'post' ) ) ) as $post ) { // phpcs:ignore WordPress.Arrays.ArrayDeclarationSpacing -- One list.
+				$GLOBALS['post'] = $post; // phpcs:ignore WordPress.WP.GlobalVariablesOverride.Prohibited -- As themes do it.
+				setup_postdata( $post );
+				$show();
+			}
+			wp_reset_postdata();
+			return (string) ob_get_clean();
+		};
+		foreach ( array( 'the_excerpt', 'the_content' ) as $show ) {
+			$this->assertSame( array( 1, 1 ), array( substr_count( $list( $show ), 'From: Sales' ), substr_count( $list( $show ), 'intrapress-news-details' ) ), $show );
+		}
+		$this->assertCount( 2, $others );
+
+		$request = new WP_REST_Request( 'GET', "/intrapress/v1/news/$this->item" );
+		$answer  = rest_do_request( $request );
+		$this->assertStringContainsString( 'We move in May.', $answer->get_data()['content']['rendered'] );
+		$this->assertStringNotContainsString( 'From: Sales', (string) wp_json_encode( array( $answer->get_data()['content'], $answer->get_data()['excerpt'] ) ) );
+
+		// What stands below the item of a page is not its text.
+		$this->classic( $this->url(), 'the_content' );
+		$this->assertSame( '<p>Footer</p>', trim( apply_filters( 'the_content', 'Footer' ) ) );
+		wp_reset_postdata();
+		$this->assertSame( '<p>Footer</p>', trim( apply_filters( 'the_content', 'Footer' ) ) );
 	}
 
 	/**
