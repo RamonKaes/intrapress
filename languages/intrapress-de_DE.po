@@ -6,7 +6,7 @@ msgstr ""
 "Language-Team: German\n"
 "Last-Translator: Ramon Kaes\n"
 "MIME-Version: 1.0\n"
-"PO-Revision-Date: 2026-12-28T20:58:55+00:00\n"
+"PO-Revision-Date: 2026-12-29T11:54:52+00:00\n"
 "POT-Creation-Date: 2026-12-22T18:59:36+00:00\n"
 "Plural-Forms: nplurals=2; plural=(n != 1);\n"
 "Project-Id-Version: IntraPress 0.1.0\n"
@@ -2319,6 +2319,9 @@ msgstr "News eines Kanals"
 msgid "News of a channel that you choose, including the channels below it."
 msgstr "News eines Kanals, den du wählst, einschließlich der Kanäle darunter."
 
+msgid "There is no urgent news here at the moment."
+msgstr "Hier gibt es im Moment keine dringenden News."
+
 msgid "There is nothing new here for you at the moment."
 msgstr "Hier gibt es im Moment nichts Neues für dich."
 
@@ -2330,6 +2333,11 @@ msgstr "Zurzeit gibt es nichts Neues für deinen Bereich."
 
 msgid "There is nothing new for you in this channel at the moment."
 msgstr "In diesem Kanal gibt es im Moment nichts Neues für dich."
+
+#. translators: Number of words, or of characters in a language without spaces, that a list on a page shows of each news item. It is about half of "55" (excerpt_length) of WordPress. Do not translate it into words.
+msgctxt "length of an excerpt in a list"
+msgid "25"
+msgstr "25"
 
 msgid "Somebody else is changing the organization right now, so nothing was changed. Please try again."
 msgstr "Jemand anderes ändert gerade die Organisation, deshalb wurde nichts geändert. Bitte versuche es noch einmal."
@@ -3392,17 +3400,17 @@ msgstr "Einstellungen"
 msgid "Sender, audience and channels are all names. Without the word in front, nobody knows which of them is meant."
 msgstr "Absender, Zielgruppe und Kanäle sind alle nur Namen. Ohne das Wort davor weiß niemand, was gemeint ist."
 
-msgid "Channel"
-msgstr "Kanal"
-
-msgid "Choose a channel"
-msgstr "Kanal wählen"
-
 msgid "There are no channels yet. Intranet administrators add them under News > Channels."
 msgstr "Es gibt noch keine Kanäle. Intranet-Administratoren legen sie unter News > Kanäle an."
 
 msgid "The channels cannot be loaded. Perhaps they are switched off under Settings > IntraPress."
 msgstr "Die Kanäle lassen sich nicht laden. Vielleicht sind sie unter Einstellungen > IntraPress ausgeschaltet."
+
+msgid "Channel"
+msgstr "Kanal"
+
+msgid "Choose a channel"
+msgstr "Kanal wählen"
 
 msgid "Choose the channel whose news this list shows."
 msgstr "Wähle den Kanal, dessen News diese Liste zeigt."
