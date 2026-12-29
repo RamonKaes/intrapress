@@ -321,6 +321,14 @@ final class ContentBlocksTest extends WP_UnitTestCase {
 		$show = fn (): string => do_blocks( $this->stored( array( array( 'core/query', array( 'queryId' => 1 ) + $list['attributes'], $list['innerBlocks'] ) ) ) );
 		$this->assertStringContainsString( ' word25&hellip;', $show() );
 		$this->assertStringNotContainsString( 'word26', $show() );
+		// Japanese has no spaces between words.
+		$type                                  = $GLOBALS['wp_locale']->word_count_type;
+		$GLOBALS['wp_locale']->word_count_type = 'characters_excluding_spaces';
+		try {
+			$this->assertStringContainsString( '"excerptLength":50', $this->stored( $this->variations()['intrapress/news-organization']['innerBlocks'] ) );
+		} finally {
+			$GLOBALS['wp_locale']->word_count_type = $type;
+		}
 	}
 
 	/**

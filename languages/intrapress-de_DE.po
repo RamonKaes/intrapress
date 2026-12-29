@@ -6,7 +6,7 @@ msgstr ""
 "Language-Team: German\n"
 "Last-Translator: Ramon Kaes\n"
 "MIME-Version: 1.0\n"
-"PO-Revision-Date: 2026-12-29T11:54:52+00:00\n"
+"PO-Revision-Date: 2026-12-29T12:27:55+00:00\n"
 "POT-Creation-Date: 2026-12-22T18:59:36+00:00\n"
 "Plural-Forms: nplurals=2; plural=(n != 1);\n"
 "Project-Id-Version: IntraPress 0.1.0\n"
@@ -2333,11 +2333,6 @@ msgstr "Zurzeit gibt es nichts Neues für deinen Bereich."
 
 msgid "There is nothing new for you in this channel at the moment."
 msgstr "In diesem Kanal gibt es im Moment nichts Neues für dich."
-
-#. translators: Number of words, or of characters in a language without spaces, that a list on a page shows of each news item. It is about half of "55" (excerpt_length) of WordPress. Do not translate it into words.
-msgctxt "length of an excerpt in a list"
-msgid "25"
-msgstr "25"
 
 msgid "Somebody else is changing the organization right now, so nothing was changed. Please try again."
 msgstr "Jemand anderes ändert gerade die Organisation, deshalb wurde nichts geändert. Bitte versuche es noch einmal."

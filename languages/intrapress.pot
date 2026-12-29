@@ -8,7 +8,7 @@ msgstr ""
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "MIME-Version: 1.0\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
-"POT-Creation-Date: 2026-12-29T11:54:50+00:00\n"
+"POT-Creation-Date: 2026-12-29T12:27:54+00:00\n"
 "Project-Id-Version: IntraPress 0.1.0\n"
 "Report-Msgid-Bugs-To: https://wordpress.org/support/plugin/intrapress\n"
 "X-Domain: intrapress\n"
@@ -2332,11 +2332,6 @@ msgid "There is nothing new for your area at the moment."
 msgstr ""
 
 msgid "There is nothing new for you in this channel at the moment."
-msgstr ""
-
-#. translators: Number of words, or of characters in a language without spaces, that a list on a page shows of each news item. It is about half of "55" (excerpt_length) of WordPress. Do not translate it into words.
-msgctxt "length of an excerpt in a list"
-msgid "25"
 msgstr ""
 
 msgid "Somebody else is changing the organization right now, so nothing was changed. Please try again."
