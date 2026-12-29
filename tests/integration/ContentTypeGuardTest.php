@@ -7,13 +7,13 @@
 
 namespace IntraPress\Tests\Integration;
 
-use IntraPress\Capabilities;
 use IntraPress\News\Field;
 use IntraPress\Options;
 use IntraPress\Tests\Support\Departments;
 use IntraPress\Tests\Support\Leak_Audit;
 use IntraPress\Tests\Support\Locations;
 use IntraPress\User_Options;
+use WP_Block_Type_Registry;
 use WP_UnitTestCase;
 
 /**
@@ -26,6 +26,20 @@ use WP_UnitTestCase;
  * @coversNothing
  */
 final class ContentTypeGuardTest extends WP_UnitTestCase {
+
+	/**
+	 * Ways on which code gets terms that belong to nobody's taxonomy.
+	 *
+	 * @var string[]
+	 */
+	private const ALL_TERMS = array( 'terms without a taxonomy: all', 'terms without a taxonomy: by ID', 'terms without a taxonomy: by ID, exact', 'terms without a taxonomy: number', 'terms without a taxonomy: of posts', 'terms without a taxonomy: only names', 'terms without a taxonomy: with children' );
+
+	/**
+	 * Blocks WordPress itself has for the text of any published post.
+	 *
+	 * @var string[]
+	 */
+	private const MENUS = array( 'block: core/navigation', 'block: core/navigation in core/group', 'block: core/navigation in core/navigation-link', 'block: core/navigation in core/navigation-submenu', 'block: core/navigation in core/widget-group' );
 
 	/**
 	 * Finds what is wrong with the registered types of the plugin.
@@ -154,7 +168,7 @@ final class ContentTypeGuardTest extends WP_UnitTestCase {
 	 */
 	private function leaks( Leak_Audit $audit ): array {
 		$leaks = array();
-		foreach ( array( 'visitor', 'subscriber', 'editor' ) as $role ) {
+		foreach ( array( 'visitor', 'subscriber', 'editor', 'administrator' ) as $role ) {
 			$user = 'visitor' === $role ? null : self::factory()->user->create_and_get(
 				array(
 					'role'      => $role,
@@ -197,13 +211,14 @@ final class ContentTypeGuardTest extends WP_UnitTestCase {
 
 		// The channels of the news are for everybody with an account, not for visitors.
 		$channels = array( 'REST API: /intrapress/v1/channels', 'REST API: /intrapress/v1/channels/(?P<id>[\d]+)' );
-		$this->assertSame( array_fill_keys( array( 'subscriber', 'editor' ), $channels ), $this->leaks( $audit ) );
+		$this->assertSame( array_fill_keys( array( 'subscriber', 'editor', 'administrator' ), $channels ), $this->leaks( $audit ) );
 	}
 
 	/**
 	 * WordPress takes the rights of posts for a type it does not know. So an editor who knows the ID of a
-	 * location can read its name with XML-RPC while the plugin is off. No code of the plugin runs then that could
-	 * prevent it. The test names these ways, so that a new one is red.
+	 * location can read its name with XML-RPC while the plugin is off, or in a menu that leads there, and whoever may
+	 * edit menus finds the names in the Customizer. The block for a menu shows the text of any published post whose ID it has. Code that asks for the terms of all taxonomies gets ours, but no block
+	 * of WordPress shows them. No code of the plugin runs then that could prevent it. The test names these ways, so that a new one is red.
 	 */
 	public function test_nobody_else_finds_the_content_while_the_plugin_is_off(): void {
 		$audit = $this->content();
@@ -219,15 +234,38 @@ final class ContentTypeGuardTest extends WP_UnitTestCase {
 				unset( $GLOBALS['wp_post_types'][ $type ] );
 			}
 		}
-		remove_filter( 'map_meta_cap', array( Capabilities::class, 'map' ) );
+		foreach ( $GLOBALS['wp_filter'] as $name => $hook ) {
+			foreach ( $hook->callbacks as $priority => $callbacks ) {
+				foreach ( array_column( $callbacks, 'function' ) as $callback ) {
+					if ( is_array( $callback ) && is_string( $callback[0] ) && str_starts_with( $callback[0], 'IntraPress\\' ) ) {
+						remove_filter( $name, $callback, $priority );
+					}
+				}
+			}
+		}
+		// The block for a menu as WordPress has it.
+		$block = WP_Block_Type_Registry::get_instance()->get_registered( 'core/navigation' );
+		unregister_block_type( 'core/navigation' );
+		register_block_core_navigation();
 		$this->setExpectedIncorrectUsage( 'map_meta_cap' );
 		try {
 			$leaks = $this->leaks( $audit );
 		} finally {
+			unregister_block_type( 'core/navigation' );
+			register_block_type( $block );
 			list( $GLOBALS['wp_post_types'], $GLOBALS['wp_taxonomies'], $GLOBALS['wp_meta_keys'] ) = $types; // phpcs:ignore WordPress.WP.GlobalVariablesOverride.Prohibited -- As before.
 		}
 
-		$this->assertSame( array( 'editor' => array( 'XML-RPC: blogger.getPost', 'XML-RPC: metaWeblog.getPost', 'XML-RPC: wp.getPost' ) ), $leaks );
+		$xmlrpc = array( 'XML-RPC: blogger.getPost', 'XML-RPC: metaWeblog.getPost', 'XML-RPC: wp.getPost' );
+		$this->assertSame(
+			array(
+				'visitor'       => array( ...self::MENUS, ...self::ALL_TERMS ),
+				'subscriber'    => array( ...self::MENUS, ...self::ALL_TERMS ),
+				'editor'        => array( 'REST API: /wp/v2/menu-items', ...self::MENUS, ...self::ALL_TERMS, ...$xmlrpc ),
+				'administrator' => array( 'Customizer: new menu item', 'Customizer: new menu item in the preview', 'Customizer: search of the menus', 'REST API: /wp/v2/menu-items', ...self::MENUS, ...self::ALL_TERMS, ...$xmlrpc ),
+			),
+			$leaks
+		);
 	}
 
 	public function test_the_guard_sees_content_that_is_found(): void {
@@ -251,10 +289,10 @@ final class ContentTypeGuardTest extends WP_UnitTestCase {
 		unregister_taxonomy( 'intrapress_tag' );
 		unregister_post_type( 'intrapress_open' );
 
-		$this->assertSame( array( 'visitor', 'subscriber', 'editor' ), array_keys( $leaks ) );
+		$this->assertSame( array( 'visitor', 'subscriber', 'editor', 'administrator' ), array_keys( $leaks ) );
 		// Which blocks take a name depends on the version of WordPress; these do in all of them.
 		$blocks = preg_grep( '/^block: /', $leaks['visitor'] );
-		$this->assertSame( array(), array_diff( array( 'block: core/query', 'block: core/tag-cloud' ), $blocks ) );
+		$this->assertSame( array(), array_diff( array( 'block: core/query', 'block: core/tag-cloud', 'block: core/tag-cloud in core/navigation' ), $blocks ) );
 		$leaks['visitor'] = array_values( array_diff( $leaks['visitor'], $blocks ) );
 		$this->assertSame(
 			array(
@@ -280,6 +318,9 @@ final class ContentTypeGuardTest extends WP_UnitTestCase {
 				'front end: search in the feed',
 				'sitemap: posts, intrapress_open',
 				'sitemap: taxonomies, intrapress_tag',
+				...self::ALL_TERMS,
+				'widget: WP_Nav_Menu_Widget',
+				'widget: WP_Widget_Tag_Cloud',
 			),
 			$leaks['visitor']
 		);
