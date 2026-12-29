@@ -47,6 +47,8 @@ require $intrapress_tests_dir . '/includes/bootstrap.php';
 
 // A term has an ID and another one in its taxonomy. In a new database both are the same number, so code that takes one for the other works, and on a site with a history it does not.
 $GLOBALS['wpdb']->query( $GLOBALS['wpdb']->prepare( 'ALTER TABLE %i AUTO_INCREMENT = 100000', $GLOBALS['wpdb']->term_taxonomy ) );
+// The guards ask each route of the REST API for the ID of a term. If a menu item had the same number, they would find that one.
+$GLOBALS['wpdb']->query( $GLOBALS['wpdb']->prepare( 'ALTER TABLE %i AUTO_INCREMENT = 200000', $GLOBALS['wpdb']->terms ) );
 
 require_once dirname( __DIR__ ) . '/support/class-rest-audit.php';
 require_once dirname( __DIR__ ) . '/support/class-table-audit.php';
