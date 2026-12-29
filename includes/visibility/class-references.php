@@ -53,7 +53,7 @@ final class References {
 	public static function register(): void {
 		add_filter( 'wp_setup_nav_menu_item', array( self::class, 'limit_menu_item' ), PHP_INT_MAX );
 		add_filter( 'wp_insert_post_data', array( self::class, 'forget_placeholder' ), PHP_INT_MAX, 2 );
-		add_filter( 'wp_insert_post_parent', array( self::class, 'limit_parent' ), PHP_INT_MAX, 2 );
+		add_filter( 'wp_insert_post_parent', array( self::class, 'limit_parent' ), PHP_INT_MAX, 3 );
 		add_action( 'rest_api_init', array( self::class, 'watch_answers' ) );
 		add_filter( 'xmlrpc_prepare_post', array( self::class, 'limit_xmlrpc' ), PHP_INT_MAX );
 		add_filter( 'xmlrpc_prepare_page', array( self::class, 'limit_xmlrpc' ), PHP_INT_MAX );
@@ -167,13 +167,16 @@ final class References {
 	/**
 	 * Lets nobody put a post below a content they do not see, and leaves it below one. A form shows them that it stands below none and sends that back.
 	 *
+	 * A revision always goes to its content. Something else can save that in the request of a person who does not see it, and on its own the revision would be open to everybody who has its ID.
+	 *
 	 * @since 0.1.0
 	 *
 	 * @param mixed $parent_id ID of the parent.
 	 * @param mixed $post_id   ID of the post, 0 for a new one.
+	 * @param mixed $values    Values of the post.
 	 * @return mixed
 	 */
-	public static function limit_parent( mixed $parent_id, mixed $post_id = 0 ): mixed {
+	public static function limit_parent( mixed $parent_id, mixed $post_id = 0, mixed $values = array() ): mixed {
 		$given = is_numeric( $parent_id ) ? (int) $parent_id : 0;
 		$post  = is_numeric( $post_id ) && (int) $post_id > 0 ? get_post( (int) $post_id ) : null;
 		$known = $post instanceof WP_Post ? $post->post_parent : 0;

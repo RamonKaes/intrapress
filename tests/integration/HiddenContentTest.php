@@ -691,6 +691,22 @@ final class HiddenContentTest extends WP_UnitTestCase {
 	}
 
 	/**
+	 * Another plugin can save a content while somebody is there who does not see it. A revision without its content would be a post of its own that nothing hides.
+	 */
+	public function test_a_revision_belongs_to_its_content_whoever_is_logged_in(): void {
+		wp_set_current_user( $this->other );
+		wp_update_post( array( 'ID' => $this->content, 'post_content' => 'We move in May.' ) ); // phpcs:ignore WordPress.Arrays.ArrayDeclarationSpacing -- A pair.
+		$revisions = get_posts( array( 'post_type' => 'revision', 'post_status' => 'any', 'author' => $this->other, 'numberposts' => -1 ) ); // phpcs:ignore WordPress.Arrays.ArrayDeclarationSpacing -- One line.
+		$this->assertSame( array(), $revisions, 'The person does not see it.' );
+		wp_set_current_user( $this->member );
+		$revisions = wp_get_post_revisions( $this->content );
+		$this->assertSame( 'We move in May.', reset( $revisions )->post_content );
+		$this->assertSame( $this->content, reset( $revisions )->post_parent );
+		wp_delete_post( $this->content, true );
+		$this->assertNull( get_post( reset( $revisions )->ID ), 'It goes with its content.' );
+	}
+
+	/**
 	 * Term counts are stored once for everybody.
 	 */
 	public function test_the_number_of_a_term_holds_no_contents(): void {
