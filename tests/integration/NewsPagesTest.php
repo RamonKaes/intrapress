@@ -225,6 +225,8 @@ final class NewsPagesTest extends WP_UnitTestCase {
 			$html = $this->page( $url, $kind );
 			$this->assertContains( 'We move in May.', self::texts( $html, '//main//text()[normalize-space()]' ), $kind );
 			$this->assertSame( array(), self::texts( $html, '//main//text()[normalize-space()][not(ancestor::*[contains(concat(" ", @class, " "), " wp-block-column ")])]' ), $kind );
+			// Without it the content begins at the edge of the window.
+			$this->assertCount( 1, self::texts( $html, '//main//*[contains(concat(" ", @class, " "), " wp-block-column ")][contains(concat(" ", @class, " "), " is-layout-constrained ")]' ), $kind );
 		}
 	}
 
