@@ -23,8 +23,15 @@ use WP_Rewrite;
  * - `WP_Rewrite` collects the rules for addresses. Those of a content type that stood below none before come first, and an address with two parts leads nowhere then.
  * - The lists of scripts and styles are filled once, when WordPress starts. A test that begins with an empty one leaves none of ours for the next.
  * - The address in `$_SERVER` stays, and the list of a screen looks for a page with that name if there are permalinks.
+ * - WordPress notes which sidebar it renders and never takes the note back. A group of widgets reads it, and where there was no sidebar yet, PHP 8.5 reports a fault of WordPress.
+ *   So each test begins as in a sidebar, which is where these groups stand.
  */
 final class Clean_State implements AfterTestHook, BeforeFirstTestHook {
+
+	/**
+	 * ID of the sidebar that each test begins in, as most themes call their first one.
+	 */
+	private const SIDEBAR = 'sidebar-1';
 
 	/**
 	 * Rules for addresses as they are before the first test.
@@ -49,6 +56,7 @@ final class Clean_State implements AfterTestHook, BeforeFirstTestHook {
 			'wp_scripts' => self::copy( wp_scripts() ),
 			'wp_styles'  => self::copy( wp_styles() ),
 		);
+		note_sidebar_being_rendered( self::SIDEBAR );
 	}
 
 	/**
@@ -83,5 +91,6 @@ final class Clean_State implements AfterTestHook, BeforeFirstTestHook {
 			$GLOBALS[ $name ] = self::copy( $files );
 		}
 		tests_reset__SERVER();
+		note_sidebar_being_rendered( self::SIDEBAR );
 	}
 }
