@@ -235,6 +235,8 @@ final class NewsSectionsTest extends WP_UnitTestCase {
 			'core/block'        => "<!-- wp:block {\"ref\":$pattern,\"hidden\":true} /-->",
 			'core/widget-group' => '<!-- wp:widget-group {"hidden":true} -->' . sprintf( $plain, $urgent ) . '<!-- /wp:widget-group -->',
 			'core/query'        => str_replace( '{"queryId"', '{"hidden":true,"queryId"', $urgent ),
+			// The ID is replaced before the block is rendered.
+			'core/navigation'   => sprintf( '<!-- wp:navigation {"ref":%d,"hidden":true} -->%s<!-- /wp:navigation -->', Locations::add(), $urgent ),
 		);
 		$hide    = static fn ( string $html, array $block ): string => isset( $block['attrs']['hidden'] ) ? '' : $html;
 		foreach ( $blocks as $name => $block ) {

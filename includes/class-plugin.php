@@ -57,7 +57,6 @@ final class Plugin {
 		Blocks\Patterns::register();
 		Blocks\Templates::register();
 		Blocks\Theme_Details::register();
-		Blocks\Hidden_Blocks::register();
 		Blocks\Shortcode::register();
 		Visibility\Queries::register();
 		Visibility\Single::register();
@@ -68,6 +67,8 @@ final class Plugin {
 		Visibility\Counts::register();
 		Visibility\Term_Counts::register();
 		Visibility\References::register();
+		// After what replaces the IDs in blocks, so that it knows them as they are rendered.
+		Blocks\Hidden_Blocks::register();
 		Visibility\Fields::register();
 		Visibility\Files::register();
 		Visibility\Comments::register();
