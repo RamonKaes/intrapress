@@ -65,7 +65,7 @@ final class Templates {
 	/**
 	 * Returns a page with the header and the footer of the theme.
 	 *
-	 * Everything between them stands in a single column, since WordPress breaks a very long word in a heading or a paragraph only there. Without it such a word makes the page wider than a phone.
+	 * Everything between them stands in a single column, since WordPress breaks a very long word in a heading or a paragraph only there. Without it such a word makes the page wider than a phone. For the same reason sender, audience and date stand below each other: in a row a word does not break, not even in a column.
 	 *
 	 * The column and not the group around it holds the content to the width of a text, so that wide blocks in the text of an item can reach the edges of the window.
 	 *
@@ -100,7 +100,7 @@ final class Templates {
 
 <!-- wp:intrapress/news-urgent /-->
 
-<!-- wp:group {"layout":{"type":"flex","flexWrap":"wrap"}} -->
+<!-- wp:group {"style":{"spacing":{"blockGap":"0"}},"layout":{"type":"default"}} -->
 <div class="wp-block-group"><!-- wp:intrapress/sender /-->
 
 <!-- wp:intrapress/audience /-->
@@ -133,7 +133,7 @@ final class Templates {
 
 <!-- wp:intrapress/news-urgent /-->
 
-<!-- wp:group {"layout":{"type":"flex","flexWrap":"wrap"}} -->
+<!-- wp:group {"style":{"spacing":{"blockGap":"0"}},"layout":{"type":"default"}} -->
 <div class="wp-block-group"><!-- wp:intrapress/sender /-->
 
 ' . Markup::of( array( Variations::DATE ) ) . '</div>
