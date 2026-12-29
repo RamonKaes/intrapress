@@ -9,14 +9,17 @@ namespace IntraPress\Tests\Integration;
 
 use IntraPress\Audience\Audiences;
 use IntraPress\Audience\Senders;
+use IntraPress\Locations\Post_Type as Location_Type;
 use IntraPress\News\Details;
 use IntraPress\News\Field;
 use IntraPress\News\Post_Type;
 use IntraPress\Permissions\Access;
 use IntraPress\Permissions\Scope;
+use IntraPress\REST\Posts_Controller;
 use IntraPress\Tests\Support\Assignments;
 use IntraPress\Tests\Support\Departments;
 use IntraPress\Tests\Support\Grants;
+use IntraPress\Tests\Support\Locations;
 use IntraPress\Tests\Support\News;
 use WP_REST_Request;
 use WP_REST_Response;
@@ -459,6 +462,13 @@ final class NewsControllerTest extends WP_UnitTestCase {
 			$this->assertSame( $alone, $inside, $hook );
 			remove_filter( $hook, $filter );
 		}
+		// A plugin can add items by their IDs, as WordPress takes them.
+		$added  = $add( '04', $sales, 'Added' );
+		$filter = static fn (): array => array( $added, $others[0], (string) $own );
+		add_filter( 'the_posts', $filter );
+		$this->assertSame( array( $added, $own ), $ids( array( 'context' => 'edit' ) ) );
+		remove_filter( 'the_posts', $filter );
+		wp_delete_post( $added, true );
 		// What the text of an item asks for while the list is made is asked for on its own.
 		$inside = null;
 		add_filter(
@@ -476,6 +486,62 @@ final class NewsControllerTest extends WP_UnitTestCase {
 		$this->assertEqualsCanonicalizing( array( $own, ...$others ), $inside[0] );
 		$this->assertSame( 200, $inside[1] );
 		$this->assertEqualsCanonicalizing( array( $own, ...$others ), $ids( array() ) );
+	}
+
+	/**
+	 * Another plugin can put contents into the list of another type, whose controller comes from WordPress. In 6.7 that one gives the text as it was written to everybody who may read a content.
+	 */
+	public function test_a_list_of_another_type_has_no_text_of_what_somebody_may_only_read(): void {
+		list( $sales, $it ) = $this->departments;
+		$author             = Grants::person( 'head_of_department', Scope::department( $sales ), array( 'role' => 'author' ) );
+		Grants::add( $author, 'human_resources' );
+		Assignments::add( $author, array( 'department' => $sales ) );
+		$own      = News::add( "department-$sales", array( "departments-$sales" ) );
+		$other    = News::add( "department-$it", array( "departments-$sales" ) );
+		$location = Locations::add();
+		self::factory()->post->create( array( 'post_author' => $author ) );
+		self::factory()->post->create();
+		wp_set_current_user( $author );
+		$this->assertTrue( current_user_can( 'read_post', $other ) && current_user_can( 'read_post', $location ) );
+		$ids  = static function (): array {
+			$request = new WP_REST_Request( 'GET', '/wp/v2/posts' );
+			$request->set_query_params( array( 'context' => 'edit' ) );
+			return wp_list_pluck( (array) rest_do_request( $request )->get_data(), 'id' );
+		};
+		$ours = array( Posts_Controller::class, 'keep_editable' );
+		remove_filter( 'the_posts', $ours, PHP_INT_MAX );
+		$posts = $ids();
+		add_filter( 'the_posts', $ours, PHP_INT_MAX, 2 );
+		$this->assertNotEmpty( $posts );
+		$this->assertSame( $posts, $ids(), 'Posts stay as WordPress has them.' );
+		// Another plugin lets no filter into its list, or adds an object of its own.
+		$none = static fn ( array $vars ): array => array( 'suppress_filters' => true ) + $vars; // phpcs:ignore WordPressVIPMinimum.Performance.WPQueryParams.SuppressFilters_suppress_filters -- A test.
+		$hide = static fn ( string $where ): string => "$where AND 1 = 0";
+		add_filter( 'rest_post_query', $none );
+		add_filter( 'posts_where', $hide );
+		$this->assertSame( $posts, $ids(), 'No filter comes into a list of posts.' );
+		remove_filter( 'posts_where', $hide );
+		remove_filter( 'rest_post_query', $none );
+		$found  = null;
+		$change = static fn ( array $found ): array => array_map( static fn ( \WP_Post $post ): object => (object) ( array( 'post_title' => 'Translated' ) + $post->to_array() ), $found );
+		$look   = static function ( array $posts ) use ( &$found ): array {
+			$found = $posts;
+			return $posts;
+		};
+		add_filter( 'the_posts', $change );
+		add_filter( 'the_posts', $look, PHP_INT_MAX );
+		$ids();
+		$this->assertSame( array( 'Translated' ), array_values( array_unique( array_column( $found, 'post_title' ) ) ) );
+		remove_filter( 'the_posts', $look, PHP_INT_MAX );
+		remove_filter( 'the_posts', $change );
+		foreach ( array( array( 'post', Post_Type::NAME, Location_Type::NAME ), Location_Type::NAME ) as $types ) {
+			foreach ( array( false, true ) as $without_filters ) {
+				$filter = static fn ( array $vars ): array => array( 'post_type' => $types, 'suppress_filters' => $without_filters ) + $vars; // phpcs:ignore WordPress.Arrays.ArrayDeclarationSpacing, WordPressVIPMinimum.Performance.WPQueryParams.SuppressFilters_suppress_filters -- A test.
+				add_filter( 'rest_post_query', $filter );
+				$this->assertEqualsCanonicalizing( is_array( $types ) ? array( $own, ...$posts ) : array(), $ids() );
+				remove_filter( 'rest_post_query', $filter );
+			}
+		}
 	}
 
 	/**
