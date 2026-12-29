@@ -218,7 +218,9 @@ final class Sections {
 			$vars[ self::VARIABLE ] = $section;
 		}
 		if ( Section::Channel->value === $section ) {
-			$vars['tax_query'] = array( self::channels( $asked['channels'] ?? null ) ); // phpcs:ignore WordPress.DB.SlowDBQuery -- Measured, see docs/data-model.md.
+			// Beside the filters of others and not among them, since they can be joined with OR.
+			$others            = array() === $vars['tax_query'] ? array() : array( $vars['tax_query'] );
+			$vars['tax_query'] = array( self::channels( $asked['channels'] ?? null ), ...$others ); // phpcs:ignore WordPress.DB.SlowDBQuery -- Measured, see docs/data-model.md.
 		}
 		if ( Section::Urgent->value !== $section ) {
 			$vars['post__not_in'] = array_values( array_unique( array( ...array_filter( (array) ( $vars['post__not_in'] ?? array() ), 'is_int' ), ...self::shown() ) ) ); // phpcs:ignore WordPressVIPMinimum.Performance.WPQueryParams.PostNotIn_post__not_in -- The few items of an urgent list, measured in docs/data-model.md.
@@ -242,8 +244,8 @@ final class Sections {
 		foreach ( $conditions as $key => $condition ) {
 			$is_group = is_array( $condition ) && ! isset( $condition['taxonomy'] );
 			$kept     = $is_group ? self::without_nothing( $condition ) : $condition;
-			// WordPress has taken away the only term, since none has the ID 0. It takes an empty group for a condition that nothing fulfills as well.
-			$is_nothing = $is_group ? array() === $kept : is_array( $kept ) && self::NOTHING === $kept['taxonomy'] && array() === ( $kept['terms'] ?? null );
+			// WordPress has taken away the only term, since none has the ID 0. It takes an empty group for a condition that nothing fulfills as well, so one stays only if somebody else has put it there.
+			$is_nothing = $is_group ? array() === $kept && array() !== $condition : is_array( $kept ) && self::NOTHING === $kept['taxonomy'] && array() === ( $kept['terms'] ?? null );
 			if ( ! $is_nothing ) {
 				$rest[ $key ] = $kept;
 			}
@@ -356,14 +358,43 @@ final class Sections {
 		if ( Section::Channel->value !== $query->get( self::VARIABLE ) || ! is_array( $conditions ) ) {
 			return;
 		}
+		list( $rest, $channels ) = self::split_channels( $conditions );
+		if ( null !== $channels ) {
+			$query->set( 'tax_query', $rest );
+			$query->set( self::CHANNELS, $channels );
+		}
+	}
+
+	/**
+	 * Returns the conditions of a list without the one for channels, and that one. Another plugin can have put all conditions into a group, beside one of its own.
+	 *
+	 * @since 0.1.0
+	 *
+	 * @param array<mixed> $conditions Conditions as in `tax_query`.
+	 * @return array{array<mixed>, array<mixed>|null} Null if there is none, or only as one of several possibilities.
+	 */
+	private static function split_channels( array $conditions ): array {
+		$groups   = array_filter( $conditions, 'is_array' );
+		$relation = $conditions['relation'] ?? 'AND';
+		if ( is_string( $relation ) && 'OR' === strtoupper( $relation ) && count( $groups ) > 1 ) {
+			return array( $conditions, null );
+		}
 		foreach ( $conditions as $key => $condition ) {
 			if ( is_array( $condition ) && Channels::NAME === ( $condition['taxonomy'] ?? '' ) && 'IN' === ( $condition['operator'] ?? 'IN' ) && 'term_id' === ( $condition['field'] ?? 'term_id' ) ) {
 				unset( $conditions[ $key ] );
-				$query->set( 'tax_query', $conditions );
-				$query->set( self::CHANNELS, $condition );
-				return;
+				return array( $conditions, $condition );
 			}
 		}
+		foreach ( $groups as $key => $group ) {
+			list( $rest, $found ) = self::split_channels( $group );
+			if ( null !== $found ) {
+				$conditions[ $key ] = $rest;
+				// WordPress finds nothing for an empty group.
+				return array( array() === $rest ? array_diff_key( $conditions, array( $key => 0 ) ) : $conditions, $found );
+			}
+		}
+
+		return array( $conditions, null );
 	}
 
 	/**
@@ -380,7 +411,7 @@ final class Sections {
 		if ( array() === $ids || ! Channels::is_on() ) {
 			return array();
 		}
-		foreach ( false === ( $asked['include_children'] ?? true ) ? array() : $ids as $id ) {
+		foreach ( ! ( $asked['include_children'] ?? true ) ? array() : $ids as $id ) {
 			$below = get_term_children( $id, Channels::NAME );
 			$ids   = array( ...$ids, ...( is_array( $below ) ? array_values( array_filter( $below, 'is_int' ) ) : array() ) );
 		}
