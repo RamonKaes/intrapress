@@ -162,6 +162,22 @@
 	}
 
 	/**
+	 * Returns why there is no channel to choose from, or an empty text if there is one or nobody knows yet.
+	 *
+	 * @param {Function} select Selects a store.
+	 * @return {string} Reason.
+	 */
+	function reasonForNone( select ) {
+		const { getEntityRecords, hasFinishedResolution } = select( 'core' );
+		const channels = getEntityRecords( ...ALL_CHANNELS );
+		if ( channels ) {
+			return channels.length ? '' : __( 'There are no channels yet. Intranet administrators add them under News > Channels.', 'intrapress' );
+		}
+
+		return hasFinishedResolution( 'getEntityRecords', ALL_CHANNELS ) ? __( 'The channels cannot be loaded. Perhaps they are switched off under Settings > IntraPress.', 'intrapress' ) : '';
+	}
+
+	/**
 	 * Shows the channels to choose from. If the chosen one was deleted, none is chosen: the browser would show the first one instead, and choosing that would change nothing.
 	 *
 	 * @param {Object}           props          Properties.
@@ -176,6 +192,7 @@
 
 		return el( TreeSelect, {
 			label: __( 'Channel', 'intrapress' ),
+			help: useSelect( reasonForNone, [] ) || undefined,
 			noOptionLabel: hasNone || ! isThere ? __( 'Choose a channel', 'intrapress' ) : undefined,
 			tree: toTree( channels ),
 			selectedId: isThere ? String( chosen ) : '',
@@ -209,16 +226,7 @@
 		}, [] );
 		const blockProps = useBlockProps();
 		const isThere = useSelect( allChannels, [] ).some( ( channel ) => channel.id === id );
-		// Why there is nothing to choose from, or empty if there is something.
-		const reason = useSelect( ( select ) => {
-			const { getEntityRecords, hasFinishedResolution } = select( 'core' );
-			const channels = getEntityRecords( ...ALL_CHANNELS );
-			if ( channels ) {
-				return channels.length ? '' : __( 'There are no channels yet. Intranet administrators add them under News > Channels.', 'intrapress' );
-			}
-
-			return hasFinishedResolution( 'getEntityRecords', ALL_CHANNELS ) ? __( 'The channels cannot be loaded. Perhaps they are switched off under Settings > IntraPress.', 'intrapress' ) : '';
-		}, [] );
+		const reason = useSelect( reasonForNone, [] );
 
 		return el(
 			'div',
