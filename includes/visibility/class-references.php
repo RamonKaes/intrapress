@@ -47,6 +47,15 @@ final class References {
 	);
 
 	/**
+	 * Blocks for a link in the navigation.
+	 *
+	 * @since 0.1.0
+	 *
+	 * @var string[]
+	 */
+	private const LINKS = array( 'core/navigation-link', 'core/navigation-submenu' );
+
+	/**
 	 * Registers the hooks.
 	 *
 	 * @since 0.1.0
@@ -67,8 +76,10 @@ final class References {
 		add_filter( 'wp_img_tag_add_srcset_and_sizes_attr', array( self::class, 'limit_size' ), PHP_INT_MAX, 4 );
 		add_action( 'customize_register', array( self::class, 'watch_customizer' ), PHP_INT_MAX );
 		add_filter( 'customize_nav_menu_available_items', array( self::class, 'limit_choice' ), PHP_INT_MAX );
-		add_filter( 'render_block_core/navigation-link', array( self::class, 'limit_link' ), PHP_INT_MAX, 2 );
-		add_filter( 'render_block_core/navigation-submenu', array( self::class, 'limit_link' ), PHP_INT_MAX, 2 );
+		foreach ( self::LINKS as $name ) {
+			add_filter( "render_block_$name", array( self::class, 'limit_link' ), PHP_INT_MAX, 2 );
+		}
+		add_filter( 'block_bindings_source_value', array( self::class, 'limit_bound' ), PHP_INT_MAX, 4 );
 		add_filter( 'block_core_breadcrumbs_items', array( self::class, 'limit_breadcrumbs' ), PHP_INT_MAX );
 	}
 
@@ -327,6 +338,8 @@ final class References {
 	 *
 	 * The hook for the data of a block is not enough: WordPress reads the values of a block in another one earlier, and the blocks for menus and for groups of widgets ask no hook about those in them.
 	 *
+	 * A link in the navigation is left out here if it leads nowhere. WordPress renders what stands in a link once before and, for a link it shows, once more in this function, which would leave a trace on the page, such as the next number for a field.
+	 *
 	 * @since 0.1.0
 	 *
 	 * @param mixed $settings Settings of a kind of block.
@@ -344,6 +357,9 @@ final class References {
 
 				return $render( is_array( $values ) ? self::limit_values( $name, $values ) : $values, $html, $block, ...$others );
 			};
+		}
+		if ( in_array( $name, self::LINKS, true ) && is_callable( $render ) ) {
+			$settings['render_callback'] = static fn ( mixed $values = array(), mixed ...$others ): mixed => self::leads_nowhere( $values ) ? '' : $render( $values, ...$others );
 		}
 
 		return $settings;
@@ -433,7 +449,7 @@ final class References {
 	}
 
 	/**
-	 * Leaves out a link in the navigation whose content is hidden. The label and the address stand in the block itself.
+	 * Leaves out a link in the navigation that leads nowhere, also if another plugin has replaced what renders it. See `watch_block()`.
 	 *
 	 * @since 0.1.0
 	 *
@@ -442,11 +458,116 @@ final class References {
 	 * @return mixed
 	 */
 	public static function limit_link( mixed $html, mixed $block = array() ): mixed {
-		$attributes = is_array( $block ) && is_array( $block['attrs'] ?? null ) ? $block['attrs'] : array();
-		// Older blocks have no kind.
-		$is_term = 'taxonomy' === ( $attributes['kind'] ?? '' ) || in_array( $attributes['type'] ?? '', array( 'category', 'tag' ), true );
+		return self::leads_nowhere( is_array( $block ) ? $block['attrs'] ?? null : null ) ? '' : $html;
+	}
 
-		return ! $is_term && Single::is_hidden( $attributes['id'] ?? 0 ) ? '' : $html;
+	/**
+	 * Gives a link in the navigation no date and no address of a content that is hidden or not there. WordPress reads the post with the ID of the link, whatever the link says its ID is of, and asks about the post of the loop if there is none.
+	 *
+	 * @since 0.1.0
+	 *
+	 * @param mixed $value  Value for the block.
+	 * @param mixed $source Name of the source.
+	 * @param mixed $args   Not used.
+	 * @param mixed $block  Block.
+	 * @return mixed
+	 */
+	public static function limit_bound( mixed $value, mixed $source = '', mixed $args = array(), mixed $block = null ): mixed {
+		$is_link = 'core/post-data' === $source && $block instanceof WP_Block && in_array( $block->name, self::LINKS, true );
+		$id      = $is_link ? $block->attributes['id'] ?? 0 : 0;
+
+		// Without an ID there is nothing to tell, and the value comes from another plugin.
+		return ! empty( $id ) && null === self::content( $id ) ? null : $value;
+	}
+
+	/**
+	 * Tells whether a link in the navigation leads to a content that is hidden or no longer there. The label and the address stand in the block itself.
+	 *
+	 * WordPress leaves out a link to nothing only if the block says in the words of today that it leads to a post. Both have to look the same, or the link tells that the ID belongs to something.
+	 *
+	 * @since 0.1.0
+	 *
+	 * @param mixed $values Values of the block.
+	 * @return bool
+	 */
+	private static function leads_nowhere( mixed $values ): bool {
+		$values = is_array( $values ) ? $values : array();
+		$id     = $values['id'] ?? 0;
+		$kind   = $values['kind'] ?? '';
+		$type   = $values['type'] ?? '';
+		if ( ! is_numeric( $id ) || (int) $id < 1 || ! self::leads_to_content( $kind, $type ) ) {
+			return false;
+		}
+		$post = self::content( $id );
+		if ( null === $post ) {
+			return true;
+		}
+
+		// Where WordPress knows of the post, it looks at the status. The address of a file is open, whatever the file belongs to.
+		return ! self::is_link_to_post( $kind, $type ) && 'attachment' !== $post->post_type && ! self::has_page( $post );
+	}
+
+	/**
+	 * Tells whether a post has a page the current user may see.
+	 *
+	 * @since 0.1.0
+	 *
+	 * @param WP_Post $post Post.
+	 * @return bool False also for a revision, and for a type or a status that belongs to a plugin that is gone.
+	 */
+	private static function has_page( WP_Post $post ): bool {
+		if ( ! is_post_type_viewable( $post->post_type ) ) {
+			return false;
+		}
+
+		// WordPress has a notice for a status it does not know, which would tell the post from none.
+		return is_post_status_viewable( $post->post_status ) || ( null !== get_post_status_object( $post->post_status ) && current_user_can( 'read_post', $post->ID ) );
+	}
+
+	/**
+	 * Returns the post a link in the navigation can lead to.
+	 *
+	 * @since 0.1.0
+	 *
+	 * @param mixed $id ID.
+	 * @return WP_Post|null Null if it is hidden or does not exist, and for a location, which has no page.
+	 */
+	private static function content( mixed $id ): ?WP_Post {
+		$known = self::seen( $id );
+		// WordPress takes 0 for the post of the loop.
+		$post = $known > 0 ? get_post( $known ) : null;
+
+		return $post instanceof WP_Post && ! self::is_never_in_menus( $post->post_type ) ? $post : null;
+	}
+
+	/**
+	 * Tells whether the ID in a link of the navigation is that of a content.
+	 *
+	 * A taxonomy can have the same name as a post type, so the type says it only where the kind does not. A link to an archive has the name of a post type as well. Its ID is that of its item in a classic menu: a number below 0, but the editor of WordPress 6.7 loses the sign, and it turns only the first underscore of the kind into a dash.
+	 *
+	 * @since 0.1.0
+	 *
+	 * @param mixed $kind Kind of the link. Older blocks have none.
+	 * @param mixed $type Name of a post type or taxonomy, or a word of the editor such as "tag" or "custom".
+	 * @return bool False for a term, for an archive, for an address of its own, where an ID means nothing, and for what another plugin has as a kind of its own.
+	 */
+	private static function leads_to_content( mixed $kind, mixed $type ): bool {
+		$type = is_string( $type ) ? $type : '';
+
+		return self::is_link_to_post( $kind, $type ) || ( ! in_array( $kind, array( 'taxonomy', 'post-type-archive', 'post-type_archive' ), true ) && ( post_type_exists( $type ) || ( '' === $kind && ! in_array( $type, array( 'tag', 'custom' ), true ) && ! taxonomy_exists( $type ) ) ) );
+	}
+
+	/**
+	 * Tells whether WordPress knows that the ID in a link of the navigation is that of a post. It goes by one of the two, whatever the other one says.
+	 *
+	 * @since 0.1.0
+	 *
+	 * @param mixed $kind Kind of the link.
+	 * @param mixed $type Name of a post type or taxonomy.
+	 * @return bool
+	 */
+	private static function is_link_to_post( mixed $kind, mixed $type ): bool {
+		return 'post-type' === $kind || in_array( $type, array( 'post', 'page' ), true );
 	}
 
 	/**

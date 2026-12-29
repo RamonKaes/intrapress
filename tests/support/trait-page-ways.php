@@ -236,7 +236,13 @@ trait Page_Ways {
 	protected function parts(): array {
 		$type    = $this->secret->type;
 		$content = Secret::CONTENT;
-		$blocks  = array(
+		// WordPress 7.2 numbers the colors of a block only if it stands in another one here.
+		$styles = array(
+			'layout' => array( 'type' => 'flex' ),
+			'style'  => array( 'elements' => array( 'link' => array( 'color' => array( 'text' => '#fedcba' ) ) ) ),
+		);
+		$group  = self::block( 'core/group', $styles, '<div class="wp-block-group">' . self::block( 'core/group', $styles, '<div class="wp-block-group"></div>' ) . '</div>' );
+		$blocks = array(
 			'latest comments' => self::block( 'core/latest-comments', array( 'displayExcerpt' => true ) ),
 			'gallery'         => '[gallery id="' . Secret::CONTENT . '"][gallery ids="' . Secret::ATTACHMENT . '"][playlist id="' . Secret::CONTENT . '"]',
 			'archives'        => self::block( 'core/archives', array( 'showPostCounts' => true ) ),
@@ -245,6 +251,10 @@ trait Page_Ways {
 			'query'           => self::block( 'core/query', array( 'query' => array( 'postType' => $type, 'perPage' => 3, 'inherit' => false ) ), self::block( 'core/post-template', array(), self::block( 'core/post-title', array( 'isLink' => true ) ) . self::block( 'core/post-content' ) ) . self::block( 'core/query-pagination', array(), self::block( 'core/query-pagination-numbers' ) . self::block( 'core/query-pagination-next' ) ) ), // phpcs:ignore WordPress.Arrays.ArrayDeclarationSpacing -- One line per block.
 			'navigation link' => self::block( 'core/navigation', array(), self::block( 'core/navigation-link', array( 'id' => Secret::CONTENT, 'type' => $type, 'kind' => 'post-type', 'url' => home_url( '/?p=' . Secret::CONTENT ) ) ) ), // phpcs:ignore WordPress.Arrays.ArrayDeclarationSpacing -- One line per block.
 			'link by name'    => self::block( 'core/navigation', array(), implode( '', array_map( fn ( string $name ): string => self::block( $name, array( 'id' => Secret::CONTENT, 'type' => $type, 'kind' => 'post-type', 'label' => $this->secret->words['title'], 'url' => home_url( "/?$type={$this->secret->words['slug']}" ) ) ), array( 'core/navigation-link', 'core/navigation-submenu' ) ) ) ), // phpcs:ignore WordPress.Arrays.ArrayDeclarationSpacing -- One line per block.
+			// An older block has no kind, and whoever writes one by hand can say anything.
+			'links by ID'     => self::block( 'core/navigation', array(), implode( '', array_map( static fn ( array $link ): string => self::block( 'core/navigation-link', $link + array( 'id' => Secret::CONTENT, 'label' => 'Link', 'url' => '#' ) ), array( array(), array( 'type' => $type ), array( 'kind' => 'custom', 'type' => $type ), array( 'kind' => 'custom' ), array( 'kind' => 'post-type', 'type' => 'category' ), array( 'kind' => 'taxonomy', 'type' => 'page' ), array( 'kind' => 'taxonomy' ), array( 'type' => 'tag' ) ) ) ) ), // phpcs:ignore WordPress.Arrays.ArrayDeclarationSpacing -- One line per block.
+			// What stands in a link counts the fields and the styles of the page, also if the link is left out.
+			'blocks in links' => implode( '', array_map( static fn ( array $link ): string => self::block( 'core/navigation-link', $link + array( 'id' => Secret::CONTENT, 'label' => 'Link', 'url' => '#' ), self::block( 'core/search' ) . $group ), array( array(), array( 'kind' => 'post-type', 'type' => $type ), array( 'kind' => 'custom' ) ) ) ) . self::block( 'core/search' ), // phpcs:ignore WordPress.Arrays.ArrayDeclarationSpacing -- One line per block.
 			'navigation'      => self::block( 'core/navigation', array( 'ref' => Secret::CONTENT ) ),
 			// WordPress reads the values of a block in another one earlier, and asks fewer hooks about some.
 			'nested menu'     => self::block( 'core/group', array(), self::block( 'core/navigation', array( 'ref' => Secret::CONTENT ), self::block( 'core/navigation-link', array( 'label' => 'Link', 'url' => '#' ) ) ) ), // phpcs:ignore WordPress.Arrays.ArrayDeclarationSpacing -- One line per block.
@@ -285,6 +295,11 @@ trait Page_Ways {
 			'menu'                  => static fn (): string => (string) wp_nav_menu( array( 'menu' => 'Ways', 'echo' => false, 'fallback_cb' => false ) ), // phpcs:ignore WordPress.Arrays.ArrayDeclarationSpacing -- One line.
 			'title and link'        => static fn (): array => array_map( static fn ( int $id ): array => array( get_the_title( $id ), str_replace( home_url( "/?p=$id" ), '', (string) get_permalink( $id ) ), get_the_excerpt( $id ), comments_open( $id ), pings_open( $id ), is_post_publicly_viewable( $id ), get_edit_post_link( $id ), str_replace( home_url( "/?p=$id" ), '', wp_get_attachment_link( $id ) ) ), Secret::posts() ),
 			'rights'                => static fn (): array => array_map( static fn ( int $id ): array => array_map( static fn ( string $cap ): bool => current_user_can( $cap, $id ), array( 'read_post', 'edit_post', 'delete_post', 'publish_post', 'edit_post_meta' ) ), Secret::posts() ),
+			// WordPress reads the post of the loop where there is none with the ID.
+			'bound links'           => function (): string {
+				$GLOBALS['post'] = get_post( $this->page ); // phpcs:ignore WordPress.WP.GlobalVariablesOverride.Prohibited -- As in the loop.
+				return do_blocks( implode( '', array_map( static fn ( string $field ): string => self::block( 'core/navigation-link', array( 'id' => Secret::CONTENT, 'kind' => 'custom', 'label' => 'Link', 'url' => '#own', 'metadata' => array( 'bindings' => array( 'url' => array( 'source' => 'core/post-data', 'args' => array( 'field' => $field ) ) ) ) ) ), array( 'date', 'modified', 'link' ) ) ) ); // phpcs:ignore WordPress.Arrays.ArrayDeclarationSpacing -- One line per block.
+			},
 			'image that opens'      => static function (): mixed {
 				do_blocks( self::block( 'core/image', array( 'id' => Secret::ATTACHMENT, 'lightbox' => array( 'enabled' => true ) ), '<figure><img src="x.jpg"/></figure>' ) ); // phpcs:ignore WordPress.Arrays.ArrayDeclarationSpacing -- One line per block.
 				// The state is kept for the rest of the process.

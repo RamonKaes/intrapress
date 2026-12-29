@@ -213,6 +213,53 @@ final class NewsPagesTest extends WP_UnitTestCase {
 	}
 
 	/**
+	 * A page that a very long word makes wider than a phone has to be moved to the side for each line (WCAG 2.2, 1.4.10). WordPress breaks such a word in a column, but neither in a heading of a text nor in an excerpt outside of one.
+	 */
+	public function test_a_very_long_word_breaks_on_both_pages(): void {
+		if ( ! is_wp_version_compatible( '6.7.2' ) ) {
+			$this->markTestSkipped( 'The templates of the theme show news there.' );
+		}
+		$this->assertMatchesRegularExpression( '/\.wp-block-column\s*\{[^}]*overflow-wrap:\s*(break-word|anywhere)/', (string) file_get_contents( ABSPATH . WPINC . '/blocks/columns/style.css' ), 'WordPress no longer breaks them there.' ); // phpcs:ignore WordPress.WP.AlternativeFunctions -- A file of WordPress.
+		$this->use_theme( 'twentytwentyfive' );
+		foreach ( array( 'single' => $this->url(), 'archive' => home_url( '/?post_type=' . Post_Type::NAME ) ) as $kind => $url ) { // phpcs:ignore WordPress.Arrays.ArrayDeclarationSpacing -- Two pages.
+			$html = $this->page( $url, $kind );
+			$this->assertContains( 'We move in May.', self::texts( $html, '//main//text()[normalize-space()]' ), $kind );
+			$this->assertSame( array(), self::texts( $html, '//main//text()[normalize-space()][not(ancestor::*[contains(concat(" ", @class, " "), " wp-block-column ")])]' ), $kind );
+			// Without it the content begins at the edge of the window.
+			$this->assertCount( 1, self::texts( $html, '//main//*[contains(concat(" ", @class, " "), " wp-block-column ")][contains(concat(" ", @class, " "), " is-layout-constrained ")]' ), $kind );
+		}
+	}
+
+	/**
+	 * Returns the texts of some parts of a page.
+	 *
+	 * @param string $html  HTML of the page.
+	 * @param string $query Which parts, in XPath.
+	 * @return string[]
+	 */
+	private static function texts( string $html, string $query ): array {
+		$document = new \DOMDocument();
+		$document->loadHTML( '<?xml encoding="utf-8">' . $html, LIBXML_NOERROR );
+
+		return array_map( static fn ( \DOMNode $part ): string => trim( $part->textContent ), iterator_to_array( ( new \DOMXPath( $document ) )->query( $query ), false ) ); // phpcs:ignore WordPress.NamingConventions.ValidVariableName -- Name in PHP.
+	}
+
+	/**
+	 * A picture in full width goes from edge to edge only if nothing around the text is as narrow as the text. WordPress holds what stands in a block with a constrained layout to the width of a text, unless it is aligned to the full width.
+	 */
+	public function test_wide_blocks_in_the_text_of_an_item_can_be_wide(): void {
+		if ( ! is_wp_version_compatible( '6.7.2' ) ) {
+			$this->markTestSkipped( 'The templates of the theme show news there.' );
+		}
+		$this->use_theme( 'twentytwentyfive' );
+		$html = $this->page( $this->url(), 'single' );
+		$has  = static fn ( string $name ): string => "contains(concat(' ', @class, ' '), ' $name ')";
+		$text = '//main//*[' . $has( 'wp-block-post-content' ) . ']';
+		$this->assertSame( array( 'We move in May.' ), self::texts( $html, $text . '[' . $has( 'is-layout-constrained' ) . ']' ) );
+		$this->assertSame( array(), self::texts( $html, "$text/ancestor-or-self::*[ancestor-or-self::main][parent::*[" . $has( 'is-layout-constrained' ) . ']][not(' . $has( 'alignfull' ) . ')]' ) );
+	}
+
+	/**
 	 * Whoever changes a template can take the block out, and a theme can bring a template of its own.
 	 */
 	public function test_a_template_without_the_sender_gets_it_above_the_text(): void {

@@ -97,6 +97,7 @@ final class Ways {
 			// The list of comments adds an avatar with a hook and never takes it away.
 			$avatars = clone ( $GLOBALS['wp_filter']['comment_author'] ?? new \WP_Hook() );
 			$added   = count( $created );
+			$number  = self::numbers();
 			ob_start();
 			try {
 				$answer = $ask();
@@ -107,8 +108,9 @@ final class Ways {
 			while ( ob_get_level() > $level ) {
 				$printed = ob_get_clean() . $printed;
 			}
-			$text                                   = $printed . "\n" . ( is_string( $answer ) ? $answer : wp_json_encode( $answer, JSON_PARTIAL_OUTPUT_ON_ERROR | JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE ) );
-			$answers[ $way ]                        = self::steady( $text, $created );
+			$text = $printed . "\n" . ( is_string( $answer ) ? $answer : wp_json_encode( $answer, JSON_PARTIAL_OUTPUT_ON_ERROR | JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE ) );
+			// Something that was rendered and thrown away is not in the answer, but the next field on the page has another number.
+			$answers[ $way ]                        = self::steady( $text, $created ) . "\nNumbers: " . ( self::numbers() - $number );
 			$GLOBALS['wp_filter']['comment_author'] = $avatars; // phpcs:ignore WordPress.WP.GlobalVariablesOverride.Prohibited -- As before.
 			// Some requests to read add something, such as a menu for the editor.
 			if ( str_starts_with( $way, 'change' ) || count( $created ) > $added ) {
@@ -155,6 +157,17 @@ final class Ways {
 			array( 'TIME', 'NOW', 'created', '$1', 'NOW', 'cb-select-all-N', 'menu-item[-N]', 'value="-N"', 'aria-label=N', 'NONCE', '$1-N', 'SECRET', 'NONCE', 'NONCE' ),
 			$text
 		);
+	}
+
+	/**
+	 * Returns how many numbers WordPress has given to the fields and blocks of this request.
+	 *
+	 * @return int
+	 */
+	private static function numbers(): int {
+		$counters = ( new \ReflectionFunction( 'wp_unique_prefixed_id' ) )->getStaticVariables()['id_counters'] ?? array();
+
+		return (int) wp_unique_id() + array_sum( is_array( $counters ) ? $counters : array() );
 	}
 
 	/**
