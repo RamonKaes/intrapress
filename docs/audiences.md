@@ -125,7 +125,7 @@ Who may write in whose name, and to whom, stands in [permissions.md](permissions
 | Saving it | `save_post` | `Admin\Content_Form` holds the status back until every box has stored what is its own |
 | Refusal of a rule | `rest_pre_insert_{$post_type}`, before anything is saved | – |
 | Cache | `last_changed` of the terms | A second stamp for the assignments, and the moment until which the answer holds |
-| Condition for a query | `posts_where` | `tax_query` would be a leak, see [data-model.md](data-model.md#what-step-11-has-to-keep) |
+| Condition for a query | `posts_where` | `tax_query` would be a leak, see [visibility.md](visibility.md#one-place-decides) |
 | Sender | The author of a post | An area and not a person |
 | Deletion refused | The default category | – |
 
