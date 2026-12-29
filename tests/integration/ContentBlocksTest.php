@@ -311,6 +311,18 @@ final class ContentBlocksTest extends WP_UnitTestCase {
 	}
 
 	/**
+	 * Several lists stand on a home page. WordPress would show 55 words of each item.
+	 */
+	public function test_a_list_shows_only_the_beginning_of_an_item(): void {
+		wp_set_current_user( $this->employee( array( 'department' => $this->areas['it'] ) ) );
+		News::add( post: array( 'post_content' => implode( ' ', array_map( static fn ( int $number ): string => "word$number", range( 1, 90 ) ) ) ) );
+		$list = $this->variations()['intrapress/news-organization'];
+		$show = fn (): string => do_blocks( $this->stored( array( array( 'core/query', array( 'queryId' => 1 ) + $list['attributes'], $list['innerBlocks'] ) ) ) );
+		$this->assertStringContainsString( ' word25&hellip;', $show() );
+		$this->assertStringNotContainsString( 'word26', $show() );
+	}
+
+	/**
 	 * The editor offers other designs for a list: those that name its variation, and if there are none, those for posts. It keeps the type and the variation of the list and takes the rest from the pattern. So a pattern without the section would make a list with all news of it.
 	 */
 	public function test_each_list_has_designs_that_leave_it_what_it_is(): void {
@@ -327,7 +339,7 @@ final class ContentBlocksTest extends WP_UnitTestCase {
 				$this->assertSame( 'core/query', $list['blockName'] );
 				$this->assertSame( array( $name, $variation['attributes']['query'] ), array( $list['attrs']['namespace'], $list['attrs']['query'] ), $key );
 				$this->assertStringContainsString( '<!-- wp:intrapress/sender /-->', $pattern['content'], $key );
-				$this->assertSame( str_ends_with( $key, '-full' ), str_contains( $pattern['content'], '<!-- wp:post-excerpt /-->' ), $key );
+				$this->assertSame( str_ends_with( $key, '-full' ), str_contains( $pattern['content'], '<!-- wp:post-excerpt {"excerptLength":25} /-->' ), $key );
 			}
 		}
 		$this->assertSame( array_keys( $patterns ), $names, 'Each belongs to a list.' );

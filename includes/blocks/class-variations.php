@@ -188,8 +188,10 @@ final class Variations {
 			'isLink' => true,
 		);
 		// The department and the location of the reader stand in one list, and somebody can work in several places.
-		$audience  = Section::Own_Area === $section ? array( array( 'intrapress/audience' ) ) : array();
-		$item      = array( array( 'core/post-title', $title ), array( 'intrapress/sender' ), ...( $is_full ? array( ...$audience, self::DATE, array( 'core/post-excerpt' ) ) : array() ) );
+		$audience = Section::Own_Area === $section ? array( array( 'intrapress/audience' ) ) : array();
+		/* translators: Number of words, or of characters in a language without spaces, that a list on a page shows of each news item. It is about half of "55" (excerpt_length) of WordPress. Do not translate it into words. */
+		$excerpt = array( 'core/post-excerpt', array( 'excerptLength' => (int) _x( '25', 'length of an excerpt in a list', 'intrapress' ) ) );
+		$item    = array( array( 'core/post-title', $title ), array( 'intrapress/sender' ), ...( $is_full ? array( ...$audience, self::DATE, $excerpt ) : array() ) );
 		if ( Section::Urgent !== $section || '' === $heading ) {
 			// Otherwise the heading says it. It stands after the title, since whoever goes from heading to heading with a screen reader does not hear what stands before one.
 			array_splice( $item, 1, 0, array( array( 'intrapress/news-urgent' ) ) );
