@@ -7,6 +7,7 @@
 
 namespace IntraPress\Tests\Integration;
 
+use IntraPress\Blocks\Variations;
 use IntraPress\News\Channels;
 use IntraPress\News\Details;
 use IntraPress\News\Lists;
@@ -506,6 +507,44 @@ final class NewsSectionsTest extends WP_UnitTestCase {
 		$this->assertStringNotContainsString( '>Post<', do_blocks( self::block( array() ) ) );
 		$this->assertStringContainsString( '>Post<', do_blocks( self::block( array( 'postType' => 'post' ) ) ) );
 		delete_option( Options::MODULE_NEWS );
+	}
+
+	/**
+	 * A list that was saved in a page stays there if the plugin is deactivated. WordPress does not know the type then, and shows posts under "Urgent" and "News for Everybody".
+	 */
+	public function test_without_the_plugin_a_saved_list_shows_no_posts(): void {
+		self::factory()->post->create( array( 'post_title' => 'Post' ) );
+		$lists = array( 'all news' => array( Variations::query( null ), array( 'all', 'sales', 'hamburg' ) ) );
+		foreach ( Section::cases() as $section ) {
+			$lists[ $section->value ] = array(
+				Variations::query( $section ),
+				(array) ( array(
+					'urgent'       => 'all, urgent',
+					'organization' => 'all',
+					'own_area'     => 'sales',
+				)[ $section->value ] ?? array() ),
+			);
+		}
+		// The editor writes the filter in another form since WordPress 6.9.
+		if ( is_wp_version_compatible( '6.9' ) ) {
+			foreach ( $lists as $name => list( $query, $names ) ) {
+				$lists[ "$name, saved again" ] = array( array( 'taxQuery' => array( 'include' => $query['taxQuery'] ) ) + $query, $names );
+			}
+		}
+		foreach ( $lists as $name => list( $query, $names ) ) {
+			Sections::forget();
+			$found = self::names( do_blocks( self::block( $query ) ) );
+			$this->assertSame( array(), array_diff( $names, $found ), $name );
+			$this->assertNotContains( 'Post', $found, $name );
+		}
+		foreach ( array( 'query_loop_block_query_vars', 'render_block_core/query', 'render_block_context' ) as $hook ) {
+			remove_all_filters( $hook );
+		}
+		unregister_post_type( Post_Type::NAME );
+		foreach ( $lists as $name => list( $query ) ) {
+			$this->assertStringContainsString( '>Post<', do_blocks( self::block( array( 'taxQuery' => null ) + $query ) ), "$name without the filter." );
+			$this->assertSame( array(), self::names( do_blocks( self::block( $query ) ) ), $name );
+		}
 	}
 
 	/**

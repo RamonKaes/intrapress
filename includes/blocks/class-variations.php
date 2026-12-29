@@ -140,6 +140,8 @@ final class Variations {
 	/**
 	 * Returns the attribute `query` of a list.
 	 *
+	 * The filter for categories finds nothing, and `Sections` takes it away. WordPress shows posts in place of a type it does not know, so without the filter they would stand under "Urgent" on a saved page as soon as the plugin is deactivated.
+	 *
 	 * @since 0.1.0
 	 *
 	 * @param Section|null $section Section, or null for all news.
@@ -158,11 +160,12 @@ final class Variations {
 			'exclude'  => array(), // phpcs:ignore WordPressVIPMinimum.Performance.WPQueryParams.PostNotIn_exclude -- Empty, as in the block of WordPress.
 			'sticky'   => '',
 			'inherit'  => false,
+			'taxQuery' => array( 'category' => array( 0 ) ),
 		) + ( null === $section ? array() : array( Sections::PARAMETER => $section->value ) );
 	}
 
 	/**
-	 * Returns the blocks in a list: a heading, the items and a sentence for the case that there are none. An urgent list has no such sentence, since it is absent then.
+	 * Returns the blocks in a list: a heading, the items and a sentence for the case that there are none. An urgent list is absent then, so its sentence stands only in the editor, and under the heading if the plugin is deactivated.
 	 *
 	 * @since 0.1.0
 	 *
@@ -173,7 +176,7 @@ final class Variations {
 	 */
 	public static function blocks( ?Section $section, ?string $heading = null, bool $is_full = true ): array {
 		list( $usual, $nothing ) = match ( $section ) {
-			Section::Urgent       => array( __( 'Urgent', 'intrapress' ), '' ),
+			Section::Urgent       => array( __( 'Urgent', 'intrapress' ), __( 'There is no urgent news here at the moment.', 'intrapress' ) ),
 			Section::Organization => array( __( 'News for Everybody', 'intrapress' ), __( 'There is nothing new here for you at the moment.', 'intrapress' ) ),
 			Section::Own_Area     => array( __( 'News for Your Area', 'intrapress' ), __( 'There is nothing new for your area at the moment.', 'intrapress' ) ),
 			Section::Channel      => array( __( 'News', 'intrapress' ), __( 'There is nothing new for you in this channel at the moment.', 'intrapress' ) ),
@@ -193,9 +196,7 @@ final class Variations {
 		if ( '' !== $heading ) {
 			array_unshift( $blocks, array( 'core/heading', array( 'content' => $heading ) ) );
 		}
-		if ( '' !== $nothing ) {
-			$blocks[] = array( 'core/query-no-results', array(), array( array( 'core/paragraph', array( 'content' => $nothing ) ) ) );
-		}
+		$blocks[] = array( 'core/query-no-results', array(), array( array( 'core/paragraph', array( 'content' => $nothing ) ) ) );
 
 		return $blocks;
 	}

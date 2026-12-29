@@ -195,7 +195,9 @@ final class Sections {
 			// WordPress shows posts in place of a type it has no page for.
 			return array( 'post__in' => array( 0 ) ) + $vars;
 		}
-		$section = $asked[ self::PARAMETER ] ?? '';
+		// Without the filter of `Variations::query()`, which is there for the time without the plugin. WordPress has taken away its only term, since no category has the ID 0.
+		$vars['tax_query'] = array_filter( is_array( $vars['tax_query'] ?? null ) ? $vars['tax_query'] : array(), static fn ( mixed $condition ): bool => ! is_array( $condition ) || array() !== ( $condition['terms'] ?? null ) ); // phpcs:ignore WordPress.DB.SlowDBQuery -- It takes a condition away.
+		$section           = $asked[ self::PARAMETER ] ?? '';
 		if ( '' !== $section || '' === ( $vars['s'] ?? '' ) ) {
 			$vars[ Lists::VARIABLE ] = true;
 		}
