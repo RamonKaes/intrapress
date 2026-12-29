@@ -35,11 +35,11 @@ final class Theme_Details {
 	private static int $shown = 0;
 
 	/**
-	 * The same as it was before each text that is being made, the innermost last, with the item that gets the details above that text, or null.
+	 * The same as it was before each text that is being made, the innermost last, with the item that gets the details above that text, or null, the place in the list of the page and the block the text stands in.
 	 *
 	 * @since 0.1.0
 	 *
-	 * @var list<array{int, WP_Post|null}>
+	 * @var list<array{int, WP_Post|null, int, mixed}>
 	 */
 	private static array $before_text = array();
 
@@ -69,6 +69,15 @@ final class Theme_Details {
 	 * @var int
 	 */
 	private static int $set_up = 0;
+
+	/**
+	 * Whether that was a list that has gone on to an item. WordPress also comes back to the item of the page after a list, and the REST API sets up each item without one.
+	 *
+	 * @since 0.1.0
+	 *
+	 * @var bool
+	 */
+	private static bool $is_list = false;
 
 	/**
 	 * Registers the hooks.
@@ -141,6 +150,22 @@ final class Theme_Details {
 		self::$loop   = $query instanceof WP_Query ? $query : null;
 		self::$last   = $post instanceof WP_Post ? $post : null;
 		self::$set_up = $post instanceof WP_Post && ( self::$loop->post->ID ?? 0 ) !== $post->ID ? $post->ID : 0;
+
+		$is_back       = 0 === self::$set_up && ( $GLOBALS['wp_query'] ?? null ) === self::$loop && self::place() === ( end( self::$before_text )[2] ?? null );
+		self::$is_list = ! $is_back && ( 0 === self::$set_up || ! wp_is_rest_endpoint() );
+	}
+
+	/**
+	 * Returns the place in the list of the page.
+	 *
+	 * @since 0.1.0
+	 *
+	 * @return int
+	 */
+	private static function place(): int {
+		$query = $GLOBALS['wp_query'] ?? null;
+
+		return $query instanceof WP_Query ? $query->current_post : -1;
 	}
 
 	/**
@@ -155,11 +180,11 @@ final class Theme_Details {
 	 */
 	public static function begin_content( mixed $text ): mixed {
 		$block    = WP_Block_Supports::$block_to_render;
-		$is_block = is_array( $block ) && 'core/post-content' === ( $block['blockName'] ?? '' );
+		$is_block = is_array( $block ) && 'core/post-content' === ( $block['blockName'] ?? '' ) && ( end( self::$before_text )[3] ?? null ) !== $block;
 		// This block takes the text that was set up last. After a list in a list it is that of another item than the one WordPress names, and no loop is left.
 		$post = $is_block ? self::$last ?? get_post() : get_post();
 
-		self::$before_text[] = array( self::$shown, $is_block || self::is_in_list() ? $post : null );
+		self::$before_text[] = array( self::$shown, $is_block || self::is_in_list() ? $post : null, self::place(), $block );
 		// Shortcodes for boxes and tabs send what is in them through the same filter. The sender stands above the whole text already.
 		self::$shown = $post->ID ?? 0;
 
@@ -216,6 +241,11 @@ final class Theme_Details {
 	 * @return bool
 	 */
 	private static function is_in_list(): bool {
+		// In a text only a list in it has items of its own.
+		if ( array() !== self::$before_text && ! self::$is_list ) {
+			return false;
+		}
+
 		return in_the_loop() || true === self::$loop?->in_the_loop || ( get_the_ID() === self::$set_up && ! wp_is_rest_endpoint() );
 	}
 

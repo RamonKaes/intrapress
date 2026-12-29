@@ -393,13 +393,16 @@ final class NewsPagesTest extends WP_UnitTestCase {
 		$query = '<!-- wp:query {"queryId":1,"query":{"perPage":2,"postType":"post","inherit":false}} --><div class="wp-block-query"><!-- wp:post-template --><!-- wp:post-title /--><!-- /wp:post-template --></div><!-- /wp:query -->';
 		add_shortcode( 'test_loop', static fn (): string => $loop( array( 'post_type' => 'post' ), 'the_title' ) ); // phpcs:ignore WordPress.Arrays.ArrayDeclarationSpacing -- One query.
 		add_shortcode( 'test_rest', static fn (): string => (string) count( rest_do_request( new WP_REST_Request( 'GET', '/wp/v2/posts' ) )->get_data() ) );
+		add_shortcode( 'test_news', static fn (): string => (string) count( rest_do_request( new WP_REST_Request( 'GET', "/intrapress/v1/news/$other" ) )->get_data() ) );
 		add_shortcode( 'test_box', static fn ( mixed $values, string $text ): string => '<div>' . apply_filters( 'the_content', $text ) . '</div>' );
 		$item  = array(
 			'post_type' => Post_Type::NAME,
 			'p'         => $this->item,
 		);
 		$block = '<!-- wp:query {"queryId":2,"query":{"perPage":1,"postType":"' . Post_Type::NAME . "\",\"exclude\":[$other],\"inherit\":false}} --><div class=\"wp-block-query\"><!-- wp:post-template --><!-- wp:post-content /--><!-- /wp:post-template --></div><!-- /wp:query -->";
-		foreach ( array( $query, '[intrapress_news]', '[test_loop]', '[test_rest]', '[test_box]First[/test_box] [test_box]Second[/test_box]' ) as $text ) {
+		$box   = '[test_box]First[/test_box] [test_box]Second[/test_box]';
+		foreach ( array( $query, '[intrapress_news]', '[test_loop]', '[test_rest]', '[test_news]', '' ) as $text ) {
+			$text .= $box;
 			wp_update_post(
 				array(
 					'ID'           => $this->item,
@@ -423,10 +426,36 @@ final class NewsPagesTest extends WP_UnitTestCase {
 			foreach ( $found as $way => $html ) {
 				$before = (string) strstr( $html, 'We move in May.', true );
 				$this->assertSame( array( 1, 0 ), array( substr_count( $before, 'From: Sales' ), substr_count( $before, 'From: Organization' ) ), "$text, $way" );
-				$this->assertSame( '[intrapress_news]' === $text ? 2 : 1, substr_count( $html, 'From: Sales' ), "$text, $way, in all" );
+				$this->assertSame( 1, substr_count( $html, 'intrapress-news-details' ), "$text, $way, not in the boxes" );
 			}
 		}
-		array_map( 'remove_shortcode', array( 'test_loop', 'test_rest', 'test_box' ) );
+		// The items of a list in the text say it for themselves, also if it is the list of the page.
+		add_shortcode( 'test_items', static fn (): string => $loop( array( 'post_type' => Post_Type::NAME, 'p' => $other ), 'the_content' ) ); // phpcs:ignore WordPress.Arrays.ArrayDeclarationSpacing -- One query.
+		add_shortcode(
+			'test_page',
+			static function () use ( $other ): string {
+				ob_start();
+				while ( have_posts() ) {
+					the_post();
+					if ( get_the_ID() === $other ) {
+						the_content();
+					}
+				}
+				return (string) ob_get_clean();
+			}
+		);
+		foreach ( array( '[test_items]', '[test_page]', str_replace( '"inherit":false', '"inherit":true', $block ) ) as $text ) {
+			wp_update_post(
+				array(
+					'ID'           => $this->item,
+					'post_content' => "We move in May.\n\n$text",
+				)
+			);
+			$this->classic( home_url( '/?post_type=' . Post_Type::NAME ), '__return_null' );
+			$html = $loop( $item, 'the_content' );
+			$this->assertMatchesRegularExpression( '~From: Sales((?!From:).)*We move in May((?!We meet).)*From: Organization((?!From:).)*We meet in the yard~s', $html, $text );
+		}
+		array_map( 'remove_shortcode', array( 'test_items', 'test_page', 'test_loop', 'test_rest', 'test_news', 'test_box' ) );
 	}
 
 	/**

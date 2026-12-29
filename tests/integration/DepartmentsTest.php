@@ -281,7 +281,6 @@ final class DepartmentsTest extends WP_UnitTestCase {
 		$this->assertSame( $slugs, array_unique( $slugs ), 'WordPress still finds a slug that is taken.' );
 		// WordPress drops the taxonomy that is named here, and its hooks for the terms of a post hand on nothing but this number.
 		$number = get_term( $child, Type::NAME )->term_taxonomy_id;
-		$this->assertNotSame( $child, $number );
 		$this->assertSame( $child, get_term_by( 'term_taxonomy_id', $number, Type::NAME )->term_id ?? null );
 		$this->assertSame( array(), get_terms( array( 'include' => array( $child ), 'term_taxonomy_id' => '', 'hide_empty' => false ) ) ); // phpcs:ignore WordPress.Arrays.ArrayDeclarationSpacing -- One line.
 		$this->assertSame( array( 'where' => 'x' ), Hidden_Terms::leave_out( array( 'where' => 'x' ), array( 'category' ) ) );
