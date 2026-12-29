@@ -710,6 +710,9 @@ final class NewsPagesTest extends WP_UnitTestCase {
 		$this->assertSame( array( 'New office' ), $this->titles( '[intrapress_news section="own_area"]' ) );
 		$this->assertSame( array( 'For all' ), $this->titles( '[intrapress_news section="organization"]' ) );
 		$this->assertSame( array( 'For all' ), $this->titles( "[intrapress_news section='channel' channel='$channel']" ) );
+		$below = self::factory()->term->create( array( 'taxonomy' => Channels::NAME, 'parent' => $channel ) ); // phpcs:ignore WordPress.Arrays.ArrayDeclarationSpacing -- One channel.
+		wp_set_object_terms( $all, array( $below ), Channels::NAME );
+		$this->assertSame( array( 'For all' ), $this->titles( "[intrapress_news section='channel' channel='$channel']" ), 'It is in a channel below.' );
 
 		$list = "[intrapress_news section='channel' channel='$channel']";
 		$this->assertStringContainsString( '<h2 class="wp-block-heading">Magazine</h2>', do_shortcode( $list ) );

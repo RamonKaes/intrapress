@@ -415,6 +415,22 @@ final class NewsSectionsTest extends WP_UnitTestCase {
 		$this->assertSame( array( 'all', 'hamburg' ), self::names( do_blocks( self::block( $of( $magazine ) ) ) ) );
 		$this->assertSame( array( 'all', 'hamburg' ), self::preview( $of( $magazine ) ) );
 		$this->assertSame( array( 'hamburg' ), self::names( do_blocks( self::block( $of( $sports ) ) ) ) );
+		// A page reads the channels as the REST API does.
+		foreach ( array( array( $magazine ), array( 'terms' => array( $magazine ) ), array( 'terms' => array( $magazine ), 'include_children' => false ) ) as $alone ) { // phpcs:ignore WordPress.Arrays.ArrayDeclarationSpacing -- One line.
+			$this->assertSame( array( 'all' ), self::preview( $query( $alone ) ) );
+			$this->assertSame( array( 'all' ), self::names( do_blocks( self::block( $query( $alone ) ) ) ) );
+		}
+		foreach ( array( $magazine, "$magazine,$sports", array( 'terms' => "$magazine,$sports" ), array( 'terms' => $magazine, 'include_children' => 'false' ) ) as $text ) { // phpcs:ignore WordPress.Arrays.ArrayDeclarationSpacing -- One line.
+			$shown = self::preview( $query( $text ) );
+			$this->assertContains( 'all', $shown );
+			$this->assertSame( $shown, self::names( do_blocks( self::block( $query( $text ) ) ) ) );
+		}
+		// In both of them.
+		wp_set_object_terms( $this->items['sales'], array( $magazine, $sports ), Channels::NAME );
+		$both = array( 'terms' => array( $magazine, $sports ), 'operator' => 'AND' ); // phpcs:ignore WordPress.Arrays.ArrayDeclarationSpacing -- One line.
+		$this->assertSame( array( 'sales' ), self::preview( array( 'channels' => $both ) ) );
+		$this->assertSame( array( 'sales' ), self::preview( $query( $both ) ) );
+		wp_set_object_terms( $this->items['sales'], array(), Channels::NAME );
 		// None is chosen yet, or something else stands there.
 		foreach ( array( null, 'x', array(), array( 'terms' => array() ), array( 'terms' => array( array(), 'x', 0 ) ) ) as $broken ) {
 			$this->assertSame( array(), self::names( do_blocks( self::block( $query( $broken ) ) ) ) );
@@ -565,6 +581,9 @@ final class NewsSectionsTest extends WP_UnitTestCase {
 		}
 		wp_set_object_terms( $this->items['all'], array( $topic ), 'topic' );
 		$other = self::factory()->term->create( array( 'taxonomy' => Channels::NAME ) );
+		$third = self::factory()->term->create( array( 'taxonomy' => Channels::NAME ) );
+		wp_set_object_terms( $this->items['all'], array( $third ), Channels::NAME, true );
+		wp_set_object_terms( $this->items['hamburg'], array( $third ), Channels::NAME );
 		$lists = array(
 			Variations::query( Section::Organization ),
 			array( 'channels' => array( 'terms' => array( $channel ), 'include_children' => true ) ) + Variations::query( Section::Channel ), // phpcs:ignore WordPress.Arrays.ArrayDeclarationSpacing -- One line.
@@ -604,14 +623,44 @@ final class NewsSectionsTest extends WP_UnitTestCase {
 			}
 			// Or put a group with another channel in front.
 			$this->assertSame( array( 'all' ), $shown( array(), static fn ( array $before ): array => array( $either, ...array_filter( array( $before ) ) ), 11 ), "$name: beside one of two." );
-			// A channel that is only one of several possibilities is no list of the channel.
-			$this->assertSame( 'channel' === $name ? array() : array( 'all' ), $shown( array(), $group( 'or' ), 11 ), "$name: one of two." );
+			$this->assertSame( array( 'all' ), $shown( array(), $group( 'or' ), 11 ), "$name: one of two." );
+			// Or replace them. The heading still names the channel.
+			$this->assertSame( array( 'all' ), $shown( array(), static fn (): array => array( $condition( $topic ) ), 11 ), "$name: replaced." );
+			$this->assertSame( array( 'all' ), $shown( array(), static fn (): array => array( array( 'taxonomy' => Channels::NAME, 'terms' => array( $third ) ) ), 11 ), "$name: replaced by another channel." ); // phpcs:ignore WordPress.Arrays.ArrayDeclarationSpacing -- One line.
+			// Other filters for formats, and ours as another plugin may write it.
+			$format = static fn ( array $more ): \Closure => static fn (): array => array( $more + array( 'taxonomy' => 'post_format', 'terms' => array() ) ); // phpcs:ignore WordPress.Arrays.ArrayDeclarationSpacing -- One line.
+			$this->assertSame( array(), $shown( array(), $format( array( 'operator' => 'EXISTS' ) ) ), "$name: a format." );
+			$this->assertSame( $whole, $shown( array(), $format( array( 'operator' => 'NOT EXISTS' ) ) ), "$name: no format." );
+			foreach ( array( array( 0 ), '0', '' ) as $nothing ) {
+				$this->assertSame( $whole, $shown( array(), $format( array( 'terms' => $nothing, 'operator' => 'in' ) ) ), "$name: ours." ); // phpcs:ignore WordPress.Arrays.ArrayDeclarationSpacing -- One line.
+			}
 			$this->assertSame( array( 'all' ), $shown( $by_topic, static fn ( array $before ): array => array( array( $before ) ), 11 ), "$name: two groups deep." );
 			foreach ( array( $condition( array() ), array(), array( array() ) ) as $nothing ) {
 				$this->assertSame( array(), $shown( array(), static fn ( array $before ): array => array( ...$before, $nothing ) ), "$name: " . wp_json_encode( $nothing ) );
 			}
 		}
+		// The same with the parameters of the REST API.
+		$either = array( 'topic' => array( $topic ), 'tax_relation' => 'OR' ); // phpcs:ignore WordPress.Arrays.ArrayDeclarationSpacing -- One line.
+		$this->assertSame( $whole, self::preview( array_diff_key( $list, array( 'taxQuery' => 0 ) ) + $either ) );
+		$filter = static fn ( array $vars ): array => array( 'tax_query' => array( $condition( $topic ) ) ) + $vars; // phpcs:ignore WordPress.DB.SlowDBQuery -- A test.
+		add_filter( 'rest_' . Post_Type::NAME . '_query', $filter );
+		$this->assertSame( array( 'all' ), self::preview( array_diff_key( $list, array( 'taxQuery' => 0 ) ) ) );
+		remove_filter( 'rest_' . Post_Type::NAME . '_query', $filter );
 		unregister_taxonomy( 'topic' );
+	}
+
+	/**
+	 * WordPress takes IDs as numbers and as texts.
+	 */
+	public function test_items_that_somebody_else_leaves_out_stay_out(): void {
+		foreach ( array( $this->items['all'], (string) $this->items['all'] ) as $left_out ) {
+			$filter = static fn ( array $vars ): array => array( 'post__not_in' => array( $left_out ) ) + $vars; // phpcs:ignore WordPressVIPMinimum.Performance.WPQueryParams.PostNotIn_post__not_in -- A test.
+			add_filter( 'query_loop_block_query_vars', $filter, 9 );
+			$names  = self::names( do_blocks( self::block( array( 'section' => 'organization' ) ) ) );
+			remove_filter( 'query_loop_block_query_vars', $filter, 9 );
+			$this->assertContains( 'all and sales', $names );
+			$this->assertNotContains( 'all', $names );
+		}
 	}
 
 	/**

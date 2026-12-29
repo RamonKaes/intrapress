@@ -71,7 +71,7 @@ In the editor each section is offered as a variation of the block **Query Loop**
 - While the module is off, a block with news is absent. WordPress alone would show posts in its place.
 - **If the plugin is deactivated,** the lists saved in pages stay there, each with its heading and the sentence that there is nothing. WordPress does not know the type then and would show posts under "Urgent". So a list has the filter `"taxQuery":{"post_format":[0]}`, which finds nothing, and the plugin takes it away. Other filters stay. A list in a pattern of a theme needs exactly this one as well: with that of another taxonomy it stays empty while the plugin is active. In place of a shortcode its name stands on the page.
 
-`/intrapress/v1/news?section=own_area` gives the same, with `channels` for that of a channel. PHP has the variable `intrapress_news_section`, see [hooks.md](hooks.md).
+`/intrapress/v1/news?section=own_area` gives the same. That of a channel names it with the parameter `channels` of the REST API, for the one with the ID 12 and those below it `section=channel&channels[terms][]=12&channels[include_children]=true`. Without `include_children` it has the items of the channel alone, as with every taxonomy in WordPress. A list in a pattern reads `terms` and `include_children` of `channels` in its `query` in the same way, but no `operator`; the choice in the editor and the shortcode name those below as well. A filter another plugin adds counts beside the channel and cannot take its place, also if it names another channel. PHP has the variable `intrapress_news_section`, see [hooks.md](hooks.md).
 
 ## Blocks
 
