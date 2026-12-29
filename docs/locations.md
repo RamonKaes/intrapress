@@ -98,9 +98,11 @@ where it exists. Blocks that name the taxonomy of the regions stay empty, see
 sitemap or embed. WordPress takes what is published for public, though: its REST controllers would show
 locations to visitors, and answer 404 or 401 depending on whether an ID exists. Ours ask for the right to read first.
 
-While the plugin is deactivated, WordPress does not know the post type and shows nothing of it. One way
-stays open, and no code of the plugin runs that could close it: an editor who knows the ID of a location
-can read its name with XML-RPC, because WordPress takes the rights of posts for a type it does not know.
+The block Navigation takes any published post for the text of a menu and would show the name of a location, and the Customizer lists whatever type a request names. `References` closes both, see [visibility.md](visibility.md).
+
+While the plugin is deactivated, WordPress does not know the post type and has no page and no list for it. Some ways
+stay open, and no code of the plugin runs that could close them. They take the ID of a location: an editor can read its name with XML-RPC,
+because WordPress takes the rights of posts for a type it does not know, whoever writes posts can show it with the block Navigation, and whoever edits menus sees it at an item that leads there.
 
 ## History
 

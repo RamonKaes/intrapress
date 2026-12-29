@@ -61,6 +61,7 @@ final class References {
 		add_filter( 'post_thumbnail_id', array( self::class, 'limit_picture' ), PHP_INT_MAX );
 		add_filter( 'widget_display_callback', array( self::class, 'limit_widget' ), PHP_INT_MAX );
 		add_filter( 'render_block_data', array( self::class, 'limit_block' ), PHP_INT_MAX );
+		add_filter( 'register_block_type_args', array( self::class, 'watch_block' ), PHP_INT_MAX, 2 );
 		add_filter( 'wp_img_tag_add_width_and_height_attr', array( self::class, 'limit_size' ), PHP_INT_MAX, 4 );
 		add_filter( 'wp_img_tag_add_srcset_and_sizes_attr', array( self::class, 'limit_size' ), PHP_INT_MAX, 4 );
 		add_action( 'customize_register', array( self::class, 'watch_customizer' ), PHP_INT_MAX );
@@ -300,16 +301,55 @@ final class References {
 	 * @return mixed
 	 */
 	public static function limit_block( mixed $block ): mixed {
-		if ( ! is_array( $block ) || ! is_string( $block['blockName'] ?? null ) || ! is_array( $block['attrs'] ?? null ) ) {
-			return $block;
-		}
-		foreach ( self::BLOCKS[ $block['blockName'] ] ?? array() as $name ) {
-			if ( isset( $block['attrs'][ $name ] ) ) {
-				$block['attrs'][ $name ] = Known_Ids::in( $block['attrs'][ $name ], Id_Kind::Post );
-			}
+		if ( is_array( $block ) && is_string( $block['blockName'] ?? null ) && is_array( $block['attrs'] ?? null ) ) {
+			$block['attrs'] = self::limit_values( $block['blockName'], $block['attrs'] );
 		}
 
 		return $block;
+	}
+
+	/**
+	 * Takes the ID of a post somebody does not see away from a block that reads a post, right before it is rendered.
+	 *
+	 * The hook for the data of a block is not enough: WordPress reads the values of a block in another one earlier, and the blocks for menus and for groups of widgets ask no hook about those in them.
+	 *
+	 * @since 0.1.0
+	 *
+	 * @param mixed $settings Settings of a kind of block.
+	 * @param mixed $name     Name.
+	 * @return mixed
+	 */
+	public static function watch_block( mixed $settings, mixed $name = '' ): mixed {
+		$render = is_array( $settings ) ? $settings['render_callback'] ?? null : null;
+		if ( is_string( $name ) && isset( self::BLOCKS[ $name ] ) && is_callable( $render ) ) {
+			$settings['render_callback'] = static fn ( mixed $values = array(), mixed ...$others ): mixed => $render( is_array( $values ) ? self::limit_values( $name, $values ) : $values, ...$others );
+		}
+
+		return $settings;
+	}
+
+	/**
+	 * Replaces the IDs of posts somebody does not see among the values of a block.
+	 *
+	 * @since 0.1.0
+	 *
+	 * @param string       $name   Name of the block.
+	 * @param array<mixed> $values Values.
+	 * @return array<mixed>
+	 */
+	private static function limit_values( string $name, array $values ): array {
+		foreach ( self::BLOCKS[ $name ] ?? array() as $key ) {
+			if ( ! isset( $values[ $key ] ) ) {
+				continue;
+			}
+			$values[ $key ] = Known_Ids::in( $values[ $key ], Id_Kind::Post );
+			// WordPress takes any post for a menu, a location as well.
+			if ( is_numeric( $values[ $key ] ) && self::is_never_in_menus( get_post_type( (int) $values[ $key ] ) ) ) {
+				$values[ $key ] = Known_Ids::NONE;
+			}
+		}
+
+		return $values;
 	}
 
 	/**

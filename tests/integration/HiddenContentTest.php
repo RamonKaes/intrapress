@@ -1315,6 +1315,53 @@ final class HiddenContentTest extends WP_UnitTestCase {
 
 		wp_cache_set_posts_last_changed();
 		$break = static fn ( string $query ): string => str_contains( $query, 'GROUP BY post_status' ) ? 'SELECT NOTHING FROM' : $query;
+	/**
+	 * WordPress takes any published post for the text of a menu. In another block it reads the ID before a hook can change it, and in some it asks no hook at all.
+	 */
+	public function test_a_block_shows_no_hidden_content_as_a_menu(): void {
+		wp_update_post( array( 'ID' => $this->content, 'post_content' => '<!-- wp:paragraph --><p>We move in May.</p><!-- /wp:paragraph -->[menu_seen]' ) ); // phpcs:ignore WordPress.Arrays.ArrayDeclarationSpacing -- One line.
+		$location = Locations::add( array(), array( 'post_title' => 'Harbour' ) );
+		$rendered = 0;
+		add_shortcode(
+			'menu_seen',
+			static function () use ( &$rendered ): string {
+				++$rendered;
+				return '';
+			}
+		);
+		$link = '<!-- wp:navigation-link {"label":"Link","url":"#"} /-->';
+		$ways = array(
+			'alone'                 => '%s',
+			'in a group'            => '<!-- wp:group --><div class="wp-block-group">%s</div><!-- /wp:group -->',
+			'in a group of widgets' => '<!-- wp:widget-group -->%s<!-- /wp:widget-group -->',
+			'in both'               => '<!-- wp:group --><div class="wp-block-group"><!-- wp:widget-group -->%s<!-- /wp:widget-group --></div><!-- /wp:group -->',
+			'in a menu'             => '<!-- wp:navigation -->%s<!-- /wp:navigation -->',
+			'in a submenu'          => '<!-- wp:navigation-submenu {"label":"Link","url":"#"} -->%s<!-- /wp:navigation-submenu -->',
+		);
+		// The numbers in the HTML count on, and those behind a name that was there before.
+		$show = static fn ( string $around, string $name, int $id, string $inner ): string => (string) preg_replace( '/(?<=modal-)\d+| aria-label="[ \d]*"/', '', do_blocks( sprintf( $around, "<!-- wp:navigation {\"$name\":$id} -->$inner<!-- /wp:navigation -->" ) ) );
+		foreach ( array( 0, $this->other, $this->member ) as $user_id ) {
+			wp_set_current_user( $user_id );
+			foreach ( $ways as $way => $around ) {
+				foreach ( array( 'ref', 'navigationMenuId' ) as $name ) {
+					foreach ( array( '', $link ) as $inner ) {
+						$missing  = $show( $around, $name, 999999, $inner );
+						$rendered = 0;
+						$html     = $show( $around, $name, $this->content, $inner );
+						if ( $this->member === $user_id && 'in a menu' !== $way ) {
+							$this->assertStringContainsString( 'We move in May.', $html, "Whoever sees it: $way" );
+							continue;
+						}
+						$this->assertSame( $missing, $html, "$way, $name, as if it did not exist" );
+						$this->assertSame( 0, $rendered, "$way, $name: nothing of it was made and thrown away." );
+						$this->assertSame( $missing, $show( $around, $name, $location, $inner ), "$way, $name: a location has no page." );
+					}
+				}
+			}
+		}
+		remove_shortcode( 'menu_seen' );
+	}
+
 		add_filter( 'query', $break );
 		$GLOBALS['wpdb']->suppress_errors( true );
 		$this->assertSame( 0, $count( '' ) );
