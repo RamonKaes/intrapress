@@ -35,11 +35,11 @@ final class Theme_Details {
 	private static int $shown = 0;
 
 	/**
-	 * The same as it was before each text that is being made, the innermost last.
+	 * The same as it was before each text that is being made, the innermost last, with the item that gets the details above that text, or null.
 	 *
 	 * @since 0.1.0
 	 *
-	 * @var list<int>
+	 * @var list<array{int, WP_Post|null}>
 	 */
 	private static array $before_text = array();
 
@@ -51,6 +51,15 @@ final class Theme_Details {
 	 * @var WP_Query|null
 	 */
 	private static ?WP_Query $loop = null;
+
+	/**
+	 * Item that WordPress has set up last, in a loop or without one.
+	 *
+	 * @since 0.1.0
+	 *
+	 * @var WP_Post|null
+	 */
+	private static ?WP_Post $last = null;
 
 	/**
 	 * ID of the item that a theme has set up with `setup_postdata()`, without a loop, or 0.
@@ -130,11 +139,14 @@ final class Theme_Details {
 	public static function go_on( mixed $post = null, mixed $query = null ): void {
 		self::$shown  = 0;
 		self::$loop   = $query instanceof WP_Query ? $query : null;
+		self::$last   = $post instanceof WP_Post ? $post : null;
 		self::$set_up = $post instanceof WP_Post && ( self::$loop->post->ID ?? 0 ) !== $post->ID ? $post->ID : 0;
 	}
 
 	/**
-	 * Keeps what the page has said before a text. A block for the sender in the text does not count: whoever writes the item put it there, and could hide it or name somebody else beside it.
+	 * Keeps what the page has said before a text, and whose text it is. A block for the sender in the text does not count: whoever writes the item put it there, and could hide it or name somebody else beside it.
+	 *
+	 * After the text it would be too late to ask for the item: a list in it, or a request to the REST API, can leave another one behind.
 	 *
 	 * @since 0.1.0
 	 *
@@ -142,7 +154,14 @@ final class Theme_Details {
 	 * @return mixed
 	 */
 	public static function begin_content( mixed $text ): mixed {
-		self::$before_text[] = self::$shown;
+		$block    = WP_Block_Supports::$block_to_render;
+		$is_block = is_array( $block ) && 'core/post-content' === ( $block['blockName'] ?? '' );
+		// This block takes the text that was set up last. After a list in a list it is that of another item than the one WordPress names, and no loop is left.
+		$post = $is_block ? self::$last ?? get_post() : get_post();
+
+		self::$before_text[] = array( self::$shown, $is_block || self::is_in_list() ? $post : null );
+		// Shortcodes for boxes and tabs send what is in them through the same filter. The sender stands above the whole text already.
+		self::$shown = $post->ID ?? 0;
 
 		return $text;
 	}
@@ -156,14 +175,9 @@ final class Theme_Details {
 	 * @return mixed
 	 */
 	public static function add_to_content( mixed $text ): mixed {
-		self::$shown = array_pop( self::$before_text ) ?? 0;
-		if ( doing_filter( 'get_the_excerpt' ) ) {
-			return $text;
-		}
-		// The block for the text can stand in a list where WordPress is in no loop of the page, such as on a front page with posts.
-		$block = WP_Block_Supports::$block_to_render;
+		list( self::$shown, $post ) = array_pop( self::$before_text ) ?? array( 0, null );
 
-		return is_array( $block ) && 'core/post-content' === ( $block['blockName'] ?? '' ) ? self::add_to( $text, get_post() ) : self::add( $text );
+		return doing_filter( 'get_the_excerpt' ) ? $text : self::add_to( $text, $post );
 	}
 
 	/**
@@ -183,7 +197,7 @@ final class Theme_Details {
 	}
 
 	/**
-	 * Adds the details to a text or an excerpt that stands on a page of its own or in a list, whether it is that of the page or one with a query of its own. Not in other places: a program that reads the REST API has fields for them, and a text in the footer is not that of the item above it.
+	 * Adds the details to an excerpt.
 	 *
 	 * @since 0.1.0
 	 *
@@ -191,9 +205,18 @@ final class Theme_Details {
 	 * @return mixed
 	 */
 	public static function add( mixed $text ): mixed {
-		$is_in_list = in_the_loop() || true === self::$loop?->in_the_loop || ( get_the_ID() === self::$set_up && ! wp_is_rest_endpoint() );
+		return self::is_in_list() ? self::add_to( $text, get_post() ) : $text;
+	}
 
-		return $is_in_list ? self::add_to( $text, get_post() ) : $text;
+	/**
+	 * Tells whether WordPress shows an item on a page of its own or in a list, whether it is that of the page or one with a query of its own. Not in other places: a program that reads the REST API has fields for the details, and a text in the footer is not that of the item above it.
+	 *
+	 * @since 0.1.0
+	 *
+	 * @return bool
+	 */
+	private static function is_in_list(): bool {
+		return in_the_loop() || true === self::$loop?->in_the_loop || ( get_the_ID() === self::$set_up && ! wp_is_rest_endpoint() );
 	}
 
 	/**

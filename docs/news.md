@@ -10,7 +10,7 @@ publish it in [permissions.md](permissions.md#sender-and-audience). Here stands 
 | Title | Required to publish. Lists and links show nothing else. |
 | Text, excerpt, featured image | As for posts |
 | Sender | Required to publish: the area in whose name it is written. Everybody who sees the item sees the sender. |
-| Audience | Required to publish. Only those who may edit the item see it. |
+| Audience | Required to publish. Only those who may edit the item see all of it. Readers get the rules that apply to themselves, see [Blocks](#blocks). |
 | Urgent, pinned, end | See below |
 | Channels | If the site has them, see [Channels](#channels) |
 
@@ -92,9 +92,9 @@ Five small blocks stand beside the title of an item, in a Query Loop or in the t
 
 - **Block themes** get two templates, **News Item** and **News Archive**, with the header and the footer of the theme. They can be changed in the Site Editor. If the theme brings `single-intrapress_news` or `archive-intrapress_news` itself, that one is used. WordPress 6.7 and 6.7.1 do not take these names from a plugin; there the next point holds for block themes as well.
 - **Everywhere else** the sender is added above the text or the excerpt, together with the mark for urgent items, the audience and the end: in every classic theme, in a template of a block theme from which the block for the sender was taken out, and in every list with texts or excerpts, such as the search results of many block themes or a list a theme makes with a query of its own. It has the class `intrapress-news-details` and no styles.
-- It is added to each text, unless the block for the sender stands above it, or in the template of a single item below it. A block that is hidden does not count, not even if it is hidden on some screens only or if another plugin leaves it out. Nor does one in a list beside the item, since it belongs to another place, or one in the text of the item: whoever writes that could name somebody else beside it.
+- It is added to each text, unless the block for the sender stands above it, or in the template of a single item below it. A block that is hidden does not count, not even if it is hidden on some screens only or if another plugin leaves it out. Nor does one in a list beside the item, since it belongs to another place, or one in the text of the item: whoever writes that could name somebody else beside it. Whatever stands in the text, such as a list, a shortcode or a box, the sender above it stays.
 - So it can stand there twice: if a theme shows excerpt and text of the same item, and if it shows the sender only below the text and in a pattern or a template part.
-- **Not covered:** a theme that shows only titles in its lists, such as many block themes on the page with search results, shows them there without a sender. The page of the item has it. And a classic theme that gives a date to posts only, such as Twenty Twenty-One, shows news without one. If another plugin hides the sender below the text, the page has none: the text is there before anybody can know.
+- **Not covered:** a theme that shows only titles in its lists, such as many block themes on the page with search results, shows them there without a sender. The page of the item has it. And a classic theme that gives a date to posts only, such as Twenty Twenty-One, shows news without one. If another plugin hides the sender below the text, the page has none: the text is there before anybody can know. And a theme that prints `get_the_excerpt()` itself, in place of `the_excerpt()`, shows excerpts without a sender. WordPress uses that function for descriptions and feeds too, so nothing is added there.
 
 **Shortcode.** `[intrapress_news]` shows the same lists in the classic editor and in page builders:
 

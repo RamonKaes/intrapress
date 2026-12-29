@@ -365,6 +365,71 @@ final class NewsPagesTest extends WP_UnitTestCase {
 	}
 
 	/**
+	 * What stands in a text can leave another item behind, or the state of WordPress as if there was no loop.
+	 */
+	public function test_nothing_in_the_text_of_an_item_takes_its_sender(): void {
+		self::factory()->post->create_many( 2 );
+		$other = News::add( post: array( 'post_title' => 'Another one', 'post_content' => 'We meet in the yard.' ) ); // phpcs:ignore WordPress.Arrays.ArrayDeclarationSpacing -- One item.
+		$loop  = static function ( array $query, callable $show ): string {
+			$query = new WP_Query( $query );
+			ob_start();
+			while ( $query->have_posts() ) {
+				$query->the_post();
+				$show();
+			}
+			wp_reset_postdata();
+			return (string) ob_get_clean();
+		};
+		$each  = static function ( array $query, callable $show ): string {
+			ob_start();
+			foreach ( get_posts( $query ) as $post ) {
+				$GLOBALS['post'] = $post; // phpcs:ignore WordPress.WP.GlobalVariablesOverride.Prohibited -- As themes do it.
+				setup_postdata( $post );
+				$show();
+			}
+			wp_reset_postdata();
+			return (string) ob_get_clean();
+		};
+		$query = '<!-- wp:query {"queryId":1,"query":{"perPage":2,"postType":"post","inherit":false}} --><div class="wp-block-query"><!-- wp:post-template --><!-- wp:post-title /--><!-- /wp:post-template --></div><!-- /wp:query -->';
+		add_shortcode( 'test_loop', static fn (): string => $loop( array( 'post_type' => 'post' ), 'the_title' ) ); // phpcs:ignore WordPress.Arrays.ArrayDeclarationSpacing -- One query.
+		add_shortcode( 'test_rest', static fn (): string => (string) count( rest_do_request( new WP_REST_Request( 'GET', '/wp/v2/posts' ) )->get_data() ) );
+		add_shortcode( 'test_box', static fn ( mixed $values, string $text ): string => '<div>' . apply_filters( 'the_content', $text ) . '</div>' );
+		$item  = array(
+			'post_type' => Post_Type::NAME,
+			'p'         => $this->item,
+		);
+		$block = '<!-- wp:query {"queryId":2,"query":{"perPage":1,"postType":"' . Post_Type::NAME . "\",\"exclude\":[$other],\"inherit\":false}} --><div class=\"wp-block-query\"><!-- wp:post-template --><!-- wp:post-content /--><!-- /wp:post-template --></div><!-- /wp:query -->";
+		foreach ( array( $query, '[intrapress_news]', '[test_loop]', '[test_rest]', '[test_box]First[/test_box] [test_box]Second[/test_box]' ) as $text ) {
+			wp_update_post(
+				array(
+					'ID'           => $this->item,
+					'post_content' => "We move in May.\n\n$text",
+				)
+			);
+			$found = array( 'page' => $this->classic( $this->url(), 'the_content' ) );
+			foreach ( array( home_url( '/' ), home_url( "/?p=$other&post_type=" . Post_Type::NAME ) ) as $url ) {
+				// After the loop of the page, and in it.
+				foreach ( array( false, true ) as $is_in ) {
+					$this->classic( $url, '__return_null' );
+					if ( $is_in ) {
+						rewind_posts();
+						the_post();
+					}
+					$found[ "loop, $url, $is_in" ]  = $loop( $item, 'the_content' );
+					$found[ "each, $url, $is_in" ]  = $each( array( 'include' => array( $this->item ) ) + $item, 'the_content' );
+					$found[ "block, $url, $is_in" ] = do_blocks( $block );
+				}
+			}
+			foreach ( $found as $way => $html ) {
+				$before = (string) strstr( $html, 'We move in May.', true );
+				$this->assertSame( array( 1, 0 ), array( substr_count( $before, 'From: Sales' ), substr_count( $before, 'From: Organization' ) ), "$text, $way" );
+				$this->assertSame( '[intrapress_news]' === $text ? 2 : 1, substr_count( $html, 'From: Sales' ), "$text, $way, in all" );
+			}
+		}
+		array_map( 'remove_shortcode', array( 'test_loop', 'test_rest', 'test_box' ) );
+	}
+
+	/**
 	 * Many classic themes make a list without a loop. The REST API does the same for each item and has fields for the sender.
 	 */
 	public function test_a_list_without_a_loop_says_who_sends_an_item(): void {
@@ -402,6 +467,13 @@ final class NewsPagesTest extends WP_UnitTestCase {
 	 */
 	public function test_other_items_beside_an_item_say_who_sends_them(): void {
 		$this->use_theme( 'twentytwentyfive' );
+		// After a list in a list WordPress shows the text of the first item of the page, is in no loop and names the item of the list.
+		$lists = array_map( static fn ( string $inner ): string => '<!-- wp:query {"query":{"postType":"post","inherit":false}} --><!-- wp:post-template -->' . $inner . '<!-- /wp:post-template --><!-- /wp:query -->', array( '%s', '<!-- wp:post-title /-->' ) );
+		self::factory()->post->create();
+		$html = $this->page( home_url( '/?post_type=' . Post_Type::NAME ), 'archive', sprintf( $lists[0], $lists[1] . '<!-- wp:post-content /-->' ) );
+		$this->assertStringContainsString( 'We move in May.', $html );
+		$this->assertSame( 1, substr_count( $html, 'From: Sales' ) );
+
 		News::add( post: array( 'post_title' => 'Another one', 'post_content' => 'We meet in the yard.' ) ); // phpcs:ignore WordPress.Arrays.ArrayDeclarationSpacing -- One item.
 		foreach ( array( 'post-content', 'post-excerpt' ) as $block ) {
 			$html = $this->page( $this->url(), 'single', '<!-- wp:intrapress/sender /--><!-- wp:post-content /--><!-- wp:query {"query":{"postType":"intrapress_news","inherit":false,"exclude":[' . $this->item . "]}} --><!-- wp:post-template --><!-- wp:$block /--><!-- /wp:post-template --><!-- /wp:query -->" );
