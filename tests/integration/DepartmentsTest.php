@@ -264,9 +264,70 @@ final class DepartmentsTest extends WP_UnitTestCase {
 		$this->assertSame( array(), Log_Data::lines(), 'Nothing of other terms, and nothing without a change.' );
 	}
 
+	/**
+	 * WordPress takes all taxonomies if none is named. Code that forgets the name would show ours.
+	 */
+	public function test_a_query_without_a_taxonomy_finds_nothing_of_the_organization(): void {
+		$parent   = Departments::add( 'Secret Project' );
+		$child    = Departments::add( 'Secret Project', $parent );
+		$category = self::factory()->category->create( array( 'name' => 'Secret Project' ) );
+		foreach ( array( array(), array( 'taxonomy' => null ), array( 'taxonomy' => array() ), array( 'include' => array( $parent, $child, $category ) ), array( 'include' => array( $parent, $child, $category ), 'get' => 'all' ) ) as $query ) { // phpcs:ignore WordPress.Arrays.ArrayDeclarationSpacing -- One line.
+			$this->assertSame( array( $category ), wp_list_pluck( get_terms( array( 'search' => 'Secret', 'hide_empty' => false ) + $query ), 'term_id' ) ); // phpcs:ignore WordPress.Arrays.ArrayDeclarationSpacing -- A pair.
+		}
+		$this->assertSame( '1', wp_count_terms( array( 'search' => 'Secret' ) ) );
+		$this->assertCount( 2, get_terms( array( 'taxonomy' => Type::NAME, 'hide_empty' => false ) ), 'Whoever names it gets it.' ); // phpcs:ignore WordPress.Arrays.ArrayDeclarationSpacing -- A pair.
+		$this->assertCount( 3, get_terms( array( 'taxonomy' => array( Type::NAME, 'category' ), 'search' => 'Secret', 'hide_empty' => false ) ) ); // phpcs:ignore WordPress.Arrays.ArrayDeclarationSpacing -- One line.
+		$slugs = array_map( static fn ( string $name ): string => get_term( Departments::add_position( $name ) )->slug, array( 'Secret Project', 'Secret Project!' ) );
+		$this->assertSame( $slugs, array_unique( $slugs ), 'WordPress still finds a slug that is taken.' );
+		$this->assertSame( array( 'where' => 'x' ), Hidden_Terms::leave_out( array( 'where' => 'x' ), array( 'category' ) ) );
+		$this->assertNull( Hidden_Terms::leave_out( null ) );
+	}
+
+	/**
+	 * The form of the widget offers no such taxonomy, but takes the name.
+	 */
+	public function test_no_widget_shows_a_department(): void {
+		$id = Departments::add( 'Secret Project' );
+		// The widget shows only terms that something has.
+		$GLOBALS['wpdb']->query( "UPDATE {$GLOBALS['wpdb']->term_taxonomy} SET count = 1" );
+		clean_term_cache( $id, Type::NAME );
+		$tag  = self::factory()->tag->create( array( 'name' => 'Public Tag' ) );
+		$post = self::factory()->post->create();
+		wp_set_object_terms( $post, array( $tag ), 'post_tag' );
+		$show = static fn ( string $taxonomy ): string => get_echo( 'the_widget', array( 'WP_Widget_Tag_Cloud', array( 'title' => 'Cloud', 'taxonomy' => $taxonomy ) ) ); // phpcs:ignore WordPress.Arrays.ArrayDeclarationSpacing -- One line.
+		$this->assertStringContainsString( 'Public Tag', $show( 'post_tag' ) );
+		$this->assertSame( '', $show( Type::NAME ), 'Without a title above nothing.' );
+	}
+
+	/**
+	 * The blocks for menus and for groups of widgets render those in them themselves, and leave out hooks WordPress asks elsewhere.
+	 */
+	public function test_no_block_in_another_one_shows_a_department(): void {
+		$name   = Type::NAME;
+		$id     = Departments::add( 'Secret Project' );
+		$terms  = static fn ( string $query ): string => "<!-- wp:terms-query {\"termQuery\":{{$query}\"perPage\":9,\"order\":\"asc\",\"orderBy\":\"name\",\"hideEmpty\":false}} --><!-- wp:term-template --><!-- wp:term-name /--><!-- /wp:term-template --><!-- /wp:terms-query -->";
+		$blocks = array(
+			'tag cloud'       => "<!-- wp:tag-cloud {\"taxonomy\":\"$name\",\"smallestFontSize\":\"8pt\"} /-->",
+			'categories'      => "<!-- wp:categories {\"taxonomy\":\"$name\",\"showEmpty\":true} /-->",
+			'terms'           => $terms( "\"taxonomy\":\"$name\"," ),
+			'all terms'       => $terms( '"taxonomy":null,' ),
+			'link'            => "<!-- wp:navigation-link {\"label\":\"Link\",\"url\":\"#\",\"kind\":\"taxonomy\",\"type\":\"$name\",\"id\":$id,\"metadata\":{\"bindings\":{\"label\":{\"source\":\"core/term-data\",\"args\":{\"field\":\"name\"}}}}} /-->",
+			'link, own label' => "<!-- wp:navigation-link {\"label\":\"Secret Project\",\"url\":\"#\",\"kind\":\"taxonomy\",\"type\":\"$name\",\"id\":$id} /-->",
+		);
+		foreach ( array( 0, self::factory()->user->create(), self::factory()->user->create( array( 'role' => 'administrator' ) ) ) as $user_id ) {
+			wp_set_current_user( $user_id );
+			foreach ( $blocks as $way => $block ) {
+				foreach ( array( 'group', 'widget-group', 'navigation', 'navigation-link', 'navigation-submenu' ) as $outer ) {
+					$this->assertStringNotContainsString( 'Secret Project', do_blocks( "<!-- wp:$outer {\"label\":\"Outer\",\"url\":\"#\"} -->$block<!-- /wp:$outer -->" ), "$way in $outer" );
+				}
+			}
+		}
+	}
+
 	public function test_blocks_of_others_are_left_alone(): void {
 		self::factory()->category->create( array( 'name' => 'Public News' ) );
 		$this->assertStringContainsString( 'Public News', do_blocks( '<!-- wp:categories {"taxonomy":"category","showEmpty":true} /-->' ) );
+		$this->assertStringContainsString( 'Public News', do_blocks( '<!-- wp:navigation --><!-- wp:categories {"taxonomy":"category","showEmpty":true} /--><!-- /wp:navigation -->' ) );
 		$this->assertSame( 'x', Hidden_Terms::hide( 'x', array( 'attrs' => array( 'taxonomy' => 'intrapress_not_there' ) ) ) );
 		foreach ( array( null, array(), array( 'attrs' => null ), array( 'attrs' => array( 'termQuery' => array( 'taxonomy' => 'category' ) ) ) ) as $block ) {
 			$this->assertNull( Hidden_Terms::hide( null, $block ) );

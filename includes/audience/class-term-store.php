@@ -397,12 +397,12 @@ final class Term_Store {
 	/**
 	 * Leaves the terms of all contents out of lists of terms. Their keys would tell which committees and departments something is written for.
 	 *
-	 * WordPress asks for all terms of a taxonomy, or of every one, to show them. Those of certain contents and one with a certain key are still found.
+	 * WordPress asks for all terms of a taxonomy to show them. Those of certain contents and one with a certain key are still found. A query that names no taxonomy finds none of them, see `Hidden_Terms`.
 	 *
 	 * @since 0.1.0
 	 *
 	 * @param mixed $clauses    Parts of the query.
-	 * @param mixed $taxonomies Taxonomies, none for all.
+	 * @param mixed $taxonomies Taxonomies.
 	 * @param mixed $arguments  Arguments of the query.
 	 * @return mixed
 	 */
@@ -411,7 +411,7 @@ final class Term_Store {
 		$arguments  = (array) $arguments;
 		// `term_exists()` asks for a term by its ID in this way. A block that names IDs does not.
 		$is_certain = ! empty( $arguments['object_ids'] ) || ! empty( $arguments['slug'] ) || ( ! empty( $arguments['include'] ) && 'all' === ( $arguments['get'] ?? '' ) );
-		$hidden     = array() === $taxonomies ? self::names() : array_filter( self::names(), static fn ( string $name ): bool => in_array( $name, $taxonomies, true ) );
+		$hidden     = array_filter( self::names(), static fn ( string $name ): bool => in_array( $name, $taxonomies, true ) );
 		if ( $is_certain || ! is_array( $clauses ) || array() === $hidden ) {
 			return $clauses;
 		}
