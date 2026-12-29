@@ -14,6 +14,7 @@ use IntraPress\News\Section;
 use IntraPress\News\Sections;
 use IntraPress\Permissions\Module;
 use WP_Block_Type;
+use WP_Block_Type_Registry;
 
 defined( 'ABSPATH' ) || exit;
 
@@ -117,7 +118,30 @@ final class Variations {
 	}
 
 	/**
+	 * Returns the block for the date of an item.
+	 *
+	 * The editor writes the date of today into it when a list is inserted, unless it says which date it shows. That is so since the block has a date of its own, with WordPress 6.9 or the plugin Gutenberg. Older versions show the one of the item, and do not know this: if somebody chooses the date of the last change there, a later version would go on showing this one.
+	 *
+	 * @since 0.1.0
+	 *
+	 * @return array{0: string, 1?: array<string, mixed>}
+	 */
+	public static function date(): array {
+		if ( ! isset( WP_Block_Type_Registry::get_instance()->get_registered( 'core/post-date' )->attributes['datetime'] ) ) {
+			return array( 'core/post-date' );
+		}
+		$source = array(
+			'source' => 'core/post-data',
+			'args'   => array( 'field' => 'date' ),
+		);
+
+		return array( 'core/post-date', array( 'metadata' => array( 'bindings' => array( 'datetime' => $source ) ) ) );
+	}
+
+	/**
 	 * Returns the attribute `query` of a list.
+	 *
+	 * The filter for a post format finds nothing, and `Sections` takes it away. WordPress shows posts in place of a type it does not know, so without the filter they would stand under "Urgent" on a saved page as soon as the plugin is deactivated. WordPress always has this taxonomy, and the editor asks for none of it in the preview, also if a site gives news formats or categories.
 	 *
 	 * @since 0.1.0
 	 *
@@ -137,22 +161,23 @@ final class Variations {
 			'exclude'  => array(), // phpcs:ignore WordPressVIPMinimum.Performance.WPQueryParams.PostNotIn_exclude -- Empty, as in the block of WordPress.
 			'sticky'   => '',
 			'inherit'  => false,
+			'taxQuery' => array( Sections::NOTHING => array( 0 ) ),
 		) + ( null === $section ? array() : array( Sections::PARAMETER => $section->value ) );
 	}
 
 	/**
-	 * Returns the blocks in a list: a heading, the items and a sentence for the case that there are none. An urgent list has no such sentence, since it is absent then.
+	 * Returns the blocks in a list: a heading, the items and a sentence for the case that there are none. An urgent list is absent then, so its sentence stands only in the editor, and under the heading if the plugin is deactivated.
 	 *
 	 * @since 0.1.0
 	 *
 	 * @param Section|null $section Section, or null for all news.
 	 * @param string|null  $heading Heading in place of the usual one, or empty for none. The titles stand one level below it.
-	 * @param bool         $is_full Whether to show date and excerpt beside title and sender.
+	 * @param bool         $is_full Whether to show date and excerpt beside title and sender, and in the list for the own area for whom an item is.
 	 * @return list<array{0: string, 1?: array<string, mixed>, 2?: list<mixed>}>
 	 */
 	public static function blocks( ?Section $section, ?string $heading = null, bool $is_full = true ): array {
 		list( $usual, $nothing ) = match ( $section ) {
-			Section::Urgent       => array( __( 'Urgent', 'intrapress' ), '' ),
+			Section::Urgent       => array( __( 'Urgent', 'intrapress' ), __( 'There is no urgent news here at the moment.', 'intrapress' ) ),
 			Section::Organization => array( __( 'News for Everybody', 'intrapress' ), __( 'There is nothing new here for you at the moment.', 'intrapress' ) ),
 			Section::Own_Area     => array( __( 'News for Your Area', 'intrapress' ), __( 'There is nothing new for your area at the moment.', 'intrapress' ) ),
 			Section::Channel      => array( __( 'News', 'intrapress' ), __( 'There is nothing new for you in this channel at the moment.', 'intrapress' ) ),
@@ -163,7 +188,11 @@ final class Variations {
 			'level'  => '' === $heading ? 2 : 3,
 			'isLink' => true,
 		);
-		$item      = array( array( 'core/post-title', $title ), array( 'intrapress/sender' ), ...( $is_full ? array( array( 'core/post-date' ), array( 'core/post-excerpt' ) ) : array() ) );
+		// The department and the location of the reader stand in one list, and somebody can work in several places.
+		$audience = Section::Own_Area === $section ? array( array( 'intrapress/audience' ) ) : array();
+		// WordPress counts characters in a language without spaces between words. Its own excerpts have about twice as many of both.
+		$excerpt = array( 'core/post-excerpt', array( 'excerptLength' => 'words' === wp_get_word_count_type() ? 25 : 50 ) );
+		$item    = array( array( 'core/post-title', $title ), array( 'intrapress/sender' ), ...( $is_full ? array( ...$audience, self::date(), $excerpt ) : array() ) );
 		if ( Section::Urgent !== $section || '' === $heading ) {
 			// Otherwise the heading says it. It stands after the title, since whoever goes from heading to heading with a screen reader does not hear what stands before one.
 			array_splice( $item, 1, 0, array( array( 'intrapress/news-urgent' ) ) );
@@ -172,9 +201,7 @@ final class Variations {
 		if ( '' !== $heading ) {
 			array_unshift( $blocks, array( 'core/heading', array( 'content' => $heading ) ) );
 		}
-		if ( '' !== $nothing ) {
-			$blocks[] = array( 'core/query-no-results', array(), array( array( 'core/paragraph', array( 'content' => $nothing ) ) ) );
-		}
+		$blocks[] = array( 'core/query-no-results', array(), array( array( 'core/paragraph', array( 'content' => $nothing ) ) ) );
 
 		return $blocks;
 	}

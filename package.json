@@ -16,6 +16,7 @@
 		"env:test": "wp-env --config=.wp-env.test.json",
 		"env:start": "wp-env start && wp-env start --config=.wp-env.test.json",
 		"env:stop": "wp-env stop && wp-env stop --config=.wp-env.test.json",
+		"test:js": "node --test \"tests/js/*.test.js\"",
 		"test:php": "wp-env run --config=.wp-env.test.json cli --env-cwd=wp-content/plugins/intrapress vendor/bin/phpunit",
 		"test:php:multisite": "wp-env run --config=.wp-env.test.json cli --env-cwd=wp-content/plugins/intrapress vendor/bin/phpunit -c phpunit-multisite.xml.dist",
 		"measure": "wp-env run cli --env-cwd=wp-content/plugins/intrapress wp eval-file tests/measure/measure.php",

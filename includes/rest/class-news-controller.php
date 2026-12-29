@@ -98,6 +98,7 @@ final class News_Controller extends Contents_Controller {
 		return ! is_string( $section ) || '' === $section ? $arguments : array(
 			Lists::VARIABLE    => true,
 			Sections::VARIABLE => $section,
+			Sections::CHANNELS => Sections::channels( $request['channels'] ?? null ),
 		) + $arguments;
 	}
 

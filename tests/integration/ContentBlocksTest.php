@@ -301,12 +301,34 @@ final class ContentBlocksTest extends WP_UnitTestCase {
 			preg_match_all( '~<h3 class="wp-block-post-title"><a [^>]*>(.*?)</a></h3>~', $html, $titles );
 			$this->assertSame( $expected[ $name ], $titles[1], $name );
 			$this->assertStringContainsString( (string) $variation['innerBlocks'][0][1]['content'], $html );
+			$this->assertStringContainsString( '<!-- wp:core/query-no-results', $this->stored( $variation['innerBlocks'] ), "$name: a heading alone says nothing in the editor, and on the page if the plugin is deactivated." );
 			$this->assertSame( array() === $titles[1], str_contains( $html, 'There is nothing new for you in this channel at the moment.' ) );
+			$this->assertSame( 'intrapress/news-own-area' === $name ? 2 : 0, substr_count( $html, 'For: IT' ), "$name: only what is not for everybody says for whom it is." );
 			if ( 'intrapress/news-own-area' === $name ) {
 				$this->assertGreaterThan( strpos( $html, 'Fire drill' ), strpos( $html, '<strong>Urgent</strong>' ), 'After its title, or a screen reader that goes from heading to heading leaves it out.' );
 			}
 		}
 		$this->assertGreaterThan( 0, $urgent );
+	}
+
+	/**
+	 * Several lists stand on a home page. WordPress would show 55 words of each item.
+	 */
+	public function test_a_list_shows_only_the_beginning_of_an_item(): void {
+		wp_set_current_user( $this->employee( array( 'department' => $this->areas['it'] ) ) );
+		News::add( post: array( 'post_content' => implode( ' ', array_map( static fn ( int $number ): string => "word$number", range( 1, 90 ) ) ) ) );
+		$list = $this->variations()['intrapress/news-organization'];
+		$show = fn (): string => do_blocks( $this->stored( array( array( 'core/query', array( 'queryId' => 1 ) + $list['attributes'], $list['innerBlocks'] ) ) ) );
+		$this->assertStringContainsString( ' word25&hellip;', $show() );
+		$this->assertStringNotContainsString( 'word26', $show() );
+		// Japanese has no spaces between words.
+		$type                                  = $GLOBALS['wp_locale']->word_count_type;
+		$GLOBALS['wp_locale']->word_count_type = 'characters_excluding_spaces';
+		try {
+			$this->assertStringContainsString( '"excerptLength":50', $this->stored( $this->variations()['intrapress/news-organization']['innerBlocks'] ) );
+		} finally {
+			$GLOBALS['wp_locale']->word_count_type = $type;
+		}
 	}
 
 	/**
@@ -326,7 +348,7 @@ final class ContentBlocksTest extends WP_UnitTestCase {
 				$this->assertSame( 'core/query', $list['blockName'] );
 				$this->assertSame( array( $name, $variation['attributes']['query'] ), array( $list['attrs']['namespace'], $list['attrs']['query'] ), $key );
 				$this->assertStringContainsString( '<!-- wp:intrapress/sender /-->', $pattern['content'], $key );
-				$this->assertSame( str_ends_with( $key, '-full' ), str_contains( $pattern['content'], '<!-- wp:post-excerpt /-->' ), $key );
+				$this->assertSame( str_ends_with( $key, '-full' ), str_contains( $pattern['content'], '<!-- wp:post-excerpt {"excerptLength":25} /-->' ), $key );
 			}
 		}
 		$this->assertSame( array_keys( $patterns ), $names, 'Each belongs to a list.' );
@@ -362,6 +384,8 @@ final class ContentBlocksTest extends WP_UnitTestCase {
 		$packages = array_map( static fn ( string $name ): string => 'wp-' . strtolower( (string) preg_replace( '/[A-Z]/', '-$0', $name ) ), array_unique( $used[1] ) );
 		$needed   = wp_scripts()->registered[ Content_Blocks::SCRIPT ]->deps;
 		$this->assertSame( array(), array_diff( $packages, $needed ) );
+		$type = get_post_type_object( Post_Type::NAME );
+		$this->assertStringContainsString( "'/{$type->rest_namespace}/{$type->rest_base}?'", $script, 'The address of the preview.' );
 		// The store of the REST API has no name in `wp`.
 		$this->assertSame( array( 'wp-core-data' ), array_values( array_diff( $needed, $packages ) ) );
 	}

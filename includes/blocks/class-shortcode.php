@@ -99,7 +99,7 @@ final class Shortcode {
 		$heading = is_string( $asked['heading'] ) ? $asked['heading'] : null;
 		if ( Section::Channel === $section ) {
 			$channel           = is_numeric( $asked['channel'] ) ? (int) $asked['channel'] : 0;
-			$query['channels'] = array( 'terms' => array( $channel ) );
+			$query['channels'] = array( 'terms' => array( $channel ), 'include_children' => true ); // phpcs:ignore WordPress.Arrays.ArrayDeclarationSpacing -- One channel.
 			$heading         ??= Channels::name( $channel );
 		}
 

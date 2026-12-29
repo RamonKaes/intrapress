@@ -7,7 +7,9 @@
 
 namespace IntraPress\Tests\Integration;
 
+use IntraPress\Blocks\Markup;
 use IntraPress\Blocks\Templates;
+use IntraPress\Blocks\Variations;
 use IntraPress\News\Channels;
 use IntraPress\News\Details;
 use IntraPress\News\Post_Type;
@@ -18,7 +20,9 @@ use IntraPress\Tests\Support\Assignments;
 use IntraPress\Tests\Support\Departments;
 use IntraPress\Tests\Support\News;
 use IntraPress\Tests\Support\Notices;
+use WP_Block_Patterns_Registry;
 use WP_Block_Templates_Registry;
+use WP_Block_Type_Registry;
 use WP_Query;
 use WP_REST_Request;
 use WP_UnitTestCase;
@@ -225,6 +229,8 @@ final class NewsPagesTest extends WP_UnitTestCase {
 			$html = $this->page( $url, $kind );
 			$this->assertContains( 'We move in May.', self::texts( $html, '//main//text()[normalize-space()]' ), $kind );
 			$this->assertSame( array(), self::texts( $html, '//main//text()[normalize-space()][not(ancestor::*[contains(concat(" ", @class, " "), " wp-block-column ")])]' ), $kind );
+			// In a row the longest word decides how wide a block is at least, also in a column.
+			$this->assertSame( array(), self::texts( $html, '//main//*[contains(concat(" ", @class, " "), " wp-block-column ")]//*[contains(concat(" ", @class, " "), " is-layout-flex ")]//text()[normalize-space()]' ), $kind );
 			// Without it the content begins at the edge of the window.
 			$this->assertCount( 1, self::texts( $html, '//main//*[contains(concat(" ", @class, " "), " wp-block-column ")][contains(concat(" ", @class, " "), " is-layout-constrained ")]' ), $kind );
 		}
@@ -257,6 +263,42 @@ final class NewsPagesTest extends WP_UnitTestCase {
 		$text = '//main//*[' . $has( 'wp-block-post-content' ) . ']';
 		$this->assertSame( array( 'We move in May.' ), self::texts( $html, $text . '[' . $has( 'is-layout-constrained' ) . ']' ) );
 		$this->assertSame( array(), self::texts( $html, "$text/ancestor-or-self::*[ancestor-or-self::main][parent::*[" . $has( 'is-layout-constrained' ) . ']][not(' . $has( 'alignfull' ) . ')]' ) );
+	}
+
+	/**
+	 * The editor of WordPress 6.9 and later writes the date of today into a block for a date that does not say which one it shows, as soon as a list is inserted. Older versions show the one of the item, or that of the last change if somebody chooses it, which a later one does only if the block says nothing else.
+	 */
+	public function test_each_date_says_that_it_is_that_of_the_item(): void {
+		$this->use_theme( 'twentytwentyfive' );
+		$texts = array();
+		foreach ( WP_Block_Type_Registry::get_instance()->get_registered( 'core/query' )->get_variations() as $variation ) {
+			$texts[ $variation['name'] ] = Markup::of( array( array( 'core/query', $variation['attributes'], $variation['innerBlocks'] ) ) );
+		}
+		$texts += wp_list_pluck( WP_Block_Patterns_Registry::get_instance()->get_all_registered(), 'content', 'name' ) + wp_list_pluck( WP_Block_Templates_Registry::get_instance()->get_all_registered(), 'content' );
+		$texts  = array_filter( $texts, static fn ( string $name ): bool => 1 === preg_match( '~^intrapress/~', $name ) && ! str_ends_with( $name, '-titles' ), ARRAY_FILTER_USE_KEY );
+		$this->assertCount( is_wp_version_compatible( '6.7.2' ) ? 10 : 8, $texts );
+		$source = is_wp_version_compatible( '6.9' ) ? array( 'datetime' => array( 'source' => 'core/post-data', 'args' => array( 'field' => 'date' ) ) ) : null; // phpcs:ignore WordPress.Arrays.ArrayDeclarationSpacing -- One line.
+		foreach ( $texts as $name => $text ) {
+			$dates  = array();
+			$blocks = parse_blocks( $text );
+			while ( array() !== $blocks ) {
+				$block = array_shift( $blocks );
+				array_push( $blocks, ...$block['innerBlocks'] );
+				if ( 'core/post-date' === $block['blockName'] ) {
+					$dates[] = $block['attrs']['metadata']['bindings'] ?? null;
+				}
+			}
+			$this->assertSame( array( $source ), $dates, $name );
+		}
+		// The plugin Gutenberg brings the block of a later version to an earlier one.
+		$block             = WP_Block_Type_Registry::get_instance()->get_registered( 'core/post-date' );
+		$before            = $block->attributes;
+		$block->attributes = null === $source ? $before + array( 'datetime' => array( 'type' => 'string' ) ) : array_diff_key( $before, array( 'datetime' => 0 ) );
+		$other             = Variations::date();
+		$block->attributes = $before;
+		$this->assertSame( null === $source, isset( $other[1] ) );
+		wp_update_post( array( 'ID' => $this->item, 'post_date' => '2024-03-15 12:00:00' ) ); // phpcs:ignore WordPress.Arrays.ArrayDeclarationSpacing -- A pair.
+		$this->assertStringContainsString( 'March 15, 2024', do_blocks( $texts['intrapress/news-own-area'] ) );
 	}
 
 	/**
@@ -668,6 +710,9 @@ final class NewsPagesTest extends WP_UnitTestCase {
 		$this->assertSame( array( 'New office' ), $this->titles( '[intrapress_news section="own_area"]' ) );
 		$this->assertSame( array( 'For all' ), $this->titles( '[intrapress_news section="organization"]' ) );
 		$this->assertSame( array( 'For all' ), $this->titles( "[intrapress_news section='channel' channel='$channel']" ) );
+		$below = self::factory()->term->create( array( 'taxonomy' => Channels::NAME, 'parent' => $channel ) ); // phpcs:ignore WordPress.Arrays.ArrayDeclarationSpacing -- One channel.
+		wp_set_object_terms( $all, array( $below ), Channels::NAME );
+		$this->assertSame( array( 'For all' ), $this->titles( "[intrapress_news section='channel' channel='$channel']" ), 'It is in a channel below.' );
 
 		$list = "[intrapress_news section='channel' channel='$channel']";
 		$this->assertStringContainsString( '<h2 class="wp-block-heading">Magazine</h2>', do_shortcode( $list ) );

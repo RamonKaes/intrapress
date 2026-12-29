@@ -122,6 +122,7 @@ npm install
 | `composer lint:fix` | Fix what can be fixed automatically |
 | `composer analyse` | PHPStan at the strictest level |
 | `composer test:unit` | Unit tests |
+| `npm run test:js` | Tests for the scripts of the editor, with Node alone |
 | `npm run env:start` | Start the development site (http://localhost:8890) and the test site (http://localhost:8891) |
 | `npm run test:php` | Integration tests; they reset the database of the test site. The leak test takes some minutes of it, `-- --exclude-group leak,ms-required` leaves it out while you work. With `INTRAPRESS_LEAK_TEST=all` in the environment of PHPUnit everybody asks on every way, which takes about half as long again |
 | `npm run test:php:multisite` | Integration tests on a multisite, without the leak test with `-- --exclude-group leak,ms-excluded` |

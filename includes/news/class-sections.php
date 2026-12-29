@@ -50,13 +50,22 @@ final class Sections {
 	public const PARAMETER = 'section';
 
 	/**
-	 * Name of the query variable with the condition for the channels, as WordPress has it in `tax_query`.
+	 * Name of the taxonomy in the filter of our lists that finds nothing, see `Variations::query()`.
 	 *
 	 * @since 0.1.0
 	 *
 	 * @var string
 	 */
-	private const CHANNELS = 'intrapress_news_channels';
+	public const NOTHING = 'post_format';
+
+	/**
+	 * Name of the query variable with the channels of a section, as `channels()` returns them. They stand beside `tax_query`, where another plugin can replace them or join them with OR.
+	 *
+	 * @since 0.1.0
+	 *
+	 * @var string
+	 */
+	public const CHANNELS = 'intrapress_news_channels';
 
 	/**
 	 * Items that a block with urgent news has shown on this page, by site and reader: a process can make a page with a list of another site, or the same list for several people.
@@ -98,6 +107,25 @@ final class Sections {
 		add_filter( 'render_block_context', array( self::class, 'ask_on_its_own' ), PHP_INT_MAX );
 		add_action( 'wp', array( self::class, 'forget' ) );
 		add_action( 'rest_api_init', array( self::class, 'separate_answers' ) );
+		add_action( 'added_term_relationship', array( self::class, 'forget_queries' ), 10, 3 );
+		add_action( 'deleted_term_relationships', array( self::class, 'forget_queries' ), 10, 3 );
+	}
+
+	/**
+	 * Makes WordPress search for the items of a channel again after an item was put into one or taken out.
+	 *
+	 * It keeps the result of a query until a post changes, and only one with `tax_query` until a term does. The channels of a section are not there.
+	 *
+	 * @since 0.1.0
+	 *
+	 * @param int    $post_id  ID of the item.
+	 * @param mixed  $tt_ids   ID of the term in its taxonomy, or a list of them.
+	 * @param string $taxonomy Taxonomy.
+	 */
+	public static function forget_queries( int $post_id, mixed $tt_ids, string $taxonomy ): void {
+		if ( Channels::NAME === $taxonomy ) {
+			wp_cache_set_posts_last_changed();
+		}
 	}
 
 	/**
@@ -195,7 +223,8 @@ final class Sections {
 			// WordPress shows posts in place of a type it has no page for.
 			return array( 'post__in' => array( 0 ) ) + $vars;
 		}
-		$section = $asked[ self::PARAMETER ] ?? '';
+		$vars['tax_query'] = self::without_nothing( is_array( $vars['tax_query'] ?? null ) ? $vars['tax_query'] : array() ); // phpcs:ignore WordPress.DB.SlowDBQuery -- It takes a condition away.
+		$section           = $asked[ self::PARAMETER ] ?? '';
 		if ( '' !== $section || '' === ( $vars['s'] ?? '' ) ) {
 			$vars[ Lists::VARIABLE ] = true;
 		}
@@ -208,10 +237,10 @@ final class Sections {
 			$vars[ self::VARIABLE ] = $section;
 		}
 		if ( Section::Channel->value === $section ) {
-			$vars['tax_query'] = array( self::channels( $asked['channels'] ?? null ) ); // phpcs:ignore WordPress.DB.SlowDBQuery -- Measured, see docs/data-model.md.
+			$vars[ self::CHANNELS ] = self::channels( $asked['channels'] ?? null );
 		}
 		if ( Section::Urgent->value !== $section ) {
-			$vars['post__not_in'] = array_values( array_unique( array( ...array_filter( (array) ( $vars['post__not_in'] ?? array() ), 'is_int' ), ...self::shown() ) ) ); // phpcs:ignore WordPressVIPMinimum.Performance.WPQueryParams.PostNotIn_post__not_in -- The few items of an urgent list, measured in docs/data-model.md.
+			$vars['post__not_in'] = array_values( array_unique( array( ...wp_parse_id_list( (array) ( $vars['post__not_in'] ?? array() ) ), ...self::shown() ) ) ); // phpcs:ignore WordPressVIPMinimum.Performance.WPQueryParams.PostNotIn_post__not_in -- The few items of an urgent list, measured in docs/data-model.md.
 		} elseif ( 'core/post-template' === $name ) {
 			$vars['intrapress_news_remember'] = true;
 		}
@@ -220,20 +249,59 @@ final class Sections {
 	}
 
 	/**
-	 * Returns the condition for the channels of a block. It has the form of the parameter `channels` of the REST API, since the editor hands it on.
+	 * Takes the filter that finds nothing out of the conditions of a list. It is there for the time without the plugin.
 	 *
 	 * @since 0.1.0
 	 *
-	 * @param mixed $asked Attribute.
-	 * @return array<string, mixed>
+	 * @param array<mixed> $conditions Conditions as in `tax_query`. WordPress puts them one level deeper if the list has a filter for formats as well.
+	 * @return array<mixed>
 	 */
-	private static function channels( mixed $asked ): array {
-		$terms = is_array( $asked ) && is_array( $asked['terms'] ?? null ) ? $asked['terms'] : array();
+	private static function without_nothing( array $conditions ): array {
+		$rest = array();
+		foreach ( $conditions as $key => $condition ) {
+			$is_group = is_array( $condition ) && ! isset( $condition['taxonomy'] );
+			$kept     = $is_group ? self::without_nothing( $condition ) : $condition;
+			// WordPress takes away the only term, since none has the ID 0. It takes an empty group for a condition that nothing fulfills as well, so one stays only if somebody else has put it there.
+			$is_nothing = $is_group ? array() === $kept && array() !== $condition : is_array( $kept ) && self::NOTHING === $kept['taxonomy'] && 'IN' === self::operator( $kept ) && isset( $kept['terms'] ) && array() === array_filter( (array) $kept['terms'] );
+			if ( ! $is_nothing ) {
+				$rest[ $key ] = $kept;
+			}
+		}
+
+		return $rest;
+	}
+
+	/**
+	 * Returns how a condition of `tax_query` compares, as WordPress reads it.
+	 *
+	 * @since 0.1.0
+	 *
+	 * @param array<mixed> $condition Condition.
+	 * @return string In capital letters.
+	 */
+	private static function operator( array $condition ): string {
+		$operator = $condition['operator'] ?? 'IN';
+
+		return is_string( $operator ) ? strtoupper( $operator ) : '';
+	}
+
+	/**
+	 * Returns the channels somebody asks for. A block names them as the parameter `channels` of the REST API does, so that the page and the preview in the editor show the same: as IDs, or as an object with `terms` and `include_children`.
+	 *
+	 * @since 0.1.0
+	 *
+	 * @param mixed $asked Attribute or parameter.
+	 * @return array{terms: list<int>, include_children: bool} Without `include_children` those below them are not meant, as everywhere in the REST API.
+	 */
+	public static function channels( mixed $asked ): array {
+		$asked = is_array( $asked ) ? $asked : array( 'terms' => $asked );
+		$terms = wp_is_numeric_array( $asked ) ? $asked : $asked['terms'] ?? array();
+		// The REST API takes a text with commas for a list.
+		$terms = is_array( $terms ) || is_scalar( $terms ) ? wp_parse_list( is_array( $terms ) ? $terms : (string) $terms ) : array();
 
 		return array(
-			'taxonomy'         => Channels::NAME,
 			'terms'            => array_values( array_filter( array_map( static fn ( mixed $id ): int => is_numeric( $id ) ? (int) $id : 0, $terms ) ) ),
-			'include_children' => true,
+			'include_children' => wp_validate_boolean( $asked['include_children'] ?? false ),
 		);
 	}
 
@@ -312,7 +380,7 @@ final class Sections {
 	/**
 	 * Takes the channels of a section out of the conditions of WordPress, which joins the tables and groups the result: 780 ms for a channel with 10,000 items. `where()` asks for them in its own way.
 	 *
-	 * Only the usual condition is taken: items in one of some channels, named by their IDs. Any other stays with WordPress and the section finds nothing.
+	 * The REST API has them there as well, and a plugin names them there. Only the usual condition is taken: items in one of some channels, named by their IDs. Any other stays with WordPress, and the section finds nothing if it has no other channel.
 	 *
 	 * @since 0.1.0
 	 *
@@ -323,31 +391,71 @@ final class Sections {
 		if ( Section::Channel->value !== $query->get( self::VARIABLE ) || ! is_array( $conditions ) ) {
 			return;
 		}
-		foreach ( $conditions as $key => $condition ) {
-			if ( is_array( $condition ) && Channels::NAME === ( $condition['taxonomy'] ?? '' ) && 'IN' === ( $condition['operator'] ?? 'IN' ) && 'term_id' === ( $condition['field'] ?? 'term_id' ) ) {
-				unset( $conditions[ $key ] );
-				$query->set( 'tax_query', $conditions );
-				$query->set( self::CHANNELS, $condition );
-				return;
-			}
+		$known                   = $query->get( self::CHANNELS );
+		list( $rest, $channels ) = self::split_channels( $conditions, is_array( $known ) ? $known : null );
+		if ( null !== $channels ) {
+			$query->set( 'tax_query', $rest );
+			$query->set( self::CHANNELS, $channels );
 		}
 	}
 
 	/**
-	 * Returns the channels of a condition, with those below them.
+	 * Returns the conditions of a list without the one for its channels, and these. Another plugin can have put all conditions into a group, beside one of its own.
 	 *
 	 * @since 0.1.0
 	 *
-	 * @param mixed $condition Condition in the form of WordPress.
+	 * @param array<mixed>      $conditions Conditions as in `tax_query`.
+	 * @param array<mixed>|null $known      Channels of the section, or null to take the first ones. A condition for others is a filter beside them.
+	 * @return array{array<mixed>, array<mixed>|null} Null if there is none, or only as one of several possibilities.
+	 */
+	private static function split_channels( array $conditions, ?array $known ): array {
+		$groups   = array_filter( $conditions, 'is_array' );
+		$relation = $conditions['relation'] ?? 'AND';
+		if ( is_string( $relation ) && 'OR' === strtoupper( $relation ) && count( $groups ) > 1 ) {
+			return array( $conditions, null );
+		}
+		foreach ( $groups as $key => $condition ) {
+			if ( Channels::NAME === ( $condition['taxonomy'] ?? '' ) && 'IN' === self::operator( $condition ) && 'term_id' === ( $condition['field'] ?? 'term_id' ) ) {
+				// Here WordPress means those below as well, unless somebody says otherwise, and takes any text for a yes.
+				$channels = self::channels(
+					array(
+						'terms'            => (array) ( $condition['terms'] ?? array() ),
+						'include_children' => (bool) ( $condition['include_children'] ?? true ),
+					)
+				);
+				if ( null === $known || $known === $channels ) {
+					unset( $conditions[ $key ] );
+					return array( $conditions, $channels );
+				}
+			}
+		}
+		foreach ( $groups as $key => $group ) {
+			list( $rest, $found ) = self::split_channels( $group, $known );
+			if ( null !== $found ) {
+				$conditions[ $key ] = $rest;
+				// WordPress finds nothing for an empty group.
+				return array( array() === $rest ? array_diff_key( $conditions, array( $key => 0 ) ) : $conditions, $found );
+			}
+		}
+
+		return array( $conditions, null );
+	}
+
+	/**
+	 * Returns the channels of a section, with those below them if they are meant.
+	 *
+	 * @since 0.1.0
+	 *
+	 * @param mixed $asked Channels as `channels()` returns them.
 	 * @return list<int> IDs of the terms in their taxonomy. None while channels are off, and if there is no such channel.
 	 */
-	private static function channel_terms( mixed $condition ): array {
-		$asked = is_array( $condition ) ? $condition : array();
-		$ids   = array_values( array_filter( array_map( static fn ( mixed $id ): int => is_numeric( $id ) ? (int) $id : 0, (array) ( $asked['terms'] ?? array() ) ) ) );
+	private static function channel_terms( mixed $asked ): array {
+		$asked = self::channels( $asked );
+		$ids   = $asked['terms'];
 		if ( array() === $ids || ! Channels::is_on() ) {
 			return array();
 		}
-		foreach ( false === ( $asked['include_children'] ?? true ) ? array() : $ids as $id ) {
+		foreach ( $asked['include_children'] ? $ids : array() as $id ) {
 			$below = get_term_children( $id, Channels::NAME );
 			$ids   = array( ...$ids, ...( is_array( $below ) ? array_values( array_filter( $below, 'is_int' ) ) : array() ) );
 		}

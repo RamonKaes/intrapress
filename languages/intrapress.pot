@@ -8,7 +8,7 @@ msgstr ""
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "MIME-Version: 1.0\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
-"POT-Creation-Date: 2026-12-28T20:58:54+00:00\n"
+"POT-Creation-Date: 2026-12-29T12:27:54+00:00\n"
 "Project-Id-Version: IntraPress 0.1.0\n"
 "Report-Msgid-Bugs-To: https://wordpress.org/support/plugin/intrapress\n"
 "X-Domain: intrapress\n"
@@ -2319,6 +2319,9 @@ msgstr ""
 msgid "News of a channel that you choose, including the channels below it."
 msgstr ""
 
+msgid "There is no urgent news here at the moment."
+msgstr ""
+
 msgid "There is nothing new here for you at the moment."
 msgstr ""
 
@@ -3392,16 +3395,16 @@ msgstr ""
 msgid "Sender, audience and channels are all names. Without the word in front, nobody knows which of them is meant."
 msgstr ""
 
-msgid "Channel"
-msgstr ""
-
-msgid "Choose a channel"
-msgstr ""
-
 msgid "There are no channels yet. Intranet administrators add them under News > Channels."
 msgstr ""
 
 msgid "The channels cannot be loaded. Perhaps they are switched off under Settings > IntraPress."
+msgstr ""
+
+msgid "Channel"
+msgstr ""
+
+msgid "Choose a channel"
 msgstr ""
 
 msgid "Choose the channel whose news this list shows."
