@@ -14,6 +14,7 @@ use IntraPress\News\Section;
 use IntraPress\News\Sections;
 use IntraPress\Permissions\Module;
 use WP_Block_Type;
+use WP_Block_Type_Registry;
 
 defined( 'ABSPATH' ) || exit;
 
@@ -25,27 +26,6 @@ defined( 'ABSPATH' ) || exit;
  * @since 0.1.0
  */
 final class Variations {
-
-	/**
-	 * Block for the date of an item. It says which date it shows, or the editor of WordPress 6.9 and later writes the date of today into it when a list is inserted. Older versions show the one of the item anyway.
-	 *
-	 * @since 0.1.0
-	 *
-	 * @var array{string, array<string, mixed>}
-	 */
-	public const DATE = array(
-		'core/post-date',
-		array(
-			'metadata' => array(
-				'bindings' => array(
-					'datetime' => array(
-						'source' => 'core/post-data',
-						'args'   => array( 'field' => 'date' ),
-					),
-				),
-			),
-		),
-	);
 
 	/**
 	 * Registers the hooks.
@@ -138,6 +118,27 @@ final class Variations {
 	}
 
 	/**
+	 * Returns the block for the date of an item.
+	 *
+	 * The editor writes the date of today into it when a list is inserted, unless it says which date it shows. That is so since the block has a date of its own, with WordPress 6.9 or the plugin Gutenberg. Older versions show the one of the item, and do not know this: if somebody chooses the date of the last change there, a later version would go on showing this one.
+	 *
+	 * @since 0.1.0
+	 *
+	 * @return array{0: string, 1?: array<string, mixed>}
+	 */
+	public static function date(): array {
+		if ( ! isset( WP_Block_Type_Registry::get_instance()->get_registered( 'core/post-date' )->attributes['datetime'] ) ) {
+			return array( 'core/post-date' );
+		}
+		$source = array(
+			'source' => 'core/post-data',
+			'args'   => array( 'field' => 'date' ),
+		);
+
+		return array( 'core/post-date', array( 'metadata' => array( 'bindings' => array( 'datetime' => $source ) ) ) );
+	}
+
+	/**
 	 * Returns the attribute `query` of a list.
 	 *
 	 * The filter for categories finds nothing, and `Sections` takes it away. WordPress shows posts in place of a type it does not know, so without the filter they would stand under "Urgent" on a saved page as soon as the plugin is deactivated.
@@ -191,7 +192,7 @@ final class Variations {
 		$audience = Section::Own_Area === $section ? array( array( 'intrapress/audience' ) ) : array();
 		/* translators: Number of words, or of characters in a language without spaces, that a list on a page shows of each news item. It is about half of "55" (excerpt_length) of WordPress. Do not translate it into words. */
 		$excerpt = array( 'core/post-excerpt', array( 'excerptLength' => (int) _x( '25', 'length of an excerpt in a list', 'intrapress' ) ) );
-		$item    = array( array( 'core/post-title', $title ), array( 'intrapress/sender' ), ...( $is_full ? array( ...$audience, self::DATE, $excerpt ) : array() ) );
+		$item    = array( array( 'core/post-title', $title ), array( 'intrapress/sender' ), ...( $is_full ? array( ...$audience, self::date(), $excerpt ) : array() ) );
 		if ( Section::Urgent !== $section || '' === $heading ) {
 			// Otherwise the heading says it. It stands after the title, since whoever goes from heading to heading with a screen reader does not hear what stands before one.
 			array_splice( $item, 1, 0, array( array( 'intrapress/news-urgent' ) ) );

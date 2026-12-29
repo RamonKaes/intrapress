@@ -105,7 +105,7 @@ final class Templates {
 
 <!-- wp:intrapress/audience /-->
 
-' . Markup::of( array( Variations::DATE ) ) . '</div>
+' . Markup::of( array( Variations::date() ) ) . '</div>
 <!-- /wp:group -->
 
 <!-- wp:intrapress/news-end /-->
@@ -136,7 +136,7 @@ final class Templates {
 <!-- wp:group {"style":{"spacing":{"blockGap":"0"}},"layout":{"type":"default"}} -->
 <div class="wp-block-group"><!-- wp:intrapress/sender /-->
 
-' . Markup::of( array( Variations::DATE ) ) . '</div>
+' . Markup::of( array( Variations::date() ) ) . '</div>
 <!-- /wp:group -->
 
 <!-- wp:post-excerpt /-->
