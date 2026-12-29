@@ -35,11 +35,11 @@ final class Theme_Details {
 	private static int $shown = 0;
 
 	/**
-	 * The same as it was before each text that is being made, the innermost last, with the item that gets the details above that text, or null, the place in the list of the page and the block the text stands in.
+	 * Each text that is being made, the innermost last: the same as it was before it, the item that gets the details above it, or null, the list of the page with the place in it, and the block the text stands in.
 	 *
 	 * @since 0.1.0
 	 *
-	 * @var list<array{int, WP_Post|null, int, mixed}>
+	 * @var list<array{shown: int, post: WP_Post|null, query: mixed, place: int, block: mixed}>
 	 */
 	private static array $before_text = array();
 
@@ -151,21 +151,9 @@ final class Theme_Details {
 		self::$last   = $post instanceof WP_Post ? $post : null;
 		self::$set_up = $post instanceof WP_Post && ( self::$loop->post->ID ?? 0 ) !== $post->ID ? $post->ID : 0;
 
-		$is_back       = 0 === self::$set_up && ( $GLOBALS['wp_query'] ?? null ) === self::$loop && self::place() === ( end( self::$before_text )[2] ?? null );
+		$around        = end( self::$before_text );
+		$is_back       = false !== $around && 0 === self::$set_up && $around['query'] === self::$loop && self::$loop?->current_post === $around['place'];
 		self::$is_list = ! $is_back && ( 0 === self::$set_up || ! wp_is_rest_endpoint() );
-	}
-
-	/**
-	 * Returns the place in the list of the page.
-	 *
-	 * @since 0.1.0
-	 *
-	 * @return int
-	 */
-	private static function place(): int {
-		$query = $GLOBALS['wp_query'] ?? null;
-
-		return $query instanceof WP_Query ? $query->current_post : -1;
 	}
 
 	/**
@@ -180,11 +168,19 @@ final class Theme_Details {
 	 */
 	public static function begin_content( mixed $text ): mixed {
 		$block    = WP_Block_Supports::$block_to_render;
-		$is_block = is_array( $block ) && 'core/post-content' === ( $block['blockName'] ?? '' ) && ( end( self::$before_text )[3] ?? null ) !== $block;
+		$is_block = is_array( $block ) && 'core/post-content' === ( $block['blockName'] ?? '' ) && ( end( self::$before_text )['block'] ?? null ) !== $block;
 		// This block takes the text that was set up last. After a list in a list it is that of another item than the one WordPress names, and no loop is left.
 		$post = $is_block ? self::$last ?? get_post() : get_post();
 
-		self::$before_text[] = array( self::$shown, $is_block || self::is_in_list() ? $post : null, self::place(), $block );
+		$query = $GLOBALS['wp_query'] ?? null;
+
+		self::$before_text[] = array(
+			'shown' => self::$shown,
+			'post'  => $is_block || self::is_in_list() ? $post : null,
+			'query' => $query,
+			'place' => $query instanceof WP_Query ? $query->current_post : -1,
+			'block' => $block,
+		);
 		// Shortcodes for boxes and tabs send what is in them through the same filter. The sender stands above the whole text already.
 		self::$shown = $post->ID ?? 0;
 
@@ -200,9 +196,10 @@ final class Theme_Details {
 	 * @return mixed
 	 */
 	public static function add_to_content( mixed $text ): mixed {
-		list( self::$shown, $post ) = array_pop( self::$before_text ) ?? array( 0, null );
+		$before      = array_pop( self::$before_text );
+		self::$shown = $before['shown'] ?? 0;
 
-		return doing_filter( 'get_the_excerpt' ) ? $text : self::add_to( $text, $post );
+		return doing_filter( 'get_the_excerpt' ) ? $text : self::add_to( $text, $before['post'] ?? null );
 	}
 
 	/**
@@ -241,8 +238,8 @@ final class Theme_Details {
 	 * @return bool
 	 */
 	private static function is_in_list(): bool {
-		// In a text only a list in it has items of its own.
-		if ( array() !== self::$before_text && ! self::$is_list ) {
+		// In the text of an item only a list has other items. A page builder can send its template through the same filter, and the text of the item in there is the first.
+		if ( ! self::$is_list && array() !== array_filter( self::$before_text, static fn ( array $around ): bool => Post_Type::NAME === $around['post']?->post_type ) ) {
 			return false;
 		}
 

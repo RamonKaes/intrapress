@@ -459,6 +459,68 @@ final class NewsPagesTest extends WP_UnitTestCase {
 	}
 
 	/**
+	 * Old shortcodes for lists with pages put their query in the place of that of the page.
+	 */
+	public function test_a_list_that_replaces_the_query_of_the_page_says_who_sends_each_item(): void {
+		$other = News::add( post: array( 'post_title' => 'Another one', 'post_content' => 'We meet in the yard.' ) ); // phpcs:ignore WordPress.Arrays.ArrayDeclarationSpacing -- One item.
+		$query = array(
+			'post_type' => Post_Type::NAME,
+			'post__in'  => array( $this->item, $other ),
+			'orderby'   => 'post__in',
+		);
+		foreach ( array( 'the_content', 'the_excerpt' ) as $show ) {
+			add_shortcode(
+				'test_list',
+				static function () use ( $query, $show ): string {
+					query_posts( $query ); // phpcs:ignore WordPress.WP.DiscouragedFunctions.query_posts_query_posts -- As such shortcodes do it.
+					ob_start();
+					while ( have_posts() ) {
+						the_post();
+						$show();
+					}
+					wp_reset_query(); // phpcs:ignore WordPress.WP.DiscouragedFunctions.wp_reset_query_wp_reset_query -- See above.
+					return (string) ob_get_clean();
+				}
+			);
+			// On a page and in the text of a third item.
+			$text = array(
+				'post_type'    => 'page',
+				'post_content' => 'Page [test_list]',
+			);
+			foreach ( array( self::factory()->post->create( $text ), News::add( post: array( 'post_type' => Post_Type::NAME ) + $text ) ) as $id ) {
+				$html = $this->classic( home_url( "/?p=$id&post_type=" . get_post_type( $id ) ), 'the_content' );
+				$this->assertMatchesRegularExpression( '~Page.*From: Sales((?!From:).)*We move in May((?!We meet).)*From: Organization((?!From:).)*We meet in the yard~s', $html, $show );
+			}
+			remove_shortcode( 'test_list' );
+		}
+	}
+
+	/**
+	 * A page builder sends its template through the filter for texts, and the text of the item stands in there.
+	 */
+	public function test_the_text_of_an_item_in_a_template_that_is_a_text_says_who_sends_it(): void {
+		$template = self::factory()->post->create( array( 'post_type' => 'page', 'post_content' => 'Template [test_text]' ) ); // phpcs:ignore WordPress.Arrays.ArrayDeclarationSpacing -- One page.
+		add_shortcode(
+			'test_text',
+			static function (): string {
+				wp_reset_postdata();
+				return get_echo( 'the_content' );
+			}
+		);
+		$html = $this->classic(
+			$this->url(),
+			static function () use ( $template ): void {
+				$GLOBALS['post'] = get_post( $template ); // phpcs:ignore WordPress.WP.GlobalVariablesOverride.Prohibited -- As page builders do it.
+				setup_postdata( $GLOBALS['post'] );
+				the_content();
+			}
+		);
+		remove_shortcode( 'test_text' );
+		$this->assertMatchesRegularExpression( '~Template.*From: Sales.*We move in May~s', $html );
+		$this->assertSame( 1, substr_count( $html, 'From: Sales' ) );
+	}
+
+	/**
 	 * Many classic themes make a list without a loop. The REST API does the same for each item and has fields for the sender.
 	 */
 	public function test_a_list_without_a_loop_says_who_sends_an_item(): void {
