@@ -75,6 +75,7 @@ final class Plugin {
 		Visibility\Export::register();
 		Assignments\Upkeep::register();
 		Assignments\Privacy::register();
+		REST\Posts_Controller::register();
 		REST\Null_Parameters::register();
 		REST\Unreadable_Rights::register();
 		REST\Audit_Log_Controller::register();

@@ -422,6 +422,63 @@ final class NewsControllerTest extends WP_UnitTestCase {
 	}
 
 	/**
+	 * The text as it was written has comments of the author that no page shows, and the audience says who else has it. WordPress 6.7 gives both to everybody who may read an item, if they may change any other.
+	 */
+	public function test_a_list_for_editing_has_only_what_somebody_may_change(): void {
+		list( $sales, $it ) = $this->departments;
+		$head               = Grants::person( 'head_of_department', Scope::department( $sales ) );
+		Assignments::add( $head, array( 'department' => $sales ) );
+		// One stands before and one after the item that the person may change.
+		$add    = static fn ( string $day, int $department, string $text ): int => News::add( "department-$department", array_unique( array( "departments-$sales", "departments-$department" ) ), array( 'post_content' => $text, 'post_date' => "2026-03-$day 12:00:00" ) ); // phpcs:ignore WordPress.Arrays.ArrayDeclarationSpacing -- A pair.
+		$others = array( $add( '03', $it, '<!-- For the author only -->' ), $add( '01', $it, '<!-- For the author only -->' ) );
+		$own    = $add( '02', $sales, '<!-- wp:latest-posts /-->' );
+		wp_set_current_user( $head );
+		$ids = fn ( array $values ): array => wp_list_pluck( (array) $this->send( $values, '', 'GET' )->get_data(), 'id' );
+		$this->assertEqualsCanonicalizing( array( $own, ...$others ), $ids( array( 'section' => 'own_area' ) ) );
+		$this->assertSame( array( $own ), $ids( array( 'context' => 'edit' ) ) );
+		$this->assertSame( 200, $this->send( array(), $others[0], 'GET' )->get_status(), 'Somebody can still read it afterwards.' );
+		$this->assertSame( array( $own ), $ids( array( 'context' => 'edit', 'section' => 'own_area' ) ) ); // phpcs:ignore WordPress.Arrays.ArrayDeclarationSpacing -- A pair.
+		// What a plugin asks for in between is answered as if it had been asked for alone, also by WordPress, which lets the same controller say who may read the comments.
+		$comments = new WP_REST_Request( 'GET', '/wp/v2/comments' );
+		$comments->set_query_params( array( 'post' => $others[0] ) );
+		$ask    = fn (): array => array( $this->send( array(), $others[0], 'GET' )->get_status(), rest_do_request( $comments )->get_status(), count( $ids( array() ) ) );
+		$alone  = $ask();
+		$inside = null;
+		$filter = function ( mixed $same ) use ( &$inside, $ask ): mixed {
+			if ( null === $inside ) {
+				$inside = array();
+				$inside = $ask();
+			}
+			return $same;
+		};
+		$this->assertSame( array( 200, 200, 3 ), $alone );
+		foreach ( array( 'rest_' . Post_Type::NAME . '_query', 'posts_results', 'the_posts', 'rest_prepare_' . Post_Type::NAME ) as $hook ) {
+			$inside = null;
+			add_filter( $hook, $filter );
+			$this->assertSame( array( $own ), $ids( array( 'context' => 'edit' ) ), $hook );
+			$this->assertSame( $alone, $inside, $hook );
+			remove_filter( $hook, $filter );
+		}
+		// What the text of an item asks for while the list is made is asked for on its own.
+		$inside = null;
+		add_filter(
+			'render_block_core/latest-posts',
+			function ( string $html ) use ( &$inside, $ids, $others ): string {
+				if ( null === $inside ) {
+					// The answers have the same text again.
+					$inside = array();
+					$inside = array( $ids( array() ), $this->send( array(), $others[0], 'GET' )->get_status() );
+				}
+				return $html;
+			}
+		);
+		$this->assertSame( array( $own ), $ids( array( 'context' => 'edit' ) ) );
+		$this->assertEqualsCanonicalizing( array( $own, ...$others ), $inside[0] );
+		$this->assertSame( 200, $inside[1] );
+		$this->assertEqualsCanonicalizing( array( $own, ...$others ), $ids( array() ) );
+	}
+
+	/**
 	 * Whoever wrote an item sees it. Another author is a way to show it to somebody it is not meant for.
 	 */
 	public function test_nobody_chooses_another_author(): void {
