@@ -67,6 +67,8 @@ final class Templates {
 	 *
 	 * Everything between them stands in a single column, since WordPress breaks a very long word in a heading or a paragraph only there. Without it such a word makes the page wider than a phone.
 	 *
+	 * The column and not the group around it holds the content to the width of a text, so that wide blocks in the text of an item can reach the edges of the window.
+	 *
 	 * @since 0.1.0
 	 *
 	 * @param string $content Blocks between them.
@@ -75,9 +77,9 @@ final class Templates {
 	private static function page( string $content ): string {
 		return '<!-- wp:template-part {"slug":"header","tagName":"header"} /-->
 
-<!-- wp:group {"tagName":"main","style":{"spacing":{"margin":{"top":"var:preset|spacing|50"},"padding":{"bottom":"var:preset|spacing|50"}}},"layout":{"type":"constrained"}} -->
+<!-- wp:group {"tagName":"main","style":{"spacing":{"margin":{"top":"var:preset|spacing|50"},"padding":{"bottom":"var:preset|spacing|50"}}},"layout":{"type":"default"}} -->
 <main class="wp-block-group" style="margin-top:var(--wp--preset--spacing--50);padding-bottom:var(--wp--preset--spacing--50)"><!-- wp:columns -->
-<div class="wp-block-columns"><!-- wp:column -->
+<div class="wp-block-columns"><!-- wp:column {"layout":{"type":"constrained"}} -->
 <div class="wp-block-column">' . $content . '</div>
 <!-- /wp:column --></div>
 <!-- /wp:columns --></main>
@@ -110,7 +112,7 @@ final class Templates {
 
 <!-- wp:post-featured-image /-->
 
-<!-- wp:post-content {"layout":{"type":"constrained"}} /-->
+<!-- wp:post-content {"align":"full","layout":{"type":"constrained"}} /-->
 
 <!-- wp:intrapress/news-channels /-->';
 	}
