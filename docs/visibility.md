@@ -87,8 +87,8 @@ video: they go to the content the first file is attached to.
 | Export and erasure of personal data | Comments of a person | All of them, also those on contents whoever runs the tool does not see, but without the title of these |
 | Pages in caches | – | `DONOTCACHEPAGE` after a login, next to the headers of WordPress against shared caching |
 
-The names of locations, regions, departments and positions are closed in the two places where WordPress asks for no right to read them: in the search of the menus they are never found, since they have no page, and in
-**Tools > Export** only what whoever exports may read, see [permissions.md](permissions.md).
+The names of locations, regions, departments, positions and channels are closed where WordPress asks for no right to read them: on the screen for menus and in the Customizer they are never found, since they have no page, and in
+**Tools > Export** is only what whoever exports may read, see [permissions.md](permissions.md). No block and no widget shows them, and a query for terms has to name their taxonomy, see [departments.md](departments.md).
 
 **What a person was told is not told to the next one.** WordPress keeps the results of queries by their statement, and the condition is part of it. Where it keeps an answer by the question alone, as for comments, the condition is
 added to the key. The `Reader` itself is kept for a request only, and as long as nothing it depends on changes: site, rights, assignments, regions, departments, super admins, types, and the second, since a day begins in

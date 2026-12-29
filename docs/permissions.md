@@ -457,8 +457,8 @@ something at which time, and that is a way to watch people. See [audit-log.md](a
 
 ## Export and menus
 
-WordPress asks for `export` alone at **Tools > Export**, and for `edit_theme_options` alone in the search of the menus. An administrator of WordPress would read the names of locations, regions, departments and
-positions there without a role in the intranet. So the export has only what whoever exports may read, and the search of the menus finds none of them for anybody: they have no page a menu could lead to.
+WordPress asks for `export` alone at **Tools > Export**, and for `edit_theme_options` alone in the search of the menus and in the Customizer. An administrator of WordPress would read the names of locations, regions, departments,
+positions and channels there without a role in the intranet. So the export has only what whoever exports may read, and neither the search of the menus nor the Customizer finds one of them for anybody: they have no page a menu could lead to.
 
 ## Why it is built this way
 

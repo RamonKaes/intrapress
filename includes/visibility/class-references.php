@@ -65,6 +65,7 @@ final class References {
 		add_filter( 'wp_img_tag_add_width_and_height_attr', array( self::class, 'limit_size' ), PHP_INT_MAX, 4 );
 		add_filter( 'wp_img_tag_add_srcset_and_sizes_attr', array( self::class, 'limit_size' ), PHP_INT_MAX, 4 );
 		add_action( 'customize_register', array( self::class, 'watch_customizer' ), PHP_INT_MAX );
+		add_filter( 'customize_nav_menu_available_items', array( self::class, 'limit_choice' ), PHP_INT_MAX );
 		add_filter( 'render_block_core/navigation-link', array( self::class, 'limit_link' ), PHP_INT_MAX, 2 );
 		add_filter( 'render_block_core/navigation-submenu', array( self::class, 'limit_link' ), PHP_INT_MAX, 2 );
 		add_filter( 'block_core_breadcrumbs_items', array( self::class, 'limit_breadcrumbs' ), PHP_INT_MAX );
@@ -101,7 +102,12 @@ final class References {
 		if ( ! $is_gone && ! self::is_never_in_menus( $item->object ) ) {
 			return $item;
 		}
-		$own    = $item instanceof WP_Post && 'nav_menu_item' === $item->post_type ? $item->post_title : '';
+		$own = $item instanceof WP_Post && 'nav_menu_item' === $item->post_type ? $item->post_title : '';
+		// The Customizer puts the name in the place of a label that is missing, and has it in a field of its own.
+		$has_name = isset( $item->original_title );
+		if ( $has_name && $own === $item->original_title ) {
+			$own = '';
+		}
 		$object = 'taxonomy' === $item->type ? get_taxonomy( $item->object ) : get_post_type_object( $item->object );
 		// The label could say something about the page, such as "Draft".
 		$values = array(
@@ -110,6 +116,10 @@ final class References {
 			'url'        => '',
 			'_invalid'   => true,
 		);
+		if ( $has_name ) {
+			$values['original_title'] = '';
+			$values['post_title']     = $own;
+		}
 		// A copy, since the post itself could be in the cache.
 		$new = (object) array_merge( get_object_vars( $item ), $values );
 
@@ -383,7 +393,19 @@ final class References {
 	}
 
 	/**
-	 * Leaves out in the Customizer that there is a content below a menu item, which would be there without a title.
+	 * Leaves everything of the organization out of what the Customizer offers for a menu. It lists what is there of any type whose name is in the request. For its search see `Hidden_Terms`.
+	 *
+	 * @since 0.1.0
+	 *
+	 * @param mixed $items Items, each with the name of its post type or taxonomy.
+	 * @return mixed
+	 */
+	public static function limit_choice( mixed $items ): mixed {
+		return is_array( $items ) ? array_values( array_filter( $items, static fn ( mixed $item ): bool => ! is_array( $item ) || ! self::is_never_in_menus( $item['object'] ?? '' ) ) ) : $items;
+	}
+
+	/**
+	 * Leaves out in the Customizer that there is a content below a menu item, which would be there without a title, and the name of something of the organization.
 	 *
 	 * @since 0.1.0
 	 *
@@ -391,7 +413,12 @@ final class References {
 	 * @return mixed
 	 */
 	public static function limit_customizer( mixed $item ): mixed {
-		return is_array( $item ) && 'post_type' === ( $item['type'] ?? '' ) && Single::is_hidden( $item['object_id'] ?? 0 ) ? array_merge( $item, array( 'original_title' => '' ) ) : $item;
+		if ( ! is_array( $item ) ) {
+			return $item;
+		}
+		$is_closed = self::is_never_in_menus( $item['object'] ?? '' ) || ( 'post_type' === ( $item['type'] ?? '' ) && Single::is_hidden( $item['object_id'] ?? 0 ) );
+
+		return $is_closed ? array_merge( $item, array( 'original_title' => '' ) ) : $item;
 	}
 
 	/**

@@ -9,6 +9,7 @@ namespace IntraPress\Tests\Integration;
 
 use IntraPress\Audience\Term_Store;
 use IntraPress\Locations\Post_Type;
+use IntraPress\News\Channels;
 use IntraPress\Organization\Departments as Department_Terms;
 use IntraPress\Organization\Positions;
 use IntraPress\Permissions\Scope;
@@ -29,6 +30,8 @@ use IntraPress\Visibility\XMLRPC_Requests;
 use ReflectionClass;
 use ReflectionFunction;
 use ReflectionMethod;
+use WP_Customize_Manager;
+use WP_Customize_Nav_Menu_Item_Setting;
 use WP_Query;
 use WP_REST_Request;
 use WP_Sitemaps_Posts;
@@ -910,6 +913,33 @@ final class HiddenContentTest extends WP_UnitTestCase {
 		$last   = Notices::add( array( 'organization' ), array( 'post_name' => 'menu', 'post_parent' => $below, 'post_author' => $this->author ) ); // phpcs:ignore WordPress.Arrays.ArrayDeclarationSpacing -- One line.
 		$reader = self::factory()->user->create( array( 'role' => 'administrator' ) );
 		Assignments::add( $reader, array( 'department' => Departments::add( 'IT' ) ) );
+	/**
+	 * WordPress names no taxonomy when it searches there, so it takes all of them, and it lists any type a request has.
+	 */
+	public function test_the_customizer_names_nothing_of_the_organization(): void {
+		require_once ABSPATH . WPINC . '/class-wp-customize-manager.php';
+		wp_set_current_user( self::factory()->user->create( array( 'role' => 'administrator' ) ) );
+		$names    = array(
+			array( 'post_type', Post_Type::NAME, Locations::add( array(), array( 'post_title' => 'Hamburg' ) ) ),
+			array( 'taxonomy', Post_Type::REGION, self::factory()->term->create( array( 'taxonomy' => Post_Type::REGION, 'name' => 'Hamburg' ) ) ), // phpcs:ignore WordPress.Arrays.ArrayDeclarationSpacing -- A pair.
+			array( 'taxonomy', Department_Terms::NAME, Departments::add( 'Hamburg' ) ),
+			array( 'taxonomy', Positions::NAME, Departments::add_position( 'Hamburg' ) ),
+			array( 'taxonomy', Channels::NAME, self::factory()->term->create( array( 'taxonomy' => Channels::NAME, 'name' => 'Hamburg' ) ) ), // phpcs:ignore WordPress.Arrays.ArrayDeclarationSpacing -- A pair.
+		);
+		$category = self::factory()->category->create( array( 'name' => 'Hamburg, a category' ) );
+		$manager  = new WP_Customize_Manager();
+		$found    = $manager->nav_menus->search_available_items_query( array( 's' => 'Hamburg' ) );
+		$this->assertSame( array( "term-$category" ), array_column( $found, 'id' ) );
+		$this->assertContains( "term-$category", array_column( $manager->nav_menus->load_available_items_query( 'taxonomy', 'category' ), 'id' ) );
+		$item = static fn ( string $type, string $name, int $id, string $label ): array => ( new WP_Customize_Nav_Menu_Item_Setting( $manager, 'nav_menu_item[-1]', array( 'default' => array( 'type' => $type, 'object' => $name, 'object_id' => $id, 'title' => $label ) + ( new WP_Customize_Nav_Menu_Item_Setting( $manager, 'nav_menu_item[-1]' ) )->default ) ) )->value_as_wp_post_nav_menu_item()->to_array(); // phpcs:ignore WordPress.Arrays.ArrayDeclarationSpacing -- One line.
+		foreach ( $names as list( $type, $name, $id ) ) {
+			$this->assertSame( array(), $manager->nav_menus->load_available_items_query( $type, $name ), $name );
+			$this->assertStringNotContainsString( 'Hamburg', (string) wp_json_encode( $item( $type, $name, $id, '' ) ), $name );
+			$this->assertSame( 'Office', $item( $type, $name, $id, 'Office' )['title'], 'A label somebody wrote stays.' );
+		}
+		$this->assertSame( 'Hamburg, a category', $item( 'taxonomy', 'category', $category, '' )['title'] );
+	}
+
 		$post   = self::factory()->post->create();
 		$usual  = array( $below => 'layoffs/canteen', $last => 'layoffs/canteen/menu' ); // phpcs:ignore WordPress.Arrays.ArrayDeclarationSpacing -- A pair.
 		$crumbs = static fn (): array => array_column( apply_filters( 'block_core_breadcrumbs_items', array( array( 'label' => 'Layoffs', 'url' => get_permalink( $above ) ), array( 'label' => '(no title)', 'url' => get_permalink( self::MISSING ) ), array( 'label' => 'Canteen', 'url' => get_permalink( $below ) ), array( 'label' => 'Post', 'url' => home_url( "/?p=$post" ) ), array( 'label' => 'Other', 'url' => home_url( "/abc$above" ) ), array( 'label' => 'Menu' ) ) ), 'label' ); // phpcs:ignore WordPress.Arrays.ArrayDeclarationSpacing -- One line.
