@@ -7,6 +7,7 @@
 
 namespace IntraPress\Tests\Integration;
 
+use IntraPress\Blocks\Markup;
 use IntraPress\Blocks\Templates;
 use IntraPress\News\Channels;
 use IntraPress\News\Details;
@@ -18,7 +19,9 @@ use IntraPress\Tests\Support\Assignments;
 use IntraPress\Tests\Support\Departments;
 use IntraPress\Tests\Support\News;
 use IntraPress\Tests\Support\Notices;
+use WP_Block_Patterns_Registry;
 use WP_Block_Templates_Registry;
+use WP_Block_Type_Registry;
 use WP_Query;
 use WP_REST_Request;
 use WP_UnitTestCase;
@@ -262,6 +265,34 @@ final class NewsPagesTest extends WP_UnitTestCase {
 	/**
 	 * Whoever changes a template can take the block out, and a theme can bring a template of its own.
 	 */
+	/**
+	 * The editor of WordPress 6.9 and later writes the date of today into a block for a date that does not say which one it shows, as soon as a list is inserted.
+	 */
+	public function test_each_date_says_that_it_is_that_of_the_item(): void {
+		$this->use_theme( 'twentytwentyfive' );
+		$texts = array();
+		foreach ( WP_Block_Type_Registry::get_instance()->get_registered( 'core/query' )->get_variations() as $variation ) {
+			$texts[ $variation['name'] ] = Markup::of( array( array( 'core/query', $variation['attributes'], $variation['innerBlocks'] ) ) );
+		}
+		$texts += wp_list_pluck( WP_Block_Patterns_Registry::get_instance()->get_all_registered(), 'content', 'name' ) + wp_list_pluck( WP_Block_Templates_Registry::get_instance()->get_all_registered(), 'content' );
+		$texts  = array_filter( $texts, static fn ( string $name ): bool => 1 === preg_match( '~^intrapress/~', $name ) && ! str_ends_with( $name, '-titles' ), ARRAY_FILTER_USE_KEY );
+		$this->assertCount( is_wp_version_compatible( '6.7.2' ) ? 10 : 8, $texts );
+		foreach ( $texts as $name => $text ) {
+			$dates  = array();
+			$blocks = parse_blocks( $text );
+			while ( array() !== $blocks ) {
+				$block = array_shift( $blocks );
+				array_push( $blocks, ...$block['innerBlocks'] );
+				if ( 'core/post-date' === $block['blockName'] ) {
+					$dates[] = $block['attrs']['metadata']['bindings'] ?? null;
+				}
+			}
+			$this->assertSame( array( array( 'datetime' => array( 'source' => 'core/post-data', 'args' => array( 'field' => 'date' ) ) ) ), $dates, $name ); // phpcs:ignore WordPress.Arrays.ArrayDeclarationSpacing -- One line.
+		}
+		wp_update_post( array( 'ID' => $this->item, 'post_date' => '2024-03-15 12:00:00' ) ); // phpcs:ignore WordPress.Arrays.ArrayDeclarationSpacing -- A pair.
+		$this->assertStringContainsString( 'March 15, 2024', do_blocks( $texts['intrapress/news-own-area'] ) );
+	}
+
 	public function test_a_template_without_the_sender_gets_it_above_the_text(): void {
 		$this->use_theme( 'twentytwentyfive' );
 		$query = '<!-- wp:query {"query":{"postType":"intrapress_news","inherit":false}} --><!-- wp:post-template --><!-- wp:post-title /--><!-- wp:intrapress/sender /--><!-- /wp:post-template --><!-- /wp:query -->';

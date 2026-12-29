@@ -27,6 +27,27 @@ defined( 'ABSPATH' ) || exit;
 final class Variations {
 
 	/**
+	 * Block for the date of an item. It says which date it shows, or the editor of WordPress 6.9 and later writes the date of today into it when a list is inserted. Older versions show the one of the item anyway.
+	 *
+	 * @since 0.1.0
+	 *
+	 * @var array{string, array<string, mixed>}
+	 */
+	public const DATE = array(
+		'core/post-date',
+		array(
+			'metadata' => array(
+				'bindings' => array(
+					'datetime' => array(
+						'source' => 'core/post-data',
+						'args'   => array( 'field' => 'date' ),
+					),
+				),
+			),
+		),
+	);
+
+	/**
 	 * Registers the hooks.
 	 *
 	 * @since 0.1.0
@@ -163,7 +184,7 @@ final class Variations {
 			'level'  => '' === $heading ? 2 : 3,
 			'isLink' => true,
 		);
-		$item      = array( array( 'core/post-title', $title ), array( 'intrapress/sender' ), ...( $is_full ? array( array( 'core/post-date' ), array( 'core/post-excerpt' ) ) : array() ) );
+		$item      = array( array( 'core/post-title', $title ), array( 'intrapress/sender' ), ...( $is_full ? array( self::DATE, array( 'core/post-excerpt' ) ) : array() ) );
 		if ( Section::Urgent !== $section || '' === $heading ) {
 			// Otherwise the heading says it. It stands after the title, since whoever goes from heading to heading with a screen reader does not hear what stands before one.
 			array_splice( $item, 1, 0, array( array( 'intrapress/news-urgent' ) ) );

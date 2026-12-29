@@ -105,7 +105,7 @@ final class Templates {
 
 <!-- wp:intrapress/audience /-->
 
-<!-- wp:post-date /--></div>
+' . Markup::of( array( Variations::DATE ) ) . '</div>
 <!-- /wp:group -->
 
 <!-- wp:intrapress/news-end /-->
@@ -136,7 +136,7 @@ final class Templates {
 <!-- wp:group {"layout":{"type":"flex","flexWrap":"wrap"}} -->
 <div class="wp-block-group"><!-- wp:intrapress/sender /-->
 
-<!-- wp:post-date /--></div>
+' . Markup::of( array( Variations::DATE ) ) . '</div>
 <!-- /wp:group -->
 
 <!-- wp:post-excerpt /-->
