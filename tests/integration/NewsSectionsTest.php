@@ -464,6 +464,26 @@ final class NewsSectionsTest extends WP_UnitTestCase {
 	}
 
 	/**
+	 * Another plugin can ask for a section in the order of WordPress, or give a list this order.
+	 */
+	public function test_a_section_holds_without_the_order_of_a_list(): void {
+		$channel = self::factory()->term->create( array( 'taxonomy' => Channels::NAME ) );
+		wp_set_object_terms( $this->items['all'], array( $channel ), Channels::NAME );
+		$plain = static fn ( array $vars ): array => array_diff_key( $vars, array( Lists::VARIABLE => true ) );
+		foreach ( Section::cases() as $section ) {
+			$query = array( 'section' => $section->value, 'channels' => array( $channel ) ); // phpcs:ignore WordPress.Arrays.ArrayDeclarationSpacing -- One line.
+			$list  = self::names( do_blocks( self::block( $query ) ) );
+			Sections::forget();
+			add_filter( 'query_loop_block_query_vars', $plain, 11 );
+			$this->assertEqualsCanonicalizing( $list, array_values( array_diff( self::names( do_blocks( self::block( $query ) ) ), array( 'all, over' ) ) ), $section->value );
+			remove_filter( 'query_loop_block_query_vars', $plain, 11 );
+			Sections::forget();
+		}
+		$asked = new WP_Query( array( 'post_type' => Post_Type::NAME, Sections::VARIABLE => 'channel', 'tax_query' => array( array( 'taxonomy' => Channels::NAME, 'terms' => $channel ) ) ) ); // phpcs:ignore WordPress.Arrays.ArrayDeclarationSpacing, WordPress.DB.SlowDBQuery -- One line.
+		$this->assertSame( array( 'all' ), wp_list_pluck( $asked->posts, 'post_title' ) );
+	}
+
+	/**
 	 * WordPress keeps the result of a query until a post changes, and only one with `tax_query` until a term does.
 	 */
 	public function test_a_channel_shows_at_once_which_items_were_put_into_it_or_taken_out(): void {

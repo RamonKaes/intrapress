@@ -87,7 +87,7 @@ final class Lists {
 	}
 
 	/**
-	 * Leaves out what has ended, and puts urgent and pinned items first unless somebody has asked for another order.
+	 * Leaves out what has ended, and puts urgent and pinned items first unless somebody has asked for another order. A query that names a section gets its items only, also if it is no such list.
 	 *
 	 * @since 0.1.0
 	 *
@@ -96,17 +96,20 @@ final class Lists {
 	 * @return mixed
 	 */
 	public static function arrange( mixed $clauses, WP_Query $query ): mixed {
-		if ( true !== $query->get( self::VARIABLE ) || ! is_array( $clauses ) || ! is_string( $clauses['where'] ?? null ) || ! is_string( $clauses['orderby'] ?? null ) ) {
+		$is_list = true === $query->get( self::VARIABLE );
+		if ( ( ! $is_list && '' === $query->get( Sections::VARIABLE ) ) || ! is_array( $clauses ) || ! is_string( $clauses['where'] ?? null ) || ! is_string( $clauses['orderby'] ?? null ) ) {
 			return $clauses;
 		}
-		$posts             = DB::wpdb()->posts;
-		$clauses['where'] .= ' AND ' . self::has_not_ended( $posts );
-		$front             = self::in_front();
-		$section           = Sections::where( $query, $posts, $front['urgent'] );
+		$posts   = DB::wpdb()->posts;
+		$front   = self::in_front();
+		$section = Sections::where( $query, $posts, $front['urgent'] );
+		if ( $is_list ) {
+			$clauses['where'] .= ' AND ' . self::has_not_ended( $posts );
+		}
 		if ( '' !== $section ) {
 			$clauses['where'] .= " AND $section";
 		}
-		if ( in_array( $query->get( 'orderby' ), array( '', 'date', 'post_date' ), true ) && 'ASC' !== $query->get( 'order' ) ) {
+		if ( $is_list && in_array( $query->get( 'orderby' ), array( '', 'date', 'post_date' ), true ) && 'ASC' !== $query->get( 'order' ) ) {
 			// The numbers are in the statement for everybody. Which of them somebody sees is decided by the other conditions.
 			$first              = array_map( static fn ( array $ids ): string => "$posts.ID IN ( " . DB::numbers( $ids ) . ' ) DESC', array_filter( $front ) );
 			$clauses['orderby'] = implode( ', ', array_filter( array( ...array_values( $first ), $clauses['orderby'] ) ) );
