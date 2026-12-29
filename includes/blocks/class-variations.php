@@ -141,7 +141,7 @@ final class Variations {
 	/**
 	 * Returns the attribute `query` of a list.
 	 *
-	 * The filter for categories finds nothing, and `Sections` takes it away. WordPress shows posts in place of a type it does not know, so without the filter they would stand under "Urgent" on a saved page as soon as the plugin is deactivated.
+	 * The filter for a post format finds nothing, and `Sections` takes it away. WordPress shows posts in place of a type it does not know, so without the filter they would stand under "Urgent" on a saved page as soon as the plugin is deactivated. WordPress always has this taxonomy, and the editor asks for none of it in the preview, also if a site gives news formats or categories.
 	 *
 	 * @since 0.1.0
 	 *
@@ -161,7 +161,7 @@ final class Variations {
 			'exclude'  => array(), // phpcs:ignore WordPressVIPMinimum.Performance.WPQueryParams.PostNotIn_exclude -- Empty, as in the block of WordPress.
 			'sticky'   => '',
 			'inherit'  => false,
-			'taxQuery' => array( 'category' => array( 0 ) ),
+			'taxQuery' => array( Sections::NOTHING => array( 0 ) ),
 		) + ( null === $section ? array() : array( Sections::PARAMETER => $section->value ) );
 	}
 

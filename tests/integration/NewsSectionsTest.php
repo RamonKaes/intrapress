@@ -525,8 +525,8 @@ final class NewsSectionsTest extends WP_UnitTestCase {
 				)[ $section->value ] ?? array() ),
 			);
 		}
-		// The editor writes the filter in another form since WordPress 6.9.
-		if ( is_wp_version_compatible( '6.9' ) ) {
+		// The editor writes the filter in another form since WordPress 7.0.
+		if ( is_wp_version_compatible( '7.0' ) ) {
 			foreach ( $lists as $name => list( $query, $names ) ) {
 				$lists[ "$name, saved again" ] = array( array( 'taxQuery' => array( 'include' => $query['taxQuery'] ) ) + $query, $names );
 			}
@@ -545,6 +545,31 @@ final class NewsSectionsTest extends WP_UnitTestCase {
 			$this->assertStringContainsString( '>Post<', do_blocks( self::block( array( 'taxQuery' => null ) + $query ) ), "$name without the filter." );
 			$this->assertSame( array(), self::names( do_blocks( self::block( $query ) ) ), $name );
 		}
+	}
+
+	/**
+	 * A site can give news a taxonomy of its own, and whoever builds a page filters by it. A filter that finds nothing is no reason to show everything.
+	 */
+	public function test_filters_of_somebody_else_stay(): void {
+		register_taxonomy( 'topic', Post_Type::NAME );
+		$shown = static function ( array $query ): bool {
+			Sections::forget();
+			return in_array( 'all', self::names( do_blocks( self::block( $query + Variations::query( Section::Organization ) ) ) ), true );
+		};
+		$this->assertTrue( $shown( array() ) );
+		$this->assertFalse( $shown( array( 'taxQuery' => array( 'topic' => array( 'by-its-slug' ) ) ) ) );
+		// WordPress puts the other filters one level deeper beside this one.
+		$this->assertTrue( $shown( array( 'format' => array( 'standard' ) ) ) );
+		add_filter(
+			'query_loop_block_query_vars',
+			static function ( array $vars ): array {
+				$vars['tax_query'][] = array( 'taxonomy' => 'topic', 'terms' => array() ); // phpcs:ignore WordPress.Arrays.ArrayDeclarationSpacing -- A pair.
+				return $vars;
+			},
+			9
+		);
+		$this->assertFalse( $shown( array() ), 'From another plugin.' );
+		unregister_taxonomy( 'topic' );
 	}
 
 	/**

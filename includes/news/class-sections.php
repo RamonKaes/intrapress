@@ -50,6 +50,15 @@ final class Sections {
 	public const PARAMETER = 'section';
 
 	/**
+	 * Name of the taxonomy in the filter of our lists that finds nothing, see `Variations::query()`.
+	 *
+	 * @since 0.1.0
+	 *
+	 * @var string
+	 */
+	public const NOTHING = 'post_format';
+
+	/**
 	 * Name of the query variable with the condition for the channels, as WordPress has it in `tax_query`.
 	 *
 	 * @since 0.1.0
@@ -195,8 +204,7 @@ final class Sections {
 			// WordPress shows posts in place of a type it has no page for.
 			return array( 'post__in' => array( 0 ) ) + $vars;
 		}
-		// Without the filter of `Variations::query()`, which is there for the time without the plugin. WordPress has taken away its only term, since no category has the ID 0.
-		$vars['tax_query'] = array_filter( is_array( $vars['tax_query'] ?? null ) ? $vars['tax_query'] : array(), static fn ( mixed $condition ): bool => ! is_array( $condition ) || array() !== ( $condition['terms'] ?? null ) ); // phpcs:ignore WordPress.DB.SlowDBQuery -- It takes a condition away.
+		$vars['tax_query'] = self::without_nothing( is_array( $vars['tax_query'] ?? null ) ? $vars['tax_query'] : array() ); // phpcs:ignore WordPress.DB.SlowDBQuery -- It takes a condition away.
 		$section           = $asked[ self::PARAMETER ] ?? '';
 		if ( '' !== $section || '' === ( $vars['s'] ?? '' ) ) {
 			$vars[ Lists::VARIABLE ] = true;
@@ -219,6 +227,29 @@ final class Sections {
 		}
 
 		return $vars;
+	}
+
+	/**
+	 * Takes the filter that finds nothing out of the conditions of a list. It is there for the time without the plugin.
+	 *
+	 * @since 0.1.0
+	 *
+	 * @param array<mixed> $conditions Conditions as in `tax_query`. WordPress puts them one level deeper if the list has a filter for formats as well.
+	 * @return array<mixed>
+	 */
+	private static function without_nothing( array $conditions ): array {
+		$rest = array();
+		foreach ( $conditions as $key => $condition ) {
+			$is_group = is_array( $condition ) && ! isset( $condition['taxonomy'] );
+			$kept     = $is_group ? self::without_nothing( $condition ) : $condition;
+			// WordPress has taken away the only term, since none has the ID 0. It takes an empty group for a condition that nothing fulfills as well.
+			$is_nothing = $is_group ? array() === $kept : is_array( $kept ) && self::NOTHING === $kept['taxonomy'] && array() === ( $kept['terms'] ?? null );
+			if ( ! $is_nothing ) {
+				$rest[ $key ] = $kept;
+			}
+		}
+
+		return $rest;
 	}
 
 	/**

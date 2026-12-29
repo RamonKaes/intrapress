@@ -301,6 +301,7 @@ final class ContentBlocksTest extends WP_UnitTestCase {
 			preg_match_all( '~<h3 class="wp-block-post-title"><a [^>]*>(.*?)</a></h3>~', $html, $titles );
 			$this->assertSame( $expected[ $name ], $titles[1], $name );
 			$this->assertStringContainsString( (string) $variation['innerBlocks'][0][1]['content'], $html );
+			$this->assertStringContainsString( '<!-- wp:core/query-no-results', $this->stored( $variation['innerBlocks'] ), "$name: a heading alone says nothing in the editor, and on the page if the plugin is deactivated." );
 			$this->assertSame( array() === $titles[1], str_contains( $html, 'There is nothing new for you in this channel at the moment.' ) );
 			$this->assertSame( 'intrapress/news-own-area' === $name ? 2 : 0, substr_count( $html, 'For: IT' ), "$name: only what is not for everybody says for whom it is." );
 			if ( 'intrapress/news-own-area' === $name ) {

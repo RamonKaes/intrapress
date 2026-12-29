@@ -69,7 +69,7 @@ In the editor each section is offered as a variation of the block **Query Loop**
 - **A list of a section never takes over the items of the page it stands on,** also if its settings say so, and also in a group or in columns.
 - **An unknown section is an empty list,** not one with all news, since the heading above it says something else. The same holds for a channel that was deleted, and for all channels while they are off.
 - While the module is off, a block with news is absent. WordPress alone would show posts in its place.
-- **If the plugin is deactivated,** the lists saved in pages stay there, each with its heading and the sentence that there is nothing. WordPress does not know the type then and would show posts under "Urgent". So a list has the filter `"taxQuery":{"category":[0]}`, which finds nothing, and the plugin takes it away. A list in a pattern of a theme needs it as well. In place of a shortcode its name stands on the page.
+- **If the plugin is deactivated,** the lists saved in pages stay there, each with its heading and the sentence that there is nothing. WordPress does not know the type then and would show posts under "Urgent". So a list has the filter `"taxQuery":{"post_format":[0]}`, which finds nothing, and the plugin takes it away. Other filters stay. A list in a pattern of a theme needs exactly this one as well: with that of another taxonomy it stays empty while the plugin is active. In place of a shortcode its name stands on the page.
 
 `/intrapress/v1/news?section=own_area` gives the same, with `channels` for that of a channel. PHP has the variable `intrapress_news_section`, see [hooks.md](hooks.md).
 
