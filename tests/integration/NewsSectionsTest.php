@@ -464,6 +464,19 @@ final class NewsSectionsTest extends WP_UnitTestCase {
 	}
 
 	/**
+	 * WordPress keeps the result of a query until a post changes, and only one with `tax_query` until a term does.
+	 */
+	public function test_a_channel_shows_at_once_which_items_were_put_into_it_or_taken_out(): void {
+		$channel = self::factory()->term->create( array( 'taxonomy' => Channels::NAME ) );
+		$list    = static fn (): array => self::names( do_blocks( self::block( array( 'section' => 'channel', 'channels' => array( $channel ) ) ) ) ); // phpcs:ignore WordPress.Arrays.ArrayDeclarationSpacing -- One line.
+		$this->assertSame( array(), $list() );
+		wp_set_object_terms( $this->items['all'], array( $channel ), Channels::NAME );
+		$this->assertSame( array( 'all' ), $list() );
+		wp_remove_object_terms( $this->items['all'], array( $channel ), Channels::NAME );
+		$this->assertSame( array(), $list() );
+	}
+
+	/**
 	 * Asks for a section as another plugin does it.
 	 *
 	 * @param string               $name    Section.

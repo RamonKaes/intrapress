@@ -107,6 +107,25 @@ final class Sections {
 		add_filter( 'render_block_context', array( self::class, 'ask_on_its_own' ), PHP_INT_MAX );
 		add_action( 'wp', array( self::class, 'forget' ) );
 		add_action( 'rest_api_init', array( self::class, 'separate_answers' ) );
+		add_action( 'added_term_relationship', array( self::class, 'forget_queries' ), 10, 3 );
+		add_action( 'deleted_term_relationships', array( self::class, 'forget_queries' ), 10, 3 );
+	}
+
+	/**
+	 * Makes WordPress search for the items of a channel again after an item was put into one or taken out.
+	 *
+	 * It keeps the result of a query until a post changes, and only one with `tax_query` until a term does. The channels of a section are not there.
+	 *
+	 * @since 0.1.0
+	 *
+	 * @param int    $post_id  ID of the item.
+	 * @param mixed  $tt_ids   ID of the term in its taxonomy, or a list of them.
+	 * @param string $taxonomy Taxonomy.
+	 */
+	public static function forget_queries( int $post_id, mixed $tt_ids, string $taxonomy ): void {
+		if ( Channels::NAME === $taxonomy ) {
+			wp_cache_set_posts_last_changed();
+		}
 	}
 
 	/**
