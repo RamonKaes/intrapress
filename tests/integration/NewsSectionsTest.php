@@ -286,6 +286,22 @@ final class NewsSectionsTest extends WP_UnitTestCase {
 	}
 
 	/**
+	 * A block can ask the REST API while it is rendered. What that shows is an answer of its own.
+	 */
+	public function test_an_answer_of_the_rest_api_changes_nothing_on_the_page_around_it(): void {
+		$urgent = self::block( array( 'section' => 'urgent' ) );
+		$all    = self::block( array( 'section' => 'organization' ) );
+		$page   = self::factory()->post->create( array( 'post_type' => 'page', 'post_content' => $all . $urgent . $all ) ); // phpcs:ignore WordPress.Arrays.ArrayDeclarationSpacing -- One page.
+		$ask    = static fn (): string => (string) rest_do_request( new \WP_REST_Request( 'GET', "/wp/v2/pages/$page" ) )->get_data()['content']['rendered'];
+		do_blocks( $urgent );
+		$names  = self::names( $ask() );
+		$this->assertSame( array( 'all, urgent', 'all', 'all and sales' ), array_slice( $names, 0, 3 ), 'It does not know what the page has shown.' );
+		$this->assertNotContains( 'all, urgent', self::names( do_blocks( $all ) ), 'The page still knows it.' );
+		rest_do_request( new \WP_REST_Request( 'GET', '/wp/v2/pages/999999' ) );
+		$this->assertNotContains( 'all, urgent', self::names( do_blocks( $all ) ), 'Also after an answer with an error.' );
+	}
+
+	/**
 	 * One process can make several pages, for several people and on several sites.
 	 */
 	public function test_what_was_shown_counts_for_this_page_this_person_and_this_site_only(): void {

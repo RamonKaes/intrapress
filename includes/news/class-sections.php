@@ -77,6 +77,15 @@ final class Sections {
 	private static ?int $count = null;
 
 	/**
+	 * Both as they were before each answer of the REST API that is being made, the innermost last. A block can ask it while a page is made.
+	 *
+	 * @since 0.1.0
+	 *
+	 * @var list<array{array<string, list<int>>, int|null}>
+	 */
+	private static array $outside = array();
+
+	/**
 	 * Registers the hooks.
 	 *
 	 * @since 0.1.0
@@ -92,14 +101,45 @@ final class Sections {
 	}
 
 	/**
-	 * Forgets what was shown after each content in an answer of the REST API. Each of them is a page of its own.
+	 * Keeps what was shown apart for each answer of the REST API, and for each content in it. Each of them is a page of its own.
 	 *
 	 * @since 0.1.0
 	 */
 	public static function separate_answers(): void {
+		add_filter( 'rest_request_before_callbacks', array( self::class, 'begin_answer' ), PHP_INT_MIN );
+		add_filter( 'rest_request_after_callbacks', array( self::class, 'end_answer' ), PHP_INT_MAX );
 		foreach ( get_post_types( array( 'show_in_rest' => true ) ) as $type ) {
 			add_filter( "rest_prepare_$type", array( self::class, 'forget_after' ) );
 		}
+	}
+
+	/**
+	 * Begins an answer of the REST API with nothing shown.
+	 *
+	 * @since 0.1.0
+	 *
+	 * @param mixed $response Answer.
+	 * @return mixed
+	 */
+	public static function begin_answer( mixed $response ): mixed {
+		self::$outside[] = array( self::$shown, self::$count );
+		self::forget();
+
+		return $response;
+	}
+
+	/**
+	 * Goes back to the page around an answer of the REST API.
+	 *
+	 * @since 0.1.0
+	 *
+	 * @param mixed $response Answer.
+	 * @return mixed
+	 */
+	public static function end_answer( mixed $response ): mixed {
+		list( self::$shown, self::$count ) = array_pop( self::$outside ) ?? array( array(), null );
+
+		return $response;
 	}
 
 	/**
