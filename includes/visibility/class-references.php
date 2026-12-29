@@ -15,6 +15,7 @@ use IntraPress\News\Channels;
 use IntraPress\Organization\Departments;
 use IntraPress\Organization\Positions;
 use stdClass;
+use WP_Block;
 use WP_Customize_Manager;
 use WP_Customize_Nav_Menu_Item_Setting;
 use WP_Post;
@@ -335,7 +336,14 @@ final class References {
 	public static function watch_block( mixed $settings, mixed $name = '' ): mixed {
 		$render = is_array( $settings ) ? $settings['render_callback'] ?? null : null;
 		if ( is_string( $name ) && isset( self::BLOCKS[ $name ] ) && is_callable( $render ) ) {
-			$settings['render_callback'] = static fn ( mixed $values = array(), mixed ...$others ): mixed => $render( is_array( $values ) ? self::limit_values( $name, $values ) : $values, ...$others );
+			$settings['render_callback'] = static function ( mixed $values = array(), mixed $html = '', mixed $block = null, mixed ...$others ) use ( $name, $render ): mixed {
+				// What comes after the block reads the values as they were parsed, such as the size of a picture that opens.
+				if ( $block instanceof WP_Block && is_array( $block->parsed_block['attrs'] ?? null ) ) {
+					$block->parsed_block['attrs'] = self::limit_values( $name, $block->parsed_block['attrs'] );
+				}
+
+				return $render( is_array( $values ) ? self::limit_values( $name, $values ) : $values, $html, $block, ...$others );
+			};
 		}
 
 		return $settings;

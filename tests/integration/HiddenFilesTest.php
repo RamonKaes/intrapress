@@ -470,10 +470,18 @@ final class HiddenFilesTest extends WP_UnitTestCase {
 		$file = $this->file( Notices::add( array( $this->rule ) ) );
 		$path = wp_get_upload_dir()['baseurl'] . '/' . get_post_meta( $file, '_wp_attached_file', true );
 		$show = static function ( int $id ) use ( $path ): string {
-			do_blocks( "<!-- wp:image {\"id\":$id,\"lightbox\":{\"enabled\":true}} --><figure><img src=\"x.png\"/></figure><!-- /wp:image -->" );
-			$states = wp_interactivity_state( 'core/image' )['metadata'];
-			$parts  = array(
-				end( $states ),
+			$image = "<!-- wp:image {\"id\":$id,\"lightbox\":{\"enabled\":true}} --><figure><img src=\"x.png\"/></figure><!-- /wp:image -->";
+			$menu  = self::factory()->post->create( array( 'post_type' => 'wp_navigation', 'post_content' => $image ) ); // phpcs:ignore WordPress.Arrays.ArrayDeclarationSpacing -- One menu.
+			$sizes = array();
+			// Menus and groups of widgets render the blocks in them without the hook for their data.
+			foreach ( array( $image, "<!-- wp:group --><div>$image</div><!-- /wp:group -->", "<!-- wp:widget-group -->$image<!-- /wp:widget-group -->", "<!-- wp:navigation {\"ref\":$menu} /-->" ) as $blocks ) {
+				do_blocks( $blocks );
+				$states  = wp_interactivity_state( 'core/image' )['metadata'];
+				$sizes[] = array( count( $states ), end( $states ) );
+			}
+			$sizes = array_map( static fn ( array $size ): array => array( $size[0] - $sizes[0][0], $size[1] ), $sizes );
+			$parts = array(
+				$sizes,
 				do_blocks( "<!-- wp:video {\"id\":$id} --><figure><video src=\"x.mp4\"></video></figure><!-- /wp:video -->" ),
 				wp_filter_content_tags( "<img src=\"$path\" class=\"wp-image-$id\"/>" ),
 				(string) wp_get_attachment_caption( $id ),
