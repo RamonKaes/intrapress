@@ -384,6 +384,8 @@ final class ContentBlocksTest extends WP_UnitTestCase {
 		$packages = array_map( static fn ( string $name ): string => 'wp-' . strtolower( (string) preg_replace( '/[A-Z]/', '-$0', $name ) ), array_unique( $used[1] ) );
 		$needed   = wp_scripts()->registered[ Content_Blocks::SCRIPT ]->deps;
 		$this->assertSame( array(), array_diff( $packages, $needed ) );
+		$type = get_post_type_object( Post_Type::NAME );
+		$this->assertStringContainsString( "'/{$type->rest_namespace}/{$type->rest_base}?'", $script, 'The address of the preview.' );
 		// The store of the REST API has no name in `wp`.
 		$this->assertSame( array( 'wp-core-data' ), array_values( array_diff( $needed, $packages ) ) );
 	}

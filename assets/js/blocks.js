@@ -9,6 +9,7 @@
 ( function ( wp ) {
 	'use strict';
 
+	const apiFetch = wp.apiFetch;
 	const { __, sprintf } = wp.i18n;
 	const { createElement: el, Fragment, useMemo, useState } = wp.element;
 	const { useDispatch, useRegistry, useSelect } = wp.data;
@@ -18,6 +19,7 @@
 	const { Button, PanelBody, Placeholder, ToggleControl, ToolbarButton, TreeSelect } = wp.components;
 	const { getBlockType, registerBlockType } = wp.blocks;
 	const { createHigherOrderComponent, useRefEffect } = wp.compose;
+	const { addQueryArgs, getQueryArgs } = wp.url;
 
 	const ALL_CHANNELS = [ 'taxonomy', 'intrapress_channel', { per_page: -1, context: 'view' } ];
 	const NOTHING = [];
@@ -44,6 +46,113 @@
 		'intrapress/news-end': ( item ) => ( item.end ? item.end.slice( 0, 16 ).replace( 'T', ' ' ) : '' ),
 		'intrapress/news-channels': ( item, channels ) => channels.filter( ( channel ) => ( item.channels || NOTHING ).includes( channel.id ) ).map( ( channel ) => channel.name ).join( ', ' ),
 	};
+
+	/**
+	 * Tells whether a request is the one the Query Loop sends for the preview of a list with news: one of a section, or the archive in its template.
+	 *
+	 * @param {Object} options Options of the request.
+	 * @return {boolean} Whether it is.
+	 */
+	function isForPreview( { path, method = 'GET', parse } ) {
+		if ( false !== parse || 'GET' !== method || 'string' !== typeof path || ! path.startsWith( '/intrapress/v1/news?' ) ) {
+			return false;
+		}
+		const asked = getQueryArgs( path );
+
+		return 'edit' === asked.context && ( 'section' in asked || 'intrapress_news' === asked.postType ) && ! ( '_fields' in asked || '_envelope' in asked );
+	}
+
+	/**
+	 * Tells whether WordPress has refused a list because the person may change no item at all. Any other error says nothing about the right, not even another one with the status 403.
+	 *
+	 * @param {*} error What the request has thrown.
+	 * @return {Promise<boolean>} Whether it has.
+	 */
+	async function isRefusal( error ) {
+		try {
+			return 'rest_forbidden_context' === ( await error.clone().json() ).code;
+		} catch {
+			return false;
+		}
+	}
+
+	/**
+	 * Returns the items of an answer and leaves the answer unread.
+	 *
+	 * @param {Response} answer Answer of the server.
+	 * @return {Promise<Object[]|null>} Items, or null if it is no list.
+	 */
+	async function itemsOf( answer ) {
+		try {
+			const items = await answer.clone().json();
+			return Array.isArray( items ) ? items : null;
+		} catch {
+			return null;
+		}
+	}
+
+	/**
+	 * Lets the preview of a list show the items the page shows to the same person.
+	 *
+	 * WordPress asks for the items of a Query Loop as somebody who wants to change them. Whoever may change none gets an error, and the list keeps loading; whoever may change some gets only those. Then the ones they may read are asked for as well, as on the page, and stand in for those that are missing.
+	 *
+	 * @param {Object}   options Options of the request.
+	 * @param {Function} next    What sends it.
+	 * @return {Promise<Response>} Answer of the server, or an answer with the items of both.
+	 */
+	async function addReadable( options, next ) {
+		if ( ! isForPreview( options ) ) {
+			return next( options );
+		}
+		const { path } = options;
+		let answer, refusal;
+		try {
+			answer = await next( { ...options } );
+		} catch ( error ) {
+			if ( ! ( await isRefusal( error ) ) ) {
+				throw error;
+			}
+			refusal = error;
+		}
+		const editable = refusal ? [] : await itemsOf( answer );
+		if ( answer && ( ! editable || editable.length >= Number( getQueryArgs( path ).per_page ) || editable.length === Number( answer.headers.get( 'X-WP-Total' ) ) ) ) {
+			return answer;
+		}
+		let toRead, readable;
+		try {
+			toRead = await next( { ...options, path: addQueryArgs( path, { context: 'view' } ) } );
+			readable = await itemsOf( toRead );
+		} catch {
+			// As if nobody had asked for them.
+		}
+		if ( ! readable ) {
+			if ( refusal ) {
+				throw refusal;
+			}
+			return answer;
+		}
+		const items = readable.map( ( item ) => editable.find( ( { id } ) => id === item.id ) || forPreview( item ) );
+		// Without the link to the next page: WordPress would follow it to items without a text to edit.
+		const numbers = [ 'X-WP-Total', 'X-WP-TotalPages' ].map( ( name ) => [ name, toRead.headers.get( name ) ] ).filter( ( [ , value ] ) => value );
+
+		return new window.Response( JSON.stringify( items ), { status: 200, headers: answer ? answer.headers : numbers } );
+	}
+
+	/**
+	 * Returns an item somebody may only read in the form the blocks of WordPress expect. They look for the text as it was written first, and show what readers see if it is empty.
+	 *
+	 * The editor keeps what it gets as the text to edit, by the ID of the item. So this one has an ID that no item has: under its own, an item that is open, or is opened next, would be empty, and saved like that.
+	 *
+	 * @param {Object} item Item.
+	 * @return {Object} The same with empty texts for editing, and its ID below zero.
+	 */
+	function forPreview( item ) {
+		const texts = [ 'title', 'content', 'excerpt' ].filter( ( name ) => item[ name ] ).map( ( name ) => [ name, { ...item[ name ], raw: '' } ] );
+
+		return { ...item, ...Object.fromEntries( texts ), id: -item.id };
+	}
+
+	apiFetch.use( addReadable );
 
 	/**
 	 * Returns all channels.
