@@ -122,6 +122,7 @@ npm install
 | `composer lint:fix` | Behebt, was sich automatisch beheben lässt |
 | `composer analyse` | PHPStan auf der strengsten Stufe |
 | `composer test:unit` | Unit-Tests |
+| `npm run test:js` | Tests für die Skripte des Editors, nur mit Node |
 | `npm run env:start` | Startet die Entwicklungssite (http://localhost:8890) und die Testsite (http://localhost:8891) |
 | `npm run test:php` | Integrationstests; sie setzen die Datenbank der Testsite zurück. Der Leck-Test braucht davon einige Minuten, mit `-- --exclude-group leak,ms-required` lässt du ihn beim Arbeiten weg. Mit `INTRAPRESS_LEAK_TEST=all` in der Umgebung von PHPUnit fragen alle auf jedem Weg, das dauert etwa eineinhalbmal so lange |
 | `npm run test:php:multisite` | Integrationstests auf einer Multisite, ohne den Leck-Test mit `-- --exclude-group leak,ms-excluded` |

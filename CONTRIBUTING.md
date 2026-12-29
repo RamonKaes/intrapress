@@ -36,7 +36,8 @@ npm run env:start
 ## Pull requests
 
 - One topic per pull request, with tests: integration tests for what needs WordPress
-  (`tests/integration`), unit tests for the rest (`tests/unit`).
+  (`tests/integration`), unit tests for the rest (`tests/unit`), and tests with Node for what
+  a script does without a browser (`tests/js`).
 - Before you push, run at least `composer lint`, `composer analyse` and the tests of the
   parts you changed. The continuous integration runs everything, including Plugin Check.
 - Never show or reveal content to people outside its audience, on any path: pages,
