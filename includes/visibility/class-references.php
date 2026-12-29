@@ -433,7 +433,9 @@ final class References {
 	}
 
 	/**
-	 * Leaves out a link in the navigation whose content is hidden. The label and the address stand in the block itself.
+	 * Leaves out a link in the navigation whose content is hidden or no longer there. The label and the address stand in the block itself.
+	 *
+	 * WordPress leaves out a link to nothing only if the block says in the words of today that it leads to a post. Both have to look the same, or the link tells that the ID belongs to something.
 	 *
 	 * @since 0.1.0
 	 *
@@ -443,10 +445,34 @@ final class References {
 	 */
 	public static function limit_link( mixed $html, mixed $block = array() ): mixed {
 		$attributes = is_array( $block ) && is_array( $block['attrs'] ?? null ) ? $block['attrs'] : array();
-		// Older blocks have no kind.
-		$is_term = 'taxonomy' === ( $attributes['kind'] ?? '' ) || in_array( $attributes['type'] ?? '', array( 'category', 'tag' ), true );
+		$id         = is_numeric( $attributes['id'] ?? null ) ? (int) $attributes['id'] : 0;
+		// An archive has a number below 0 if it comes from a classic menu.
+		if ( $id < 1 || ! self::leads_to_content( $attributes['kind'] ?? '', $attributes['type'] ?? '' ) ) {
+			return $html;
+		}
 
-		return ! $is_term && Single::is_hidden( $attributes['id'] ?? 0 ) ? '' : $html;
+		return null === get_post( $id ) || Single::is_hidden( $id ) ? '' : $html;
+	}
+
+	/**
+	 * Tells whether the ID in a link of the navigation is that of a content.
+	 *
+	 * A taxonomy can have the same name as a post type, so the type says it only where the kind does not.
+	 *
+	 * @since 0.1.0
+	 *
+	 * @param mixed $kind Kind of the link. Older blocks have none.
+	 * @param mixed $type Name of a post type or taxonomy, or a word of the editor such as "tag" or "custom".
+	 * @return bool False for a term, for an address of its own, where an ID means nothing, and for what another plugin has as a kind of its own.
+	 */
+	private static function leads_to_content( mixed $kind, mixed $type ): bool {
+		$type = is_string( $type ) ? $type : '';
+		// WordPress goes by one of the two, whatever the other one says.
+		if ( 'post-type' === $kind || in_array( $type, array( 'post', 'page' ), true ) ) {
+			return true;
+		}
+
+		return 'taxonomy' !== $kind && ( post_type_exists( $type ) || ( '' === $kind && 'tag' !== $type && ! taxonomy_exists( $type ) ) );
 	}
 
 	/**

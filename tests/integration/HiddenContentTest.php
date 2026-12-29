@@ -1316,6 +1316,32 @@ final class HiddenContentTest extends WP_UnitTestCase {
 	}
 
 	/**
+	 * Whoever may preview blocks can write any link. WordPress itself leaves out one that leads nowhere if it knows from the kind or the type that the ID is that of a post.
+	 */
+	public function test_a_link_in_the_navigation_does_not_tell_a_hidden_content_from_none(): void {
+		$show = static fn ( string $block, int $id, array $attributes ): string => (string) preg_replace( '/\d+/', 'N', do_blocks( '<!-- wp:navigation -->' . get_comment_delimited_block_content( $block, array( 'id' => $id, 'label' => 'Shown', 'url' => 'https://example.org/' ) + $attributes, '' ) . '<!-- /wp:navigation -->' ) ); // phpcs:ignore WordPress.Arrays.ArrayDeclarationSpacing -- One line.
+		$none = (int) $GLOBALS['wpdb']->get_var( "SELECT MAX( ID ) FROM {$GLOBALS['wpdb']->posts}" ) + 1000; // phpcs:ignore WordPress.DB.DirectDatabaseQuery -- Not in the cache.
+		// WordPress gives a number to each menu of a page but the first.
+		$show( 'core/navigation-link', $none, array() );
+		foreach ( array( 'core/navigation-link', 'core/navigation-submenu' ) as $block ) {
+			foreach ( array( null, '', 'post-type', 'taxonomy', 'custom', 'media', 'post-type-archive', 'something' ) as $kind ) {
+				foreach ( array( null, '', 'post', 'page', 'attachment', Notices::TYPE, 'category', 'tag', 'post_tag', 'custom', 'something' ) as $type ) {
+					$link = array_filter( array( 'kind' => $kind, 'type' => $type ), 'is_string' ); // phpcs:ignore WordPress.Arrays.ArrayDeclarationSpacing -- A pair.
+					$this->assertSame( $show( $block, $none, $link ), $show( $block, $this->content, $link ), $block . wp_json_encode( $link ) );
+				}
+			}
+			foreach ( array( array(), array( 'type' => Notices::TYPE ), array( 'kind' => 'media', 'type' => 'attachment' ), array( 'kind' => 'custom', 'type' => Notices::TYPE ) ) as $link ) { // phpcs:ignore WordPress.Arrays.ArrayDeclarationSpacing -- One line per link.
+				$this->assertStringNotContainsString( 'Shown', $show( $block, $this->content, $link ), $block . wp_json_encode( $link ) );
+			}
+			// These have an ID of something else, or one that means nothing.
+			foreach ( array( array( 'kind' => 'taxonomy', 'type' => 'topic' ), array( 'kind' => 'taxonomy', 'type' => Notices::TYPE ), array( 'type' => 'category' ), array( 'kind' => 'custom', 'type' => 'custom' ), array( 'kind' => 'something', 'type' => 'something' ) ) as $link ) { // phpcs:ignore WordPress.Arrays.ArrayDeclarationSpacing -- One line per link.
+				$this->assertStringContainsString( 'Shown', $show( $block, $none, $link ), $block . wp_json_encode( $link ) );
+			}
+			$this->assertStringContainsString( 'Shown', $show( $block, -14, array( 'kind' => 'post-type-archive', 'type' => Notices::TYPE ) ), 'An archive has a number below 0 there.' ); // phpcs:ignore WordPress.Arrays.ArrayDeclarationSpacing -- A pair.
+		}
+	}
+
+	/**
 	 * WordPress takes any published post for the text of a menu. In another block it reads the ID before a hook can change it, and in some it asks no hook at all.
 	 */
 	public function test_a_block_shows_no_hidden_content_as_a_menu(): void {
