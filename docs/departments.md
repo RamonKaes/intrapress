@@ -117,7 +117,7 @@ get_terms( array( 'search' => 'Sales' ) );                                      
 get_terms( array( 'taxonomy' => 'intrapress_department', 'search' => 'Sales' ) );      // Departments.
 ```
 
-A program that names the taxonomy gets the names. It has to ask itself whether the person may read them, see [permissions.md](permissions.md). `term_exists()` still finds an ID, since WordPress uses it to look for a slug that is free.
+A program that names the taxonomy gets the names. It has to ask itself whether the person may read them, see [permissions.md](permissions.md). `term_exists()` still finds an ID, since WordPress uses it to look for a slug that is free, and `get_term_by()` finds a term by its `term_taxonomy_id`, since the hooks for the terms of a post hand on nothing else.
 While the plugin is deactivated, WordPress does not know the taxonomies and no block shows anything of them.
 
 ## Audit log
