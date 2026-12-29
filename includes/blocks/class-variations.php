@@ -171,7 +171,7 @@ final class Variations {
 	 *
 	 * @param Section|null $section Section, or null for all news.
 	 * @param string|null  $heading Heading in place of the usual one, or empty for none. The titles stand one level below it.
-	 * @param bool         $is_full Whether to show date and excerpt beside title and sender.
+	 * @param bool         $is_full Whether to show date and excerpt beside title and sender, and in the list for the own area for whom an item is.
 	 * @return list<array{0: string, 1?: array<string, mixed>, 2?: list<mixed>}>
 	 */
 	public static function blocks( ?Section $section, ?string $heading = null, bool $is_full = true ): array {
@@ -187,7 +187,9 @@ final class Variations {
 			'level'  => '' === $heading ? 2 : 3,
 			'isLink' => true,
 		);
-		$item      = array( array( 'core/post-title', $title ), array( 'intrapress/sender' ), ...( $is_full ? array( self::DATE, array( 'core/post-excerpt' ) ) : array() ) );
+		// The department and the location of the reader stand in one list, and somebody can work in several places.
+		$audience  = Section::Own_Area === $section ? array( array( 'intrapress/audience' ) ) : array();
+		$item      = array( array( 'core/post-title', $title ), array( 'intrapress/sender' ), ...( $is_full ? array( ...$audience, self::DATE, array( 'core/post-excerpt' ) ) : array() ) );
 		if ( Section::Urgent !== $section || '' === $heading ) {
 			// Otherwise the heading says it. It stands after the title, since whoever goes from heading to heading with a screen reader does not hear what stands before one.
 			array_splice( $item, 1, 0, array( array( 'intrapress/news-urgent' ) ) );

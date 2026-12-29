@@ -302,6 +302,7 @@ final class ContentBlocksTest extends WP_UnitTestCase {
 			$this->assertSame( $expected[ $name ], $titles[1], $name );
 			$this->assertStringContainsString( (string) $variation['innerBlocks'][0][1]['content'], $html );
 			$this->assertSame( array() === $titles[1], str_contains( $html, 'There is nothing new for you in this channel at the moment.' ) );
+			$this->assertSame( 'intrapress/news-own-area' === $name ? 2 : 0, substr_count( $html, 'For: IT' ), "$name: only what is not for everybody says for whom it is." );
 			if ( 'intrapress/news-own-area' === $name ) {
 				$this->assertGreaterThan( strpos( $html, 'Fire drill' ), strpos( $html, '<strong>Urgent</strong>' ), 'After its title, or a screen reader that goes from heading to heading leaves it out.' );
 			}
