@@ -180,7 +180,7 @@ final class References {
 		$given = is_numeric( $parent_id ) ? (int) $parent_id : 0;
 		$post  = is_numeric( $post_id ) && (int) $post_id > 0 ? get_post( (int) $post_id ) : null;
 		$known = $post instanceof WP_Post ? $post->post_parent : 0;
-		if ( $given === $known || ! is_user_logged_in() ) {
+		if ( $given === $known || ! is_user_logged_in() || ( is_array( $values ) && 'revision' === ( $values['post_type'] ?? '' ) ) ) {
 			return $parent_id;
 		}
 

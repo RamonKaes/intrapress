@@ -914,22 +914,6 @@ final class HiddenContentTest extends WP_UnitTestCase {
 	}
 
 	/**
-	 * The address of a page has those of all above it in it. The audience of a content does not come from the one above it, so a visible one can stand below a hidden one.
-	 */
-	public function test_a_content_below_a_hidden_one_does_not_name_it(): void {
-		Notices::register( true );
-		$this->set_permalink_structure( '/%postname%/' );
-		create_initial_taxonomies();
-		Notices::register( true );
-		flush_rewrite_rules();
-		$GLOBALS['wp_rest_server'] = null; // phpcs:ignore WordPress.WP.GlobalVariablesOverride.Prohibited -- One of another test does not know the parent.
-		wp_set_current_user( $this->member );
-		$above  = $this->notice( array( 'post_name' => 'layoffs', 'post_title' => 'Layoffs' ) ); // phpcs:ignore WordPress.Arrays.ArrayDeclarationSpacing -- A pair.
-		$below  = Notices::add( array( 'organization' ), array( 'post_name' => 'canteen', 'post_parent' => $above, 'post_author' => $this->author ) ); // phpcs:ignore WordPress.Arrays.ArrayDeclarationSpacing -- One line.
-		$last   = Notices::add( array( 'organization' ), array( 'post_name' => 'menu', 'post_parent' => $below, 'post_author' => $this->author ) ); // phpcs:ignore WordPress.Arrays.ArrayDeclarationSpacing -- One line.
-		$reader = self::factory()->user->create( array( 'role' => 'administrator' ) );
-		Assignments::add( $reader, array( 'department' => Departments::add( 'IT' ) ) );
-	/**
 	 * WordPress names no taxonomy when it searches there, so it takes all of them, and it lists any type a request has.
 	 */
 	public function test_the_customizer_names_nothing_of_the_organization(): void {
@@ -956,6 +940,22 @@ final class HiddenContentTest extends WP_UnitTestCase {
 		$this->assertSame( 'Hamburg, a category', $item( 'taxonomy', 'category', $category, '' )['title'] );
 	}
 
+	/**
+	 * The address of a page has those of all above it in it. The audience of a content does not come from the one above it, so a visible one can stand below a hidden one.
+	 */
+	public function test_a_content_below_a_hidden_one_does_not_name_it(): void {
+		Notices::register( true );
+		$this->set_permalink_structure( '/%postname%/' );
+		create_initial_taxonomies();
+		Notices::register( true );
+		flush_rewrite_rules();
+		$GLOBALS['wp_rest_server'] = null; // phpcs:ignore WordPress.WP.GlobalVariablesOverride.Prohibited -- One of another test does not know the parent.
+		wp_set_current_user( $this->member );
+		$above  = $this->notice( array( 'post_name' => 'layoffs', 'post_title' => 'Layoffs' ) ); // phpcs:ignore WordPress.Arrays.ArrayDeclarationSpacing -- A pair.
+		$below  = Notices::add( array( 'organization' ), array( 'post_name' => 'canteen', 'post_parent' => $above, 'post_author' => $this->author ) ); // phpcs:ignore WordPress.Arrays.ArrayDeclarationSpacing -- One line.
+		$last   = Notices::add( array( 'organization' ), array( 'post_name' => 'menu', 'post_parent' => $below, 'post_author' => $this->author ) ); // phpcs:ignore WordPress.Arrays.ArrayDeclarationSpacing -- One line.
+		$reader = self::factory()->user->create( array( 'role' => 'administrator' ) );
+		Assignments::add( $reader, array( 'department' => Departments::add( 'IT' ) ) );
 		$post   = self::factory()->post->create();
 		$usual  = array( $below => 'layoffs/canteen', $last => 'layoffs/canteen/menu' ); // phpcs:ignore WordPress.Arrays.ArrayDeclarationSpacing -- A pair.
 		$crumbs = static fn (): array => array_column( apply_filters( 'block_core_breadcrumbs_items', array( array( 'label' => 'Layoffs', 'url' => get_permalink( $above ) ), array( 'label' => '(no title)', 'url' => get_permalink( self::MISSING ) ), array( 'label' => 'Canteen', 'url' => get_permalink( $below ) ), array( 'label' => 'Post', 'url' => home_url( "/?p=$post" ) ), array( 'label' => 'Other', 'url' => home_url( "/abc$above" ) ), array( 'label' => 'Menu' ) ) ), 'label' ); // phpcs:ignore WordPress.Arrays.ArrayDeclarationSpacing -- One line.
@@ -1315,52 +1315,6 @@ final class HiddenContentTest extends WP_UnitTestCase {
 		$this->assertTrue( $show( $link ) );
 	}
 
-	public function test_numbers_of_authors_count_what_somebody_sees(): void {
-		$this->assertContains( $this->author, array_map( 'intval', get_users( array( 'has_published_posts' => array( Notices::TYPE ), 'fields' => 'ID', 'blog_id' => 0 ) ) ), 'WordPress takes no notice of the posts then.' ); // phpcs:ignore WordPress.Arrays.ArrayDeclarationSpacing -- One line.
-		$answer = static fn (): array => array( 7 );
-		add_filter( 'users_pre_query', $answer );
-		$this->assertSame( array( 7 ), get_users( array( 'has_published_posts' => array( Notices::TYPE ), 'fields' => 'ID', 'blog_id' => 5 ) ), 'Another plugin answers for a site WordPress does not have.' ); // phpcs:ignore WordPress.Arrays.ArrayDeclarationSpacing -- One line.
-		remove_filter( 'users_pre_query', $answer );
-		$this->assertContains( $this->member, array_map( 'intval', get_users( array( 'fields' => 'ID' ) ) ), 'Whoever asks for all people gets them.' );
-		$ask = fn (): array => array( (int) count_user_posts( $this->author, Notices::TYPE ), array_map( 'intval', get_users( array( 'has_published_posts' => array( Notices::TYPE ), 'fields' => 'ID' ) ) ) ); // phpcs:ignore WordPress.Arrays.ArrayDeclarationSpacing -- One line.
-		$this->assertSame( array( 0, array() ), $ask() );
-		wp_set_current_user( $this->member );
-		$this->assertSame( array( 1, array( $this->author ) ), $ask() );
-		if ( is_wp_version_compatible( '6.8' ) ) {
-			$this->assertSame( array( $this->author => 1 ), array_map( 'intval', count_many_users_posts( array( $this->author ), Notices::TYPE ) ) );
-			wp_set_current_user( $this->other );
-			$this->assertSame( array( $this->author => 0 ), array_map( 'intval', count_many_users_posts( array( $this->author ), Notices::TYPE ) ) );
-		}
-		$this->assertNull( apply_filters( 'pre_count_many_users_posts', null, array(), Notices::TYPE, false ), 'Nobody to count for.' );
-		$this->assertSame( '', $GLOBALS['wpdb']->last_error );
-		$this->assertSame( 'mine', apply_filters( 'pre_count_many_users_posts', 'mine', array( $this->author ), 'post', false ), 'Another plugin counts other posts.' );
-		$this->assertSame( array( 'mine' ), apply_filters( 'postmeta_form_keys', array( 'mine' ), get_post( $this->content ) ), 'Another plugin names the custom fields itself.' );
-	}
-
-	/**
-	 * WordPress has a number with all, and one that leaves out private ones if whoever asks has no right for them in WordPress.
-	 */
-	public function test_private_contents_are_counted_as_wordpress_does(): void {
-		Notices::send_as( $this->notice( array( 'post_status' => 'private' ) ), 'department-' . substr( $this->rule, strlen( 'departments-' ) ) );
-		$count = static fn ( string $perm ): int => (int) ( wp_count_posts( Notices::TYPE, $perm )->private ?? 0 );
-		$sales = Scope::department( (int) substr( $this->rule, strlen( 'departments-' ) ) );
-		$head  = Grants::person( 'head_of_department', $sales );
-		$both  = Grants::person( 'head_of_department', $sales, array( 'role' => 'administrator' ) );
-		$asked = array();
-		foreach ( array( 'head' => $head, 'head and administrator' => $both, 'author' => $this->author, 'other' => $this->other, 'visitor' => 0 ) as $name => $person ) { // phpcs:ignore WordPress.Arrays.ArrayDeclarationSpacing -- One line.
-			wp_set_current_user( $person );
-			$asked[ $name ] = array( $count( '' ), $count( 'readable' ) );
-		}
-		$this->assertSame( array( 'head' => array( 1, 0 ), 'head and administrator' => array( 1, 1 ), 'author' => array( 1, 1 ), 'other' => array( 0, 0 ), 'visitor' => array( 0, 0 ) ), $asked ); // phpcs:ignore WordPress.Arrays.ArrayDeclarationSpacing -- One line.
-		get_userdata( $this->author )->set_role( 'subscriber' );
-		wp_set_current_user( $this->author );
-		$this->assertSame( array( 1, 1 ), array( $count( '' ), $count( 'readable' ) ), 'Their own one.' );
-		$queries = get_num_queries();
-		$count( '' );
-		$this->assertSame( $queries, get_num_queries(), 'The number is kept.' );
-
-		wp_cache_set_posts_last_changed();
-		$break = static fn ( string $query ): string => str_contains( $query, 'GROUP BY post_status' ) ? 'SELECT NOTHING FROM' : $query;
 	/**
 	 * WordPress takes any published post for the text of a menu. In another block it reads the ID before a hook can change it, and in some it asks no hook at all.
 	 */
@@ -1408,6 +1362,52 @@ final class HiddenContentTest extends WP_UnitTestCase {
 		remove_shortcode( 'menu_seen' );
 	}
 
+	public function test_numbers_of_authors_count_what_somebody_sees(): void {
+		$this->assertContains( $this->author, array_map( 'intval', get_users( array( 'has_published_posts' => array( Notices::TYPE ), 'fields' => 'ID', 'blog_id' => 0 ) ) ), 'WordPress takes no notice of the posts then.' ); // phpcs:ignore WordPress.Arrays.ArrayDeclarationSpacing -- One line.
+		$answer = static fn (): array => array( 7 );
+		add_filter( 'users_pre_query', $answer );
+		$this->assertSame( array( 7 ), get_users( array( 'has_published_posts' => array( Notices::TYPE ), 'fields' => 'ID', 'blog_id' => 5 ) ), 'Another plugin answers for a site WordPress does not have.' ); // phpcs:ignore WordPress.Arrays.ArrayDeclarationSpacing -- One line.
+		remove_filter( 'users_pre_query', $answer );
+		$this->assertContains( $this->member, array_map( 'intval', get_users( array( 'fields' => 'ID' ) ) ), 'Whoever asks for all people gets them.' );
+		$ask = fn (): array => array( (int) count_user_posts( $this->author, Notices::TYPE ), array_map( 'intval', get_users( array( 'has_published_posts' => array( Notices::TYPE ), 'fields' => 'ID' ) ) ) ); // phpcs:ignore WordPress.Arrays.ArrayDeclarationSpacing -- One line.
+		$this->assertSame( array( 0, array() ), $ask() );
+		wp_set_current_user( $this->member );
+		$this->assertSame( array( 1, array( $this->author ) ), $ask() );
+		if ( is_wp_version_compatible( '6.8' ) ) {
+			$this->assertSame( array( $this->author => 1 ), array_map( 'intval', count_many_users_posts( array( $this->author ), Notices::TYPE ) ) );
+			wp_set_current_user( $this->other );
+			$this->assertSame( array( $this->author => 0 ), array_map( 'intval', count_many_users_posts( array( $this->author ), Notices::TYPE ) ) );
+		}
+		$this->assertNull( apply_filters( 'pre_count_many_users_posts', null, array(), Notices::TYPE, false ), 'Nobody to count for.' );
+		$this->assertSame( '', $GLOBALS['wpdb']->last_error );
+		$this->assertSame( 'mine', apply_filters( 'pre_count_many_users_posts', 'mine', array( $this->author ), 'post', false ), 'Another plugin counts other posts.' );
+		$this->assertSame( array( 'mine' ), apply_filters( 'postmeta_form_keys', array( 'mine' ), get_post( $this->content ) ), 'Another plugin names the custom fields itself.' );
+	}
+
+	/**
+	 * WordPress has a number with all, and one that leaves out private ones if whoever asks has no right for them in WordPress.
+	 */
+	public function test_private_contents_are_counted_as_wordpress_does(): void {
+		Notices::send_as( $this->notice( array( 'post_status' => 'private' ) ), 'department-' . substr( $this->rule, strlen( 'departments-' ) ) );
+		$count = static fn ( string $perm ): int => (int) ( wp_count_posts( Notices::TYPE, $perm )->private ?? 0 );
+		$sales = Scope::department( (int) substr( $this->rule, strlen( 'departments-' ) ) );
+		$head  = Grants::person( 'head_of_department', $sales );
+		$both  = Grants::person( 'head_of_department', $sales, array( 'role' => 'administrator' ) );
+		$asked = array();
+		foreach ( array( 'head' => $head, 'head and administrator' => $both, 'author' => $this->author, 'other' => $this->other, 'visitor' => 0 ) as $name => $person ) { // phpcs:ignore WordPress.Arrays.ArrayDeclarationSpacing -- One line.
+			wp_set_current_user( $person );
+			$asked[ $name ] = array( $count( '' ), $count( 'readable' ) );
+		}
+		$this->assertSame( array( 'head' => array( 1, 0 ), 'head and administrator' => array( 1, 1 ), 'author' => array( 1, 1 ), 'other' => array( 0, 0 ), 'visitor' => array( 0, 0 ) ), $asked ); // phpcs:ignore WordPress.Arrays.ArrayDeclarationSpacing -- One line.
+		get_userdata( $this->author )->set_role( 'subscriber' );
+		wp_set_current_user( $this->author );
+		$this->assertSame( array( 1, 1 ), array( $count( '' ), $count( 'readable' ) ), 'Their own one.' );
+		$queries = get_num_queries();
+		$count( '' );
+		$this->assertSame( $queries, get_num_queries(), 'The number is kept.' );
+
+		wp_cache_set_posts_last_changed();
+		$break = static fn ( string $query ): string => str_contains( $query, 'GROUP BY post_status' ) ? 'SELECT NOTHING FROM' : $query;
 		add_filter( 'query', $break );
 		$GLOBALS['wpdb']->suppress_errors( true );
 		$this->assertSame( 0, $count( '' ) );
