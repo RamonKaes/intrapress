@@ -20,6 +20,7 @@ use IntraPress\Tests\Support\Departments;
 use IntraPress\Tests\Support\Grants;
 use IntraPress\Tests\Support\Locations;
 use IntraPress\Tests\Support\News;
+use WP_Block;
 use WP_Query;
 use WP_REST_Request;
 use WP_UnitTestCase;
@@ -219,6 +220,69 @@ final class NewsSectionsTest extends WP_UnitTestCase {
 			do_blocks( $urgent . "$group$urgent</div><!-- /wp:group -->" );
 			$this->assertNotContains( 'all, urgent', self::names( do_blocks( $all ) ) );
 		}
+	}
+
+	/**
+	 * A plugin hides blocks on whatever hook it likes. The blocks for synced patterns get what is in them only while they are rendered, and those for groups of widgets render it themselves.
+	 */
+	public function test_a_block_another_plugin_hides_leaves_nothing_out(): void {
+		$urgent  = self::block( array( 'section' => 'urgent' ) );
+		$all     = self::block( array( 'section' => 'organization' ) );
+		$pattern = self::factory()->post->create( array( 'post_type' => 'wp_block', 'post_content' => $urgent ) ); // phpcs:ignore WordPress.Arrays.ArrayDeclarationSpacing -- One pattern.
+		$plain   = '<!-- wp:group --><div class="wp-block-group">%s</div><!-- /wp:group -->';
+		$blocks  = array(
+			'core/group'        => sprintf( str_replace( 'group -->', 'group {"hidden":true} -->', $plain ), $urgent ),
+			'core/block'        => "<!-- wp:block {\"ref\":$pattern,\"hidden\":true} /-->",
+			'core/widget-group' => '<!-- wp:widget-group {"hidden":true} -->' . sprintf( $plain, $urgent ) . '<!-- /wp:widget-group -->',
+			'core/query'        => str_replace( '{"queryId"', '{"hidden":true,"queryId"', $urgent ),
+		);
+		$hide    = static fn ( string $html, array $block ): string => isset( $block['attrs']['hidden'] ) ? '' : $html;
+		foreach ( $blocks as $name => $block ) {
+			foreach ( array( 'render_block', "render_block_$name" ) as $hook ) {
+				add_filter( $hook, $hide, 10, 2 );
+				foreach ( array( '%s', $plain ) as $around ) {
+					Sections::forget();
+					$html = do_blocks( sprintf( $around, $block ) );
+					$this->assertStringNotContainsString( 'all, urgent', $html, "$hook, $name" );
+					$this->assertContains( 'all, urgent', self::names( do_blocks( $all ) ), "$hook, $name" );
+				}
+				remove_filter( $hook, $hide, 10 );
+			}
+			Sections::forget();
+			do_blocks( $block );
+			$this->assertNotContains( 'all, urgent', self::names( do_blocks( $all ) ), "$name, not hidden" );
+		}
+
+		// The same hidden block before and after the visible list. The block for a menu renders those in it as here, without the hook before it.
+		add_filter( 'render_block', $hide, 10, 2 );
+		Sections::forget();
+		$hidden = str_replace( $urgent, '', $blocks['core/group'] );
+		do_blocks( $hidden . $urgent );
+		( new WP_Block( parse_blocks( $hidden )[0] ) )->render();
+		$this->assertNotContains( 'all, urgent', self::names( do_blocks( $all ) ) );
+		// A hidden pattern in a menu in a visible one.
+		Sections::forget();
+		$make   = static fn ( string $text ): int => self::factory()->post->create( array( 'post_type' => 'wp_block', 'post_content' => $text ) ); // phpcs:ignore WordPress.Arrays.ArrayDeclarationSpacing -- One pattern.
+		$around = $make( "$urgent<!-- wp:navigation --><!-- wp:block {\"ref\":{$make( 'Text' )},\"hidden\":true} /--><!-- /wp:navigation -->" );
+		do_blocks( "<!-- wp:block {\"ref\":$around} /-->" );
+		$this->assertNotContains( 'all, urgent', self::names( do_blocks( $all ) ) );
+		remove_filter( 'render_block', $hide, 10 );
+
+		// A block that ended with an error leaves nothing behind.
+		$fail = static function (): never {
+			throw new \RuntimeException( 'Broken' );
+		};
+		add_filter( 'render_block_core/post-title', $fail );
+		try {
+			do_blocks( $blocks['core/group'] );
+			$this->fail( 'No error.' );
+		} catch ( \RuntimeException ) {
+			remove_filter( 'render_block_core/post-title', $fail );
+		}
+		add_filter( 'render_block', $hide, 10, 2 );
+		Sections::forget();
+		do_blocks( $blocks['core/group'] );
+		$this->assertContains( 'all, urgent', self::names( do_blocks( $all ) ) );
 	}
 
 	/**

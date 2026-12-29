@@ -365,4 +365,14 @@ final class ContentBlocksTest extends WP_UnitTestCase {
 		// The store of the REST API has no name in `wp`.
 		$this->assertSame( array( 'wp-core-data' ), array_values( array_diff( $needed, $packages ) ) );
 	}
+
+	/**
+	 * WordPress makes the class for the colors of a block from the parsed block, once for the styles and once for the HTML.
+	 */
+	public function test_a_block_with_colors_of_its_own_keeps_them(): void {
+		$group = '<!-- wp:group {"settings":{"color":{"palette":{"custom":[{"slug":"brand","color":"#123456","name":"Brand"}]}}}} --><div class="wp-block-group"><!-- wp:paragraph --><p>Text</p><!-- /wp:paragraph --></div><!-- /wp:group -->';
+		foreach ( array( $group, "<!-- wp:columns --><div class=\"wp-block-columns\">$group</div><!-- /wp:columns -->" ) as $blocks ) {
+			$this->assertStringContainsString( _wp_get_presets_class_name( parse_blocks( $group )[0] ), do_blocks( $blocks ) );
+		}
+	}
 }

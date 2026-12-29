@@ -129,7 +129,7 @@ final class Sections {
 	public static function ask_on_its_own( mixed $context ): mixed {
 		$query = is_array( $context ) ? $context['query'] ?? null : null;
 		if ( is_array( $query ) && '' !== ( $query[ self::PARAMETER ] ?? '' ) && Post_Type::NAME === ( $query['postType'] ?? '' ) ) {
-			$context['query']['inherit'] = false;
+			$context['query'] = array( 'inherit' => false ) + $query;
 		}
 
 		return $context;

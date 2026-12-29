@@ -17,20 +17,20 @@ defined( 'ABSPATH' ) || exit;
  *
  * WordPress since 6.9 and many plugins render a block with all blocks in it first and empty it afterwards. An urgent list in a hidden group would then be missing from the lists below as well, and a hidden sender would count as one that readers see.
  *
- * Each block carries what was shown before it. WordPress hands the parsed block on from the one filter to the other, so nothing has to be counted.
+ * The parsed block itself stays as it is: WordPress makes the class for the colors of a block from it, and a value of ours in it would give the block another class than its styles have.
  *
  * @since 0.1.0
  */
 final class Hidden_Blocks {
 
 	/**
-	 * Name of the entry in the parsed block.
+	 * Blocks that are being rendered, the innermost last: each as it is parsed, with what the urgent lists have shown before it, and the item whose sender the page has said.
 	 *
 	 * @since 0.1.0
 	 *
-	 * @var string
+	 * @var list<array{array<mixed>, list<int>, int}>
 	 */
-	private const BEFORE = 'intrapressShownBefore';
+	private static array $open = array();
 
 	/**
 	 * Registers the hooks.
@@ -39,11 +39,10 @@ final class Hidden_Blocks {
 	 */
 	public static function register(): void {
 		add_filter( 'render_block_data', array( self::class, 'keep' ), PHP_INT_MAX );
-		add_filter( 'render_block', array( self::class, 'take_back' ), PHP_INT_MAX, 2 );
 	}
 
 	/**
-	 * Lets a block carry what was shown before it.
+	 * Keeps what was shown before a block.
 	 *
 	 * @since 0.1.0
 	 *
@@ -51,15 +50,21 @@ final class Hidden_Blocks {
 	 * @return mixed
 	 */
 	public static function keep( mixed $block ): mixed {
-		if ( is_array( $block ) ) {
-			$block[ self::BEFORE ] = array( Sections::shown(), Theme_Details::noted() );
+		if ( ! is_array( $block ) || ! is_string( $block['blockName'] ?? null ) ) {
+			return $block;
 		}
+		// The last hook of a block has its name in it. Plugins hide blocks there too.
+		$hook = "render_block_{$block['blockName']}";
+		if ( false === has_filter( $hook, array( self::class, 'take_back' ) ) ) {
+			add_filter( $hook, array( self::class, 'take_back' ), PHP_INT_MAX, 2 );
+		}
+		self::$open[] = array( $block, Sections::shown(), Theme_Details::noted() );
 
 		return $block;
 	}
 
 	/**
-	 * Goes back to that if the block is hidden.
+	 * Goes back to that if the block is hidden. The sender above a block still stands there after it in any case, also if the block had a list with other items.
 	 *
 	 * @since 0.1.0
 	 *
@@ -68,14 +73,44 @@ final class Hidden_Blocks {
 	 * @return mixed
 	 */
 	public static function take_back( mixed $html, mixed $block ): mixed {
-		// The items of a list are blocks without a name and carry what belongs to the list.
-		if ( is_array( $block ) && is_array( $block[ self::BEFORE ] ?? null ) && 'core/null' !== ( $block['blockName'] ?? '' ) && self::is_hidden( $html, $block ) ) {
-			list( $shown, $noted ) = $block[ self::BEFORE ] + array( array(), 0 );
-			Sections::restore( is_array( $shown ) ? array_values( array_filter( $shown, 'is_int' ) ) : array() );
-			Theme_Details::note( is_int( $noted ) ? $noted : 0 );
+		// The blocks for menus and for groups of widgets render those in them without the first hook, so some are not there. Those above the one that is found were never finished, because of an error.
+		for ( $i = is_array( $block ) ? count( self::$open ) - 1 : -1; $i >= 0; --$i ) {
+			list( $kept, $shown, $noted ) = self::$open[ $i ];
+			if ( ! self::is_same( $kept, $block ) ) {
+				continue;
+			}
+			self::$open = array_slice( self::$open, 0, $i );
+			$is_hidden  = self::is_hidden( $html, $block );
+			if ( $is_hidden ) {
+				Sections::restore( $shown );
+			}
+			if ( $is_hidden || 0 !== $noted ) {
+				Theme_Details::note( $noted );
+			}
+			break;
 		}
 
 		return $html;
+	}
+
+	/**
+	 * Tells whether a block is the one that was kept. The block for a synced pattern gets the blocks in it only while it is rendered.
+	 *
+	 * @since 0.1.0
+	 *
+	 * @param array<mixed> $kept  Block as it was kept.
+	 * @param array<mixed> $block Block as it was rendered.
+	 * @return bool
+	 */
+	private static function is_same( array $kept, array $block ): bool {
+		foreach ( array( 'blockName', 'attrs', 'innerBlocks' ) as $part ) {
+			$before = $kept[ $part ] ?? null;
+			if ( ( $block[ $part ] ?? null ) !== $before && ( 'innerBlocks' !== $part || array() !== $before ) ) {
+				return false;
+			}
+		}
+
+		return true;
 	}
 
 	/**
