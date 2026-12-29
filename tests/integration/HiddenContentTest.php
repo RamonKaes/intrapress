@@ -1366,13 +1366,37 @@ final class HiddenContentTest extends WP_UnitTestCase {
 		// WordPress takes the post of the loop where it is asked for the ID 0.
 		$GLOBALS['post'] = get_post( self::factory()->post->create() ); // phpcs:ignore WordPress.WP.GlobalVariablesOverride.Prohibited -- As in the loop.
 		wp_set_current_user( self::factory()->user->create( array( 'role' => 'contributor' ) ) );
+		// The editor of WordPress 6.7 gives a link to an archive the ID its menu item has, without the sign that says it is none, and turns only the first underscore of the kind into a dash.
+		$others = array( array( 'kind' => 'taxonomy' ), array( 'kind' => 'custom' ), array( 'type' => 'custom' ), array( 'type' => 'tag' ), array( 'kind' => 'post-type-archive', 'type' => Notices::TYPE ), array( 'kind' => 'post-type_archive', 'type' => Notices::TYPE ) ); // phpcs:ignore WordPress.Arrays.ArrayDeclarationSpacing -- One line per link.
 		foreach ( array( 'core/navigation-link', 'core/navigation-submenu' ) as $block ) {
-			foreach ( array( array(), array( 'kind' => 'post-type', 'type' => 'page' ), array( 'kind' => 'post-type', 'type' => 'category' ), array( 'type' => 'page' ), array( 'type' => Notices::TYPE ), array( 'kind' => 'taxonomy' ), array( 'kind' => 'custom' ), array( 'kind' => 'custom', 'type' => Notices::TYPE ), array( 'kind' => 'media', 'type' => 'attachment' ), array( 'type' => 'tag' ) ) as $link ) { // phpcs:ignore WordPress.Arrays.ArrayDeclarationSpacing -- One line per link.
+			foreach ( array( array(), array( 'kind' => 'post-type', 'type' => 'page' ), array( 'kind' => 'post-type', 'type' => 'category' ), array( 'type' => 'page' ), array( 'type' => Notices::TYPE ), array( 'kind' => 'custom', 'type' => Notices::TYPE ), array( 'kind' => 'media', 'type' => 'attachment' ), ...$others ) as $link ) { // phpcs:ignore WordPress.Arrays.ArrayDeclarationSpacing -- One line per link.
 				$none = $show( $block, self::MISSING, $link );
-				$this->assertSame( in_array( $link, array( array( 'kind' => 'taxonomy' ), array( 'kind' => 'custom' ), array( 'type' => 'tag' ) ), true ), str_contains( $none, 'Shown' ), "$block to nothing " . wp_json_encode( $link ) );
+				$this->assertSame( in_array( $link, $others, true ), str_contains( $none, 'Shown' ), "$block to nothing " . wp_json_encode( $link ) );
 				foreach ( $ids as $what => $id ) {
 					$this->assertSame( $none, $show( $block, $id, $link ), "$block to the $what " . wp_json_encode( $link ) );
 				}
+			}
+		}
+	}
+
+	/**
+	 * A plugin that is gone leaves its posts behind. WordPress has a notice for whoever asks about the right to read one, and none for an ID that leads nowhere.
+	 */
+	public function test_a_link_to_what_has_no_page_is_left_out_without_a_notice(): void {
+		global $wpdb;
+		$post = self::factory()->post->create( array( 'post_author' => $this->author ) );
+		$ids  = array( 'revision' => (int) _wp_put_post_revision( $post ) );
+		foreach ( array( 'post_type', 'post_status' ) as $field ) {
+			$ids[ $field ] = self::factory()->post->create( array( 'post_author' => $this->author ) );
+			$wpdb->update( $wpdb->posts, array( $field => 'gone' ), array( 'ID' => $ids[ $field ] ) );
+			clean_post_cache( $ids[ $field ] );
+		}
+		$show = static fn ( int $id ): string => do_blocks( get_comment_delimited_block_content( 'core/navigation-link', array( 'id' => $id, 'label' => 'Shown', 'url' => '#' ), '' ) ); // phpcs:ignore WordPress.Arrays.ArrayDeclarationSpacing -- One line.
+		foreach ( array( 'subscriber', 'contributor' ) as $role ) {
+			wp_set_current_user( self::factory()->user->create( array( 'role' => $role ) ) );
+			$this->assertStringContainsString( 'Shown', $show( $post ) );
+			foreach ( $ids as $what => $id ) {
+				$this->assertSame( '', $show( $id ), "$what, $role" );
 			}
 		}
 	}
@@ -1436,6 +1460,8 @@ final class HiddenContentTest extends WP_UnitTestCase {
 		$post  = self::factory()->post->create( array( 'post_date' => '2024-03-15 12:00:00' ) );
 		$block = new WP_Block( parse_blocks( get_comment_delimited_block_content( 'core/post-date', array( 'format' => 'Y' ) + $bound( 'datetime', 'core/post-data', 'date' ), '' ) )[0], array( 'postId' => $post ) ); // phpcs:ignore WordPress.Arrays.ArrayDeclarationSpacing -- One line.
 		$this->assertStringContainsString( '2024', $block->render() );
+		add_filter( 'block_bindings_source_value', static fn ( mixed $value ): mixed => $value ?? '#of-another-plugin' );
+		$this->assertStringContainsString( '#of-another-plugin', do_blocks( get_comment_delimited_block_content( 'core/navigation-link', array( 'label' => 'Shown' ) + $bound( 'url', 'core/post-data', 'link' ), '' ) ) );
 	}
 
 	/**

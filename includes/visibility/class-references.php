@@ -338,7 +338,7 @@ final class References {
 	 *
 	 * The hook for the data of a block is not enough: WordPress reads the values of a block in another one earlier, and the blocks for menus and for groups of widgets ask no hook about those in them.
 	 *
-	 * A link in the navigation is not rendered at all if it leads nowhere. What stands in it would leave a trace on the page otherwise, such as the next number for a field.
+	 * A link in the navigation is left out here if it leads nowhere. WordPress renders what stands in a link once before and, for a link it shows, once more in this function, which would leave a trace on the page, such as the next number for a field.
 	 *
 	 * @since 0.1.0
 	 *
@@ -474,8 +474,10 @@ final class References {
 	 */
 	public static function limit_bound( mixed $value, mixed $source = '', mixed $args = array(), mixed $block = null ): mixed {
 		$is_link = 'core/post-data' === $source && $block instanceof WP_Block && in_array( $block->name, self::LINKS, true );
+		$id      = $is_link ? $block->attributes['id'] ?? 0 : 0;
 
-		return $is_link && null === self::content( $block->attributes['id'] ?? 0 ) ? null : $value;
+		// Without an ID there is nothing to tell, and the value comes from another plugin.
+		return ! empty( $id ) && null === self::content( $id ) ? null : $value;
 	}
 
 	/**
@@ -493,7 +495,6 @@ final class References {
 		$id     = $values['id'] ?? 0;
 		$kind   = $values['kind'] ?? '';
 		$type   = $values['type'] ?? '';
-		// An archive has a number below 0 if it comes from a classic menu.
 		if ( ! is_numeric( $id ) || (int) $id < 1 || ! self::leads_to_content( $kind, $type ) ) {
 			return false;
 		}
@@ -502,8 +503,25 @@ final class References {
 			return true;
 		}
 
-		// Where WordPress knows of the post, it has looked at the status. The address of a file is open, whatever the file belongs to.
-		return ! self::is_link_to_post( $kind, $type ) && 'attachment' !== $post->post_type && ! is_post_publicly_viewable( $post ) && ! current_user_can( 'read_post', $post->ID );
+		// Where WordPress knows of the post, it looks at the status. The address of a file is open, whatever the file belongs to.
+		return ! self::is_link_to_post( $kind, $type ) && 'attachment' !== $post->post_type && ! self::has_page( $post );
+	}
+
+	/**
+	 * Tells whether a post has a page the current user may see.
+	 *
+	 * @since 0.1.0
+	 *
+	 * @param WP_Post $post Post.
+	 * @return bool False also for a revision, and for a type or a status that belongs to a plugin that is gone.
+	 */
+	private static function has_page( WP_Post $post ): bool {
+		if ( ! is_post_type_viewable( $post->post_type ) ) {
+			return false;
+		}
+
+		// WordPress has a notice for a status it does not know, which would tell the post from none.
+		return is_post_status_viewable( $post->post_status ) || ( null !== get_post_status_object( $post->post_status ) && current_user_can( 'read_post', $post->ID ) );
 	}
 
 	/**
@@ -525,18 +543,18 @@ final class References {
 	/**
 	 * Tells whether the ID in a link of the navigation is that of a content.
 	 *
-	 * A taxonomy can have the same name as a post type, so the type says it only where the kind does not.
+	 * A taxonomy can have the same name as a post type, so the type says it only where the kind does not. A link to an archive has the name of a post type as well. Its ID is that of its item in a classic menu: a number below 0, but the editor of WordPress 6.7 loses the sign, and it turns only the first underscore of the kind into a dash.
 	 *
 	 * @since 0.1.0
 	 *
 	 * @param mixed $kind Kind of the link. Older blocks have none.
 	 * @param mixed $type Name of a post type or taxonomy, or a word of the editor such as "tag" or "custom".
-	 * @return bool False for a term, for an address of its own, where an ID means nothing, and for what another plugin has as a kind of its own.
+	 * @return bool False for a term, for an archive, for an address of its own, where an ID means nothing, and for what another plugin has as a kind of its own.
 	 */
 	private static function leads_to_content( mixed $kind, mixed $type ): bool {
 		$type = is_string( $type ) ? $type : '';
 
-		return self::is_link_to_post( $kind, $type ) || ( 'taxonomy' !== $kind && ( post_type_exists( $type ) || ( '' === $kind && 'tag' !== $type && ! taxonomy_exists( $type ) ) ) );
+		return self::is_link_to_post( $kind, $type ) || ( ! in_array( $kind, array( 'taxonomy', 'post-type-archive', 'post-type_archive' ), true ) && ( post_type_exists( $type ) || ( '' === $kind && ! in_array( $type, array( 'tag', 'custom' ), true ) && ! taxonomy_exists( $type ) ) ) );
 	}
 
 	/**
