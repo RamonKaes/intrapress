@@ -30,6 +30,8 @@ use IntraPress\Visibility\XMLRPC_Requests;
 use ReflectionClass;
 use ReflectionFunction;
 use ReflectionMethod;
+use WP_Block;
+use WP_Block_Type_Registry;
 use WP_Customize_Manager;
 use WP_Customize_Nav_Menu_Item_Setting;
 use WP_Query;
@@ -1338,6 +1340,118 @@ final class HiddenContentTest extends WP_UnitTestCase {
 				$this->assertStringContainsString( 'Shown', $show( $block, $none, $link ), $block . wp_json_encode( $link ) );
 			}
 			$this->assertStringContainsString( 'Shown', $show( $block, -14, array( 'kind' => 'post-type-archive', 'type' => Notices::TYPE ) ), 'An archive has a number below 0 there.' ); // phpcs:ignore WordPress.Arrays.ArrayDeclarationSpacing -- A pair.
+		}
+	}
+
+	/**
+	 * Somebody who writes posts sees on the own page what became of a link by hand. WordPress renders what stands in a link, and counts it, also if the link itself is left out by a hook afterwards. No other post may differ from none either, where the plugin and not WordPress decides about the link.
+	 */
+	public function test_a_link_with_blocks_in_it_does_not_tell_that_an_id_is_taken(): void {
+		wp_set_current_user( $this->member );
+		$file = self::factory()->attachment->create_object( 'plan.pdf', $this->content, array( 'post_mime_type' => 'application/pdf' ) );
+		$this->assertSame( $this->content, wp_get_post_parent_id( $file ) );
+		$ids  = array(
+			'content'  => $this->content,
+			'file'     => $file,
+			'location' => Locations::add(),
+			'draft'    => self::factory()->post->create( array( 'post_status' => 'draft', 'post_author' => $this->author ) ), // phpcs:ignore WordPress.Arrays.ArrayDeclarationSpacing -- One line per post.
+			'page'     => self::factory()->post->create( array( 'post_type' => 'page', 'post_status' => 'private', 'post_author' => $this->author ) ), // phpcs:ignore WordPress.Arrays.ArrayDeclarationSpacing -- One line per post.
+		);
+		$show = static function ( string $block, int $id, array $link ): string {
+			$start = (int) wp_unique_id();
+			$html  = do_blocks( get_comment_delimited_block_content( $block, $link + array( 'id' => $id, 'label' => 'Shown', 'url' => '#' ), '<!-- wp:search {"label":"Search"} /-->' ) . '<!-- wp:search {"label":"Search"} /-->' ); // phpcs:ignore WordPress.Arrays.ArrayDeclarationSpacing -- One line.
+
+			return (string) preg_replace_callback( '/(?<=input-)\d+/', static fn ( array $number ): string => (string) ( (int) $number[0] - $start ), $html );
+		};
+		// WordPress takes the post of the loop where it is asked for the ID 0.
+		$GLOBALS['post'] = get_post( self::factory()->post->create() ); // phpcs:ignore WordPress.WP.GlobalVariablesOverride.Prohibited -- As in the loop.
+		wp_set_current_user( self::factory()->user->create( array( 'role' => 'contributor' ) ) );
+		foreach ( array( 'core/navigation-link', 'core/navigation-submenu' ) as $block ) {
+			foreach ( array( array(), array( 'kind' => 'post-type', 'type' => 'page' ), array( 'kind' => 'post-type', 'type' => 'category' ), array( 'type' => 'page' ), array( 'type' => Notices::TYPE ), array( 'kind' => 'taxonomy' ), array( 'kind' => 'custom' ), array( 'kind' => 'custom', 'type' => Notices::TYPE ), array( 'kind' => 'media', 'type' => 'attachment' ), array( 'type' => 'tag' ) ) as $link ) { // phpcs:ignore WordPress.Arrays.ArrayDeclarationSpacing -- One line per link.
+				$none = $show( $block, self::MISSING, $link );
+				$this->assertSame( in_array( $link, array( array( 'kind' => 'taxonomy' ), array( 'kind' => 'custom' ), array( 'type' => 'tag' ) ), true ), str_contains( $none, 'Shown' ), "$block to nothing " . wp_json_encode( $link ) );
+				foreach ( $ids as $what => $id ) {
+					$this->assertSame( $none, $show( $block, $id, $link ), "$block to the $what " . wp_json_encode( $link ) );
+				}
+			}
+		}
+	}
+
+	/**
+	 * WordPress reads the post with the ID of a link for a bound address, whatever the link says its ID is of. For an ID that leads nowhere it asks about the post of the loop instead.
+	 */
+	public function test_the_bound_address_of_a_link_does_not_tell_that_an_id_is_taken(): void {
+		if ( ! is_wp_version_compatible( '6.9' ) ) {
+			$this->markTestSkipped( 'WordPress has no such source there.' );
+		}
+		$ids = array( $this->content, Locations::add(), self::factory()->post->create( array( 'post_status' => 'draft', 'post_author' => $this->author ) ) ); // phpcs:ignore WordPress.Arrays.ArrayDeclarationSpacing -- One line.
+		$own = self::factory()->post->create();
+		wp_set_current_user( self::factory()->user->create( array( 'role' => 'author' ) ) );
+		foreach ( array( null, get_post( $own ) ) as $post ) {
+			$GLOBALS['post'] = $post; // phpcs:ignore WordPress.WP.GlobalVariablesOverride.Prohibited -- As in the loop.
+			foreach ( array( 'core/navigation-link', 'core/navigation-submenu' ) as $block ) {
+				foreach ( array( 'date', 'modified', 'link' ) as $field ) {
+					foreach ( array( array( 'kind' => 'custom' ), array( 'kind' => 'taxonomy', 'type' => 'category' ), array( 'type' => 'tag' ) ) as $link ) { // phpcs:ignore WordPress.Arrays.ArrayDeclarationSpacing -- One line per link.
+						$show = static fn ( int $id ): string => do_blocks( get_comment_delimited_block_content( $block, $link + array( 'id' => $id, 'label' => 'Shown', 'url' => '#own', 'metadata' => array( 'bindings' => array( 'url' => array( 'source' => 'core/post-data', 'args' => array( 'field' => $field ) ) ) ) ), '' ) ); // phpcs:ignore WordPress.Arrays.ArrayDeclarationSpacing -- One line.
+						$this->assertStringContainsString( '#own', $show( self::MISSING ) );
+						foreach ( $ids as $id ) {
+							$this->assertSame( $show( self::MISSING ), $show( $id ), "$block, $field of $id" );
+						}
+						$this->assertStringNotContainsString( '#own', $show( $own ), 'The address of a post they see.' );
+					}
+				}
+			}
+		}
+	}
+
+	/**
+	 * A site can have links to things not everybody may read, and WordPress shows them.
+	 */
+	public function test_a_link_in_the_navigation_that_is_no_matter_of_the_plugin_stays(): void {
+		$page = self::factory()->post->create( array( 'post_type' => 'page', 'post_status' => 'private', 'post_author' => $this->author ) ); // phpcs:ignore WordPress.Arrays.ArrayDeclarationSpacing -- One line.
+		$file = self::factory()->attachment->create_object( 'form.pdf', $page, array( 'post_mime_type' => 'application/pdf' ) );
+		$show = static fn ( int $id, array $link ): bool => str_contains( do_blocks( get_comment_delimited_block_content( 'core/navigation-link', $link + array( 'id' => $id, 'label' => 'Shown', 'url' => '#' ), '' ) ), 'Shown' ); // phpcs:ignore WordPress.Arrays.ArrayDeclarationSpacing -- One line.
+		wp_set_current_user( $this->author );
+		$this->assertTrue( $show( $page, array() ), 'Whoever may read it.' );
+		wp_set_current_user( 0 );
+		$this->assertFalse( $show( $page, array() ), 'As WordPress does for a link of today.' );
+		$this->assertTrue( $show( self::factory()->post->create(), array() ) );
+		$this->assertTrue( $show( $file, array( 'kind' => 'media', 'type' => 'attachment' ) ), 'The address of a file is open, whatever it belongs to.' ); // phpcs:ignore WordPress.Arrays.ArrayDeclarationSpacing -- A pair.
+		if ( is_wp_version_compatible( '6.8' ) ) {
+			add_filter( 'render_block_core_navigation_link_allowed_post_status', static fn (): array => array( 'publish', 'private' ) );
+			$this->assertTrue( $show( $page, array( 'kind' => 'post-type', 'type' => 'page' ) ), 'The site wants it so.' ); // phpcs:ignore WordPress.Arrays.ArrayDeclarationSpacing -- A pair.
+		}
+	}
+
+	/**
+	 * Only the post of a link is asked about, not a term and not the post around another block.
+	 */
+	public function test_other_bound_values_stay(): void {
+		if ( ! is_wp_version_compatible( '6.9' ) ) {
+			$this->markTestSkipped( 'WordPress has no such sources there.' );
+		}
+		$bound = static fn ( string $name, string $source, string $field ): array => array( 'metadata' => array( 'bindings' => array( $name => array( 'source' => $source, 'args' => array( 'field' => $field ) ) ) ) ); // phpcs:ignore WordPress.Arrays.ArrayDeclarationSpacing -- One line.
+		$term  = self::factory()->category->create();
+		$this->assertStringContainsString( "?cat=$term", do_blocks( get_comment_delimited_block_content( 'core/navigation-link', array( 'id' => $term, 'kind' => 'taxonomy', 'type' => 'category', 'label' => 'Shown', 'url' => '#' ) + $bound( 'url', 'core/term-data', 'link' ), '' ) ) ); // phpcs:ignore WordPress.Arrays.ArrayDeclarationSpacing -- One line.
+		$post  = self::factory()->post->create( array( 'post_date' => '2024-03-15 12:00:00' ) );
+		$block = new WP_Block( parse_blocks( get_comment_delimited_block_content( 'core/post-date', array( 'format' => 'Y' ) + $bound( 'datetime', 'core/post-data', 'date' ), '' ) )[0], array( 'postId' => $post ) ); // phpcs:ignore WordPress.Arrays.ArrayDeclarationSpacing -- One line.
+		$this->assertStringContainsString( '2024', $block->render() );
+	}
+
+	/**
+	 * A plugin for menus can replace what makes the HTML of a link after the block was registered.
+	 */
+	public function test_a_link_another_plugin_renders_is_left_out_as_well(): void {
+		$block  = WP_Block_Type_Registry::get_instance()->get_registered( 'core/navigation-link' );
+		$render = $block->render_callback;
+		try {
+			$block->render_callback = static fn ( array $values ): string => 'Own: ' . $values['label'];
+			$show                   = static fn ( int $id ): string => do_blocks( get_comment_delimited_block_content( 'core/navigation-link', array( 'id' => $id, 'label' => 'Shown', 'kind' => 'post-type', 'type' => Notices::TYPE ), '' ) ); // phpcs:ignore WordPress.Arrays.ArrayDeclarationSpacing -- One line.
+			$this->assertSame( '', $show( $this->content ) );
+			wp_set_current_user( $this->member );
+			$this->assertSame( 'Own: Shown', $show( $this->content ) );
+		} finally {
+			$block->render_callback = $render;
 		}
 	}
 
