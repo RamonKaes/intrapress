@@ -65,6 +65,8 @@ final class Templates {
 	/**
 	 * Returns a page with the header and the footer of the theme.
 	 *
+	 * Everything between them stands in a single column, since WordPress breaks a very long word in a heading or a paragraph only there. Without it such a word makes the page wider than a phone.
+	 *
 	 * @since 0.1.0
 	 *
 	 * @param string $content Blocks between them.
@@ -74,9 +76,11 @@ final class Templates {
 		return '<!-- wp:template-part {"slug":"header","tagName":"header"} /-->
 
 <!-- wp:group {"tagName":"main","style":{"spacing":{"margin":{"top":"var:preset|spacing|50"},"padding":{"bottom":"var:preset|spacing|50"}}},"layout":{"type":"constrained"}} -->
-<main class="wp-block-group" style="margin-top:var(--wp--preset--spacing--50);padding-bottom:var(--wp--preset--spacing--50)">
-' . $content . '
-</main>
+<main class="wp-block-group" style="margin-top:var(--wp--preset--spacing--50);padding-bottom:var(--wp--preset--spacing--50)"><!-- wp:columns -->
+<div class="wp-block-columns"><!-- wp:column -->
+<div class="wp-block-column">' . $content . '</div>
+<!-- /wp:column --></div>
+<!-- /wp:columns --></main>
 <!-- /wp:group -->
 
 <!-- wp:template-part {"slug":"footer","tagName":"footer"} /-->';

@@ -213,6 +213,24 @@ final class NewsPagesTest extends WP_UnitTestCase {
 	}
 
 	/**
+	 * A page that a very long word makes wider than a phone has to be moved to the side for each line (WCAG 2.2, 1.4.10). WordPress breaks such a word in a column, but neither in a heading of a text nor in an excerpt outside of one.
+	 */
+	public function test_a_very_long_word_breaks_on_both_pages(): void {
+		if ( ! is_wp_version_compatible( '6.7.2' ) ) {
+			$this->markTestSkipped( 'The templates of the theme show news there.' );
+		}
+		$this->assertMatchesRegularExpression( '/\.wp-block-column\s*\{[^}]*overflow-wrap:\s*(break-word|anywhere)/', (string) file_get_contents( ABSPATH . WPINC . '/blocks/columns/style.css' ), 'WordPress no longer breaks them there.' ); // phpcs:ignore WordPress.WP.AlternativeFunctions -- A file of WordPress.
+		$this->use_theme( 'twentytwentyfive' );
+		foreach ( array( 'single' => $this->url(), 'archive' => home_url( '/?post_type=' . Post_Type::NAME ) ) as $kind => $url ) { // phpcs:ignore WordPress.Arrays.ArrayDeclarationSpacing -- Two pages.
+			$document = new \DOMDocument();
+			$document->loadHTML( '<?xml encoding="utf-8">' . $this->page( $url, $kind ), LIBXML_NOERROR );
+			$texts = static fn ( string $which ): array => array_map( static fn ( \DOMNode $text ): string => trim( $text->textContent ), iterator_to_array( ( new \DOMXPath( $document ) )->query( "//main//text()[normalize-space()]$which" ), false ) ); // phpcs:ignore WordPress.NamingConventions.ValidVariableName -- Name in PHP.
+			$this->assertContains( 'We move in May.', $texts( '' ), $kind );
+			$this->assertSame( array(), $texts( '[not(ancestor::*[contains(concat(" ", @class, " "), " wp-block-column ")])]' ), $kind );
+		}
+	}
+
+	/**
 	 * Whoever changes a template can take the block out, and a theme can bring a template of its own.
 	 */
 	public function test_a_template_without_the_sender_gets_it_above_the_text(): void {
