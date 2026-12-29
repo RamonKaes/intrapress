@@ -51,6 +51,13 @@ final class Plugin {
 		Audience\Publication::register();
 		News\Post_Type::register();
 		News\Lists::register();
+		News\Sections::register();
+		Blocks\Content_Blocks::register();
+		Blocks\Variations::register();
+		Blocks\Patterns::register();
+		Blocks\Templates::register();
+		Blocks\Theme_Details::register();
+		Blocks\Shortcode::register();
 		Visibility\Queries::register();
 		Visibility\Single::register();
 		Visibility\REST_Requests::register();
@@ -60,6 +67,8 @@ final class Plugin {
 		Visibility\Counts::register();
 		Visibility\Term_Counts::register();
 		Visibility\References::register();
+		// After what replaces the IDs in blocks, so that it knows them as they are rendered.
+		Blocks\Hidden_Blocks::register();
 		Visibility\Fields::register();
 		Visibility\Files::register();
 		Visibility\Comments::register();
@@ -88,6 +97,7 @@ final class Plugin {
 		Admin\Content_List::register();
 		Admin\News_List::register();
 		Admin\News_Form::register();
+		Admin\Channels_Screen::register();
 		Admin\People_Page::register();
 		Admin\Assignments_Screen::register();
 		Admin\Grants_Screen::register();

@@ -204,6 +204,26 @@ final class Source_Audit {
 	}
 
 	/**
+	 * Returns the texts of the blocks. WordPress translates them when it reads `block.json`, each with a context.
+	 *
+	 * @return string[] As `texts()`.
+	 */
+	public static function block_texts(): array {
+		$texts = array();
+		foreach ( glob( dirname( __DIR__, 2 ) . '/blocks/*/block.json' ) as $file ) {
+			$block = json_decode( (string) file_get_contents( $file ), true );
+			foreach ( array( 'title', 'description' ) as $name ) {
+				$texts[] = "block $name\4$block[$name]";
+			}
+			foreach ( $block['keywords'] ?? array() as $keyword ) {
+				$texts[] = "block keyword\4$keyword";
+			}
+		}
+
+		return $texts;
+	}
+
+	/**
 	 * Finds the texts of a script. Calls, literals and comments look the same in JavaScript and PHP. Not seen: a text between backticks.
 	 *
 	 * @param string $source JavaScript source.

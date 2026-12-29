@@ -8,7 +8,7 @@ msgstr ""
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "MIME-Version: 1.0\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
-"POT-Creation-Date: 2026-12-28T16:49:00+00:00\n"
+"POT-Creation-Date: 2026-12-28T20:58:54+00:00\n"
 "Project-Id-Version: IntraPress 0.1.0\n"
 "Report-Msgid-Bugs-To: https://wordpress.org/support/plugin/intrapress\n"
 "X-Domain: intrapress\n"
@@ -576,6 +576,48 @@ msgid "Change the period"
 msgstr ""
 
 msgid "Search People"
+msgstr ""
+
+msgid "There are no channels yet."
+msgstr ""
+
+msgid "Add a channel"
+msgstr ""
+
+msgid "Filter by channel"
+msgstr ""
+
+msgid "All channels"
+msgstr ""
+
+msgid "Channel added."
+msgstr ""
+
+msgid "Channel deleted."
+msgstr ""
+
+msgid "Channel updated."
+msgstr ""
+
+msgid "Channel not added. It needs a name that no other channel beside it has."
+msgstr ""
+
+msgid "Channel not updated. It needs a name, and a slug that no other channel has."
+msgstr ""
+
+msgid "Channels deleted."
+msgstr ""
+
+msgid "Channels sort the news, for example into Staff Magazine and IT Notices. Whoever writes an item chooses its channels. Who sees the item is decided by its audience alone."
+msgstr ""
+
+msgid "Everybody in the intranet can read the names of all channels, so choose names that tell nothing confidential."
+msgstr ""
+
+msgid "If you delete a channel, its news items stay. How many there are is not shown, since that would tell of items you do not see."
+msgstr ""
+
+msgid "Documentation on news"
 msgstr ""
 
 #. translators: 1: name of a position, 2: name of a role.
@@ -1356,6 +1398,12 @@ msgstr ""
 msgid "Whether this module is on."
 msgstr ""
 
+msgid "Channels for news"
+msgstr ""
+
+msgid "Whether the news is sorted into channels."
+msgstr ""
+
 msgid "Regions as audience"
 msgstr ""
 
@@ -1375,6 +1423,9 @@ msgid "News"
 msgstr ""
 
 msgid "Modules"
+msgstr ""
+
+msgid "Channels"
 msgstr ""
 
 msgid "Audiences"
@@ -1400,6 +1451,15 @@ msgstr ""
 msgid "Use the module \"%s\""
 msgstr ""
 
+msgid "Sort news into channels"
+msgstr ""
+
+msgid "For example Staff Magazine or IT Notices. A channel changes nothing about who sees an item. Intranet administrators add channels under News > Channels, authors choose them."
+msgstr ""
+
+msgid "Without this choice, nobody sees the channels any more. They are kept, and the news items keep theirs."
+msgstr ""
+
 msgid "An author can then choose a region, or a department in a region. A location that you put into the region later belongs to it at once."
 msgstr ""
 
@@ -1423,7 +1483,7 @@ msgstr ""
 msgid "Delete all data when the plugin is deleted"
 msgstr ""
 
-msgid "This deletes all locations, regions, departments, positions, assignments, granted roles and audiences, the audit log and these settings. It cannot be undone."
+msgid "This deletes all news items and channels, all locations, regions, departments, positions, assignments, granted roles and audiences, the audit log and these settings. It cannot be undone."
 msgstr ""
 
 msgid "Without it everything stays in the database, and installing the plugin again brings it back. Deactivating the plugin never deletes anything."
@@ -1788,6 +1848,9 @@ msgstr ""
 msgid "The rule as text."
 msgstr ""
 
+msgid "The rule in the words its readers see."
+msgstr ""
+
 msgid "Choose the area in whose name you write."
 msgstr ""
 
@@ -1851,6 +1914,30 @@ msgstr ""
 #. translators: %s: name of a department.
 #, js-format,php-format
 msgid "%s without sub-departments"
+msgstr ""
+
+#. translators: 1: name of a position, 2: name of a department.
+#, php-format
+msgid "%1$s in %2$s"
+msgstr ""
+
+#. translators: 1: name of a department or a position, 2: name of a location.
+#, php-format
+msgid "everybody at %s"
+msgstr ""
+
+#, php-format
+msgctxt "department at a location"
+msgid "%1$s at %2$s"
+msgstr ""
+
+#. translators: 1: name of a department or a position, 2: name of a region.
+#, php-format
+msgid "everybody in the region %s"
+msgstr ""
+
+#, php-format
+msgid "%1$s in the region %2$s"
 msgstr ""
 
 #. translators: %s: number.
@@ -2157,6 +2244,93 @@ msgstr ""
 msgid "Scheduled task"
 msgstr ""
 
+#. translators: %s: name of a list, such as "News for Everybody".
+#, php-format
+msgid "%s, with excerpts"
+msgstr ""
+
+#. translators: %s: name of a list, such as "News for Everybody".
+#, php-format
+msgid "%s, titles and senders only"
+msgstr ""
+
+msgid "News Item"
+msgstr ""
+
+msgid "Shows a single news item with its sender and its audience."
+msgstr ""
+
+msgid "News Archive"
+msgstr ""
+
+msgid "Shows all news the reader may see that have not ended."
+msgstr ""
+
+msgid "There is nothing new for you at the moment."
+msgstr ""
+
+#. translators: %s: name of the area in whose name a news item is written, such as "Sales, Hamburg".
+#, js-format,php-format
+msgid "From: %s"
+msgstr ""
+
+#. translators: %s: for whom a news item is meant, such as "Sales with sub-departments at Hamburg".
+#, js-format,php-format
+msgid "For: %s"
+msgstr ""
+
+msgid "Urgent"
+msgstr ""
+
+#, php-format
+msgid "No longer current since %1$s, %2$s"
+msgstr ""
+
+#, php-format
+msgid "Current until %1$s, %2$s"
+msgstr ""
+
+#. translators: %s: names of the channels in which a news item stands, such as "IT Notices, Staff Magazine".
+#, js-format,php-format
+msgid "Channels: %s"
+msgstr ""
+
+msgid "Urgent News"
+msgstr ""
+
+msgid "What is urgent now and meant for the reader. If there is nothing, the whole block with its heading is absent. Lists of news below it leave out what it shows."
+msgstr ""
+
+msgid "News for Everybody"
+msgstr ""
+
+msgid "News that is meant for the whole organization."
+msgstr ""
+
+msgid "News for the Area of the Reader"
+msgstr ""
+
+msgid "News that is meant for the department, the location or the position of the reader, and not for everybody. The editor shows what is meant for you."
+msgstr ""
+
+msgid "News of a Channel"
+msgstr ""
+
+msgid "News of a channel that you choose, including the channels below it."
+msgstr ""
+
+msgid "There is nothing new here for you at the moment."
+msgstr ""
+
+msgid "News for Your Area"
+msgstr ""
+
+msgid "There is nothing new for your area at the moment."
+msgstr ""
+
+msgid "There is nothing new for you in this channel at the moment."
+msgstr ""
+
 msgid "Somebody else is changing the organization right now, so nothing was changed. Please try again."
 msgstr ""
 
@@ -2341,13 +2515,78 @@ msgstr ""
 msgid "One of the languages is not known, or there are more than %s."
 msgstr ""
 
+msgid "Channels for news, such as the staff magazine or notices of the IT."
+msgstr ""
+
+msgctxt "taxonomy general name"
+msgid "Channels"
+msgstr ""
+
+msgctxt "taxonomy singular name"
+msgid "Channel"
+msgstr ""
+
+msgid "Search Channels"
+msgstr ""
+
+msgid "All Channels"
+msgstr ""
+
+msgid "Parent Channel"
+msgstr ""
+
+msgid "Parent Channel:"
+msgstr ""
+
+msgid "For example Staff Magazine or IT Notices. Everybody in the intranet can read the name, also if no item of the channel is meant for them."
+msgstr ""
+
+msgid "Leave it empty. WordPress fills it in, and readers do not see it."
+msgstr ""
+
+msgid "A list of the parent channel shows the news of this one as well."
+msgstr ""
+
+msgid "A note, for example on what belongs into the channel. Everybody in the intranet can read it as well."
+msgstr ""
+
+msgid "Edit Channel"
+msgstr ""
+
+msgid "View Channel"
+msgstr ""
+
+msgid "Update Channel"
+msgstr ""
+
+msgid "Add Channel"
+msgstr ""
+
+msgid "New Channel Name"
+msgstr ""
+
+msgid "No channels found."
+msgstr ""
+
+msgid "No channels"
+msgstr ""
+
+msgid "Channels list navigation"
+msgstr ""
+
+msgid "Channels list"
+msgstr ""
+
+msgid "&larr; Go to Channels"
+msgstr ""
+
 msgid "Choose an end for the urgent news item. Until then it stands in front of all others."
 msgstr ""
 
 msgid "Choose an end that is later than the moment of publishing. Otherwise nobody finds the news item in a list."
 msgstr ""
 
-msgid "News of the organization, a location, a department or human resources, each for the people it is meant for."
+msgid "News from the organization, its locations and departments, and human resources. Everybody sees what is meant for them."
 msgstr ""
 
 msgctxt "post type general name"
@@ -2429,9 +2668,6 @@ msgstr ""
 
 msgctxt "navigation link block description"
 msgid "A link to a news item."
-msgstr ""
-
-msgid "Urgent"
 msgstr ""
 
 msgid "Pinned"
@@ -3031,6 +3267,9 @@ msgstr ""
 msgid "The same moment in UTC."
 msgstr ""
 
+msgid "Limit the result to a section of the news for the current user, in the order of the pages and without those that have ended. A channel is named with the parameter channels."
+msgstr ""
+
 msgid "The end is no date with a time."
 msgstr ""
 
@@ -3126,4 +3365,110 @@ msgid "The audience could not be read. Reload the page before you change it."
 msgstr ""
 
 msgid "Meant for:"
+msgstr ""
+
+msgid "Show “From:” in front"
+msgstr ""
+
+msgid "Show “For:” in front"
+msgstr ""
+
+msgid "Show “Channels:” in front"
+msgstr ""
+
+#. translators: %s: name of a block, such as "Urgent Mark".
+#, js-format
+msgid "%s: works only in a news item and in a list of news"
+msgstr ""
+
+#. translators: %s: name of a block, such as "Urgent Mark".
+#, js-format
+msgid "%s: nothing for this item"
+msgstr ""
+
+msgid "Settings"
+msgstr ""
+
+msgid "Sender, audience and channels are all names. Without the word in front, nobody knows which of them is meant."
+msgstr ""
+
+msgid "Channel"
+msgstr ""
+
+msgid "Choose a channel"
+msgstr ""
+
+msgid "There are no channels yet. Intranet administrators add them under News > Channels."
+msgstr ""
+
+msgid "The channels cannot be loaded. Perhaps they are switched off under Settings > IntraPress."
+msgstr ""
+
+msgid "Choose the channel whose news this list shows."
+msgstr ""
+
+msgid "Show This Channel"
+msgstr ""
+
+msgid "Change channel"
+msgstr ""
+
+msgctxt "block title"
+msgid "Audience"
+msgstr ""
+
+msgctxt "block description"
+msgid "For whom a news item is meant. Readers see only what applies to themselves, and whoever may edit the item sees everything."
+msgstr ""
+
+msgctxt "block keyword"
+msgid "news"
+msgstr ""
+
+msgctxt "block keyword"
+msgid "recipients"
+msgstr ""
+
+msgctxt "block title"
+msgid "Channels of a News Item"
+msgstr ""
+
+msgctxt "block description"
+msgid "The channels a news item stands in."
+msgstr ""
+
+msgctxt "block keyword"
+msgid "categories"
+msgstr ""
+
+msgctxt "block title"
+msgid "End of a News Item"
+msgstr ""
+
+msgctxt "block description"
+msgid "Until when a news item is current, or since when it is not any more."
+msgstr ""
+
+msgctxt "block keyword"
+msgid "date"
+msgstr ""
+
+msgctxt "block title"
+msgid "Urgent Mark"
+msgstr ""
+
+msgctxt "block description"
+msgid "The word Urgent for news items that are urgent now. For all others the block is empty."
+msgstr ""
+
+msgctxt "block title"
+msgid "Sender"
+msgstr ""
+
+msgctxt "block description"
+msgid "The area in whose name a news item is written."
+msgstr ""
+
+msgctxt "block keyword"
+msgid "author"
 msgstr ""

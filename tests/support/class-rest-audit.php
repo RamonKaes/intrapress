@@ -241,7 +241,7 @@ final class Rest_Audit {
 
 	/**
 	 * Finds routes that refuse the current user, but with another answer if the object does not exist. That
-	 * tells which ones do.
+	 * tells which ones do. Whoever may read the object itself learns nothing by it.
 	 *
 	 * @return string[]
 	 */
@@ -253,7 +253,7 @@ final class Rest_Audit {
 		};
 		foreach ( $this->endpoints() as $name => $endpoint ) {
 			$there = $answer( $endpoint );
-			if ( ! str_starts_with( $there, '40' ) ) {
+			if ( ! str_starts_with( $there, '40' ) || str_starts_with( $answer( array( 'method' => 'GET' ) + $endpoint ), '200' ) ) {
 				continue;
 			}
 			foreach ( $this->paths_with( $endpoint['route'], '99999999' ) as $parameter => $path ) {
@@ -300,7 +300,8 @@ final class Rest_Audit {
 	 * Returns the routes that hide it if the tables of the plugin cannot be read.
 	 *
 	 * An answer without entries would say that there are none, and a refusal that somebody has no right. So each route is asked twice, with the
-	 * rights of the current user in the cache and without. The guard does not see what a route reads through other tables.
+	 * rights of the current user in the cache and without. An answer that has everything all the same hides nothing. The guard does not see what a
+	 * route reads through other tables.
 	 *
 	 * @return string[]
 	 */
@@ -318,8 +319,9 @@ final class Rest_Audit {
 					add_filter( 'query', array( Table_Audit::class, 'break_reading' ) );
 				}
 				$errors = count( (array) $GLOBALS['EZSQL_ERROR'] );
-				$status = $this->send( $this->request( $endpoint ) )->get_status();
-				if ( $status < 500 && count( (array) $GLOBALS['EZSQL_ERROR'] ) > $errors ) {
+				$answer = $this->send( $this->request( $endpoint ) );
+				$status = $answer->get_status();
+				if ( $status < 500 && count( (array) $GLOBALS['EZSQL_ERROR'] ) > $errors && ! $this->is_complete( $endpoint, $answer ) ) {
 					$found[] = "$name, $state: $status";
 				}
 			}
@@ -329,6 +331,36 @@ final class Rest_Audit {
 		$wpdb->suppress_errors( $suppress );
 
 		return $found;
+	}
+
+	/**
+	 * Tells whether an answer without the tables has everything that the one with them has. The links may differ: they only say what else the
+	 * user may do, and WordPress leaves out what it does not know.
+	 *
+	 * @param array{route: string, path: string, method: string, handler: array<string, mixed>} $endpoint Endpoint.
+	 * @param WP_REST_Response                                                                  $answer   Answer.
+	 * @return bool
+	 */
+	private function is_complete( array $endpoint, WP_REST_Response $answer ): bool {
+		if ( 'GET' !== $endpoint['method'] || 200 !== $answer->get_status() ) {
+			return false;
+		}
+		$content = static function ( WP_REST_Response $response ): string {
+			$data = $response->get_data();
+			foreach ( is_array( $data ) ? array_keys( $data ) : array() as $key ) {
+				if ( is_array( $data[ $key ] ) ) {
+					unset( $data[ $key ]['_links'] );
+				}
+			}
+
+			return (string) wp_json_encode( $data );
+		};
+		remove_filter( 'query', array( Table_Audit::class, 'break_reading' ) );
+		Grants::forget();
+		$whole = $content( $this->send( $this->request( $endpoint ) ) );
+		add_filter( 'query', array( Table_Audit::class, 'break_reading' ) );
+
+		return $content( $answer ) === $whole;
 	}
 
 	/**

@@ -344,6 +344,22 @@ question which items stand in front, 13 ms, which a persistent object cache keep
 - **A list names the status.** Without it WordPress asks for `post_status = 'publish' OR ( post_author = … AND post_status = 'private' )` as soon as somebody is logged in. No index has type, status, date and author, so the database reads all items: 351 ms for
   the first page and 854 ms for the newest ten, instead of 16 and 0.1, in WordPress alone and without an audience. The tables above name the status as well.
 
+**Lists on a page.** The same contents, with 20 channels, of which the first has 10,000 items. Each time is that of the finished HTML of a block with five items (three for the urgent ones), with title, sender, date and excerpt. "Nothing known" is a request without a persistent object cache, "again" the median
+with such a cache after somebody has asked before.
+
+| Median / 95 %, nothing known | Urgent | For everybody | Own area | Channel | The first three on a page | These three again |
+| --- | --- | --- | --- | --- | --- | --- |
+| An employee | 27.6 / 28.7 ms | 68.3 / 71.2 ms | 76.3 / 79.1 ms | 87.7 / 133.7 ms | 156.9 / 175.1 ms | 34.0 ms |
+| Somebody who wrote every tenth content | 40.0 / 41.2 ms | 87.8 / 90.9 ms | 89.4 / 92.8 ms | 92.1 / 94.1 ms | 157.9 / 162.4 ms | 31.7 ms |
+| Somebody in human resources | 63.2 / 71.3 ms | 125.7 / 130.9 ms | 126.6 / 131.0 ms | 127.2 / 130.3 ms | 210.2 / 216.8 ms | 62.5 ms |
+| The head of the largest division | 58.7 / 61.5 ms | 135.8 / 139.7 ms | 138.5 / 144.1 ms | 140.1 / 144.4 ms | 244.5 / 255.1 ms | 58.2 ms |
+| An intranet administrator | 60.5 / 63.3 ms | 134.7 / 143.1 ms | 139.6 / 143.6 ms | 142.3 / 148.6 ms | 235.5 / 242.3 ms | 62.1 ms |
+
+- **MariaDB must not begin with a section.** It took a condition for the items of a term as the start and read each of them from the table: 565 ms for the list for everybody and 780 ms for a channel, in some requests and not in others. The condition has a second half now that finds nothing, as the one of the
+  audience has. `NewsSectionsTest` holds the form of the statement.
+- **The channels are asked for in a condition of our own.** WordPress joins the tables and groups the result. `/intrapress/v1/news?channels=12` without `section` still does it as WordPress has it.
+- **Most of the time goes into the order,** since urgent and pinned items stand in front of the others. Without that the database could stop after the first five. The home page has more than three lists later and is measured again then.
+
 ## Tables
 
 Each site has its own tables, with its table prefix. Dates are in UTC. A reference to nothing is
@@ -468,6 +484,7 @@ would have made an entry two statements, of which the second can fail.
 | `intrapress_region` | Taxonomy for the regions, hierarchical |
 | `intrapress_department` | Taxonomy for the departments, hierarchical, without a post type |
 | `intrapress_position` | Taxonomy for the positions, without a post type |
+| `intrapress_channel` | Taxonomy for the channels of the news, see [news.md](news.md#channels) |
 | `intrapress_audience` | Taxonomy for the audiences of contents, without any screen. A term is a rule, and its slug says which, see [audiences.md](audiences.md#rules). A term that no content has any more stays and does no harm. |
 | `intrapress_sender` | Taxonomy for the area in whose name a content is written, hidden in the same way, see [audiences.md](audiences.md#the-sender) |
 
@@ -516,8 +533,10 @@ Fields of a department are term meta. The rules are in [departments.md](departme
 | `intrapress_headquarters` | ID of the location that is the headquarters | Yes |
 | `intrapress_audience_regions` | `1` if a content can be meant for a region; under Settings > IntraPress | Yes |
 | `intrapress_module_news` | `0` if the module for news is switched off; on without a value, off with any other than `1`; under Settings > IntraPress | Yes |
+| `intrapress_news_channels` | `1` if the news are sorted into channels; under Settings > IntraPress | Yes |
 | `intrapress_region_children` | Regions with the regions in them, which WordPress keeps for every hierarchical taxonomy | Yes |
 | `intrapress_department_children` | The same for the departments | Yes |
+| `intrapress_channel_children` | The same for the channels of the news | Yes |
 | `intrapress_organization.lock` | Lock of the request that changes assignments, granted roles, roles by position or audiences, moves departments, or deletes a location, region, department, position or intranet administrator; `0` while nobody does | No |
 | `intrapress_site_` | On a network, with the site ID behind it: network option of the main network that notes a site with tables | No |
 
@@ -554,6 +573,8 @@ What users choose for a screen or a notice. It holds on all sites of a network, 
 | `manageedit-intrapress_departmentcolumnshidden` | Columns of the list of departments that are hidden |
 | `edit_intrapress_position_per_page` | Positions per page |
 | `manageedit-intrapress_positioncolumnshidden` | Columns of the list of positions that are hidden |
+| `edit_intrapress_channel_per_page` | Channels per page |
+| `manageedit-intrapress_channelcolumnshidden` | Columns of the list of channels that are hidden |
 
 ## Life of the data
 

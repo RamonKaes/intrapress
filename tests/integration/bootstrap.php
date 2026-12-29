@@ -36,11 +36,20 @@ tests_add_filter(
 		remove_action( 'wp_abilities_api_categories_init', '_unhook_core_ability_categories_registration', 1 );
 		remove_action( 'wp_abilities_api_init', '_unhook_core_abilities_registration', 1 );
 
+		// The guards take routes, types and screens from what is registered, so everything a site can choose is on. A test that needs it off stores a no.
+		tests_add_filter( 'default_option_intrapress_news_channels', static fn (): string => '1', PHP_INT_MAX );
+
 		require dirname( __DIR__, 2 ) . '/intrapress.php';
 	}
 );
 
 require $intrapress_tests_dir . '/includes/bootstrap.php';
+
+// A term has an ID and another one in its taxonomy. In a new database both are the same number, so code that takes one for the other works, and on a site with a history it does not.
+$GLOBALS['wpdb']->query( $GLOBALS['wpdb']->prepare( 'ALTER TABLE %i AUTO_INCREMENT = 100000', $GLOBALS['wpdb']->term_taxonomy ) );
+// The guards ask each route of the REST API for the ID of a term. If a menu item had the same number, they would find that one.
+$GLOBALS['wpdb']->query( $GLOBALS['wpdb']->prepare( 'ALTER TABLE %i AUTO_INCREMENT = 200000', $GLOBALS['wpdb']->terms ) );
+
 require_once dirname( __DIR__ ) . '/support/class-rest-audit.php';
 require_once dirname( __DIR__ ) . '/support/class-table-audit.php';
 require_once dirname( __DIR__ ) . '/support/class-log-data.php';

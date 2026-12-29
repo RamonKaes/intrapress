@@ -154,6 +154,21 @@ final class AudienceRulesTest extends WP_UnitTestCase {
 		$this->assertSame( 'Sales (Company) without sub-departments, North', Rule::place( $sales, 0, $north, 0, false )->label() );
 		$this->assertSame( 'Committee (ID 9)', Rule::committee( 9 )->label() );
 		$this->assertSame( 'Deleted region (ID 999999)', Rule::place( 0, 0, 999999 )->label() );
+
+		// For readers, who see several rules in one line.
+		$texts = array(
+			'The whole organization'               => Rule::organization(),
+			'Committee (ID 9)'                     => Rule::committee( 9 ),
+			'Sales (Company)'                      => Rule::place( $sales, with_sub_departments: false ),
+			'Sales (Company) with sub-departments' => Rule::place( $sales ),
+			'Lead'                                 => Rule::place( position_id: $lead ),
+			'everybody at Hamburg'                 => Rule::place( 0, $hamburg ),
+			'everybody in the region North'        => Rule::place( 0, 0, $north ),
+			'Sales (Company) in the region North'  => Rule::place( $sales, 0, $north, 0, false ),
+			'Lead at Hamburg'                      => Rule::place( 0, $hamburg, 0, $lead ),
+			'Lead in Sales (Company) with sub-departments at Hamburg' => Rule::place( $sales, $hamburg, 0, $lead ),
+		);
+		$this->assertSame( array_keys( $texts ), array_values( array_map( static fn ( Rule $rule ): string => $rule->text(), $texts ) ) );
 	}
 
 	public function test_the_editor_replaces_the_rules_and_records_it(): void {

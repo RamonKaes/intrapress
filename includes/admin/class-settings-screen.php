@@ -79,6 +79,18 @@ final class Settings_Screen {
 		}
 		register_setting(
 			self::PAGE,
+			Options::NEWS_CHANNELS,
+			array(
+				'type'              => 'boolean',
+				'label'             => __( 'Channels for news', 'intrapress' ),
+				'description'       => __( 'Whether the news is sorted into channels.', 'intrapress' ),
+				'sanitize_callback' => array( self::class, 'sanitize_choice' ),
+				'default'           => false,
+				'show_in_rest'      => true,
+			)
+		);
+		register_setting(
+			self::PAGE,
 			Options::AUDIENCE_REGIONS,
 			array(
 				'type'              => 'boolean',
@@ -164,6 +176,8 @@ final class Settings_Screen {
 		foreach ( $modules as $option => $module ) {
 			add_settings_field( $option, self::name_of( $module ), array( self::class, 'render_module' ), self::PAGE, 'modules', array( 'module' => $module ) );
 		}
+		add_settings_section( 'news', __( 'News', 'intrapress' ), '__return_null', self::PAGE );
+		add_settings_field( Options::NEWS_CHANNELS, __( 'Channels', 'intrapress' ), array( self::class, 'render_channels' ), self::PAGE, 'news' );
 		add_settings_section( 'audiences', __( 'Audiences', 'intrapress' ), '__return_null', self::PAGE );
 		add_settings_field( Options::AUDIENCE_REGIONS, __( 'Regions', 'intrapress' ), array( self::class, 'render_regions' ), self::PAGE, 'audiences' );
 		add_settings_section( 'audit-log', __( 'Audit log', 'intrapress' ), '__return_null', self::PAGE );
@@ -252,6 +266,26 @@ final class Settings_Screen {
 	}
 
 	/**
+	 * Shows the choice to sort news into channels.
+	 *
+	 * @since 0.1.0
+	 */
+	public static function render_channels(): void {
+		printf(
+			'<label for="%1$s"><input type="checkbox" id="%1$s" name="%1$s" value="1" aria-describedby="%1$s-description"%2$s /> %3$s</label>',
+			esc_attr( Options::NEWS_CHANNELS ),
+			checked( Options::is_chosen( get_option( Options::NEWS_CHANNELS ) ), true, false ),
+			esc_html__( 'Sort news into channels', 'intrapress' )
+		);
+		printf(
+			'<div id="%1$s-description"><p class="description">%2$s</p><p class="description">%3$s</p></div>',
+			esc_attr( Options::NEWS_CHANNELS ),
+			esc_html__( 'For example Staff Magazine or IT Notices. A channel changes nothing about who sees an item. Intranet administrators add channels under News > Channels, authors choose them.', 'intrapress' ),
+			esc_html__( 'Without this choice, nobody sees the channels any more. They are kept, and the news items keep theirs.', 'intrapress' )
+		);
+	}
+
+	/**
 	 * Shows the choice to use regions as audience, with what happens to the contents that do.
 	 *
 	 * @since 0.1.0
@@ -295,7 +329,7 @@ final class Settings_Screen {
 			esc_html__( 'Delete all data when the plugin is deleted', 'intrapress' )
 		);
 		$texts = array(
-			__( 'This deletes all locations, regions, departments, positions, assignments, granted roles and audiences, the audit log and these settings. It cannot be undone.', 'intrapress' ),
+			__( 'This deletes all news items and channels, all locations, regions, departments, positions, assignments, granted roles and audiences, the audit log and these settings. It cannot be undone.', 'intrapress' ),
 			__( 'Without it everything stays in the database, and installing the plugin again brings it back. Deactivating the plugin never deletes anything.', 'intrapress' ),
 		);
 		if ( is_multisite() ) {

@@ -295,6 +295,15 @@ final class Capabilities {
 	public const APPROVE_NEWS = 'intrapress_approve_news';
 
 	/**
+	 * Right to add, change and delete the channels of the news. Their names are read by everybody in the intranet.
+	 *
+	 * @since 0.1.0
+	 *
+	 * @var string
+	 */
+	public const MANAGE_CHANNELS = 'intrapress_manage_channels';
+
+	/**
 	 * Every capability of the plugin with its module and right.
 	 *
 	 * @since 0.1.0
@@ -323,6 +332,7 @@ final class Capabilities {
 		self::DELETE_GRANTS       => array( Module::Grants, Right::Delete ),
 		self::PUBLISH_NEWS        => array( Module::News, Right::Publish ),
 		self::APPROVE_NEWS        => array( Module::News, Right::Approve ),
+		self::MANAGE_CHANNELS     => array( Module::News, Right::Manage ),
 	);
 
 	/**
@@ -440,7 +450,7 @@ final class Capabilities {
 	 * @phpstan-param list<mixed> $args
 	 */
 	private static function is_allowed( int $user_id, Module $module, Right $right, string $cap, array $args ): bool {
-		if ( Module::News === $module ) {
+		if ( Module::News === $module && Right::Manage !== $right ) {
 			$audiences = is_array( $args[1] ?? null ) ? $args[1] : array();
 			$scopes    = array_values( array_filter( $audiences, static fn ( mixed $scope ): bool => $scope instanceof Scope ) );
 

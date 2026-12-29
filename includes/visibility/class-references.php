@@ -11,9 +11,11 @@ namespace IntraPress\Visibility;
 use IntraPress\Audience\Audiences;
 use IntraPress\Audience\Term_Store;
 use IntraPress\Locations\Post_Type;
+use IntraPress\News\Channels;
 use IntraPress\Organization\Departments;
 use IntraPress\Organization\Positions;
 use stdClass;
+use WP_Block;
 use WP_Customize_Manager;
 use WP_Customize_Nav_Menu_Item_Setting;
 use WP_Post;
@@ -52,7 +54,7 @@ final class References {
 	public static function register(): void {
 		add_filter( 'wp_setup_nav_menu_item', array( self::class, 'limit_menu_item' ), PHP_INT_MAX );
 		add_filter( 'wp_insert_post_data', array( self::class, 'forget_placeholder' ), PHP_INT_MAX, 2 );
-		add_filter( 'wp_insert_post_parent', array( self::class, 'limit_parent' ), PHP_INT_MAX, 2 );
+		add_filter( 'wp_insert_post_parent', array( self::class, 'limit_parent' ), PHP_INT_MAX, 3 );
 		add_action( 'rest_api_init', array( self::class, 'watch_answers' ) );
 		add_filter( 'xmlrpc_prepare_post', array( self::class, 'limit_xmlrpc' ), PHP_INT_MAX );
 		add_filter( 'xmlrpc_prepare_page', array( self::class, 'limit_xmlrpc' ), PHP_INT_MAX );
@@ -60,9 +62,11 @@ final class References {
 		add_filter( 'post_thumbnail_id', array( self::class, 'limit_picture' ), PHP_INT_MAX );
 		add_filter( 'widget_display_callback', array( self::class, 'limit_widget' ), PHP_INT_MAX );
 		add_filter( 'render_block_data', array( self::class, 'limit_block' ), PHP_INT_MAX );
+		add_filter( 'register_block_type_args', array( self::class, 'watch_block' ), PHP_INT_MAX, 2 );
 		add_filter( 'wp_img_tag_add_width_and_height_attr', array( self::class, 'limit_size' ), PHP_INT_MAX, 4 );
 		add_filter( 'wp_img_tag_add_srcset_and_sizes_attr', array( self::class, 'limit_size' ), PHP_INT_MAX, 4 );
 		add_action( 'customize_register', array( self::class, 'watch_customizer' ), PHP_INT_MAX );
+		add_filter( 'customize_nav_menu_available_items', array( self::class, 'limit_choice' ), PHP_INT_MAX );
 		add_filter( 'render_block_core/navigation-link', array( self::class, 'limit_link' ), PHP_INT_MAX, 2 );
 		add_filter( 'render_block_core/navigation-submenu', array( self::class, 'limit_link' ), PHP_INT_MAX, 2 );
 		add_filter( 'block_core_breadcrumbs_items', array( self::class, 'limit_breadcrumbs' ), PHP_INT_MAX );
@@ -77,7 +81,7 @@ final class References {
 	 * @return bool
 	 */
 	public static function is_never_in_menus( mixed $name ): bool {
-		return Term_Store::has( $name ) || in_array( $name, array( Post_Type::NAME, Post_Type::REGION, Departments::NAME, Positions::NAME ), true );
+		return Term_Store::has( $name ) || in_array( $name, array( Post_Type::NAME, Post_Type::REGION, Departments::NAME, Positions::NAME, Channels::NAME ), true );
 	}
 
 	/**
@@ -99,7 +103,12 @@ final class References {
 		if ( ! $is_gone && ! self::is_never_in_menus( $item->object ) ) {
 			return $item;
 		}
-		$own    = $item instanceof WP_Post && 'nav_menu_item' === $item->post_type ? $item->post_title : '';
+		$own = $item instanceof WP_Post && 'nav_menu_item' === $item->post_type ? $item->post_title : '';
+		// The Customizer puts the name in the place of a label that is missing, and has it in a field of its own.
+		$has_name = isset( $item->original_title );
+		if ( $has_name && $own === $item->original_title ) {
+			$own = '';
+		}
 		$object = 'taxonomy' === $item->type ? get_taxonomy( $item->object ) : get_post_type_object( $item->object );
 		// The label could say something about the page, such as "Draft".
 		$values = array(
@@ -108,6 +117,10 @@ final class References {
 			'url'        => '',
 			'_invalid'   => true,
 		);
+		if ( $has_name ) {
+			$values['original_title'] = '';
+			$values['post_title']     = $own;
+		}
 		// A copy, since the post itself could be in the cache.
 		$new = (object) array_merge( get_object_vars( $item ), $values );
 
@@ -155,17 +168,20 @@ final class References {
 	/**
 	 * Lets nobody put a post below a content they do not see, and leaves it below one. A form shows them that it stands below none and sends that back.
 	 *
+	 * A revision always goes to its content. Something else can save that in the request of a person who does not see it, and on its own the revision would be open to everybody who has its ID.
+	 *
 	 * @since 0.1.0
 	 *
 	 * @param mixed $parent_id ID of the parent.
 	 * @param mixed $post_id   ID of the post, 0 for a new one.
+	 * @param mixed $values    Values of the post.
 	 * @return mixed
 	 */
-	public static function limit_parent( mixed $parent_id, mixed $post_id = 0 ): mixed {
+	public static function limit_parent( mixed $parent_id, mixed $post_id = 0, mixed $values = array() ): mixed {
 		$given = is_numeric( $parent_id ) ? (int) $parent_id : 0;
 		$post  = is_numeric( $post_id ) && (int) $post_id > 0 ? get_post( (int) $post_id ) : null;
 		$known = $post instanceof WP_Post ? $post->post_parent : 0;
-		if ( $given === $known || ! is_user_logged_in() ) {
+		if ( $given === $known || ! is_user_logged_in() || ( is_array( $values ) && 'revision' === ( $values['post_type'] ?? '' ) ) ) {
 			return $parent_id;
 		}
 
@@ -299,16 +315,62 @@ final class References {
 	 * @return mixed
 	 */
 	public static function limit_block( mixed $block ): mixed {
-		if ( ! is_array( $block ) || ! is_string( $block['blockName'] ?? null ) || ! is_array( $block['attrs'] ?? null ) ) {
-			return $block;
-		}
-		foreach ( self::BLOCKS[ $block['blockName'] ] ?? array() as $name ) {
-			if ( isset( $block['attrs'][ $name ] ) ) {
-				$block['attrs'][ $name ] = Known_Ids::in( $block['attrs'][ $name ], Id_Kind::Post );
-			}
+		if ( is_array( $block ) && is_string( $block['blockName'] ?? null ) && is_array( $block['attrs'] ?? null ) ) {
+			$block['attrs'] = self::limit_values( $block['blockName'], $block['attrs'] );
 		}
 
 		return $block;
+	}
+
+	/**
+	 * Takes the ID of a post somebody does not see away from a block that reads a post, right before it is rendered.
+	 *
+	 * The hook for the data of a block is not enough: WordPress reads the values of a block in another one earlier, and the blocks for menus and for groups of widgets ask no hook about those in them.
+	 *
+	 * @since 0.1.0
+	 *
+	 * @param mixed $settings Settings of a kind of block.
+	 * @param mixed $name     Name.
+	 * @return mixed
+	 */
+	public static function watch_block( mixed $settings, mixed $name = '' ): mixed {
+		$render = is_array( $settings ) ? $settings['render_callback'] ?? null : null;
+		if ( is_string( $name ) && isset( self::BLOCKS[ $name ] ) && is_callable( $render ) ) {
+			$settings['render_callback'] = static function ( mixed $values = array(), mixed $html = '', mixed $block = null, mixed ...$others ) use ( $name, $render ): mixed {
+				// What comes after the block reads the values as they were parsed, such as the size of a picture that opens.
+				if ( $block instanceof WP_Block && is_array( $block->parsed_block['attrs'] ?? null ) ) {
+					$block->parsed_block['attrs'] = self::limit_values( $name, $block->parsed_block['attrs'] );
+				}
+
+				return $render( is_array( $values ) ? self::limit_values( $name, $values ) : $values, $html, $block, ...$others );
+			};
+		}
+
+		return $settings;
+	}
+
+	/**
+	 * Replaces the IDs of posts somebody does not see among the values of a block.
+	 *
+	 * @since 0.1.0
+	 *
+	 * @param string       $name   Name of the block.
+	 * @param array<mixed> $values Values.
+	 * @return array<mixed>
+	 */
+	private static function limit_values( string $name, array $values ): array {
+		foreach ( self::BLOCKS[ $name ] ?? array() as $key ) {
+			if ( ! isset( $values[ $key ] ) ) {
+				continue;
+			}
+			$values[ $key ] = Known_Ids::in( $values[ $key ], Id_Kind::Post );
+			// WordPress takes any post for a menu, a location as well.
+			if ( is_numeric( $values[ $key ] ) && self::is_never_in_menus( get_post_type( (int) $values[ $key ] ) ) ) {
+				$values[ $key ] = Known_Ids::NONE;
+			}
+		}
+
+		return $values;
 	}
 
 	/**
@@ -342,7 +404,19 @@ final class References {
 	}
 
 	/**
-	 * Leaves out in the Customizer that there is a content below a menu item, which would be there without a title.
+	 * Leaves everything of the organization out of what the Customizer offers for a menu. It lists what is there of any type whose name is in the request. For its search see `Hidden_Terms`.
+	 *
+	 * @since 0.1.0
+	 *
+	 * @param mixed $items Items, each with the name of its post type or taxonomy.
+	 * @return mixed
+	 */
+	public static function limit_choice( mixed $items ): mixed {
+		return is_array( $items ) ? array_values( array_filter( $items, static fn ( mixed $item ): bool => ! is_array( $item ) || ! self::is_never_in_menus( $item['object'] ?? '' ) ) ) : $items;
+	}
+
+	/**
+	 * Leaves out in the Customizer that there is a content below a menu item, which would be there without a title, and the name of something of the organization.
 	 *
 	 * @since 0.1.0
 	 *
@@ -350,7 +424,12 @@ final class References {
 	 * @return mixed
 	 */
 	public static function limit_customizer( mixed $item ): mixed {
-		return is_array( $item ) && 'post_type' === ( $item['type'] ?? '' ) && Single::is_hidden( $item['object_id'] ?? 0 ) ? array_merge( $item, array( 'original_title' => '' ) ) : $item;
+		if ( ! is_array( $item ) ) {
+			return $item;
+		}
+		$is_closed = self::is_never_in_menus( $item['object'] ?? '' ) || ( 'post_type' === ( $item['type'] ?? '' ) && Single::is_hidden( $item['object_id'] ?? 0 ) );
+
+		return $is_closed ? array_merge( $item, array( 'original_title' => '' ) ) : $item;
 	}
 
 	/**

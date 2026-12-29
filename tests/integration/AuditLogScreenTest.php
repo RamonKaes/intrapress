@@ -161,6 +161,7 @@ final class AuditLogScreenTest extends WP_UnitTestCase {
 			'edit-tags.php?taxonomy=intrapress_region&amp;post_type=intrapress_location' => Capabilities::MANAGE_REGIONS,
 			'edit-tags.php?taxonomy=intrapress_department&amp;post_type=intrapress_location' => Capabilities::EDIT_DEPARTMENTS,
 			'edit-tags.php?taxonomy=intrapress_position&amp;post_type=intrapress_location' => Capabilities::MANAGE_POSITIONS,
+			'edit-tags.php?taxonomy=intrapress_channel&amp;post_type=intrapress_news' => Capabilities::MANAGE_CHANNELS,
 		);
 		foreach ( array( '', ...array_keys( wp_roles()->roles ) ) as $role ) {
 			wp_set_current_user( self::factory()->user->create( array( 'role' => $role ) ) );

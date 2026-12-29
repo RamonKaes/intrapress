@@ -35,5 +35,6 @@ No. Everything stays, so that you can install IntraPress again, unless you choos
 * Rules for the audience of contents, and a field to choose it.
 * Contents exist only for their audience, their author and those with a right for them, on every way WordPress has.
 * News with a sender, an audience, urgent, pinned and an end.
+* Lists of news for pages, as blocks and as a shortcode: urgent, for everybody, for the own area, and of a channel.
 * Audit log of roles, audiences and settings.
 * German translation.

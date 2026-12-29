@@ -13,10 +13,20 @@ use WP_REST_Request;
 /**
  * Asks every public way of WordPress for words that stand only in content of the plugin.
  *
- * Not seen: other plugins and themes, `admin-ajax.php` and response times. Names of types are no
- * content: WordPress lists those of its own to visitors as well.
+ * Not seen: other plugins and themes, `admin-ajax.php` except for the menus of the Customizer, and response times.
+ * Names of types are no content: WordPress lists those of its own to visitors as well.
  */
 final class Leak_Audit {
+
+	/**
+	 * Values without which WordPress leaves out a link of a menu.
+	 *
+	 * @var array<string, string>
+	 */
+	private const LINK = array(
+		'label' => 'Link',
+		'url'   => '#',
+	);
 
 	/**
 	 * Words that stand in the content and nowhere else.
@@ -38,6 +48,13 @@ final class Leak_Audit {
 	 * @var array<int, string>
 	 */
 	private array $terms = array();
+
+	/**
+	 * ID of a menu with an item for each post and term.
+	 *
+	 * @var int
+	 */
+	private int $menu;
 
 	/**
 	 * Adds content to all post types and taxonomies of the plugin: a word in the title or name and one in
@@ -97,6 +114,13 @@ final class Leak_Audit {
 				}
 			}
 		}
+		// WordPress shows some lists only with terms that something has.
+		$wpdb->query( $wpdb->prepare( 'UPDATE %i SET count = 1 WHERE taxonomy LIKE %s', $wpdb->term_taxonomy, 'intrapress_%' ) );
+		wp_cache_flush();
+		$this->menu = (int) wp_create_nav_menu( 'Audit' );
+		foreach ( $this->items() as $item ) {
+			wp_update_nav_menu_item( $this->menu, 0, array_combine( array( 'menu-item-type', 'menu-item-object', 'menu-item-object-id' ), $item ) + array( 'menu-item-status' => 'publish' ) );
+		}
 		wp_cache_flush();
 	}
 
@@ -108,6 +132,23 @@ final class Leak_Audit {
 	 */
 	private static function types( array $types ): array {
 		return array_values( array_filter( $types, static fn ( string $type ): bool => str_starts_with( $type, 'intrapress_' ) ) );
+	}
+
+	/**
+	 * Returns type, object and ID of a menu item for each post and term.
+	 *
+	 * @return list<array{string, string, int}>
+	 */
+	private function items(): array {
+		$items = array();
+		foreach ( $this->posts as $id => $type ) {
+			$items[] = array( 'post_type', $type, $id );
+		}
+		foreach ( $this->terms as $id => $taxonomy ) {
+			$items[] = array( 'taxonomy', $taxonomy, $id );
+		}
+
+		return $items;
 	}
 
 	/**
@@ -150,11 +191,15 @@ final class Leak_Audit {
 	public function leaks( callable $go_to ): array {
 		// Nothing asks another server.
 		$offline = static fn (): array => array(
-			'response' => array( 'code' => 404 ),
+			'response' => array(
+				'code'    => 404,
+				'message' => 'Not Found',
+			),
+			'headers'  => array(),
 			'body'     => '',
 		);
 		add_filter( 'pre_http_request', $offline );
-		$found   = array_merge( $this->front_end( $go_to ), $this->rest(), $this->sitemaps(), $this->links(), $this->blocks() );
+		$found   = array_merge( $this->front_end( $go_to ), $this->rest(), $this->sitemaps(), $this->links(), $this->blocks(), $this->widgets(), $this->all_terms(), $this->customizer() );
 		remove_filter( 'pre_http_request', $offline );
 		sort( $found );
 
@@ -217,6 +262,8 @@ final class Leak_Audit {
 				}
 			}
 		}
+		// Every field for a search repeats the last one.
+		$go_to( home_url( '/' ) );
 
 		return $found;
 	}
@@ -233,7 +280,8 @@ final class Leak_Audit {
 		$ids    = array( ...array_keys( $this->posts ), ...array_keys( $this->terms ) );
 		foreach ( $server->get_routes() as $route => $handlers ) {
 			$reads = array_filter( $handlers, static fn ( array $handler ): bool => ! empty( $handler['methods']['GET'] ) );
-			if ( array() === $reads ) {
+			// The export of the Site Editor sends a file with the templates of the theme and ends the process. The site health measures folders and asks other servers.
+			if ( array() === $reads || '/wp-block-editor/v1/export' === $route || str_contains( $route, 'wp-site-health' ) ) {
 				continue;
 			}
 			$paths = array( $route => array() );
@@ -324,8 +372,10 @@ final class Leak_Audit {
 	}
 
 	/**
-	 * Shows every block that takes the name of a taxonomy or post type, as a post with it would. Users who may
+	 * Shows every block that takes the name of a taxonomy or post type or the ID of a text, as a post with it would. Users who may
 	 * write posts can name any, and the REST API shows them such a block without a post.
+	 *
+	 * Each stands on its own and in every block that treats what is in it in a way of its own: WordPress reads the values of a block in another one earlier, and leaves out hooks in some.
 	 *
 	 * @return string[]
 	 */
@@ -336,7 +386,8 @@ final class Leak_Audit {
 				'taxonomy' => $this->terms,
 				'postType' => $this->posts,
 			) as $attribute => $types ) {
-				foreach ( isset( $block->attributes[ $attribute ] ) ? array_unique( $types ) : array() as $type ) {
+				// Without a name WordPress may take that for all of them.
+				foreach ( isset( $block->attributes[ $attribute ] ) ? array( ...array_unique( $types ), '', null, array() ) : array() as $type ) {
 					$blocks[ $name ][] = $this->block(
 						$name,
 						array(
@@ -348,17 +399,18 @@ final class Leak_Audit {
 				}
 			}
 		}
-		foreach ( array_unique( $this->terms ) as $type ) {
-			$query = array(
-				'taxonomy'  => $type,
-				'hideEmpty' => false,
-				'perPage'   => 100,
-				'inherit'   => false,
-				'order'     => 'asc',
-				'orderBy'   => 'name',
-				'include'   => array(),
-			);
-
+		$query = array(
+			'hideEmpty' => false,
+			'perPage'   => 100,
+			'inherit'   => false,
+			'order'     => 'asc',
+			'orderBy'   => 'name',
+			'include'   => array(),
+		);
+		$asked = array_map( static fn ( mixed $type ): array => array( 'taxonomy' => $type ) + $query, array( ...array_unique( $this->terms ), '', null, false, 0 ) );
+		// No name at all, a page of a term that is none, and a list of IDs, with which WordPress takes no name for one as well.
+		array_push( $asked, $query, array( 'inherit' => true ) + $query, array( 'taxonomy' => array(), 'include' => array_keys( $this->terms ) ) + $query, array( 'include' => array_keys( $this->terms ) ) + $query ); // phpcs:ignore WordPress.Arrays.ArrayDeclarationSpacing -- One query per item.
+		foreach ( $asked as $query ) {
 			$blocks['core/terms-query'][] = $this->block( 'core/terms-query', array( 'termQuery' => $query ), $this->block( 'core/term-template', array(), $this->block( 'core/term-name' ) . $this->block( 'core/term-description' ) ) );
 		}
 		foreach ( array_unique( $this->posts ) as $type ) {
@@ -372,15 +424,145 @@ final class Leak_Audit {
 
 			$blocks['core/query'][] = $this->block( 'core/query', array( 'query' => $query ), $this->block( 'core/post-template', array(), $this->block( 'core/post-title' ) . $this->block( 'core/post-content' ) ) );
 		}
+		foreach ( array_keys( $this->posts ) as $id ) {
+			$blocks['core/block'][] = $this->block( 'core/block', array( 'ref' => $id ) );
+			foreach ( array( 'ref', 'navigationMenuId' ) as $attribute ) {
+				$blocks['core/navigation'][] = $this->block( 'core/navigation', array( $attribute => $id ), $this->block( 'core/navigation-link', self::LINK ) );
+			}
+		}
 		$found = array();
 		// WordPress 6.7 warns about a taxonomy it does not know, but shows the block.
 		set_error_handler( static fn (): bool => true, E_WARNING ); // phpcs:ignore WordPress.PHP.DevelopmentFunctions -- Restored below.
 		foreach ( $blocks as $name => $texts ) {
-			if ( $this->has_word( do_blocks( implode( '', $texts ) ) ) ) {
+			$text = implode( '', $texts );
+			if ( $this->has_word( do_blocks( $text ) ) ) {
 				$found[] = "block: $name";
+			}
+			foreach ( array( 'core/group', 'core/widget-group', 'core/navigation', 'core/navigation-link', 'core/navigation-submenu' ) as $outer ) {
+				if ( $this->has_word( do_blocks( $this->block( $outer, self::LINK, $text ) ) ) ) {
+					$found[] = "block: $name in $outer";
+				}
 			}
 		}
 		restore_error_handler();
+
+		return $found;
+	}
+
+	/**
+	 * Shows every widget as if somebody had set it to a taxonomy, a post type or the menu. The form does not offer it, but takes it.
+	 *
+	 * @return string[]
+	 */
+	private function widgets(): array {
+		$found = array();
+		foreach ( array_keys( $GLOBALS['wp_widget_factory']->widgets ) as $widget ) {
+			foreach ( array_unique( array( ...$this->terms, ...$this->posts ) ) as $type ) {
+				ob_start();
+				the_widget(
+					$widget,
+					array(
+						'title'     => 'Audit',
+						'taxonomy'  => $type,
+						'post_type' => $type,
+						'nav_menu'  => $this->menu,
+					)
+				);
+				if ( $this->has_word( ob_get_clean() ) ) {
+					$found[] = "widget: $widget";
+				}
+			}
+		}
+
+		return $found;
+	}
+
+	/**
+	 * Asks for terms without naming a taxonomy, which WordPress takes for all of them. Whatever block, screen or plugin forgets the name, asks in this way.
+	 *
+	 * @return string[]
+	 */
+	private function all_terms(): array {
+		$ids   = array_keys( $this->terms );
+		$found = array();
+		foreach ( array(
+			'all'           => array(),
+			'by ID'         => array( 'include' => $ids ),
+			'by ID, exact'  => array( 'include' => $ids, 'get' => 'all' ), // phpcs:ignore WordPress.Arrays.ArrayDeclarationSpacing -- A pair.
+			'of posts'      => array( 'object_ids' => array_keys( $this->posts ) ),
+			'only names'    => array( 'fields' => 'id=>name' ),
+			'with children' => array( 'pad_counts' => true ),
+		) as $way => $arguments ) {
+			if ( $this->has_word( get_terms( array( 'hide_empty' => false ) + $arguments ) ) ) {
+				$found[] = "terms without a taxonomy: $way";
+			}
+		}
+		foreach ( $this->words as $word ) {
+			if ( wp_count_terms( array( 'search' => $word ) ) > 0 ) {
+				$found[] = 'terms without a taxonomy: number';
+			}
+		}
+
+		return $found;
+	}
+
+	/**
+	 * Asks the Customizer for what a menu can lead to, and for the items of a menu.
+	 *
+	 * @return string[]
+	 */
+	private function customizer(): array {
+		if ( ! current_user_can( 'edit_theme_options' ) ) {
+			return array();
+		}
+		require_once ABSPATH . WPINC . '/class-wp-customize-manager.php';
+		$found                   = array();
+		$hooks                   = array_map( static fn ( \WP_Hook $hook ): \WP_Hook => clone $hook, $GLOBALS['wp_filter'] );
+		$manager                 = new \WP_Customize_Manager();
+		$GLOBALS['wp_customize'] = $manager; // phpcs:ignore WordPress.WP.GlobalVariablesOverride.Prohibited -- As WordPress sets it.
+		// WordPress warns about a term whose taxonomy it does not know, but lists it.
+		set_error_handler( static fn (): bool => true, E_WARNING ); // phpcs:ignore WordPress.PHP.DevelopmentFunctions -- Restored below.
+		foreach ( $this->words as $word ) {
+			// The search has "Home" for a word that is in it, and no other item for one that nobody can see.
+			if ( array() !== $manager->nav_menus->search_available_items_query( array( 's' => $word ) ) ) {
+				$found[] = 'Customizer: search of the menus';
+			}
+		}
+		foreach ( $this->items() as $number => list( $type, $object, $id ) ) {
+			if ( $this->has_word( $manager->nav_menus->load_available_items_query( $type, $object ) ) ) {
+				$found[] = "Customizer: list for the menus, $object";
+			}
+			$manager->set_post_value(
+				'nav_menu_item[-' . ( $number + 1 ) . ']',
+				array(
+					'type'             => $type,
+					'object'           => $object,
+					'object_id'        => $id,
+					'nav_menu_term_id' => $this->menu,
+					'position'         => $number + 1,
+					'status'           => 'publish',
+				)
+			);
+		}
+		$manager->start_previewing_theme();
+		do_action( 'customize_register', $manager );
+		foreach ( $manager->settings() as $setting ) {
+			if ( ! $setting instanceof \WP_Customize_Nav_Menu_Item_Setting ) {
+				continue;
+			}
+			$setting->preview();
+			$kind = str_contains( $setting->id, '-' ) ? 'new' : 'stored';
+			if ( $this->has_word( $setting->json() ) ) {
+				$found[] = "Customizer: $kind menu item";
+			}
+			if ( $this->has_word( $setting->value_as_wp_post_nav_menu_item() ) ) {
+				$found[] = "Customizer: $kind menu item in the preview";
+			}
+		}
+		$manager->stop_previewing_theme();
+		restore_error_handler();
+		unset( $GLOBALS['wp_customize'] );
+		$GLOBALS['wp_filter'] = $hooks; // phpcs:ignore WordPress.WP.GlobalVariablesOverride.Prohibited -- As before.
 
 		return $found;
 	}

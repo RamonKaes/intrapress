@@ -78,8 +78,9 @@ video: they go to the content the first file is attached to.
 | Calendar | A statement without a hook | Empty for contents |
 | Number of posts of a term | One stored number for everybody | Contents are not counted in it, in every taxonomy they have, as `_update_post_term_count()` counts otherwise |
 | Rules of the audience | The hidden taxonomy | In no list of terms, not in `the_taxonomies()`, in the REST API only for whoever edits the content |
-| Menus and blocks that keep an ID | `get_post()` | The item is invalid, also in the Customizer, and the block shows what it shows for a post that was deleted. Labels somebody wrote themselves stay for those who edit the menu |
+| Menus and blocks that keep an ID | `get_post()` | The item is invalid, also in the Customizer, and the block shows what it shows for a post that was deleted, also inside of another block. WordPress reads the values of a block in another one before it asks a hook, and the blocks for menus and for groups of widgets ask none, so the ID is replaced right before the block is rendered. Labels somebody wrote themselves stay for those who edit the menu |
 | Pictures and videos in a text | The ID in the block or in the class of the picture | WordPress adds neither the size nor the other sizes of a hidden file, and has no caption for it |
+| Revisions | Posts of their own below the content | They follow the content. If another plugin saves a content while somebody is logged in who does not see it, the revision goes to the content all the same |
 | Files WordPress attaches to nothing | A content that is deleted, a cropped picture, the cover of a sound or a video | They stay closed, see above |
 | A content above another one, or above a page | Its slug in the address, its ID in the REST API, in XML-RPC and in the ability that lists posts, its title in the breadcrumbs | The address is the plain one with the ID, as WordPress has it for drafts, and what stands below seems to stand below none. Nobody puts a post below a content they do not see, and saving does not take one away from there |
 | A picture above a post | `get_post_thumbnail_id()`, and the custom field `_thumbnail_id` in the media window, the box of the classic editor, XML-RPC and the export | None if the picture belongs to a hidden content (`Fields`). Whoever does not see it cannot take it away either, since a form sends back that there is none. A widget with such a file is left out, as for a file that was deleted |
@@ -87,8 +88,8 @@ video: they go to the content the first file is attached to.
 | Export and erasure of personal data | Comments of a person | All of them, also those on contents whoever runs the tool does not see, but without the title of these |
 | Pages in caches | – | `DONOTCACHEPAGE` after a login, next to the headers of WordPress against shared caching |
 
-The names of locations, regions, departments and positions are closed in the two places where WordPress asks for no right to read them: in the search of the menus they are never found, since they have no page, and in
-**Tools > Export** only what whoever exports may read, see [permissions.md](permissions.md).
+The names of locations, regions, departments, positions and channels are closed where WordPress asks for no right to read them: on the screen for menus and in the Customizer they are never found, since they have no page, and in
+**Tools > Export** is only what whoever exports may read, see [permissions.md](permissions.md). No block and no widget shows them, and a query for terms has to name their taxonomy, see [departments.md](departments.md).
 
 **What a person was told is not told to the next one.** WordPress keeps the results of queries by their statement, and the condition is part of it. Where it keeps an answer by the question alone, as for comments, the condition is
 added to the key. The `Reader` itself is kept for a request only, and as long as nothing it depends on changes: site, rights, assignments, regions, departments, super admins, types, and the second, since a day begins in
@@ -153,7 +154,7 @@ A plugin cannot prevent the following. It is written down so that nobody relies 
 - **Whether there is a content with this title and this date** the importers of WordPress ask the database without a hook (`post_exists()`), and `get_objects_in_term()` gives a theme the IDs of contents, without a word of them.
 - **A class with the ID of the one above.** WordPress writes `parent-pageid-12` into the page of a page that stands below a hidden content.
 - **Numbers in the organization.** The settings say how many contents name a region, and a location, department or position that a content names cannot be deleted. The message says so, but not which content it is.
-- **While the plugin is switched off** nothing here is in force. The contents have no type then and no page, but their files and comments are for everybody. The same holds for a content type that is no longer registered. If a content is deleted in that time, its files stay open also later. That can happen by itself: WordPress empties the Trash
+- **While the plugin is switched off** nothing here is in force. The contents have no type then and no page, but their files and comments are for everybody, and whoever writes posts and knows an ID can show a content with the block Navigation. The same holds for a content type that is no longer registered. If a content is deleted in that time, its files stay open also later. That can happen by itself: WordPress empties the Trash
   after 30 days, and when a network administrator deletes an account, WordPress deletes its contents on every site with the plugins of the main site.
 - **A plugin that deletes contents with statements of its own** leaves their files behind without the mark, and they are open.
 - **Files** are protected as posts are: whoever does not see the content does not find them. Whoever has the address of the file itself gets it from the web server; that is what protected files are for (step 14).

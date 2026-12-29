@@ -49,7 +49,6 @@ final class Lists {
 	 */
 	public static function register(): void {
 		add_action( 'pre_get_posts', array( self::class, 'mark' ) );
-		add_filter( 'query_loop_block_query_vars', array( self::class, 'mark_block' ) );
 		add_filter( 'posts_clauses', array( self::class, 'arrange' ), 10, 2 );
 		add_filter( 'get_previous_post_where', array( self::class, 'limit_neighbours' ), 10, 5 );
 		add_filter( 'get_next_post_where', array( self::class, 'limit_neighbours' ), 10, 5 );
@@ -73,18 +72,6 @@ final class Lists {
 		if ( true === $query->get( self::VARIABLE ) && in_array( $query->get( 'post_status' ), array( '', array() ), true ) ) {
 			$query->set( 'post_status', array_values( get_post_stati( array( 'public' => true ) ) ) );
 		}
-	}
-
-	/**
-	 * Makes the block Query Loop such a list if it shows news.
-	 *
-	 * @since 0.1.0
-	 *
-	 * @param mixed $vars Arguments of the query.
-	 * @return mixed
-	 */
-	public static function mark_block( mixed $vars ): mixed {
-		return is_array( $vars ) && self::is_list( $vars ) ? array( self::VARIABLE => true ) + $vars : $vars;
 	}
 
 	/**
@@ -114,9 +101,14 @@ final class Lists {
 		}
 		$posts             = DB::wpdb()->posts;
 		$clauses['where'] .= ' AND ' . self::has_not_ended( $posts );
+		$front             = self::in_front();
+		$section           = Sections::where( $query, $posts, $front['urgent'] );
+		if ( '' !== $section ) {
+			$clauses['where'] .= " AND $section";
+		}
 		if ( in_array( $query->get( 'orderby' ), array( '', 'date', 'post_date' ), true ) && 'ASC' !== $query->get( 'order' ) ) {
 			// The numbers are in the statement for everybody. Which of them somebody sees is decided by the other conditions.
-			$first              = array_map( static fn ( array $ids ): string => "$posts.ID IN ( " . DB::numbers( $ids ) . ' ) DESC', array_filter( self::in_front() ) );
+			$first              = array_map( static fn ( array $ids ): string => "$posts.ID IN ( " . DB::numbers( $ids ) . ' ) DESC', array_filter( $front ) );
 			$clauses['orderby'] = implode( ', ', array_filter( array( ...array_values( $first ), $clauses['orderby'] ) ) );
 		}
 

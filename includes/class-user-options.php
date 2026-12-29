@@ -9,6 +9,7 @@
 namespace IntraPress;
 
 use IntraPress\Locations\Post_Type;
+use IntraPress\News\Channels;
 use IntraPress\News\Post_Type as News;
 use IntraPress\Organization\Departments;
 use IntraPress\Organization\Positions;
@@ -114,7 +115,7 @@ final class User_Options {
 	 * @return string[]
 	 */
 	public static function names(): array {
-		return array( self::AUDIT_LOG_PER_PAGE, self::AUDIT_LOG_COLUMNS, self::ASSIGNMENTS_PER_PAGE, self::ASSIGNMENTS_COLUMNS, self::GRANTS_PER_PAGE, self::GRANTS_COLUMNS, self::POSITION_ROLES_PER_PAGE, self::POSITION_ROLES_COLUMNS, self::NO_ADMINISTRATOR_REMINDER, ...self::of_post_type( Post_Type::NAME ), ...self::of_post_type( News::NAME ), ...self::of_list( Post_Type::REGION ), ...self::of_list( Departments::NAME ), ...self::of_list( Positions::NAME ) );
+		return array( self::AUDIT_LOG_PER_PAGE, self::AUDIT_LOG_COLUMNS, self::ASSIGNMENTS_PER_PAGE, self::ASSIGNMENTS_COLUMNS, self::GRANTS_PER_PAGE, self::GRANTS_COLUMNS, self::POSITION_ROLES_PER_PAGE, self::POSITION_ROLES_COLUMNS, self::NO_ADMINISTRATOR_REMINDER, ...self::of_post_type( Post_Type::NAME ), ...self::of_post_type( News::NAME ), ...self::of_list( Post_Type::REGION ), ...self::of_list( Departments::NAME ), ...self::of_list( Positions::NAME ), ...self::of_list( Channels::NAME ) );
 	}
 
 	/**

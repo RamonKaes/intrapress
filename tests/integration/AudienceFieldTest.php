@@ -126,6 +126,7 @@ final class AudienceFieldTest extends WP_UnitTestCase {
 				'position'        => 0,
 				'committee'       => 0,
 				'label'           => 'Sales with sub-departments, Hamburg',
+				'text'            => 'Sales with sub-departments at Hamburg',
 			),
 			array(
 				'type'            => 'organization',
@@ -136,6 +137,7 @@ final class AudienceFieldTest extends WP_UnitTestCase {
 				'position'        => 0,
 				'committee'       => 0,
 				'label'           => 'The whole organization',
+				'text'            => 'The whole organization',
 			),
 		);
 		$this->assertSame( $rules, $created->get_data()['audience'] );

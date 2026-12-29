@@ -10,10 +10,11 @@ publish it in [permissions.md](permissions.md#sender-and-audience). Here stands 
 | Title | Required to publish. Lists and links show nothing else. |
 | Text, excerpt, featured image | As for posts |
 | Sender | Required to publish: the area in whose name it is written. Everybody who sees the item sees the sender. |
-| Audience | Required to publish. Only those who may edit the item see it. |
+| Audience | Required to publish. Only those who may edit the item see all of it. Readers get the rules that apply to themselves, see [Blocks](#blocks). |
 | Urgent, pinned, end | See below |
+| Channels | If the site has them, see [Channels](#channels) |
 
-There are no comments, categories or tags. WordPress opens comments for any type if a form or a program asks for it, so an item closes them again whenever it is saved.
+There are no comments, and no categories or tags of posts. WordPress opens comments for any type if a form or a program asks for it, so an item closes them again whenever it is saved.
 
 ## Urgent, pinned, end
 
@@ -45,9 +46,85 @@ A list of news has the urgent items first, then the pinned ones, then the rest, 
 
 The times with 50,000 contents are in [data-model.md](data-model.md#news).
 
+## Sections
+
+A page can show a part of the news instead of all in one list. `News\Sections` knows four:
+
+| Section | What stands in it | If there is nothing |
+| --- | --- | --- |
+| `urgent` | What is urgent now and meant for the reader | The whole block is absent, with its heading |
+| `organization` | What is meant for everybody | A sentence that says so |
+| `own_area` | What is meant for the reader because of their department, location or position, and not for everybody | A sentence that says so |
+| `channel` | The items of a channel and of those below it | A sentence that says so |
+
+They are not separated from each other: an item for everybody can stand in a channel as well. An item can be missing from all of them, for instance because its reader wrote it for another department or sees it because of a role. It is in the archive.
+
+In the editor each section is offered as a variation of the block **Query Loop** of WordPress: Urgent News, News for Everybody, News for the Area of the Reader and News of a Channel. Whoever builds the page can change everything in it, as in any Query Loop. The name of the chosen channel becomes the heading of its list, unless somebody has written another one there. From then on it is text of the page: everybody who may read the page reads it, a visitor of a public page included, and it stays as it is if the channel is renamed.
+
+**Change design** at such a list offers two designs: with excerpts, and titles and senders only. The editor takes everything but the type from the chosen pattern, so a channel has to be chosen again afterwards: a list without one shows the choice in its place. **Change channel** in the toolbar opens it again. The previews of the two designs show the news for everybody, since the channel is not known there. Another plugin or a theme can add more with a pattern whose `blockTypes` has
+`core/query/intrapress/news-urgent`, `…/news-organization`, `…/news-own-area` or `…/news-channel`. Its `query` has to name the `section`, or the list shows all news. The patterns for posts are not offered: they have no sender.
+
+- **What an urgent block shows is left out by the lists below it,** so that nothing stands on the page twice. So it has to be the first one. Lists above it do not know yet what it will show. An urgent block that is hidden, from everybody or only on some screens, by WordPress or by another plugin, leaves nothing out. What one has shown counts for the same page and the same reader only.
+- **The preview in the editor** shows the items that whoever edits the page may see and that the REST API gives them for editing. For somebody without a role for news that is nothing, and for an editor of one area it can be fewer than on the page. What the urgent block shows is not left out there, and an urgent block without items stays visible, or nobody could edit it.
+- **A list of a section never takes over the items of the page it stands on,** also if its settings say so, and also in a group or in columns.
+- **An unknown section is an empty list,** not one with all news, since the heading above it says something else. The same holds for a channel that was deleted, and for all channels while they are off.
+- While the module is off, a block with news is absent. WordPress alone would show posts in its place.
+
+`/intrapress/v1/news?section=own_area` gives the same, with `channels` for that of a channel. PHP has the variable `intrapress_news_section`, see [hooks.md](hooks.md).
+
+## Blocks
+
+Five small blocks stand beside the title of an item, in a Query Loop or in the template of a single item. Each is a text without styles of its own, so the theme decides how it looks.
+
+| Block | What it shows |
+| --- | --- |
+| **Sender** `intrapress/sender` | "From: Sales" |
+| **Audience** `intrapress/audience` | "For: Sales at Hamburg" or "For: everybody at Hamburg". Readers get the rules that apply to themselves, and not who else gets the item. Whoever may edit it gets all of them. It is empty for somebody who sees an item only because they wrote it. |
+| **Urgent Mark** `intrapress/news-urgent` | "Urgent" as a word, not only as a color, while the item is urgent |
+| **End of a News Item** `intrapress/news-end` | "Current until …" or "No longer current since …". Whoever finds an old item by search sees that it does not hold any more. |
+| **Channels of a News Item** `intrapress/news-channels` | "Channels: IT Notices, Staff Magazine" |
+
+"From", "For" and "Channels" can be left out in the settings of the block. All of them are names, so the page should then say in another way which is which. A block says nothing about an item its reader does not see, also not in the preview of the editor, and an empty one leaves no gap.
+
+## Pages
+
+**Every item says who sends it, whatever the theme.** Themes show the account that wrote an item, but a head or an editor writes in the name of an area.
+
+- **Block themes** get two templates, **News Item** and **News Archive**, with the header and the footer of the theme. They can be changed in the Site Editor. If the theme brings `single-intrapress_news` or `archive-intrapress_news` itself, that one is used. WordPress 6.7 and 6.7.1 do not take these names from a plugin; there the next point holds for block themes as well.
+- **Everywhere else** the sender is added above the text or the excerpt, together with the mark for urgent items, the audience and the end: in every classic theme, in a template of a block theme from which the block for the sender was taken out, and in every list with texts or excerpts, such as the search results of many block themes or a list a theme makes with a query of its own. It has the class `intrapress-news-details` and no styles.
+- It is added to each text, unless the block for the sender stands above it, or in the template of a single item below it. A block that is hidden does not count, not even if it is hidden on some screens only or if another plugin leaves it out. Nor does one in a list beside the item, since it belongs to another place, or one in the text of the item: whoever writes that could name somebody else beside it. Whatever stands in the text, such as a list, a shortcode or a box, the sender above it stays.
+- So it can stand there twice: if a theme shows excerpt and text of the same item, and if it shows the sender only below the text and in a pattern or a template part.
+- **Not covered:** a theme that shows only titles in its lists, such as many block themes on the page with search results, shows them there without a sender. The page of the item has it. And a classic theme that gives a date to posts only, such as Twenty Twenty-One, shows news without one. If another plugin hides the sender below the text, the page has none: the text is there before anybody can know. And a theme that prints `get_the_excerpt()` itself, in place of `the_excerpt()`, shows excerpts without a sender. WordPress uses that function for descriptions and feeds too, so nothing is added there.
+
+**Shortcode.** `[intrapress_news]` shows the same lists in the classic editor and in page builders:
+
+| Attribute | Meaning |
+| --- | --- |
+| `section` | `urgent`, `organization`, `own_area` or `channel`, as above. Without it the list has all news. With an unknown one there is no list. |
+| `channel` | ID of the channel, for that section |
+| `number` | How many items, up to 100. Without it 5, and 3 urgent ones. |
+| `heading` | Heading of the list. A channel has its name as the heading if there is none. With `heading=""` there is none, and the titles are headings of the second level in its place. |
+
+## Channels
+
+A site can sort its news into channels, such as "Staff Magazine" and "IT Notices". **They are off at first,** and an intranet that has few news needs none. Whoever may change the settings switches them on under **Settings > IntraPress**.
+
+- **A channel says what an item is about, not who sees it.** That is decided by the audience alone, also in a list of a channel.
+- **The names are for everybody with an account,** also if no item of the channel is meant for them. A visitor does not get them, except where somebody has written one into a public page, such as the heading of a list. So whoever adds a channel names it like a sign in the hallway.
+- **Only who may manage news for the whole organization adds, renames and deletes channels:** the intranet administrator. Whoever writes news anywhere chooses from them, several if need be, in both editors, in the quick edit and with the REST API.
+- They can stand below each other. A list of a channel has the items of those below it as well.
+- **Nothing says how many items a channel has,** see [data-model.md](data-model.md). The numbers of WordPress are for everybody at once, and would tell of items somebody does not see.
+- A channel that is deleted leaves its items. Those below it move up.
+- While channels are off, or the module is, no page, no screen and no answer of the REST API shows anything of them, and nothing is lost: the items keep theirs. XML-RPC, the old interface of WordPress for programs, still gives them to those who may write news and lets them choose. It gives them no right they would not have otherwise. If an item is deleted in the meantime, its rows go with it.
+
+The taxonomy `intrapress_channel` is not public. So no block, menu, sitemap or address of WordPress shows a name, whoever is logged in: a page is often kept by a cache and then shown to somebody else. Our own block shows those of an item to whoever sees the item. Channels are at `/intrapress/v1/channels`, which works as
+`/wp/v2/categories` with these differences: a request without a login gets 401, `count` is always 0, and a name that is too long or empty is refused with 400. An item has the field `channels` with their IDs, and `/intrapress/v1/news?channels=12` lists those of a channel.
+
+They have no entry in the audit log, since they change nobody's rights and nothing about who sees what.
+
 ## In the admin
 
-- **The list** names sender, audience and end of each item. Beside the title it says Urgent, Pinned or Ended, whichever counts at the moment: an urgent item that has ended is only called Ended. A filter shows those that have ended or those that have not. Whoever sees an item
+- **The list** names sender, audience and end of each item. Beside the title it says Urgent, Pinned or Ended, whichever counts at the moment: an urgent item that has ended is only called Ended. A filter shows those that have ended or those that have not, and another one those of a channel. Whoever sees an item
   without being allowed to edit it reads its sender, and in the column of the audience a dash.
 - **The block editor** has the panels **Sender and audience** and **Place in lists**. The audience that is offered follows the sender: in the name of human resources everybody, otherwise the areas somebody may write to. Before publishing, WordPress asks once more, and there stand
   the sender, the audience and how many people that reaches. If an item is refused, the message says why.

@@ -9,6 +9,7 @@ namespace IntraPress\Tests\Integration;
 
 use IntraPress\Audience\Term_Store;
 use IntraPress\Locations\Post_Type;
+use IntraPress\News\Channels;
 use IntraPress\Organization\Departments as Department_Terms;
 use IntraPress\Organization\Positions;
 use IntraPress\Permissions\Scope;
@@ -29,6 +30,8 @@ use IntraPress\Visibility\XMLRPC_Requests;
 use ReflectionClass;
 use ReflectionFunction;
 use ReflectionMethod;
+use WP_Customize_Manager;
+use WP_Customize_Nav_Menu_Item_Setting;
 use WP_Query;
 use WP_REST_Request;
 use WP_Sitemaps_Posts;
@@ -688,6 +691,22 @@ final class HiddenContentTest extends WP_UnitTestCase {
 	}
 
 	/**
+	 * Another plugin can save a content while somebody is there who does not see it. A revision without its content would be a post of its own that nothing hides.
+	 */
+	public function test_a_revision_belongs_to_its_content_whoever_is_logged_in(): void {
+		wp_set_current_user( $this->other );
+		wp_update_post( array( 'ID' => $this->content, 'post_content' => 'We move in May.' ) ); // phpcs:ignore WordPress.Arrays.ArrayDeclarationSpacing -- A pair.
+		$revisions = get_posts( array( 'post_type' => 'revision', 'post_status' => 'any', 'author' => $this->other, 'numberposts' => -1 ) ); // phpcs:ignore WordPress.Arrays.ArrayDeclarationSpacing -- One line.
+		$this->assertSame( array(), $revisions, 'The person does not see it.' );
+		wp_set_current_user( $this->member );
+		$revisions = wp_get_post_revisions( $this->content );
+		$this->assertSame( 'We move in May.', reset( $revisions )->post_content );
+		$this->assertSame( $this->content, reset( $revisions )->post_parent );
+		wp_delete_post( $this->content, true );
+		$this->assertNull( get_post( reset( $revisions )->ID ), 'It goes with its content.' );
+	}
+
+	/**
 	 * Term counts are stored once for everybody.
 	 */
 	public function test_the_number_of_a_term_holds_no_contents(): void {
@@ -892,6 +911,33 @@ final class HiddenContentTest extends WP_UnitTestCase {
 		$_POST    = array();
 		$_REQUEST = array();
 		Notices::register();
+	}
+
+	/**
+	 * WordPress names no taxonomy when it searches there, so it takes all of them, and it lists any type a request has.
+	 */
+	public function test_the_customizer_names_nothing_of_the_organization(): void {
+		require_once ABSPATH . WPINC . '/class-wp-customize-manager.php';
+		wp_set_current_user( self::factory()->user->create( array( 'role' => 'administrator' ) ) );
+		$names    = array(
+			array( 'post_type', Post_Type::NAME, Locations::add( array(), array( 'post_title' => 'Hamburg' ) ) ),
+			array( 'taxonomy', Post_Type::REGION, self::factory()->term->create( array( 'taxonomy' => Post_Type::REGION, 'name' => 'Hamburg' ) ) ), // phpcs:ignore WordPress.Arrays.ArrayDeclarationSpacing -- A pair.
+			array( 'taxonomy', Department_Terms::NAME, Departments::add( 'Hamburg' ) ),
+			array( 'taxonomy', Positions::NAME, Departments::add_position( 'Hamburg' ) ),
+			array( 'taxonomy', Channels::NAME, self::factory()->term->create( array( 'taxonomy' => Channels::NAME, 'name' => 'Hamburg' ) ) ), // phpcs:ignore WordPress.Arrays.ArrayDeclarationSpacing -- A pair.
+		);
+		$category = self::factory()->category->create( array( 'name' => 'Hamburg, a category' ) );
+		$manager  = new WP_Customize_Manager();
+		$found    = $manager->nav_menus->search_available_items_query( array( 's' => 'Hamburg' ) );
+		$this->assertSame( array( "term-$category" ), array_column( $found, 'id' ) );
+		$this->assertContains( "term-$category", array_column( $manager->nav_menus->load_available_items_query( 'taxonomy', 'category' ), 'id' ) );
+		$item = static fn ( string $type, string $name, int $id, string $label ): array => ( new WP_Customize_Nav_Menu_Item_Setting( $manager, 'nav_menu_item[-1]', array( 'default' => array( 'type' => $type, 'object' => $name, 'object_id' => $id, 'title' => $label ) + ( new WP_Customize_Nav_Menu_Item_Setting( $manager, 'nav_menu_item[-1]' ) )->default ) ) )->value_as_wp_post_nav_menu_item()->to_array(); // phpcs:ignore WordPress.Arrays.ArrayDeclarationSpacing -- One line.
+		foreach ( $names as list( $type, $name, $id ) ) {
+			$this->assertSame( array(), $manager->nav_menus->load_available_items_query( $type, $name ), $name );
+			$this->assertStringNotContainsString( 'Hamburg', (string) wp_json_encode( $item( $type, $name, $id, '' ) ), $name );
+			$this->assertSame( 'Office', $item( $type, $name, $id, 'Office' )['title'], 'A label somebody wrote stays.' );
+		}
+		$this->assertSame( 'Hamburg, a category', $item( 'taxonomy', 'category', $category, '' )['title'] );
 	}
 
 	/**
@@ -1267,6 +1313,53 @@ final class HiddenContentTest extends WP_UnitTestCase {
 		$this->assertTrue( $show( array( 'kind' => 'custom' ) ), 'An address of its own.' );
 		wp_set_current_user( $this->member );
 		$this->assertTrue( $show( $link ) );
+	}
+
+	/**
+	 * WordPress takes any published post for the text of a menu. In another block it reads the ID before a hook can change it, and in some it asks no hook at all.
+	 */
+	public function test_a_block_shows_no_hidden_content_as_a_menu(): void {
+		wp_update_post( array( 'ID' => $this->content, 'post_content' => '<!-- wp:paragraph --><p>We move in May.</p><!-- /wp:paragraph -->[menu_seen]' ) ); // phpcs:ignore WordPress.Arrays.ArrayDeclarationSpacing -- One line.
+		$location = Locations::add( array(), array( 'post_title' => 'Harbour' ) );
+		$rendered = 0;
+		add_shortcode(
+			'menu_seen',
+			static function () use ( &$rendered ): string {
+				++$rendered;
+				return '';
+			}
+		);
+		$link = '<!-- wp:navigation-link {"label":"Link","url":"#"} /-->';
+		$ways = array(
+			'alone'                 => '%s',
+			'in a group'            => '<!-- wp:group --><div class="wp-block-group">%s</div><!-- /wp:group -->',
+			'in a group of widgets' => '<!-- wp:widget-group -->%s<!-- /wp:widget-group -->',
+			'in both'               => '<!-- wp:group --><div class="wp-block-group"><!-- wp:widget-group -->%s<!-- /wp:widget-group --></div><!-- /wp:group -->',
+			'in a menu'             => '<!-- wp:navigation -->%s<!-- /wp:navigation -->',
+			'in a submenu'          => '<!-- wp:navigation-submenu {"label":"Link","url":"#"} -->%s<!-- /wp:navigation-submenu -->',
+		);
+		// The numbers in the HTML count on, and those behind a name that was there before.
+		$show = static fn ( string $around, string $name, int $id, string $inner ): string => (string) preg_replace( '/(?<=modal-)\d+| aria-label="[ \d]*"/', '', do_blocks( sprintf( $around, "<!-- wp:navigation {\"$name\":$id} -->$inner<!-- /wp:navigation -->" ) ) );
+		foreach ( array( 0, $this->other, $this->member ) as $user_id ) {
+			wp_set_current_user( $user_id );
+			foreach ( $ways as $way => $around ) {
+				foreach ( array( 'ref', 'navigationMenuId' ) as $name ) {
+					foreach ( array( '', $link ) as $inner ) {
+						$missing  = $show( $around, $name, 999999, $inner );
+						$rendered = 0;
+						$html     = $show( $around, $name, $this->content, $inner );
+						if ( $this->member === $user_id && 'in a menu' !== $way ) {
+							$this->assertStringContainsString( 'We move in May.', $html, "Whoever sees it: $way" );
+							continue;
+						}
+						$this->assertSame( $missing, $html, "$way, $name, as if it did not exist" );
+						$this->assertSame( 0, $rendered, "$way, $name: nothing of it was made and thrown away." );
+						$this->assertSame( $missing, $show( $around, $name, $location, $inner ), "$way, $name: a location has no page." );
+					}
+				}
+			}
+		}
+		remove_shortcode( 'menu_seen' );
 	}
 
 	public function test_numbers_of_authors_count_what_somebody_sees(): void {

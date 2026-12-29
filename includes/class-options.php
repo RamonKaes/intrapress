@@ -9,6 +9,7 @@
 namespace IntraPress;
 
 use IntraPress\Locations\Post_Type;
+use IntraPress\News\Channels;
 use IntraPress\Organization\Departments;
 
 defined( 'ABSPATH' ) || exit;
@@ -111,6 +112,15 @@ final class Options {
 	public const MODULE_NEWS = 'intrapress_module_news';
 
 	/**
+	 * Whether the news are sorted into channels: `1` for yes, anything else for no. See `News\Channels`.
+	 *
+	 * @since 0.1.0
+	 *
+	 * @var string
+	 */
+	public const NEWS_CHANNELS = 'intrapress_news_channels';
+
+	/**
 	 * Which regions contain which, made by WordPress for every hierarchical taxonomy.
 	 *
 	 * @since 0.1.0
@@ -129,6 +139,15 @@ final class Options {
 	public const DEPARTMENT_CHILDREN = Departments::NAME . '_children';
 
 	/**
+	 * Which channels contain which.
+	 *
+	 * @since 0.1.0
+	 *
+	 * @var string
+	 */
+	public const CHANNEL_CHILDREN = Channels::NAME . '_children';
+
+	/**
 	 * Start of the names of the network options that note the sites with tables; the site ID follows.
 	 *
 	 * @since 0.1.0
@@ -145,7 +164,7 @@ final class Options {
 	 * @return string[]
 	 */
 	public static function names(): array {
-		return array( self::DB_VERSION, self::DB_UPGRADE_FAILED, self::DB_UPGRADE_LOCK, self::ORGANIZATION_LOCK, self::DELETE_DATA, self::AUDIT_LOG_RETENTION_DAYS, self::AUDIT_LOG_FAILED, self::HEADQUARTERS, self::AUDIENCE_REGIONS, self::MODULE_NEWS, self::REGION_CHILDREN, self::DEPARTMENT_CHILDREN );
+		return array( self::DB_VERSION, self::DB_UPGRADE_FAILED, self::DB_UPGRADE_LOCK, self::ORGANIZATION_LOCK, self::DELETE_DATA, self::AUDIT_LOG_RETENTION_DAYS, self::AUDIT_LOG_FAILED, self::HEADQUARTERS, self::AUDIENCE_REGIONS, self::MODULE_NEWS, self::NEWS_CHANNELS, self::REGION_CHILDREN, self::DEPARTMENT_CHILDREN, self::CHANNEL_CHILDREN );
 	}
 
 	/**

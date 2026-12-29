@@ -177,7 +177,7 @@ A connected content type has the field `audience`, in the context `edit` only: w
 | `sender` | [Key](#the-sender) of the area, empty as long as none is chosen. In the context `edit` only, since it has IDs readers cannot look up. It can be changed but not taken away. |
 | `sender_name` | Its name, for everybody who gets the content. Read only. |
 
-`audience` and `sender` in one request are checked and stored together.
+`audience` and `sender` in one request are checked and stored together. Each rule in the answer has two more fields, which are read only: `label` names it as the admin screens do ("Sales without sub-departments, Hamburg"), and `text` as its readers see it ("Sales at Hamburg").
 
 ```json
 "audience": [

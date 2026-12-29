@@ -520,7 +520,6 @@ final class NewsFormTest extends WP_UnitTestCase {
 		foreach ( $script->deps as $handle ) {
 			$this->assertTrue( wp_script_is( $handle, 'registered' ), $handle );
 		}
-		$GLOBALS['wp_scripts'] = null; // phpcs:ignore WordPress.WP.GlobalVariablesOverride.Prohibited -- As it was.
 	}
 
 	/**

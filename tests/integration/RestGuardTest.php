@@ -10,6 +10,7 @@ namespace IntraPress\Tests\Integration;
 use IntraPress\Database\Schema;
 use IntraPress\Locations\Field;
 use IntraPress\Locations\Post_Type;
+use IntraPress\News\Channels;
 use IntraPress\News\Details;
 use IntraPress\Permissions\Roles;
 use IntraPress\Permissions\Scope;
@@ -43,6 +44,7 @@ final class RestGuardTest extends WP_UnitTestCase {
 	 */
 	private const ROLES = array(
 		'DELETE /intrapress/v1/assignments/(?P<id>[\d]+)'  => array( 'human_resources', 'administrator' ),
+		'DELETE /intrapress/v1/channels/(?P<id>[\d]+)'     => array( 'administrator' ),
 		'DELETE /intrapress/v1/confirmations/(?P<id>[\d]+)' => array( 'head_of_department', 'administrator' ),
 		'DELETE /intrapress/v1/departments/(?P<id>[\d]+)'  => array( 'administrator' ),
 		'DELETE /intrapress/v1/grants/(?P<id>[\d]+)'       => array( 'head_of_department', 'administrator' ),
@@ -58,6 +60,9 @@ final class RestGuardTest extends WP_UnitTestCase {
 		'GET /intrapress/v1/assignments/(?P<id>[\d]+)'     => array( 'team_lead', 'head_of_department', 'human_resources', 'administrator' ),
 		'GET /intrapress/v1/audit-log'                     => array( 'auditor', 'administrator' ),
 		'GET /intrapress/v1/audit-log/(?P<id>[\d]+)'       => array( 'auditor', 'administrator' ),
+		// Everybody reads the names of the channels.
+		'GET /intrapress/v1/channels'                      => array( 'editor', 'team_lead', 'head_of_department', 'head_of_location', 'human_resources', 'auditor', 'administrator' ),
+		'GET /intrapress/v1/channels/(?P<id>[\d]+)'        => array( 'editor', 'team_lead', 'head_of_department', 'head_of_location', 'human_resources', 'auditor', 'administrator' ),
 		'GET /intrapress/v1/confirmations'                 => array( 'administrator' ),
 		'GET /intrapress/v1/confirmations/(?P<id>[\d]+)'   => array( 'head_of_department', 'administrator' ),
 		'GET /intrapress/v1/departments'                   => array( 'human_resources', 'auditor', 'administrator' ),
@@ -81,6 +86,7 @@ final class RestGuardTest extends WP_UnitTestCase {
 		'GET /intrapress/v1/regions'                       => array( 'human_resources', 'auditor', 'administrator' ),
 		'GET /intrapress/v1/regions/(?P<id>[\d]+)'         => array( 'human_resources', 'auditor', 'administrator' ),
 		'PATCH /intrapress/v1/assignments/(?P<id>[\d]+)'   => array( 'team_lead', 'head_of_department', 'human_resources', 'administrator' ),
+		'PATCH /intrapress/v1/channels/(?P<id>[\d]+)'      => array( 'administrator' ),
 		'PATCH /intrapress/v1/confirmations/(?P<id>[\d]+)' => array( 'head_of_department', 'administrator' ),
 		'PATCH /intrapress/v1/departments/(?P<id>[\d]+)'   => array( 'head_of_department', 'administrator' ),
 		'PATCH /intrapress/v1/grants/(?P<id>[\d]+)'        => array( 'head_of_department', 'administrator' ),
@@ -91,6 +97,8 @@ final class RestGuardTest extends WP_UnitTestCase {
 		'POST /intrapress/v1/assignments'                  => array( 'human_resources', 'administrator' ),
 		'POST /intrapress/v1/assignments/(?P<id>[\d]+)'    => array( 'team_lead', 'head_of_department', 'human_resources', 'administrator' ),
 		'POST /intrapress/v1/audience-reach'               => array( 'editor', 'team_lead', 'head_of_department', 'human_resources', 'administrator' ),
+		'POST /intrapress/v1/channels'                     => array( 'administrator' ),
+		'POST /intrapress/v1/channels/(?P<id>[\d]+)'       => array( 'administrator' ),
 		'POST /intrapress/v1/confirmations/(?P<id>[\d]+)'  => array( 'head_of_department', 'administrator' ),
 		'POST /intrapress/v1/departments'                  => array( 'administrator' ),
 		'POST /intrapress/v1/departments/(?P<id>[\d]+)'    => array( 'head_of_department', 'administrator' ),
@@ -106,6 +114,7 @@ final class RestGuardTest extends WP_UnitTestCase {
 		'POST /intrapress/v1/regions'                      => array( 'administrator' ),
 		'POST /intrapress/v1/regions/(?P<id>[\d]+)'        => array( 'administrator' ),
 		'PUT /intrapress/v1/assignments/(?P<id>[\d]+)'     => array( 'team_lead', 'head_of_department', 'human_resources', 'administrator' ),
+		'PUT /intrapress/v1/channels/(?P<id>[\d]+)'        => array( 'administrator' ),
 		'PUT /intrapress/v1/confirmations/(?P<id>[\d]+)'   => array( 'head_of_department', 'administrator' ),
 		'PUT /intrapress/v1/departments/(?P<id>[\d]+)'     => array( 'head_of_department', 'administrator' ),
 		'PUT /intrapress/v1/grants/(?P<id>[\d]+)'          => array( 'head_of_department', 'administrator' ),
@@ -166,7 +175,9 @@ final class RestGuardTest extends WP_UnitTestCase {
 		);
 		$grant      = Grants::add( Grants::person(), 'editor', Scope::team( ...$place ), '2020-01-01', '2199-12-31' );
 		// In the name of a team for that team, so that the area of each role counts.
-		$item     = News::add( "department-$place[0]-location-$place[1]", array( "department-$place[0]-location-$place[1]" ), array( 'post_author' => 1 ), new Details( true, true, '2199-12-31 22:59:00' ) );
+		$item    = News::add( "department-$place[0]-location-$place[1]", array( "department-$place[0]-location-$place[1]" ), array( 'post_author' => 1 ), new Details( true, true, '2199-12-31 22:59:00' ) );
+		$channel = self::factory()->term->create( array( 'taxonomy' => Channels::NAME, 'description' => 'Note' ) ); // phpcs:ignore WordPress.Arrays.ArrayDeclarationSpacing -- One channel.
+		wp_set_object_terms( $item, array( $channel ), Channels::NAME );
 		$version  = (int) array_key_first( wp_get_post_revisions( $item ) );
 		$autosave = _wp_put_post_revision( array( 'post_title' => 'Later' ) + get_post( $item, ARRAY_A ), true );
 		if ( $in_use ) {
@@ -194,6 +205,7 @@ final class RestGuardTest extends WP_UnitTestCase {
 					),
 				),
 				'/intrapress/v1/audit-log/(?P<id>[\d]+)'   => array( 'id' => $entry ),
+				'/intrapress/v1/channels/(?P<id>[\d]+)'    => array( 'id' => $channel ),
 				'/intrapress/v1/confirmations/(?P<id>[\d]+)' => array( 'id' => $assignment->id ),
 				'/intrapress/v1/grants/(?P<id>[\d]+)'      => array( 'id' => $grant->id ),
 				'/intrapress/v1/locations/(?P<id>[\d]+)'   => array( 'id' => $location ),
@@ -477,8 +489,11 @@ final class RestGuardTest extends WP_UnitTestCase {
 		// Heads get the list of assignments in their own area, which has nothing of the objects here. So do all with the news, and whoever writes them somewhere can add one.
 		$expected                                   = array_fill_keys( array_keys( self::ROLES ), array() );
 		$expected['GET /intrapress/v1/assignments'] = array( 'team_lead', 'head_of_department' );
-		$expected['GET /intrapress/v1/news']        = array( 'editor', 'team_lead', 'head_of_department', 'head_of_location', 'administrator', 'author', 'contributor', 'subscriber' );
-		$expected['POST /intrapress/v1/news']       = array( 'editor', 'team_lead', 'head_of_department', 'head_of_location' );
+		$everybody                                  = array( 'editor', 'team_lead', 'head_of_department', 'head_of_location', 'administrator', 'author', 'contributor', 'subscriber' );
+		$expected['GET /intrapress/v1/news']        = $everybody;
+		$expected['GET /intrapress/v1/channels']    = $everybody;
+		$expected['GET /intrapress/v1/channels/(?P<id>[\d]+)'] = $everybody;
+		$expected['POST /intrapress/v1/news']                  = array( 'editor', 'team_lead', 'head_of_department', 'head_of_location' );
 		$this->assertSame( $expected, $this->let_through( $audit, $people ) );
 	}
 
@@ -666,6 +681,12 @@ final class RestGuardTest extends WP_UnitTestCase {
 			array(
 				'/silent' => $route( $count ),
 				'/other'  => $route( '__return_null' ),
+				'/whole'  => $route(
+					static function () use ( $count ): array {
+						$count();
+						return array( array( 'id' => 1 ) );
+					}
+				),
 				'/honest' => $route(
 					static function () use ( $count ): WP_Error {
 						$count();

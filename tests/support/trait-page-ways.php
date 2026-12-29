@@ -9,7 +9,10 @@ namespace IntraPress\Tests\Support;
 
 use Closure;
 use IntraPress\Audience\Audiences;
+use IntraPress\News\Channels;
 use IntraPress\News\Post_Type;
+use IntraPress\News\Section;
+use IntraPress\News\Sections;
 use WP;
 use WP_Query;
 
@@ -243,6 +246,9 @@ trait Page_Ways {
 			'navigation link' => self::block( 'core/navigation', array(), self::block( 'core/navigation-link', array( 'id' => Secret::CONTENT, 'type' => $type, 'kind' => 'post-type', 'url' => home_url( '/?p=' . Secret::CONTENT ) ) ) ), // phpcs:ignore WordPress.Arrays.ArrayDeclarationSpacing -- One line per block.
 			'link by name'    => self::block( 'core/navigation', array(), implode( '', array_map( fn ( string $name ): string => self::block( $name, array( 'id' => Secret::CONTENT, 'type' => $type, 'kind' => 'post-type', 'label' => $this->secret->words['title'], 'url' => home_url( "/?$type={$this->secret->words['slug']}" ) ) ), array( 'core/navigation-link', 'core/navigation-submenu' ) ) ) ), // phpcs:ignore WordPress.Arrays.ArrayDeclarationSpacing -- One line per block.
 			'navigation'      => self::block( 'core/navigation', array( 'ref' => Secret::CONTENT ) ),
+			// WordPress reads the values of a block in another one earlier, and asks fewer hooks about some.
+			'nested menu'     => self::block( 'core/group', array(), self::block( 'core/navigation', array( 'ref' => Secret::CONTENT ), self::block( 'core/navigation-link', array( 'label' => 'Link', 'url' => '#' ) ) ) ), // phpcs:ignore WordPress.Arrays.ArrayDeclarationSpacing -- One line per block.
+			'nested blocks'   => self::block( 'core/widget-group', array(), implode( '', array_map( static fn ( array $block ): string => self::block( $block[0], array( $block[1] => $block[2] ), $block[3] ?? '' ), array( array( 'core/navigation', 'ref', Secret::CONTENT ), array( 'core/navigation', 'navigationMenuId', Secret::CONTENT ), array( 'core/block', 'ref', Secret::CONTENT ), array( 'core/image', 'id', Secret::ATTACHMENT, '<figure class="wp-block-image"><img class="wp-image-' . Secret::ATTACHMENT . '"/></figure>' ), array( 'core/video', 'id', Secret::ATTACHMENT, '<figure><video src="x.mp4"></video></figure>' ) ) ) ) ), // phpcs:ignore WordPress.Arrays.ArrayDeclarationSpacing -- One line per block.
 			'reusable block'  => self::block( 'core/block', array( 'ref' => Secret::CONTENT ) ),
 			'image'           => self::block( 'core/image', array( 'id' => Secret::ATTACHMENT ), '<figure class="wp-block-image"><img class="wp-image-' . Secret::ATTACHMENT . '"/></figure>' ),
 			'video'           => self::block( 'core/video', array( 'id' => Secret::ATTACHMENT ), '<figure><video src="x.mp4"></video></figure>' ),
@@ -253,6 +259,20 @@ trait Page_Ways {
 			$blocks[ "lists of $taxonomy->name" ] = self::block( 'core/tag-cloud', array( 'taxonomy' => $taxonomy->name, 'showTagCounts' => true ) ) . self::block( 'core/categories', array( 'taxonomy' => $taxonomy->name, 'showPostCounts' => true, 'showEmpty' => true ) ) . self::block( 'core/categories', array( 'taxonomy' => $taxonomy->name, 'displayAsDropdown' => true ) ) . self::block( 'core/terms-query', array( 'termQuery' => array( 'taxonomy' => $taxonomy->name, 'perPage' => 50, 'hideEmpty' => false ) ), self::block( 'core/term-template', array(), self::block( 'core/term-name' ) . self::block( 'core/term-count' ) ) ); // phpcs:ignore WordPress.Arrays.ArrayDeclarationSpacing -- One line per block.
 		}
 		$parts = array_map( static fn ( string $block ): Closure => static fn (): string => apply_filters( 'the_content', $block ), $blocks );
+		foreach ( Post_Type::NAME === $type ? Section::cases() : array() as $section ) {
+			$query = array( 'postType' => $type, 'perPage' => 3, 'inherit' => false, 'section' => $section->value, 'channels' => array( 'terms' => get_terms( array( 'taxonomy' => Channels::NAME, 'hide_empty' => false, 'fields' => 'ids' ) ) ) ); // phpcs:ignore WordPress.Arrays.ArrayDeclarationSpacing -- One line per block.
+			$inner = array( 'intrapress/news-urgent', 'core/post-title', 'core/post-content', 'intrapress/sender', 'intrapress/audience', 'intrapress/news-end', 'intrapress/news-channels' );
+			$block = self::block( 'core/query', array( 'query' => $query ), self::block( 'core/post-template', array(), implode( '', array_map( array( self::class, 'block' ), $inner ) ) ) . self::block( 'core/query-pagination', array(), self::block( 'core/query-pagination-numbers' ) ) );
+
+			$parts[ "section $section->value" ]   = static function () use ( $block ): string {
+				Sections::forget();
+				return apply_filters( 'the_content', $block );
+			};
+			$parts[ "shortcode $section->value" ] = static function () use ( $section ): string {
+				Sections::forget();
+				return apply_filters( 'the_content', "[intrapress_news section='$section->value' channel='" . implode( get_terms( array( 'taxonomy' => Channels::NAME, 'hide_empty' => false, 'fields' => 'ids' ) ) ) . "']" ); // phpcs:ignore WordPress.Arrays.ArrayDeclarationSpacing -- One line.
+			};
+		}
 
 		return $parts + array(
 			'calendar of the type'  => static function () use ( $type ): string {

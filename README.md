@@ -74,7 +74,7 @@ A content is seen by its audience, by whoever wrote it, and by those with a righ
 
 ## News
 
-Under **News**, people write messages for their area: a head of department for the department, human resources for everybody. Each item names a sender, such as "Sales, Hamburg", which everybody reads who gets it, and an audience. Nothing goes live without both, on no way WordPress has, and whoever publishes needs the right for both. An item can be urgent until its end, or pinned; these stand first in the lists. After its end it is in no list any more, but its audience still finds it by search and by its address. Its address has a number and not the title, since addresses end up in logs. More in [docs/news.md](docs/news.md).
+Under **News**, people write messages for their area: a head of department for the department, human resources for everybody. Each item names a sender, such as "Sales, Hamburg", which everybody reads who gets it, and an audience. Nothing goes live without both, on no way WordPress has, and whoever publishes needs the right for both. An item can be urgent until its end, or pinned; these stand first in the lists. After its end it is in no list any more, but its audience still finds it by search and by its address. Its address has a number and not the title, since addresses end up in logs. A site can sort its news into channels, such as a staff magazine; that is off at first. For pages there are four lists, based on the block Query Loop: urgent, for everybody, for the own area and of a channel, and the shortcode `[intrapress_news]` for the classic editor. Every item shows its sender, whatever the theme. More in [docs/news.md](docs/news.md).
 
 News can be switched off under **Settings > IntraPress**. Nothing is deleted by that, see [docs/modules.md](docs/modules.md).
 
@@ -93,6 +93,7 @@ The source is in English, and a German translation (informal "du") comes with th
 | `intrapress.php` | Plugin header, constants and start |
 | `uninstall.php` | Runs when the plugin is deleted |
 | `includes/` | Classes in the namespace `IntraPress` |
+| `blocks/` | Definitions of the blocks, one `block.json` each |
 | `assets/` | Scripts for the browser, without a build step |
 | `languages/` | Translations, written by `npm run i18n` |
 | `docs/` | [Data model](docs/data-model.md), [locations](docs/locations.md), [departments](docs/departments.md), [assignments](docs/assignments.md), [permissions](docs/permissions.md), [audiences](docs/audiences.md), [modules](docs/modules.md), [news](docs/news.md), [who sees a content](docs/visibility.md), [audit log](docs/audit-log.md), [hooks](docs/hooks.md) and the [review matrix](docs/review.md) |
