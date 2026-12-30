@@ -9,6 +9,7 @@
 namespace IntraPress\Visibility;
 
 use IntraPress\Audience\Audiences;
+use IntraPress\Audience\Numbered_Addresses;
 use WP_Post;
 
 defined( 'ABSPATH' ) || exit;
@@ -196,7 +197,7 @@ final class Single {
 	/**
 	 * Tells whether something stands below a content that is hidden.
 	 *
-	 * Below a content, one that is no longer there counts as well, as both have to look the same. A page whose parent was deleted keeps its address.
+	 * Below a content, one that is no longer there counts as well, as both have to look the same. A page whose parent was deleted keeps its address, and so does every content whose address has nothing but its ID.
 	 *
 	 * @since 0.1.0
 	 *
@@ -204,7 +205,7 @@ final class Single {
 	 * @return bool
 	 */
 	private static function is_below_hidden( WP_Post $post ): bool {
-		if ( $post->post_parent < 1 || ! is_post_type_hierarchical( $post->post_type ) ) {
+		if ( $post->post_parent < 1 || ! is_post_type_hierarchical( $post->post_type ) || Numbered_Addresses::has( $post->post_type ) ) {
 			return false;
 		}
 		$above = get_post_ancestors( $post );

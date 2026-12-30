@@ -49,6 +49,7 @@ final class Plugin {
 		Audience\Field::register();
 		Audience\Authors::register();
 		Audience\Publication::register();
+		Audience\Numbered_Addresses::register();
 		News\Post_Type::register();
 		News\Lists::register();
 		News\Sections::register();

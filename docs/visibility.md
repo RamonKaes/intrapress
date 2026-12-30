@@ -125,6 +125,9 @@ The type names the taxonomies, see [audiences.md](audiences.md#connecting-a-cont
   shorter then, and the database can stay in its index. It lets through nothing else in that case, so name only what the statement asks for.
 - `'hierarchical' => true` is possible. **A content below another one has an audience of its own:** it is not hidden because the one above it is. WordPress leaves out a page in its lists of pages if the one
   above is not among them, as it does with drafts. A type in which both belong together has to look at that when somebody saves.
+- `'intrapress_numbered_addresses' => true` gives each content an address with its ID and nothing else, such as `/news/123/`, wherever it stands. Leave it out only if titles may be read by everybody: `-2` at the end of an address tells
+  that somebody else has written something with the same title, and the address of a content below others has the titles of those in it. `Audience\Numbered_Addresses` also stores the ID as slug, whatever is sent, and reads a path such as `?pagename=5/6/7`
+  as 7, so that nobody finds out what stands above it.
 - The number of a term must not be shown for contents, and `hide_empty` leaves out terms that have only contents: they count 0.
 - `LeakTest` asks for the type by itself as soon as it is registered, and is red as long as it does not know a route of the REST API.
 

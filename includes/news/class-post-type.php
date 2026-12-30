@@ -8,6 +8,7 @@
 
 namespace IntraPress\News;
 
+use IntraPress\Audience\Numbered_Addresses;
 use IntraPress\Audience\Publication;
 use IntraPress\Audience\Term_Store;
 use IntraPress\Capabilities;
@@ -19,10 +20,10 @@ use IntraPress\REST\Revisions_Controller;
 defined( 'ABSPATH' ) || exit;
 
 /**
- * Registers news as a post type and keeps titles out of its addresses.
+ * Registers news as a post type.
  *
- * An item belongs to the area in whose name it is written. Who sees it is decided by `Visibility\Reader`, who may change it by `Audience\Content_Rights`, and when it goes live by
- * `Audience\Publication`. Nothing of that stands here.
+ * An item belongs to the area in whose name it is written. Who sees it is decided by `Visibility\Reader`, who may change it by `Audience\Content_Rights`, when it goes live by
+ * `Audience\Publication`, and what its address looks like by `Audience\Numbered_Addresses`. Nothing of that stands here.
  *
  * @since 0.1.0
  */
@@ -53,9 +54,7 @@ final class Post_Type {
 	 */
 	public static function register(): void {
 		add_action( 'init', array( self::class, 'register_type' ) );
-		add_filter( 'pre_wp_unique_post_slug', array( self::class, 'slug' ), 10, 5 );
-		add_filter( 'wp_insert_post_data', array( self::class, 'normalize' ), 10, 2 );
-		add_filter( 'get_sample_permalink', array( self::class, 'sample_address' ), 10, 5 );
+		add_filter( 'wp_insert_post_data', array( self::class, 'close_comments' ) );
 	}
 
 	/**
@@ -113,6 +112,7 @@ final class Post_Type {
 				'delete_with_user'                => false,
 				'intrapress_module'               => Module::News->value,
 				Publication::ARGUMENT             => array( Details::class, 'check' ),
+				Numbered_Addresses::ARGUMENT      => true,
 			)
 		);
 		Field::register_all();
@@ -161,62 +161,19 @@ final class Post_Type {
 	}
 
 	/**
-	 * Gives an item its ID as slug. With a title in the address, a `-2` at the end would tell that somebody else has written something with the same title.
+	 * Keeps comments closed. WordPress opens them for any type if somebody asks for it.
 	 *
 	 * @since 0.1.0
 	 *
-	 * @param mixed    $slug    Slug of somebody else, or null.
-	 * @param string   $wanted  Slug WordPress has made from the title.
-	 * @param int|null $post_id ID of the post, 0 or null if it is not stored yet. WordPress asks again then.
-	 * @param string   $status  Not used.
-	 * @param string   $type    Post type.
+	 * @param mixed $data Slashed data of the post; another plugin may have made something else of it.
 	 * @return mixed
 	 */
-	public static function slug( mixed $slug, string $wanted, ?int $post_id, string $status, string $type ): mixed {
-		if ( self::NAME !== $type ) {
-			return $slug;
-		}
-
-		return $post_id > 0 ? (string) $post_id : '';
-	}
-
-	/**
-	 * Stores the ID as slug also where WordPress does not ask for one, as for a draft and in the Trash, whatever was sent. Comments stay closed: WordPress opens them for any type if somebody asks for it.
-	 *
-	 * @since 0.1.0
-	 *
-	 * @param mixed $data    Slashed data of the post; another plugin may have made something else of it.
-	 * @param mixed $postarr Slashed data as it was handed to WordPress.
-	 * @return mixed
-	 */
-	public static function normalize( mixed $data, mixed $postarr ): mixed {
+	public static function close_comments( mixed $data ): mixed {
 		if ( is_array( $data ) && self::NAME === ( $data['post_type'] ?? '' ) ) {
-			$id                     = is_array( $postarr ) ? $postarr['ID'] ?? 0 : 0;
-			$data['post_name']      = is_numeric( $id ) && (int) $id > 0 ? (string) (int) $id : '';
 			$data['comment_status'] = 'closed';
 			$data['ping_status']    = 'closed';
 		}
 
 		return $data;
-	}
-
-	/**
-	 * Shows the address as it will be, without a part to type. Both editors offer a field for the slug only if there is a place for it.
-	 *
-	 * @since 0.1.0
-	 *
-	 * @param mixed    $address Address with a place for the slug, and the slug.
-	 * @param int      $post_id ID of the post.
-	 * @param mixed    $title   Not used.
-	 * @param mixed    $name    Not used.
-	 * @param \WP_Post $post    Post.
-	 * @return mixed
-	 */
-	public static function sample_address( mixed $address, int $post_id, mixed $title, mixed $name, \WP_Post $post ): mixed {
-		if ( self::NAME !== $post->post_type || ! is_array( $address ) || ! is_string( $address[0] ?? null ) ) {
-			return $address;
-		}
-
-		return array( str_replace( array( '%pagename%', '%postname%' ), (string) $post_id, $address[0] ), (string) $post_id );
 	}
 }
