@@ -132,7 +132,7 @@ npm install
 | `npm run measure:audit-log` | The same for the audit log, about three minutes with `-- 100000 1000000` |
 | `npm run measure:assignments` | Ask who works where with 5,000 people, less than a minute |
 | `npm run measure:grants` | Compare ways to store the granted roles, about two minutes with `-- 2000 20000` |
-| `npm run measure:audiences` | Ask who sees what with 50,000 contents, about four minutes |
+| `npm run measure:audiences` | Ask who sees what with 50,000 contents, about eight minutes |
 | `npm run env:stop` | Stop both sites |
 
 ## Help and contributing

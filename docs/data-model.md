@@ -343,6 +343,28 @@ So with MySQL the target is met by the newest news and by a single content for e
 
 Not measured: databases older than these two. The integration tests do run on MariaDB 5.5, see [review.md](review.md).
 
+### Contents below others
+
+What a hierarchical type costs, see [visibility.md](visibility.md#contents-below-others). The same command measured it on 2026-12-30 with the same people: the 10,000 documents among the 50,000 contents stand below each other in groups of a hundred, five below each, and in every fifth group in
+chains of ten. An employee sees some of them only, so hidden ones stand in between everywhere.
+
+| Question | Median / 95 % | Rows (95 %) | WordPress without an audience |
+| --- | --- | --- | --- |
+| Documents below a document, an employee | 11.5 / 16.7 ms | 1,506 | 1.0 / 1.3 ms |
+| … an intranet administrator | 32.4 / 33.1 ms | 43,338 | |
+| All that is above a document, an employee | 12.2 / 18.1 ms | 1,149 | |
+| Documents at the top with the total, an employee | 380 / 415 ms | 158,992 | 214 / 232 ms |
+| … an intranet administrator | 463 / 500 ms | 202,836 | |
+| All documents with what is above them, an employee | 700 / 772 ms | 79,530 | 1,123 / 1,173 ms |
+| … an intranet administrator | 1,079 / 1,158 ms | 147,809 | |
+| Admin list, page 1, an intranet administrator | 1,136 / 1,234 ms | 260,279 | 957 / 1,137 ms |
+
+- **What stands below or above one content meets the target of 50 ms.** Most of that time is what every question needs, to find out what somebody may see.
+- **What is at the top does not,** nor does it in WordPress alone: `post_parent` is 0 for news and posts as well, and it is in no index together with the type. A hidden content at the top has others below it that belong to the top as well, so all hidden ones are read at once. To go down level by level took
+  1,270 ms for an employee. Below a single content that is the faster way.
+- **The admin list takes as long as in WordPress.** For a hierarchical type WordPress reads all contents for each page of the list, sorted by title. With some thousand contents in one such type the list is slow, with the plugin or without.
+- The other questions of the same run took as long as on 2026-12-28.
+
 ### News
 
 Measured on 2026-12-28 with the same people and contents: 40,000 news, of which 35,000 are published. 2,000 of them are urgent, 40 at the moment, 400 are pinned, and 7,500 have an end. That is far more than an organization has. Each time contains the
