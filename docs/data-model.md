@@ -292,6 +292,18 @@ index of its own.
   the highest number there is keeps it from taking the list apart again. For the comments of a single content it still looks at the one post.
 - A shorter form for comments on files, with the parent as a value, gave wrong answers in MariaDB 12.3 for 46 of 98,000 comments. So nothing is asked in that way, and the random test compares comments as well.
 
+**A second module costs nothing.** Since 2026-12-30 the documents among these contents are of a module of their own, as info pages are. Every role gives the same rights in both, so one condition is enough for both, and only the list of types in it is longer. The command asks for page 1 of the news with
+the total in three cases:
+
+| Median / rows (95 %) | Both modules on | The other one off | Rights in the news only |
+| --- | --- | --- | --- |
+| An employee | 43.6 ms / 78,332 | 54.3 ms / 78,332 | 43.3 ms / 78,332 |
+| Somebody in human resources | 81.4 ms / 163,883 | 78.8 ms / 163,883 | 79.4 ms / 163,883 |
+| The head of the largest division | 111 ms / 159,038 | 91.6 ms / 159,038 | 92.3 ms / 159,038 |
+| An intranet administrator | 82.9 ms / 185,187 | 80.3 ms / 185,187 | 81.8 ms / 185,187 |
+
+The database reads the same rows in each case. Tests ran on the computer from time to time, so the times differ more than the cases do: asked four times in turns, none of the three was faster than the others. The other questions read the rows of 2026-12-28.
+
 **The condition stands in a join since 2026-12-29,** so that nothing another plugin adds to `WHERE` lets a content past it, see [visibility.md](visibility.md#one-place-decides). Both versions were measured in turns, each question in a process of its own, while tests ran on the computer:
 
 | Median | In `WHERE` | In a join |
@@ -520,6 +532,7 @@ would have made an entry two statements, of which the second can fail.
 | --- | --- |
 | `intrapress_location` | Post type for the locations, with revisions |
 | `intrapress_news` | Post type for the news, with revisions |
+| `intrapress_page` | Post type for the info pages, with revisions, hierarchical, see [info-pages.md](info-pages.md) |
 | `intrapress_region` | Taxonomy for the regions, hierarchical |
 | `intrapress_department` | Taxonomy for the departments, hierarchical, without a post type |
 | `intrapress_position` | Taxonomy for the positions, without a post type |
@@ -572,6 +585,7 @@ Fields of a department are term meta. The rules are in [departments.md](departme
 | `intrapress_headquarters` | ID of the location that is the headquarters | Yes |
 | `intrapress_audience_regions` | `1` if a content can be meant for a region; under Settings > IntraPress | Yes |
 | `intrapress_module_news` | `0` if the module for news is switched off; on without a value, off with any other than `1`; under Settings > IntraPress | Yes |
+| `intrapress_module_info_pages` | `1` if the module for info pages is on; off without a value and with any other. It has no switch yet, see [modules.md](modules.md) | Yes |
 | `intrapress_news_channels` | `1` if the news are sorted into channels; under Settings > IntraPress | Yes |
 | `intrapress_region_children` | Regions with the regions in them, which WordPress keeps for every hierarchical taxonomy | Yes |
 | `intrapress_department_children` | The same for the departments | Yes |
@@ -606,6 +620,12 @@ What users choose for a screen or a notice. It holds on all sites of a network, 
 | `metaboxhidden_intrapress_news` | Boxes of the form that are hidden |
 | `meta-box-order_intrapress_news` | Order of the boxes |
 | `screen_layout_intrapress_news` | Columns of the form |
+| `edit_intrapress_page_per_page` | Info pages per page |
+| `manageedit-intrapress_pagecolumnshidden` | Columns of the list of info pages that are hidden |
+| `closedpostboxes_intrapress_page` | Boxes of the form that are closed |
+| `metaboxhidden_intrapress_page` | Boxes of the form that are hidden |
+| `meta-box-order_intrapress_page` | Order of the boxes |
+| `screen_layout_intrapress_page` | Columns of the form |
 | `edit_intrapress_region_per_page` | Regions per page |
 | `manageedit-intrapress_regioncolumnshidden` | Columns of the list of regions that are hidden |
 | `edit_intrapress_department_per_page` | Departments per page |

@@ -11,6 +11,7 @@ use IntraPress\Assignments\Upkeep;
 use IntraPress\Audience\Term_Store;
 use IntraPress\Audit\Retention;
 use IntraPress\Database\Schema;
+use IntraPress\Info_Pages\Post_Type as Info_Pages;
 use IntraPress\Locations\Post_Type;
 use IntraPress\News\Post_Type as News;
 use IntraPress\Options;
@@ -101,6 +102,7 @@ final class UninstallGuardTest extends WP_UnitTestCase {
 		array_map( 'unregister_taxonomy', array( ...Term_Store::names(), Post_Type::REGION, Departments::NAME, Positions::NAME ) );
 		unregister_post_type( Post_Type::NAME );
 		unregister_post_type( News::NAME );
+		unregister_post_type( Info_Pages::NAME );
 		Uninstaller::run();
 		$this->assertSame( array( array(), array(), array(), array(), Table_Audit::NO_CONTENT ), $this->data() );
 	}

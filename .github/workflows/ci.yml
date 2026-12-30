@@ -119,7 +119,7 @@ jobs:
       - name: Check that the tests run on MySQL
         if: matrix.system.mysql
         run: npm run env:test -- run cli wp eval 'echo $GLOBALS["wpdb"]->db_server_info();' | grep '^8\.4\.'
-      - run: npm run ${{ matrix.network && 'test:php:multisite' || 'test:php' }}
+      - run: npm run env:test -- run cli --env-cwd=wp-content/plugins/intrapress bash tests/in-two.sh ${{ matrix.network && 'phpunit-multisite.xml.dist' || 'phpunit.xml.dist' }}
 
   plugin-check:
     name: Plugin Check

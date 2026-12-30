@@ -7,6 +7,8 @@
 
 namespace IntraPress\Tests\Integration;
 
+use IntraPress\Info_Pages\Post_Type as Info_Pages;
+use IntraPress\Options;
 use IntraPress\Tests\Support\Notice_Tree;
 use IntraPress\Tests\Support\Notices;
 use IntraPress\Tests\Support\Query_Count;
@@ -37,6 +39,7 @@ final class TreeTest extends WP_UnitTestCase {
 
 	public function tear_down(): void {
 		Notices::unregister();
+		Info_Pages::register_type();
 		parent::tear_down();
 	}
 
@@ -400,6 +403,25 @@ final class TreeTest extends WP_UnitTestCase {
 
 	public function test_a_site_without_such_a_type_is_left_alone(): void {
 		Notices::register();
+		$this->assertSame( array( true, true, true ), array( Tree::concerns( array() ), Tree::concerns( array( 'any' ) ), Tree::concerns( array( Info_Pages::NAME ) ) ) );
+		// While the module is off, nothing of it is found.
+		update_option( Options::MODULE_INFO_PAGES, '0' );
+		$this->assertSame( array( false, false, false ), array( Tree::concerns( array() ), Tree::concerns( array( 'any' ) ), Tree::concerns( array( Info_Pages::NAME ) ) ) );
+		$this->assertSame( array( Info_Pages::NAME ), Tree::types(), 'What is stored is still kept.' );
+		// Another plugin can ask for posts while it answers for a setting.
+		$count = 0;
+		$ask   = static function ( mixed $value ) use ( &$count ): mixed {
+			++$count;
+			return $value;
+		};
+		add_filter( 'pre_option_' . Options::MODULE_INFO_PAGES, $ask );
+		add_filter( 'pre_option_' . Options::MODULE_NEWS, $ask );
+		$this->assertFalse( Tree::concerns( array( 'post', 'page' ) ) );
+		$this->assertSame( 0, $count );
+		$this->assertFalse( Tree::concerns( array( 'any' ) ) );
+		$this->assertGreaterThan( 0, $count );
+		delete_option( Options::MODULE_INFO_PAGES );
+		unregister_post_type( Info_Pages::NAME );
 		$this->assertSame( array(), Tree::types() );
 		$this->assertFalse( Tree::concerns( array() ) );
 		$this->assertSame( '1 = 0', Tree::is_content( 'posts' ) );

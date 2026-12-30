@@ -41,6 +41,7 @@ trait Tree_Ways {
 	 */
 	private function pages_in_a_tree(): array {
 		$type      = $this->secret->type;
+		$base      = $this->base();
 		$ways      = array();
 		$addresses = array(
 			'by parent'              => "/?post_type=$type&orderby=parent&order=asc",
@@ -51,8 +52,8 @@ trait Tree_Ways {
 			'path that was right'    => "/?post_type=$type&pagename={$this->places['above']}/{$this->places['below_one']}",
 			'path that is wrong'     => "/?post_type=$type&pagename={$this->places['below_top']}/{$this->places['below_one']}",
 			'path in the variable'   => "/?$type=" . Secret::TOP . "/{$this->places['below_top']}",
-			'pretty path'            => "/$type/{$this->places['above']}/" . Secret::CONTENT . "/{$this->places['below_one']}/",
-			'pretty path, no hidden' => "/$type/{$this->places['above']}/{$this->places['below_one']}/",
+			'pretty path'            => "/$base/{$this->places['above']}/" . Secret::CONTENT . "/{$this->places['below_one']}/",
+			'pretty path, no hidden' => "/$base/{$this->places['above']}/{$this->places['below_one']}/",
 		);
 		foreach ( $addresses as $name => $address ) {
 			$ways[ "tree, $name" ] = fn (): string => $this->page( $address );

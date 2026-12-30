@@ -9,6 +9,7 @@ namespace IntraPress\Tests\Support;
 
 use Closure;
 use IntraPress\Audience\Audiences;
+use IntraPress\Info_Pages\Post_Type as Info_Pages;
 use IntraPress\News\Channels;
 use IntraPress\News\Post_Type;
 use IntraPress\News\Section;
@@ -140,7 +141,11 @@ trait Page_Ways {
 	 * @return string
 	 */
 	private function base(): string {
-		return Post_Type::NAME === $this->secret->type ? Post_Type::SLUG : $this->secret->type;
+		return match ( $this->secret->type ) {
+			Post_Type::NAME  => Post_Type::SLUG,
+			Info_Pages::NAME => Info_Pages::SLUG,
+			default          => $this->secret->type,
+		};
 	}
 
 	/**

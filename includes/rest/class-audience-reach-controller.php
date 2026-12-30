@@ -13,7 +13,6 @@ use IntraPress\Audience\Field;
 use IntraPress\Audience\Reach;
 use IntraPress\Audience\Senders;
 use IntraPress\Capabilities;
-use IntraPress\Permissions\Module;
 use IntraPress\Permissions\Scope;
 use WP_Error;
 use WP_REST_Controller;
@@ -100,7 +99,7 @@ final class Audience_Reach_Controller extends WP_REST_Controller {
 	}
 
 	/**
-	 * Checks whether somebody writes contents, and to the areas they ask about. What is no rule is refused later, with the reason.
+	 * Checks whether somebody writes contents of any kind, and to the areas they ask about. What is no rule is refused later, with the reason.
 	 *
 	 * @since 0.1.0
 	 *
@@ -110,7 +109,7 @@ final class Audience_Reach_Controller extends WP_REST_Controller {
 	 * @phpstan-param WP_REST_Request<array<string, mixed>> $request
 	 */
 	public function create_item_permissions_check( $request ) {
-		if ( ! current_user_can( Capabilities::PUBLISH_SOME_NEWS ) ) {
+		if ( ! Capabilities::may_publish_somewhere() ) {
 			return new WP_Error( 'intrapress_cannot_read_reach', __( 'Sorry, you are not allowed to know how many people an audience has.', 'intrapress' ), array( 'status' => rest_authorization_required_code() ) );
 		}
 		$rules    = Field::parse( $request[ Field::NAME ] );
@@ -151,7 +150,7 @@ final class Audience_Reach_Controller extends WP_REST_Controller {
 	}
 
 	/**
-	 * Returns the question whether whoever asks may write to areas, with the sender that was sent.
+	 * Returns the question whether whoever asks may write to areas, with the sender that was sent. One module is enough: the number is the same in all of them.
 	 *
 	 * @since 0.1.0
 	 *
@@ -168,7 +167,7 @@ final class Audience_Reach_Controller extends WP_REST_Controller {
 			return Senders::refuse( __( 'It has to be the key of an area.', 'intrapress' ) );
 		}
 
-		return Capabilities::may_address( Module::News, $sender );
+		return Capabilities::may_address_somehow( $sender );
 	}
 
 	/**

@@ -30,8 +30,8 @@ A **right** is one of seven in a **module**:
 | `delete` | Delete an assignment |
 | `manage` | What concerns more than one object: the headquarters, the tree of departments, the channels of the news |
 
-The modules are `locations` with the regions, `departments`, `positions`, `assignments`, `grants` with the roles of people, `audit_log` and
-`news` with its [channels](news.md#channels).
+The modules are `locations` with the regions, `departments`, `positions`, `assignments`, `grants` with the roles of people, `audit_log`,
+`news` with its [channels](news.md#channels) and `info_pages`, which [are not offered yet](modules.md).
 
 A **role** is a set of rights. A **grant** gives a person a role in an **area**, from a first day to a last day or an open end.
 
@@ -83,7 +83,7 @@ A permission that came down says which way: `Permission::$path` has the departme
 
 ## Roles
 
-They stand in `Permissions\Roles` and nowhere else. Names and number can still change.
+They stand in `Permissions\Roles` and nowhere else. Names and number can still change. What stands here for news holds for info pages in the same way: both come from one list.
 
 | Role | Key | Area | Rights | Grants |
 | --- | --- | --- | --- | --- |

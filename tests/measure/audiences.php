@@ -4,7 +4,7 @@
  *
  * Call: `npm run measure:audiences -- 50000`
  *
- * The number is that of the contents, 50000 if there is none. It takes about eight minutes. Method and results stand in
+ * The number is that of the contents, 50000 if there is none. It takes about ten minutes. Method and results stand in
  * docs/data-model.md. It works in tables with a prefix of its own in the database of the development site, which it creates and
  * drops; the site itself is not touched.
  *
@@ -24,6 +24,7 @@ use IntraPress\Options;
 use IntraPress\Organization\Departments;
 use IntraPress\Organization\Positions;
 use IntraPress\Permissions\Access;
+use IntraPress\Permissions\Role;
 use IntraPress\Permissions\Roles;
 use IntraPress\Permissions\Scope;
 use IntraPress\Tests\Measure\Bench;
@@ -44,12 +45,14 @@ foreach ( array( 'bench', 'stock', 'rows' ) as $intrapress_file ) {
 	Bench::open();
 	update_option( Options::DB_VERSION, Schema::VERSION );
 	update_option( Options::AUDIENCE_REGIONS, '1' );
-	foreach ( array( 'measure_news', 'measure_document' ) as $type ) {
+	update_option( Options::MODULE_INFO_PAGES, '1' );
+	// The documents are of a module of their own, as info pages are.
+	foreach ( array( 'measure_news' => 'news', 'measure_document' => 'info_pages' ) as $type => $module ) { // phpcs:ignore WordPress.Arrays.ArrayDeclarationSpacing -- A pair.
 		register_post_type(
 			$type,
 			array(
 				'taxonomies'        => Term_Store::names(),
-				'intrapress_module' => 'news',
+				'intrapress_module' => $module,
 			)
 		);
 	}
@@ -221,6 +224,23 @@ foreach ( array( 'bench', 'stock', 'rows' ) as $intrapress_file ) {
 		$ask( "Newest 10 news: $who", $people, array( 'no_found_rows' => true ), static fn ( int $person ): array => $page( $seen( $person, 'measure_news' ), false ) );
 		$ask( "Page 1 of the news, counted: $who", $people, array(), static fn ( int $person ): array => $page( $seen( $person, 'measure_news' ) ) );
 	}
+	// Every role gives the same rights in both modules, so they share one condition. Here one of them is off, and then the rights differ.
+	$defined = Roles::all();
+	$roles   = new ReflectionProperty( Roles::class, 'roles' );
+	$news    = static fn ( array $rights ): array => array_diff_key( $rights, array( 'info_pages' => true ) );
+	foreach ( array( 'the other module is off', 'no right in the other module' ) as $index => $case ) {
+		update_option( Options::MODULE_INFO_PAGES, (string) $index );
+		$roles->setValue( null, 0 === $index ? $defined : array_map( static fn ( Role $role ): Role => new Role( $role->key, $role->scopes, $news( $role->rights ), $role->grants, $role->name, $news( $role->name_rights ) ), $defined ) );
+		foreach ( array(
+			'an employee'               => $persons,
+			'somebody in HR'            => array( $hr ),
+			'the head of a division'    => array( $head ),
+			'an intranet administrator' => array( $administrator ),
+		) as $who => $people ) {
+			$ask( "Page 1 of the news, counted, $case: $who", $people, array(), static fn ( int $person ): array => $page( $seen( $person, 'measure_news' ) ) );
+		}
+	}
+	$roles->setValue( null, $defined );
 	$statuses = array( 'publish', 'future', 'draft', 'pending', 'private' );
 	foreach ( array(
 		'somebody who wrote 10 %'   => $writer,
@@ -320,7 +340,7 @@ foreach ( array( 'bench', 'stock', 'rows' ) as $intrapress_file ) {
 			'hierarchical'      => true,
 			'show_ui'           => true,
 			'taxonomies'        => Term_Store::names(),
-			'intrapress_module' => 'news',
+			'intrapress_module' => 'info_pages',
 		)
 	);
 	$documents = array_values( array_filter( range( 1, $size ), static fn ( int $content ): bool => 'measure_document' === Stock::kind( $content )[0] ) );

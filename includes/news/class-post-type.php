@@ -83,20 +83,7 @@ final class Post_Type {
 				'autosave_rest_controller_class'  => Autosaves_Controller::class,
 				'capability_type'                 => array( 'intrapress_news_item', 'intrapress_news_items' ),
 				'map_meta_cap'                    => true,
-				// Without an item each asks whether somebody has the right anywhere. For an item `Capabilities` asks for the areas it names.
-				'capabilities'                    => array(
-					'create_posts'           => Capabilities::CREATE_SOME_NEWS,
-					'edit_posts'             => Capabilities::EDIT_SOME_NEWS,
-					'edit_others_posts'      => Capabilities::EDIT_SOME_NEWS,
-					'edit_private_posts'     => Capabilities::EDIT_SOME_NEWS,
-					'edit_published_posts'   => Capabilities::EDIT_SOME_NEWS,
-					'read_private_posts'     => Capabilities::EDIT_SOME_NEWS,
-					'publish_posts'          => Capabilities::PUBLISH_SOME_NEWS,
-					'delete_posts'           => Capabilities::DELETE_SOME_NEWS,
-					'delete_others_posts'    => Capabilities::DELETE_SOME_NEWS,
-					'delete_private_posts'   => Capabilities::DELETE_SOME_NEWS,
-					'delete_published_posts' => Capabilities::DELETE_SOME_NEWS,
-				),
+				'capabilities'                    => Capabilities::of_contents( Module::News ),
 				// The block editor has footnotes only for a type with custom fields.
 				// Nobody chooses an author: WordPress offers only accounts that may write posts, and an item is written in the name of its sender.
 				'supports'                        => array( 'title', 'editor', 'excerpt', 'thumbnail', 'revisions', 'custom-fields' ),

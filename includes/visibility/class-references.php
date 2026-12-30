@@ -18,6 +18,7 @@ use stdClass;
 use WP_Block;
 use WP_Customize_Manager;
 use WP_Customize_Nav_Menu_Item_Setting;
+use WP_HTTP_Response;
 use WP_Post;
 use WP_REST_Response;
 use WP_Term;
@@ -244,21 +245,35 @@ final class References {
 	 *
 	 * @since 0.1.0
 	 *
-	 * @param mixed $response Answer.
+	 * @param mixed $response Answer. Another plugin can have made an array of it, which WordPress takes as well.
 	 * @param mixed $post     Post.
 	 * @return mixed
 	 */
 	public static function limit_rest( mixed $response, mixed $post = null ): mixed {
-		if ( ! $response instanceof WP_REST_Response || ! $post instanceof WP_Post || $post->post_parent < 1 ) {
+		$data = $response instanceof WP_HTTP_Response ? $response->get_data() : $response;
+		if ( ! is_array( $data ) || ! $post instanceof WP_Post || $post->post_parent < 1 ) {
 			return $response;
 		}
 		$above = self::above( $post );
 		if ( $above === $post->post_parent ) {
 			return $response;
 		}
-		$data = $response->get_data();
-		if ( is_array( $data ) && isset( $data['parent'] ) ) {
-			$response->set_data( array_merge( $data, array( 'parent' => $above ) ) );
+		if ( isset( $data['parent'] ) ) {
+			$data['parent'] = $above;
+		}
+		$links = $data['_links'] ?? null;
+		if ( is_array( $links ) && isset( $links['up'] ) ) {
+			// Its other attributes stay, in their order, as everything else would tell what happened.
+			$link           = is_array( $links['up'] ) ? reset( $links['up'] ) : null;
+			$links['up']    = array( array_merge( is_array( $link ) ? $link : array(), array( 'href' => rest_url( rest_get_route_for_post( $above ) ) ) ) );
+			$data['_links'] = $above > 0 ? $links : array_diff_key( $links, array( 'up' => true ) );
+		}
+		if ( ! $response instanceof WP_HTTP_Response ) {
+			return $data;
+		}
+		$response->set_data( $data );
+		if ( ! $response instanceof WP_REST_Response ) {
+			return $response;
 		}
 		// The links keep their order. One that has moved to the end would tell what happened.
 		foreach ( $response->get_links() as $name => $links ) {

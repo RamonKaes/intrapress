@@ -16,6 +16,7 @@ use IntraPress\Audience\Term_Store;
 use IntraPress\Audience\Rule_Type;
 use IntraPress\Capabilities;
 use IntraPress\Database\Schema;
+use IntraPress\Info_Pages\Post_Type as Info_Pages;
 use IntraPress\Locations\Post_Type;
 use IntraPress\News\Post_Type as News;
 use IntraPress\Options;
@@ -253,7 +254,7 @@ final class AudienceRulesTest extends WP_UnitTestCase {
 		foreach ( array( $post, 0, 999999, (int) $revision ) as $id ) {
 			$this->assertSame( 'intrapress_audience_unknown', Editor::set( $id, array( Rule::organization() ) )->get_error_code() );
 		}
-		$this->assertSame( array( News::NAME, Notices::TYPE ), Audiences::types() );
+		$this->assertEqualsCanonicalizing( array( News::NAME, Info_Pages::NAME, Notices::TYPE ), Audiences::types(), 'The order is that of registering, and another test may have done it again.' );
 	}
 
 	public function test_nothing_in_wordpress_writes_an_audience_or_a_sender(): void {

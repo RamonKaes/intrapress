@@ -38,6 +38,7 @@ tests_add_filter(
 
 		// The guards take routes, types and screens from what is registered, so everything a site can choose is on. A test that needs it off stores a no.
 		tests_add_filter( 'default_option_intrapress_news_channels', static fn (): string => '1', PHP_INT_MAX );
+		tests_add_filter( 'default_option_intrapress_module_info_pages', static fn (): string => '1', PHP_INT_MAX );
 
 		require dirname( __DIR__, 2 ) . '/intrapress.php';
 	}
@@ -61,6 +62,7 @@ require_once dirname( __DIR__ ) . '/support/class-grants.php';
 require_once dirname( __DIR__ ) . '/support/class-notices.php';
 require_once dirname( __DIR__ ) . '/support/trait-notice-tree.php';
 require_once dirname( __DIR__ ) . '/support/class-news.php';
+require_once dirname( __DIR__ ) . '/support/class-info-pages.php';
 require_once dirname( __DIR__ ) . '/support/class-parallel.php';
 require_once dirname( __DIR__ ) . '/support/class-meanwhile.php';
 require_once dirname( __DIR__ ) . '/support/class-leak-audit.php';

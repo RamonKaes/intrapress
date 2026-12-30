@@ -142,11 +142,7 @@ final class News_Controller extends Contents_Controller {
 	protected function prepare_item_for_database( $request ) {
 		$details = $this->details( $request, 0 );
 
-		$post = $details instanceof WP_Error ? $details : parent::prepare_item_for_database( $request );
-		// The address has the ID. WordPress would look for a free slug for a new draft, with an ID it does not have yet.
-		unset( $post->post_name );
-
-		return $post;
+		return $details instanceof WP_Error ? $details : parent::prepare_item_for_database( $request );
 	}
 
 	/**
@@ -199,13 +195,9 @@ final class News_Controller extends Contents_Controller {
 	 */
 	public function prepare_item_for_response( $item, $request ) {
 		$response = parent::prepare_item_for_response( $item, $request );
-		$data     = $response->get_data();
+		$data     = $response instanceof WP_REST_Response ? $response->get_data() : null;
 		if ( ! is_array( $data ) ) {
 			return $response;
-		}
-		if ( isset( $data['slug'] ) ) {
-			// An item that was only opened has none yet, and the block editor would show one made from the title.
-			$data['slug'] = (string) $item->ID;
 		}
 		$details = Details::of( $item->ID );
 		$end     = $details->end ?? '';
