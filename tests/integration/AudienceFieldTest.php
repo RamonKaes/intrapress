@@ -27,6 +27,7 @@ use IntraPress\Tests\Support\Grants;
 use IntraPress\Tests\Support\Locations;
 use IntraPress\Tests\Support\Meanwhile;
 use IntraPress\Tests\Support\Notices;
+use IntraPress\Tests\Support\Table_Audit;
 use WP_Error;
 use WP_REST_Request;
 use WP_REST_Response;
@@ -307,7 +308,7 @@ final class AudienceFieldTest extends WP_UnitTestCase {
 		$id = Notices::add( array( 'organization' ) );
 		wp_cache_flush();
 		$suppress = $wpdb->suppress_errors();
-		$break    = static fn ( string $query ): string => str_contains( $query, 'intrapress_audience' ) ? 'SELECT NOTHING FROM' : $query;
+		$break    = Table_Audit::breaks_terms_of( Audiences::TAXONOMY );
 		add_filter( 'query', $break );
 		$this->assertNull( Field::get( array( 'id' => $id ) ) );
 		remove_filter( 'query', $break );
@@ -789,7 +790,7 @@ final class AudienceFieldTest extends WP_UnitTestCase {
 		$this->assertSame( array( $rule ), Notices::keys( $id ) );
 
 		wp_cache_flush();
-		$break = static fn ( string $query ): string => str_contains( $query, 'intrapress_audience' ) ? 'SELECT NOTHING FROM' : $query;
+		$break = Table_Audit::breaks_terms_of( Audiences::TAXONOMY );
 		add_filter( 'query', $break );
 		$html  = $this->box( $id );
 		remove_filter( 'query', $break );

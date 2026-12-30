@@ -7,6 +7,7 @@
 
 namespace IntraPress\Tests\Support;
 
+use Closure;
 use IntraPress\Database\Schema;
 use IntraPress\News\Field;
 use IntraPress\Visibility\Files;
@@ -215,6 +216,18 @@ final class Table_Audit {
 	 */
 	public static function break_terms( string $query ): string {
 		return str_contains( $query, 'field.meta_value AS value' ) ? 'SELECT NOTHING FROM' : $query;
+	}
+
+	/**
+	 * Returns a filter of `query` that breaks every statement that asks for the terms of a taxonomy of the plugin.
+	 *
+	 * One that leaves them out goes through: each query of WordPress for other terms does that, also the one with which it looks whether there is a term to delete.
+	 *
+	 * @param string $taxonomy Name of the taxonomy.
+	 * @return Closure
+	 */
+	public static function breaks_terms_of( string $taxonomy ): Closure {
+		return static fn ( string $query ): string => str_contains( (string) preg_replace( '/ NOT IN \( [^()]* \)/', '', $query ), "'$taxonomy'" ) ? 'SELECT NOTHING FROM' : $query;
 	}
 
 	/**

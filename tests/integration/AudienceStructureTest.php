@@ -24,6 +24,7 @@ use IntraPress\Tests\Support\Locations;
 use IntraPress\Tests\Support\Log_Data;
 use IntraPress\Tests\Support\Notices;
 use IntraPress\Tests\Support\Query_Count;
+use IntraPress\Tests\Support\Table_Audit;
 use WP_REST_Request;
 use WP_UnitTestCase;
 use WPDieException;
@@ -174,7 +175,7 @@ final class AudienceStructureTest extends WP_UnitTestCase {
 		$region   = $this->region();
 		$location = Locations::add();
 		$suppress = $wpdb->suppress_errors();
-		$break    = static fn ( string $query ): string => str_contains( $query, Audiences::TAXONOMY ) ? 'SELECT NOTHING FROM' : $query;
+		$break    = Table_Audit::breaks_terms_of( Audiences::TAXONOMY );
 		add_filter( 'query', $break );
 		$this->assertStringContainsString( 'could not be read, so nothing was deleted.', $this->refusal( $region, Post_Type::REGION ) );
 		$this->assertFalse( Term_Deletion::prime( Post_Type::REGION ) );
@@ -182,6 +183,13 @@ final class AudienceStructureTest extends WP_UnitTestCase {
 		$this->assertFalse( wp_delete_post( $location, true ) );
 		$this->assertNull( Audiences::count_contents( 'region' ) );
 		remove_filter( 'query', $break );
+		$break = static fn ( string $query ): string => str_contains( $query, $wpdb->term_taxonomy ) ? 'SELECT NOTHING FROM' : $query;
+		add_filter( 'query', $break );
+		$this->assertStringContainsString( 'could not be read, so nothing was deleted.', $this->refusal( $region, Post_Type::REGION ), 'WordPress still knows the region.' );
+		wp_cache_flush();
+		$this->assertFalse( wp_delete_term( $region, Post_Type::REGION ), 'WordPress finds no region to delete.' );
+		remove_filter( 'query', $break );
+		$this->assertNotNull( get_term( $region, Post_Type::REGION ) );
 		$wpdb->suppress_errors( $suppress );
 		$this->assertSame( '', $this->refusal( $region, Post_Type::REGION ) );
 	}
@@ -263,7 +271,7 @@ final class AudienceStructureTest extends WP_UnitTestCase {
 
 		global $wpdb;
 		$suppress = $wpdb->suppress_errors();
-		$break    = static fn ( string $query ): string => str_contains( $query, "'" . Audiences::TAXONOMY . "'" ) ? 'SELECT NOTHING FROM' : $query;
+		$break    = Table_Audit::breaks_terms_of( Audiences::TAXONOMY );
 		add_filter( 'query', $break );
 		$html     = $show();
 		remove_filter( 'query', $break );

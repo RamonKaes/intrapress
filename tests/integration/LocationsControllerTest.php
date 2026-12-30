@@ -204,7 +204,7 @@ final class LocationsControllerTest extends WP_UnitTestCase {
 			$few = Query_Count::of( $run );
 			$add( 50 );
 			$grown = Query_Count::grown( $few, Query_Count::of( $run ) );
-			$this->assertSame( array(), preg_grep( '/SELECT SQL_CALC_FOUND_ROWS \S+ FROM \S+ WHERE \?=\? AND \S+post_parent = \?/', $grown, PREG_GREP_INVERT ), $route );
+			$this->assertSame( array(), preg_grep( '/SELECT SQL_CALC_FOUND_ROWS \S+ FROM \S+ INNER JOIN \( SELECT \? AS intrapress_1 \) AS intrapress_1 ON \( .+ \) WHERE \?=\? AND \S+post_parent = \?/', $grown, PREG_GREP_INVERT ), $route );
 		}
 	}
 
