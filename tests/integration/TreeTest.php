@@ -266,6 +266,8 @@ final class TreeTest extends WP_UnitTestCase {
 		$this->put( 'top', 999999999 );
 		$this->put( 'echo', $this->ids['top'] );
 		$this->assertSame( array( 'alpha', 'echo' ), array_keys( $this->found( array( 'post_parent' => 0 ) ) ), 'Below a hidden one whose parent is gone.' );
+		$this->put( 'alpha', 999999999 );
+		$this->assertSame( array( 'alpha', 'echo' ), array_keys( $this->found( array( 'post_parent' => 0 ) ) ), 'What stands below alpha stays there.' );
 
 		$this->put( 'hidden', $this->ids['lowest'] );
 		$found = $this->found();
@@ -279,6 +281,12 @@ final class TreeTest extends WP_UnitTestCase {
 		$this->assertSame( array( $this->ids['alpha'] ), Tree::all_above( get_post( $this->ids['sibling'] ) ) );
 		$this->put( 'echo', $this->ids['sibling'] );
 		$this->assertSame( array( $this->ids['sibling'], $this->ids['alpha'] ), Tree::all_above( get_post( $this->ids['echo'] ) ), 'Below a circle, each of them once.' );
+
+		// The request has read that somebody sees one of them, and a colleague hides it now.
+		$this->put( 'hidden', $this->ids['child'] );
+		$this->assertSame( 0, Tree::above( get_post( $this->ids['child'] ) ) );
+		$GLOBALS['wpdb']->update( $GLOBALS['wpdb']->posts, array( 'post_status' => 'draft' ), array( 'ID' => $this->ids['child'] ) );
+		$this->assertEqualSets( array( $this->ids['child'], $this->ids['hidden'], $this->ids['lower'], $this->ids['lowest'] ), Tree::stored_parents( array( $this->ids['child'] ) ), 'A circle ends the way down as well.' );
 	}
 
 	/**
@@ -303,10 +311,12 @@ final class TreeTest extends WP_UnitTestCase {
 		$this->assertSame( array(), Query_Count::grown( $below_few, $below() ), 'However many somebody asks for.' );
 		// One more statement for each level that is hidden.
 		$few = $total( $measure() );
+		$top = $total( $measure( array( 'post_parent' => 0 ) ) );
 		$this->add( 'lower still', 'lowest', true );
 		$this->add( 'at the bottom', 'lower still', true );
 		$this->put( 'deep', $this->ids['at the bottom'] );
 		$this->assertSame( $few + 2, $total( $measure() ) );
+		$this->assertSame( $top, $total( $measure( array( 'post_parent' => 0 ) ) ), 'For the top the hidden ones are read at once.' );
 		$this->assertSame( 'alpha', $this->found()['deep'] );
 
 		foreach ( array( $this->reader, $this->insider ) as $person ) {
@@ -377,6 +387,13 @@ final class TreeTest extends WP_UnitTestCase {
 		$this->assertSame( array( null, null ), array( Tree::above( $deep ), Tree::above( $child ) ) );
 		$this->assertSame( array( '', '' ), array( $this->found()['deep'] ?? '', Tree::all_above( $deep )[0] ?? '' ) );
 		remove_filter( 'query', $break );
+		foreach ( array( 0, $this->ids['alpha'] ) as $above ) {
+			$this->assertGreaterThan( 1, count( Tree::stored_parents( array( $above ) ) ) );
+			$break = static fn ( string $sql ): string => preg_match( '/ AS is_hidden,|\.post_parent IN \(/', $sql ) ? 'SELECT NOTHING FROM' : $sql;
+			add_filter( 'query', $break );
+			$this->assertSame( array( $above ), Tree::stored_parents( array( $above ) ), 'What stands below a hidden one is missing then.' );
+			remove_filter( 'query', $break );
+		}
 		$GLOBALS['wpdb']->suppress_errors( false );
 		$this->assertSame( array( $this->ids['alpha'], $this->ids['child'] ), array( Tree::above( $deep ), Tree::above( $child ) ), 'It is not kept.' );
 	}

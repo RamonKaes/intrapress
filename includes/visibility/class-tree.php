@@ -197,31 +197,34 @@ final class Tree {
 		// Below one that is gone other posts can stand, and another plugin may look for them.
 		$parents = array_values( array_unique( array_filter( $ids, static fn ( int $id ): bool => $id < 1 || ( self::$known[ $id ]['is_seen'] ?? false ) || ( self::$known[ $id ]['is_gone'] ?? false ) ) ) );
 		$posts   = DB::wpdb()->posts;
-		$hidden  = self::is_content( $posts ) . ' AND NOT ' . Reader::of( get_current_user_id() )->where( $posts, self::types() );
+		$type    = self::is_content( $posts );
+		$hidden  = 'NOT ' . Reader::of( get_current_user_id() )->where( $posts, self::types() );
+		$number  = static fn ( mixed $value ): int => is_numeric( $value ) ? (int) $value : 0;
 		$next    = $parents;
-		if ( in_array( 0, $parents, true ) ) {
-			// What stands below one that is gone is shown at the top.
-			$next = array( ...$next, ...self::ids( "SELECT DISTINCT $posts.post_parent AS ID FROM $posts WHERE " . self::is_content( $posts ) . " AND $posts.post_parent > 0 AND NOT EXISTS ( SELECT 1 FROM $posts AS above WHERE above.ID = $posts.post_parent )" ) );
+		$below   = in_array( 0, $parents, true ) ? array() : null;
+		if ( null !== $below ) {
+			// Most of the hidden ones belong to the top, so all of them are read at once. What stands below one that is gone is shown there as well.
+			$rows = DB::rows( "SELECT $posts.ID, $posts.post_parent, $hidden AS is_hidden, above.ID IS NULL AS is_gone FROM $posts LEFT JOIN $posts AS above ON above.ID = $posts.post_parent WHERE $type HAVING is_hidden = 1 OR ( post_parent > 0 AND is_gone = 1 )" );
+			foreach ( $rows ?? array() as $row ) {
+				$parent = $number( $row['post_parent'] ?? 0 );
+				if ( ! empty( $row['is_hidden'] ) ) {
+					$below[ $parent ][] = $number( $row['ID'] ?? 0 );
+				}
+				if ( ! empty( $row['is_gone'] ) ) {
+					$next[] = $parent;
+				}
+			}
 		}
-		$found = $next;
+		$found = array();
 		while ( array() !== $next ) {
-			$next  = array_diff( self::ids( "SELECT $posts.ID FROM $posts WHERE $posts.post_parent IN ( " . DB::numbers( $next ) . " ) AND $hidden" ), $found );
-			$found = array( ...$found, ...$next );
+			$found += array_fill_keys( $next, true );
+			$lower  = null === $below
+				? array_map( $number, array_column( DB::rows( "SELECT $posts.ID FROM $posts WHERE $posts.post_parent IN ( " . DB::numbers( $next ) . " ) AND $type AND $hidden" ) ?? array(), 'ID' ) )
+				: array_merge( ...array_map( static fn ( int $id ): array => $below[ $id ] ?? array(), array_values( array_unique( $next ) ) ) );
+			$next   = array_filter( $lower, static fn ( int $id ): bool => ! isset( $found[ $id ] ) );
 		}
 
-		return $found;
-	}
-
-	/**
-	 * Returns the IDs a statement finds.
-	 *
-	 * @since 0.1.0
-	 *
-	 * @param string $sql Prepared statement for a column `ID`.
-	 * @return list<int> None if the database does not answer.
-	 */
-	private static function ids( string $sql ): array {
-		return array_map( static fn ( array $row ): int => is_numeric( $row['ID'] ?? null ) ? (int) $row['ID'] : 0, DB::rows( $sql ) ?? array() );
+		return array_keys( $found );
 	}
 
 	/**
