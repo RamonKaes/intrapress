@@ -111,7 +111,8 @@ final class TreeViewsTest extends WP_UnitTestCase {
 		$this->assertSame( array( 4, 4, 'lowest' ), $this->rows( array( 's' => 'deep' ) )['deep'] );
 		$GLOBALS['wpdb']->update( $GLOBALS['wpdb']->posts, array( 'post_title' => 'A < B' ), array( 'ID' => $this->ids['lowest'] ) );
 		clean_post_cache( $this->ids['lowest'] );
-		$this->assertSame( array( 4, 4, 'A &lt; B' ), $this->rows( array( 's' => 'deep' ) )['deep'] );
+		add_filter( 'the_title', static fn ( string $title ): string => "$title!" );
+		$this->assertSame( array( 4, 4, 'A &lt; B!' ), $this->rows( array( 's' => 'deep' ) )['deep'] );
 	}
 
 	/**
@@ -153,6 +154,18 @@ final class TreeViewsTest extends WP_UnitTestCase {
 		wp_update_post( array( 'ID' => $this->ids['sibling'], 'post_status' => 'draft', 'post_author' => $this->reader ) ); // phpcs:ignore WordPress.Arrays.ArrayDeclarationSpacing -- One line.
 		$rows = $this->rows( array( 'post_status' => 'publish' ) );
 		$this->assertSame( array( array( 2, 2, 'sibling' ), array( 3, 3, 'under' ) ), array( $rows['under'], $rows['last'] ) );
+
+		// They stand together with those below the same one, as in WordPress.
+		$this->add( 'draft', '' );
+		wp_update_post( array( 'ID' => $this->ids['draft'], 'post_status' => 'draft', 'post_author' => $this->reader ) ); // phpcs:ignore WordPress.Arrays.ArrayDeclarationSpacing -- One line.
+		foreach ( array( 'a 1' => 'draft', 'a 2' => 'sibling', 'a 3' => 'draft', 'a 4' => 'sibling' ) as $name => $above ) { // phpcs:ignore WordPress.Arrays.ArrayDeclarationSpacing -- One line.
+			$this->add( $name, $above );
+		}
+		$all = array_keys( $this->rows( array( 'post_status' => 'publish' ) ) );
+		$this->assertSame( array( 'a 1', 'a 3', 'a 2', 'a 4' ), array_values( preg_grep( '/^a /', $all ) ) );
+		foreach ( $all as $index => $name ) {
+			$this->assertSame( $name, array_key_last( $this->rows( array( 'post_status' => 'publish', 'paged' => $index + 1 ), 1 ) ), 'Each of them has a page.' ); // phpcs:ignore WordPress.Arrays.ArrayDeclarationSpacing -- One line.
+		}
 	}
 
 	/**
@@ -238,6 +251,10 @@ final class TreeViewsTest extends WP_UnitTestCase {
 		$this->rows( array( 'orderby' => 'title' ) );
 		$table = _get_list_table( 'WP_Posts_List_Table', array( 'screen' => 'edit-' . Notices::TYPE ) );
 		$this->assertInstanceOf( Contents_List_Table::class, $table );
+		// Quick Edit hands in the one it has saved.
+		$html = get_echo( array( $table, 'display_rows' ), array( array( get_post( $this->ids['deep'] ) ), 4 ) );
+		$this->assertSame( array( 1, 1 ), array( substr_count( $html, '<tr id=' ), substr_count( $html, ' level-1 ' ) ) );
+		// And it can be asked for a single one after that.
 		$this->assertStringContainsString( ' level-1 ', get_echo( array( $table, 'single_row' ), array( $this->ids['deep'], 4 ) ) );
 		$this->assertStringContainsString( ' level-0 ', get_echo( array( $table, 'single_row' ), array( get_post( $this->ids['echo'] ) ) ) );
 		foreach ( array( $this->ids['hidden'], 999999999 ) as $id ) {

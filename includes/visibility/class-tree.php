@@ -263,6 +263,9 @@ final class Tree {
 		while ( array() !== $next ) {
 			$rows = DB::rows( "SELECT $posts.ID, $posts.post_parent, $where AS is_seen FROM $posts WHERE $posts.ID IN ( " . DB::numbers( $next ) . ' )' );
 			if ( null === $rows ) {
+				// What is known of a hidden one without the one above it would look like an answer to the next who asks.
+				self::$known = array();
+
 				return false;
 			}
 			$above = array_column( $rows, 'post_parent', 'ID' );

@@ -12,6 +12,7 @@ use IntraPress\Tests\Support\Meanwhile;
 use IntraPress\Tests\Support\Notice_Tree;
 use IntraPress\Tests\Support\Notices;
 use IntraPress\Visibility\Single;
+use IntraPress\Visibility\Tree;
 use IntraPress\Visibility\Tree_Changes;
 use WP_Error;
 use WP_Post;
@@ -327,8 +328,20 @@ final class TreeChangesTest extends WP_UnitTestCase {
 			$this->update( 'child', $above );
 			remove_filter( 'query', $break );
 			$this->assertSame( 'hidden', $this->above( 'child' ) );
-			$this->assertSame( 'sibling' === $above ? 'intrapress_parent_unknown' : null, $answer->as_error()?->get_error_code() );
+			$this->assertSame( 'intrapress_parent_unknown', $answer->as_error()?->get_error_code() );
 		}
+
+		// Half an answer is none, also for whoever asks again.
+		$count = 0;
+		$break = static function ( string $sql ) use ( &$count ): string {
+			return str_contains( $sql, 'AS is_seen FROM' ) && 2 === ++$count ? 'SELECT broken' : $sql;
+		};
+		clean_post_cache( $this->ids['deep'] );
+		add_filter( 'query', $break );
+		$this->assertNull( Tree::above( get_post( $this->ids['deep'] ) ) );
+		$this->update( 'deep', 'alpha' );
+		remove_filter( 'query', $break );
+		$this->assertSame( 'lowest', $this->above( 'deep' ) );
 		$wpdb->suppress_errors( $suppress );
 		$this->assertSame( 'sibling', $this->save( 'child', 'sibling' ) );
 	}
@@ -356,6 +369,60 @@ final class TreeChangesTest extends WP_UnitTestCase {
 		$this->assertSame( array( 'echo', '0' ), array( $this->above( 'child' ), $this->lock() ) );
 	}
 
+	public function test_the_lock_is_kept_if_another_plugin_cleans_the_cache_before_the_statement(): void {
+		add_action( 'pre_post_update', 'clean_post_cache' );
+		$seen = null;
+		add_action(
+			'pre_post_update',
+			function () use ( &$seen ): void {
+				$seen = $this->lock();
+			},
+			99
+		);
+		$this->update( 'child', 'sibling' );
+		$this->assertNotSame( '0', $seen );
+		$this->assertSame( array( 'sibling', '0' ), array( $this->above( 'child' ), $this->lock() ) );
+	}
+
+	/**
+	 * What this request has read before can look like a circle together with what others have moved since. WordPress would put the content at the top.
+	 */
+	public function test_a_circle_that_is_in_the_cache_only(): void {
+		$this->put( 'alpha', $this->ids['sibling'] );
+		$this->put( 'sibling', 0 );
+		get_post( $this->ids['alpha'] );
+		$GLOBALS['wpdb']->update( $GLOBALS['wpdb']->posts, array( 'post_parent' => 0 ), array( 'ID' => $this->ids['alpha'] ) );
+		$this->put( 'sibling', $this->ids['alpha'] );
+		wp_update_post( array( 'ID' => $this->ids['sibling'], 'post_title' => 'Another title' ) ); // phpcs:ignore WordPress.Arrays.ArrayDeclarationSpacing -- A pair.
+		$this->assertSame( array( 'alpha', '' ), array( $this->above( 'sibling' ), $this->above( 'alpha' ) ) );
+
+		// Or this one was moved itself since, and the other one below it.
+		get_post( $this->ids['sibling'] );
+		$GLOBALS['wpdb']->update( $GLOBALS['wpdb']->posts, array( 'post_parent' => $this->ids['echo'] ), array( 'ID' => $this->ids['sibling'] ) );
+		$this->put( 'alpha', $this->ids['sibling'] );
+		wp_update_post( array( 'ID' => $this->ids['sibling'], 'post_title' => 'One more title' ) ); // phpcs:ignore WordPress.Arrays.ArrayDeclarationSpacing -- A pair.
+		$this->assertSame( array( 'echo', 'sibling' ), array( $this->above( 'sibling' ), $this->above( 'alpha' ) ) );
+	}
+
+	/**
+	 * Somebody deletes a content while another one goes up past it.
+	 */
+	public function test_a_deletion_on_the_way_up_makes_no_circle(): void {
+		$this->log_in( $this->insider );
+		$delete = function ( string $sql ) use ( &$delete ): string {
+			if ( 1 === preg_match( "/^SELECT post_parent FROM \S+ WHERE ID = {$this->ids['hidden']}$/", $sql ) ) {
+				remove_filter( 'query', $delete );
+				$GLOBALS['wpdb']->update( $GLOBALS['wpdb']->posts, array( 'post_parent' => $this->ids['alpha'] ), array( 'post_parent' => $this->ids['hidden'] ) );
+				$GLOBALS['wpdb']->delete( $GLOBALS['wpdb']->posts, array( 'ID' => $this->ids['hidden'] ) );
+			}
+			return $sql;
+		};
+		add_filter( 'query', $delete );
+		$this->update( 'alpha', 'child' );
+		$this->assertFalse( has_filter( 'query', $delete ) );
+		$this->assertSame( array( '', 'alpha' ), array( $this->above( 'alpha' ), $this->above( 'child' ) ) );
+	}
+
 	public function test_a_move_within_a_move_makes_no_circle(): void {
 		$once = function () use ( &$once ): void {
 			remove_action( 'pre_post_update', $once );
@@ -379,6 +446,11 @@ final class TreeChangesTest extends WP_UnitTestCase {
 		$sibling->post_parent = $this->ids['alpha'];
 		wp_update_post( $sibling );
 		$this->assertSame( 'alpha', $this->above( 'sibling' ) );
+
+		wp_update_post( array( 'ID' => $this->ids['sibling'], 'post_title' => 'Another title' ) ); // phpcs:ignore WordPress.Arrays.ArrayDeclarationSpacing -- A pair.
+		$this->update( 'sibling', 'top' );
+		$this->update( 'sibling', 'alpha' );
+		$this->assertSame( 'alpha', $this->above( 'sibling' ), 'Also after something else was saved.' );
 	}
 
 	/**
@@ -415,6 +487,32 @@ final class TreeChangesTest extends WP_UnitTestCase {
 		$form = $this->form( 'deep' );
 		$this->assertSame( '', $form['parent_id'] );
 		$this->assertSame( 'lowest', $send( 'deep', $form ) );
+	}
+
+	/**
+	 * WordPress saves a draft by itself while the form is open, and before it shows a preview. If that moved the content, the form would no longer say what is stored.
+	 */
+	public function test_what_is_saved_while_the_form_is_open_moves_nothing(): void {
+		require_once ABSPATH . 'wp-admin/includes/admin.php';
+		wp_update_post( array( 'ID' => $this->ids['child'], 'post_status' => 'draft', 'post_author' => $this->reader ) ); // phpcs:ignore WordPress.Arrays.ArrayDeclarationSpacing -- One line.
+		$this->ids['new'] = get_default_post_to_edit( Notices::TYPE, true )->ID;
+		// The function of WordPress there sets a constant, and no test after this one would get a revision. So its last line stands here.
+		$this->assertSame( 500, has_filter( 'heartbeat_received', 'heartbeat_autosave' ) );
+		remove_filter( 'heartbeat_received', 'heartbeat_autosave', 500 );
+		add_filter( 'heartbeat_received', static fn ( array $answer, array $data ): int => edit_post( $data['wp_autosave'] ), 500, 2 );
+		foreach ( array( 'child' => 'hidden', 'new' => '' ) as $name => $above ) { // phpcs:ignore WordPress.Arrays.ArrayDeclarationSpacing -- A pair.
+			$id     = $this->ids[ $name ];
+			$values = array( 'post_type' => Notices::TYPE, 'post_ID' => $id, 'post_status' => 'draft', 'post_title' => 'Typed', 'parent_id' => (string) $this->ids['echo'] ); // phpcs:ignore WordPress.Arrays.ArrayDeclarationSpacing -- One line.
+			$form   = array( 'wp-preview' => '', 'user_ID' => $this->reader ) + $values + $this->form( $name ); // phpcs:ignore WordPress.Arrays.ArrayDeclarationSpacing -- A pair.
+			$this->assertSame( $id, apply_filters( 'heartbeat_received', array(), array( 'wp_autosave' => array( 'ID' => $id ) + $values ), 'post' ) );
+			$this->assertSame( array( 'Typed', $above ), array( get_post( $id )->post_title, $this->above( $name ) ) );
+			$_POST = array( 'wp-preview' => 'dopreview' ) + $form;
+			post_preview();
+			$this->assertSame( $above, $this->above( $name ) );
+			$_POST = $form;
+			edit_post();
+			$this->assertSame( 'echo', $this->above( $name ), 'The choice counts when somebody saves.' );
+		}
 	}
 
 	public function test_xmlrpc_keeps_and_moves_as_well(): void {

@@ -328,6 +328,13 @@ final class TreeTest extends WP_UnitTestCase {
 				}
 			}
 		}
+
+		// The reader is a new object each time for a visitor, and after a second for everybody.
+		wp_set_current_user( 0 );
+		$child = get_post( $this->ids['child'] );
+		$this->assertSame( 0, Tree::above( $child ) );
+		$asked = $GLOBALS['wpdb']->num_queries;
+		$this->assertSame( array( 0, $asked ), array( Tree::above( $child ), $GLOBALS['wpdb']->num_queries ) );
 	}
 
 	public function test_comments_below_a_content_are_those_somebody_sees_there(): void {

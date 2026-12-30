@@ -56,10 +56,9 @@ final class Contents_List_Table extends WP_Posts_List_Table {
 		$placed = array();
 		// In a search WordPress makes no tree.
 		if ( $this->hierarchical_display && empty( $_REQUEST['s'] ) ) { // phpcs:ignore WordPress.Security -- As WordPress asks.
-			$placed = self::tree( $posts );
-			$rest   = array_diff( array_filter( array_column( $posts, 'ID' ), 'is_numeric' ), $placed );
+			list( $placed, $rest ) = self::tree( $posts );
 			// WordPress finds out which of them are on the page. It would go up from the first one in the database, so nothing seems to stand above any.
-			$posts = array_map( static fn ( mixed $id ): object => (object) array( 'ID' => $id, 'post_parent' => 0 ), array( ...$placed, ...$rest ) ); // phpcs:ignore WordPress.Arrays.ArrayDeclarationSpacing -- A pair.
+			$posts = array_map( static fn ( int $id ): object => (object) array( 'ID' => $id, 'post_parent' => 0 ), array( ...$placed, ...$rest ) ); // phpcs:ignore WordPress.Arrays.ArrayDeclarationSpacing -- A pair.
 		}
 		/**
 		 * Rows, see `$rows`.
@@ -80,6 +79,7 @@ final class Contents_List_Table extends WP_Posts_List_Table {
 		foreach ( in_array( $first, $placed, true ) ? array_reverse( $above[ $first ], true ) : array() as $index => $id ) {
 			$post = get_post( $id );
 			if ( $post instanceof WP_Post ) {
+				echo "\t";
 				$this->show( $post, 1, array_slice( $above[ $first ], $index + 1 ) );
 			}
 		}
@@ -90,12 +90,12 @@ final class Contents_List_Table extends WP_Posts_List_Table {
 	}
 
 	/**
-	 * Returns the contents that can be reached from the top, each followed by what stands below it, as WordPress puts them into the list.
+	 * Puts contents into the order WordPress has in the list.
 	 *
 	 * @since 0.1.0
 	 *
 	 * @param array $posts Contents with their IDs and what somebody sees above them.
-	 * @return list<int> IDs.
+	 * @return array{list<int>, list<int>} IDs of those that can be reached from the top, each followed by what stands below it, and of the rest, with those below the same one together.
 	 *
 	 * @phpstan-param array<mixed> $posts
 	 */
@@ -112,9 +112,11 @@ final class Contents_List_Table extends WP_Posts_List_Table {
 			$id     = array_pop( $next );
 			$tree[] = $id;
 			array_push( $next, ...array_reverse( $below[ $id ] ?? array() ) );
+			unset( $below[ $id ] );
 		}
+		unset( $below[0] );
 
-		return $tree;
+		return array( $tree, array_merge( ...array_values( $below ) ) );
 	}
 
 	/**
@@ -161,8 +163,8 @@ final class Contents_List_Table extends WP_Posts_List_Table {
 		/** This filter is documented in wp-includes/post-template.php */
 		$title = apply_filters( 'the_title', $above->post_title, $above->ID ); // phpcs:ignore WordPress.NamingConventions.PrefixAllGlobals -- As WordPress asks for it here.
 		$type  = get_post_type_object( $post->post_type );
-		$label = null === $type ? '' : get_post_type_labels( $type )->parent_item_colon;
-		$name  = " | $label " . esc_html( is_string( $title ) ? $title : '' );
+		$label = $type?->labels->parent_item_colon;
+		$name  = ' | ' . ( is_string( $label ) ? $label : '' ) . ' ' . esc_html( is_string( $title ) ? $title : '' );
 		$end   = strpos( $html, "</strong>\n" );
 
 		echo false === $end ? $html : substr_replace( $html, $name, $end, 0 ); // phpcs:ignore WordPress.Security.EscapeOutput -- Written by WordPress, and the name as WordPress writes it.

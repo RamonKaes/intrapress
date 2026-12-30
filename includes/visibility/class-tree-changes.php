@@ -68,6 +68,8 @@ final class Tree_Changes {
 		add_filter( 'wp_insert_post_parent', array( self::class, 'keep_parent' ), 9, 4 );
 		// Last, so that others find all values and can still move the content.
 		add_filter( 'wp_insert_post_data', array( self::class, 'leave_out_parent' ), PHP_INT_MAX, 2 );
+		// Nothing of WordPress comes between this and the statement.
+		add_action( 'pre_post_update', array( self::class, 'expect_statement' ), PHP_INT_MAX );
 		// The first of them comes right behind the statement, before anybody hears of the change. An import can switch it off.
 		add_action( 'clean_post_cache', array( self::class, 'unlock' ), PHP_INT_MIN );
 		add_action( 'post_updated', array( self::class, 'unlock' ), PHP_INT_MIN );
@@ -113,10 +115,17 @@ final class Tree_Changes {
 		// The result of a query can be saved by somebody else than the one it was shown to. After a move in the same request it is too old to say that nothing is to be moved.
 		$shown    = is_array( $given ) && ! isset( self::$moved[ $key ] ) ? $given[ Tree_Queries::SHOWN ] ?? null : null;
 		$is_shown = is_numeric( $shown ) && (int) $shown === $above;
-		if ( ! $is_shown && self::is_move( $post, $above ) && null === self::allow( $post, $above ) ) {
+		// WordPress saves a draft by itself while the form is open, and before it shows a preview. The form would not know of a move.
+		$is_open = doing_filter( 'heartbeat_received' ) || ( is_array( $given ) && 'dopreview' === ( $given['wp-preview'] ?? '' ) );
+		if ( ! $is_shown && ! $is_open && true === self::is_move( $post, $above ) && null === self::allow( $post, $above ) ) {
 			self::$moved[ $key ] = true;
 
 			return $parent_id;
+		}
+		if ( array() !== wp_find_hierarchy_loop( 'wp_get_post_parent_id', $post->ID, $post->post_parent ) ) {
+			// WordPress looks for a circle next, and this one can be in the cache only: what was read before, together with what others have moved since.
+			self::way_up( $post->post_parent );
+			$post = get_post( $post->ID ) ?? $post;
 		}
 		self::$kept[ $key ] = $post->post_parent;
 
@@ -137,9 +146,6 @@ final class Tree_Changes {
 		$key  = self::key( is_numeric( $id ) ? (int) $id : 0 );
 		$kept = self::$kept[ $key ] ?? null;
 		unset( self::$kept[ $key ] );
-		if ( isset( self::$moves[ $key ] ) ) {
-			self::$moves[ $key ]['is_ready'] = true;
-		}
 		// Not if WordPress takes the content out of a circle, or another plugin moves it.
 		if ( null !== $kept && is_array( $data ) && is_numeric( $data['post_parent'] ?? null ) && (int) $data['post_parent'] === $kept ) {
 			unset( $data['post_parent'] );
@@ -149,7 +155,21 @@ final class Tree_Changes {
 	}
 
 	/**
-	 * Refuses in the REST API to move a content below itself, instead of leaving it where it is without a word.
+	 * Remembers that a move is written next, so that the lock can go after that. Others can clean the cache before.
+	 *
+	 * @since 0.1.0
+	 *
+	 * @param mixed $post_id ID of the content.
+	 */
+	public static function expect_statement( mixed $post_id ): void {
+		$key = self::key( is_numeric( $post_id ) ? (int) $post_id : 0 );
+		if ( isset( self::$moves[ $key ] ) ) {
+			self::$moves[ $key ]['is_ready'] = true;
+		}
+	}
+
+	/**
+	 * Refuses in the REST API what would leave a content where it is without a word: to move it below itself, or while the database does not say what is above it.
 	 *
 	 * Not for an autosave: WordPress does not look whether it was refused, and would keep an empty text.
 	 *
@@ -166,13 +186,14 @@ final class Tree_Changes {
 		if ( ! is_object( $prepared ) || ! isset( $prepared->ID, $prepared->post_parent ) || ! is_numeric( $prepared->ID ) || ! is_numeric( $prepared->post_parent ) ) {
 			return $prepared;
 		}
-		$post  = get_post( (int) $prepared->ID );
-		$above = (int) $prepared->post_parent;
-		if ( ! $post instanceof WP_Post || ! self::is_move( $post, $above ) ) {
-			return $prepared;
+		$post    = get_post( (int) $prepared->ID );
+		$above   = (int) $prepared->post_parent;
+		$is_move = $post instanceof WP_Post ? self::is_move( $post, $above ) : false;
+		if ( null === $is_move ) {
+			return self::no_answer();
 		}
 
-		return self::allow( $post, $above ) ?? $prepared;
+		return $post instanceof WP_Post && $is_move ? self::allow( $post, $above ) ?? $prepared : $prepared;
 	}
 
 	/**
@@ -199,9 +220,9 @@ final class Tree_Changes {
 	 *
 	 * @param WP_Post $post  Content.
 	 * @param int     $above ID of the one above, 0 for none.
-	 * @return bool
+	 * @return bool|null Null if the database does not answer, as nobody knows then what they were shown.
 	 */
-	private static function is_move( WP_Post $post, int $above ): bool {
+	private static function is_move( WP_Post $post, int $above ): ?bool {
 		if ( $above === $post->post_parent ) {
 			return false;
 		}
@@ -214,8 +235,18 @@ final class Tree_Changes {
 		}
 		$shown = Tree::above( $post );
 
-		// Without an answer of the database nobody knows what they were shown.
-		return null !== $shown && $shown !== $above;
+		return null === $shown ? null : $shown !== $above;
+	}
+
+	/**
+	 * Returns the error for a database that does not answer.
+	 *
+	 * @since 0.1.0
+	 *
+	 * @return WP_Error
+	 */
+	private static function no_answer(): WP_Error {
+		return new WP_Error( 'intrapress_parent_unknown', __( 'The database did not answer, so nothing was changed. The log of the server says why.', 'intrapress' ), array( 'status' => 500 ) );
 	}
 
 	/**
@@ -250,7 +281,7 @@ final class Tree_Changes {
 		Lock::release();
 
 		return null === $way
-			? new WP_Error( 'intrapress_parent_unknown', __( 'The database did not answer, so nothing was changed. The log of the server says why.', 'intrapress' ), array( 'status' => 500 ) )
+			? self::no_answer()
 			: new WP_Error( 'intrapress_below_itself', __( 'Nothing can stand below itself or below something that stands below it.', 'intrapress' ), array( 'status' => 400 ) );
 	}
 
@@ -305,7 +336,9 @@ final class Tree_Changes {
 	 * @return list<int>|null IDs. If they stand in a circle, the last one is there twice. Null if the database does not answer.
 	 */
 	private static function way_up( int $id ): ?array {
-		$way = array();
+		$way   = array();
+		$first = $id;
+		$gone  = array();
 		while ( $id > 0 ) {
 			$is_circle = in_array( $id, $way, true );
 			$way[]     = $id;
@@ -315,6 +348,13 @@ final class Tree_Changes {
 			$above = self::stored( $id );
 			if ( null === $above ) {
 				return null;
+			}
+			if ( $above < 0 && ! in_array( $id, $gone, true ) ) {
+				// Perhaps somebody has deleted it right now, and what stood below it has moved up.
+				$gone[] = $id;
+				$way    = array();
+				$id     = $first;
+				continue;
 			}
 			$post = get_post( $id );
 			if ( $post instanceof WP_Post && $post->post_parent !== $above ) {
@@ -333,7 +373,7 @@ final class Tree_Changes {
 	 * @since 0.1.0
 	 *
 	 * @param int $id ID of the content.
-	 * @return int|null ID, 0 for none, or null if the database does not answer.
+	 * @return int|null ID, 0 for none, -1 if the content is not there, or null if the database does not answer.
 	 */
 	private static function stored( int $id ): ?int {
 		$wpdb = DB::wpdb();
@@ -342,6 +382,6 @@ final class Tree_Changes {
 			return null;
 		}
 
-		return is_numeric( $rows[0]['post_parent'] ?? null ) ? (int) $rows[0]['post_parent'] : 0;
+		return is_numeric( $rows[0]['post_parent'] ?? null ) ? (int) $rows[0]['post_parent'] : -1;
 	}
 }
