@@ -168,6 +168,20 @@ final class Parallel {
 	}
 
 	/**
+	 * Puts a content below another one.
+	 *
+	 * @param int  $post_id ID of the content, of the type `Notices::TYPE`.
+	 * @param int  $above   ID of the other one.
+	 * @param bool $by_rest Whether an administrator does it in the REST API, or a task in the background.
+	 * @return mixed What comes back.
+	 */
+	public static function move( int $post_id, int $above, bool $by_rest ): mixed {
+		Notices::register( true );
+
+		return $by_rest ? self::request( 'POST', "/wp/v2/notices/$post_id", array( 'parent' => $above ) ) : wp_update_post( array( 'ID' => $post_id, 'post_parent' => $above ), true ); // phpcs:ignore WordPress.Arrays.ArrayDeclarationSpacing -- A pair.
+	}
+
+	/**
 	 * Adds one to a number while it has the lock, in two steps that others could get between.
 	 *
 	 * @return bool Whether it got the lock.

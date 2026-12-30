@@ -40,6 +40,7 @@ use WP_UnitTestCase;
  * @covers \IntraPress\Permissions\Editor
  * @covers \IntraPress\Permissions\Last_Administrator
  * @covers \IntraPress\Locations\Deletion
+ * @covers \IntraPress\Visibility\Tree_Changes
  * @covers \IntraPress\Organization\Departments
  * @covers \IntraPress\Organization\Term_Deletion
  */
@@ -426,6 +427,29 @@ final class ParallelTest extends WP_UnitTestCase {
 			sort( $parents );
 			$this->assertSame( 0, $parents[0], 'One of both is still at the top.' );
 			$this->assertContains( $parents[1], array( $one, $two ) );
+		}
+	}
+
+	/**
+	 * WordPress looks into its cache and lets both of them through.
+	 */
+	public function test_contents_moved_at_once_make_no_circle(): void {
+		Notices::register( true );
+		$calls = array();
+		$pairs = array();
+		for ( $i = 0; $i < 4; $i++ ) {
+			$one     = Notices::add( array( 'organization' ) );
+			$two     = Notices::add( array( 'organization' ) );
+			$pairs[] = array( $one, $two );
+			array_push( $calls, array( array( Parallel::class, 'move' ), array( $one, $two, $i < 2 ) ), array( array( Parallel::class, 'move' ), array( $two, $one, $i < 2 ) ) );
+		}
+		$answers = $this->run_at_once( $calls );
+
+		foreach ( $pairs as $i => list( $one, $two ) ) {
+			$parents = array( get_post( $one )->post_parent, get_post( $two )->post_parent );
+			$this->assertContains( $parents, array( array( $two, 0 ), array( 0, $one ) ), 'One of both is still at the top.' );
+			$said = array( $answers[ 2 * $i ], $answers[ 2 * $i + 1 ] );
+			$this->assertSame( $i < 2 ? array( 0 === $parents[0] ? 'intrapress_below_itself' : 'ok', 0 === $parents[1] ? 'intrapress_below_itself' : 'ok' ) : array( 'ok', 'ok' ), $said, 'The REST API says which of them was refused.' );
 		}
 	}
 

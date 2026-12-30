@@ -14,7 +14,7 @@ use WP_Error;
 defined( 'ABSPATH' ) || exit;
 
 /**
- * Lets one request at a time change assignments, move departments, or delete a location, department or position.
+ * Lets one request at a time change assignments, move departments or contents, or delete a location, department or position.
  *
  * What such a change checks, such as that a person has one main location or that a department still exists, has to hold
  * until it is written, and the database cannot hold it by a key. There is one lock per site for all of them, so

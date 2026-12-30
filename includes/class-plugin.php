@@ -62,6 +62,7 @@ final class Plugin {
 		Visibility\Queries::register();
 		Visibility\Tree_Queries::register();
 		Visibility\Tree_Views::register();
+		Visibility\Tree_Changes::register();
 		Visibility\Single::register();
 		Visibility\REST_Requests::register();
 		Visibility\Requests::register();

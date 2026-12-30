@@ -179,7 +179,7 @@ final class References {
 	/**
 	 * Lets nobody put a post below a content they do not see, and leaves it below one. A form shows them that it stands below none and sends that back.
 	 *
-	 * A revision always goes to its content. Something else can save that in the request of a person who does not see it, and on its own the revision would be open to everybody who has its ID.
+	 * What can stand below others of its type has rules of its own, see `Tree_Changes`. A revision always goes to its content. Something else can save that in the request of a person who does not see it, and on its own the revision would be open to everybody who has its ID.
 	 *
 	 * @since 0.1.0
 	 *
@@ -192,7 +192,8 @@ final class References {
 		$given = is_numeric( $parent_id ) ? (int) $parent_id : 0;
 		$post  = is_numeric( $post_id ) && (int) $post_id > 0 ? get_post( (int) $post_id ) : null;
 		$known = $post instanceof WP_Post ? $post->post_parent : 0;
-		if ( $given === $known || ! is_user_logged_in() || ( is_array( $values ) && 'revision' === ( $values['post_type'] ?? '' ) ) ) {
+		$type  = is_array( $values ) ? $values['post_type'] ?? '' : '';
+		if ( $given === $known || ! is_user_logged_in() || in_array( $type, array( 'revision', ...Tree::types() ), true ) ) {
 			return $parent_id;
 		}
 
