@@ -12,7 +12,7 @@ Hooks for other plugins. Their names start with `intrapress_`.
 
 | Hook | What it changes | Values | Since |
 | --- | --- | --- | --- |
-| `intrapress_review_months` | After how many months a new info page is due for its first review, see [info-pages.md](info-pages.md#responsible-person-and-review-date) | `int $months`, 12 at first. Return a number from 1 to 1200, anything else counts as 12. | 0.1.0 |
+| `intrapress_review_months` | After how many months a new info page is due for its first review, see [info-pages.md](info-pages.md#responsible-person-and-review-date) | `int $months`, 12 at first. Return a number from 1 to 1200. A larger one counts as 1200, anything else as 12. | 0.1.0 |
 
 ## Hooks of WordPress that IntraPress answers last
 

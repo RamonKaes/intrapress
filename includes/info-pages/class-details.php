@@ -102,7 +102,7 @@ final class Details {
 		 *
 		 * @since 0.1.0
 		 *
-		 * @param int $months Number of months, from 1 to 1200. Anything else counts as 12.
+		 * @param int $months Number of months, from 1 to 1200. A larger one counts as 1200, anything else as 12.
 		 */
 		$months = apply_filters( 'intrapress_review_months', self::MONTHS );
 		$months = is_int( $months ) && $months > 0 ? min( $months, 1200 ) : self::MONTHS;

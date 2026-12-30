@@ -154,7 +154,7 @@ Two functions of WordPress write into the database without that filter: `wp_publ
 
 - If it stays out as it is, the rules that go are taken away before the new text is stored, and the new ones come after it. In between it reaches fewer people and never the wrong ones. Nobody else changes an audience until then:
   the [lock](assignments.md#one-change-at-a-time) of the organization is held from the check on.
-- If WordPress cannot store the text after that, the rules come back. If it has stored the text and the new sender or audience fails, the item becomes a draft with those it had: they must not see the new text. If rules were only to be added, nothing was taken away, so it stays out for those it had. Whoever saved it is told. If not even that can be stored,
+- If WordPress cannot store the text after that, the rules come back. If it has stored the text and the new sender or audience fails, the item becomes a draft with those it had: they must not see the new text. If rules were only to be added, nothing was taken away, so it stays out for those it had. A sender goes again if there was none before. Whoever saved it is told. If not even that can be stored,
   the old rules stay away: the item then reaches fewer people and not the wrong ones. The same happens if another plugin stops the request in between.
 - If its end or its place in the lists cannot be stored, an item that was not out stays a draft. One that was out stays out, and whoever saved it is told to look at it.
 - If it gets another status, such as private instead of published, or another date while it is scheduled, it is a draft until everything is stored. A request that dies in between leaves a draft.

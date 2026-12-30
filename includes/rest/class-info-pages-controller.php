@@ -214,8 +214,9 @@ final class Info_Pages_Controller extends Contents_Controller {
 			Days::is_valid( $sent ) => $sent,
 			default                 => null,
 		};
-		// Whoever is stored already can stay, whoever chose them.
-		if ( 0 !== $person && $person !== $before->responsible && ! Responsible::can_be_chosen( $person ) ) {
+		// Whoever is stored already can stay, whoever chose them. Nobody has changed anything if nothing was sent.
+		$is_kept = null === $request['responsible'] || $person === $before->person()?->ID;
+		if ( 0 !== $person && ! $is_kept && ! Responsible::can_be_chosen( $person ) ) {
 			// The same for an account that does not exist.
 			return self::invalid( 'responsible', __( 'This person cannot be chosen. Choose yourself, or somebody whose assignments you see.', 'intrapress' ) );
 		}
@@ -258,8 +259,11 @@ final class Info_Pages_Controller extends Contents_Controller {
 			return $details;
 		}
 
-		// A page that is out must not lose them either.
-		return $details->refusal( $start ?? ( Details::of( $post_id )->loses( $details ) ? time() : null ) );
+		$page     = $post_id > 0 ? get_post( $post_id ) : null;
+		$is_going = null !== $start && ! ( 'future' === $page?->post_status && strtotime( "$page->post_date_gmt UTC" ) === $start );
+
+		// A page that is out, or goes out at the time that was chosen before, must not lose them either.
+		return $details->refusal( $is_going || Details::of( $post_id )->loses( $details ) ? $start ?? time() : null );
 	}
 
 	/**
@@ -329,9 +333,11 @@ final class Info_Pages_Controller extends Contents_Controller {
 			'responsible_name' => $person->display_name ?? '',
 			'review_date'      => $details->review_date,
 		);
-		// Only those of the context.
-		$fields = $this->get_fields_for_response( $request );
-		$response->set_data( $data + array_filter( $values, static fn ( string $name ): bool => rest_is_field_included( $name, $fields ), ARRAY_FILTER_USE_KEY ) );
+		$fields  = $this->get_fields_for_response( $request );
+		$values  = array_filter( $values, static fn ( string $name ): bool => rest_is_field_included( $name, $fields ), ARRAY_FILTER_USE_KEY );
+		$context = $request['context'];
+		// Another plugin can ask without a context. As in WordPress that is one for readers.
+		$response->set_data( $data + (array) $this->filter_response_by_context( $values, is_string( $context ) && '' !== $context ? $context : 'view' ) );
 
 		return $response;
 	}

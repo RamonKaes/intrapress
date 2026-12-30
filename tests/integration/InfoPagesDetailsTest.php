@@ -12,6 +12,7 @@ use IntraPress\Audience\Senders;
 use IntraPress\Info_Pages\Details;
 use IntraPress\Info_Pages\Field;
 use IntraPress\Info_Pages\Post_Type;
+use IntraPress\Info_Pages\Responsible;
 use IntraPress\Permissions\Scope;
 use IntraPress\Tests\Support\Assignments;
 use IntraPress\Tests\Support\Departments;
@@ -252,6 +253,9 @@ final class InfoPagesDetailsTest extends WP_UnitTestCase {
 		$this->assertSame( 403, $this->send( array( 'context' => 'edit' ), "/$page", 'GET' )[0] );
 		$this->assertSame( array( 'id' ), array_keys( $this->send( array( '_fields' => 'id' ), "/$page", 'GET' )[1] ) );
 		$this->assertSame( array( 'id' ), array_keys( $this->send( array( '_fields' => 'id,responsible,review_date' ), "/$page", 'GET' )[1] ) );
+		// Another plugin asks the controller itself.
+		$answer = get_post_type_object( Post_Type::NAME )->get_rest_controller()->prepare_item_for_response( get_post( $page ), new WP_REST_Request() )->get_data();
+		$this->assertSame( array( 'responsible_name' => 'Kim Colleague' ), array_intersect_key( $answer, array_flip( array( 'responsible', 'responsible_name', 'review_date' ) ) ) );
 		$this->log_in();
 		$answer = $this->send( array( 'context' => 'edit' ), "/$page", 'GET' )[1];
 		$this->assertSame( array( $this->colleague, 'Kim Colleague', '2030-04-30' ), array( $answer['responsible'], $answer['responsible_name'], $answer['review_date'] ) );
@@ -310,8 +314,29 @@ final class InfoPagesDetailsTest extends WP_UnitTestCase {
 		$this->log_in();
 		$answer = $this->send( array( 'context' => 'edit' ), "/$page", 'GET' )[1];
 		$this->assertSame( array( 0, '' ), array( $answer['responsible'], $answer['responsible_name'] ) );
+		$this->assertSame( 200, $this->send( array( 'title' => 'Beta' ), "/$page" )[0] );
+		$this->assertSame( $this->send( array( 'responsible' => 99999998 ), "/$page" ), $this->send( array( 'responsible' => 99999999 ), "/$page" ), 'It says nothing about who it was.' );
 		$this->assertSame( 200, $this->send( array( 'responsible' => 0 ), "/$page" )[0] );
 		$this->assertSame( array( 0, '2030-04-30' ), $this->stored( $page ) );
+	}
+
+	/**
+	 * What was scheduled goes out as what is out stays, also if the account is deleted meanwhile.
+	 */
+	public function test_a_scheduled_page_can_be_saved_if_the_account_is_gone(): void {
+		$date = gmdate( 'Y-m-d H:i:s', time() + WEEK_IN_SECONDS );
+		$page = $this->page( array( 'post_status' => 'future', 'post_date' => get_date_from_gmt( $date ), 'post_date_gmt' => $date ) ); // phpcs:ignore WordPress.Arrays.ArrayDeclarationSpacing -- One page.
+		$this->log_in();
+		$this->assertSame( 400, $this->send( array( 'responsible' => 0 ), "/$page" )[0], 'Nobody takes them away.' );
+		Responsible::remove( $this->colleague );
+		$this->assertSame( 200, $this->send( array( 'title' => 'Beta' ), "/$page" )[0] );
+		$this->assertSame( array( 'future', 'Beta' ), array( get_post_status( $page ), get_post( $page )->post_title ) );
+		foreach ( array( array( 'status' => 'publish', 'date_gmt' => gmdate( 'Y-m-d\TH:i:s' ) ), array( 'date_gmt' => gmdate( 'Y-m-d\TH:i:s', time() + DAY_IN_SECONDS ) ) ) as $change ) { // phpcs:ignore WordPress.Arrays.ArrayDeclarationSpacing -- One change each.
+			$this->assertSame( 400, $this->send( $change, "/$page" )[0] );
+			$this->assertSame( 'future', get_post_status( $page ) );
+		}
+		wp_publish_post( $page );
+		$this->assertSame( array( 'publish', 0 ), array( get_post_status( $page ), $this->stored( $page )[0] ) );
 	}
 
 	/**
@@ -347,15 +372,15 @@ final class InfoPagesDetailsTest extends WP_UnitTestCase {
 	 * Whoever runs the export does not see every page. It says that there is one, or the person would not learn what is stored about them, and not which.
 	 */
 	public function test_the_person_gets_a_copy_and_can_be_erased(): void {
-		$page   = $this->page( array( 'post_title' => 'Travel "costs"' ) );
 		$hidden = Info_Pages::add( 'human_resources', array( 'department-' . Departments::add( 'IT' ) ), array( 'post_title' => 'Secret' ) );
+		$page   = $this->page( array( 'post_title' => 'Travel "costs"' ) );
 		( new Details( $this->colleague, '2030-04-30' ) )->store( $hidden );
 		$this->page( array( 'post_title' => 'Of others' ), new Details( 1, '2030-04-30' ) );
 		$this->log_in();
 		$export = apply_filters( 'wp_privacy_personal_data_exporters', array() )['intrapress-info-pages']['callback']( 'kim@example.org', 1 ); // phpcs:ignore WordPress.NamingConventions.PrefixAllGlobals -- A hook of WordPress.
 		$this->assertTrue( $export['done'] );
 		$text = (string) wp_json_encode( $export['data'] );
-		$this->assertCount( 2, $export['data'] );
+		$this->assertSame( array( "intrapress-info-pages-$page", 'intrapress-info-pages-hidden-0' ), array_column( $export['data'], 'item_id' ), 'The place of a hidden page says nothing.' );
 		$this->assertStringContainsString( 'Travel &quot;costs&quot;', $text );
 		$this->assertStringNotContainsString( 'Secret', $text );
 		$this->assertStringNotContainsString( 'Of others', $text );

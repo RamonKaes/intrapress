@@ -99,7 +99,8 @@ final class Privacy {
 		}
 		$reader = Reader::of( get_current_user_id() );
 		$data   = array();
-		foreach ( array_map( 'intval', array_filter( array_column( $rows, 'post_id' ), 'is_numeric' ) ) as $index => $id ) {
+		$hidden = array();
+		foreach ( array_map( 'intval', array_filter( array_column( $rows, 'post_id' ), 'is_numeric' ) ) as $id ) {
 			$post = get_post( $id );
 			if ( ! $post instanceof WP_Post ) {
 				continue;
@@ -118,17 +119,23 @@ final class Privacy {
 					'value' => esc_html( Days::text( $date ) ),
 				);
 			}
-			$data[] = array(
+			$item = array(
 				'group_id'          => self::ID,
 				'group_label'       => __( 'Info pages', 'intrapress' ),
 				'group_description' => __( 'Pages the person is responsible for.', 'intrapress' ),
-				'item_id'           => self::ID . '-' . ( $is_seen ? $id : "hidden-$index" ),
+				'item_id'           => self::ID . '-' . ( $is_seen ? $id : 'hidden-' . count( $hidden ) ),
 				'data'              => $lines,
 			);
+			if ( $is_seen ) {
+				$data[] = $item;
+			} else {
+				$hidden[] = $item;
+			}
 		}
 
 		return array(
-			'data' => $data,
+			// The others last, since the pages before and after one would tell when it was written.
+			'data' => array_merge( $data, $hidden ),
 			'done' => true,
 		);
 	}

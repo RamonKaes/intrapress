@@ -50,7 +50,7 @@ A page is new as long as it has no area, whatever its status is: the block edito
 | Audience | Below another page the audience of that one, also if that is nobody. A rule that nobody could choose any more, for example for an archived department, is left out. If none is left, the page gets the audience of the area. Who may not edit the page above is not told for whom else it is meant, and gets the audience of the area. |
 | Audience of an area | Organization and human resources: the whole organization. A location: everybody there. A department, also at one location: with its sub-departments, or without them if whoever writes may not write to them. |
 | Order | The last place among the pages they see beside it |
-| Responsible person | Whoever gives the page its area |
+| Responsible person | Whoever gives the page its area. Nobody if that is an administrator of the network who does not belong to the site. |
 | Review date | The day in a year |
 
 It counts as if it had been sent, so the same rights are asked for, and the answer has it. It is read under the lock, so a colleague who gives the page an area in the same moment is not overruled. An empty audience that is sent is meant: nobody. **Once a page has an area, nothing comes by itself any more:** neither another page above nor another area changes its audience. A program that calls
@@ -62,17 +62,17 @@ Readers have to know whom to tell about a mistake, and somebody has to look at a
 
 - **A page goes live only with both.** What is out keeps them: the REST API refuses to take them away. A draft can lose them.
 - **Being responsible gives no right.** Rights come from roles only. It is no author either, whom WordPress gives rights.
-- **You can choose yourself, and people of whom you see an assignment.** Anybody else is refused in the same words as an account that does not exist, or everybody who writes pages could find out who has an account. Whoever is stored already can stay.
+- **You can choose yourself, and people of whom you see an assignment.** Anybody else is refused in the same words as an account that does not exist, or everybody who writes pages could find out who has an account. Who sees the assignments of everybody can choose every account, also one without any. Whoever is stored already can stay.
 - **Everybody who sees the page learns the name.** The ID of the account and the review date are for those who may edit the page.
 - **A page does not end.** After the review date it stays as it is.
 - The first review is due after 12 months. Another plugin can change that with [`intrapress_review_months`](hooks.md#filters). There is no setting, since the day can be changed at each page.
 
 | What happens | Effect |
 | --- | --- |
-| The account is deleted, or on a network the person leaves the site | Nobody is responsible. The page stays out and can be saved. If it becomes a draft, it goes live again only with somebody else. |
+| The account is deleted, or on a network the person leaves the site | Nobody is responsible. The page stays out, or goes out at the time that was chosen, and can be saved. If it becomes a draft or gets another time, it goes live only with somebody else. |
 | An ID without an account is left, for example by a restored backup | The same |
 | WordPress exports the contents, or imports them | The responsible person is left out: on another site the ID belongs to somebody else. The review date goes along. |
-| Export Personal Data | Adds the pages the person is responsible for. A page that whoever runs the export does not see stands there without its title. |
+| Export Personal Data | Adds the pages the person is responsible for. A page that whoever runs the export does not see stands there without its title, after all others. |
 | Erase Personal Data | Takes the person from all pages |
 | Privacy policy guide | Suggests a text |
 
