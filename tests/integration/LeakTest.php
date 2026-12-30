@@ -720,7 +720,7 @@ final class LeakTest extends WP_UnitTestCase {
 	public function test_every_content_type_is_known(): void {
 		Notices::unregister();
 
-		$this->assertSame( array( Post_Type::NAME, Info_Pages::NAME ), array_values( Audiences::types() ), 'Add the new type to `TYPES`, and its own ways to `Ways`.' );
+		$this->assertEqualsCanonicalizing( array( Post_Type::NAME, Info_Pages::NAME ), Audiences::types(), 'Add the new type to `TYPES`, and its own ways to `Ways`.' );
 	}
 
 	/**

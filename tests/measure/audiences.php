@@ -4,7 +4,7 @@
  *
  * Call: `npm run measure:audiences -- 50000`
  *
- * The number is that of the contents, 50000 if there is none. It takes about eight minutes. Method and results stand in
+ * The number is that of the contents, 50000 if there is none. It takes about ten minutes. Method and results stand in
  * docs/data-model.md. It works in tables with a prefix of its own in the database of the development site, which it creates and
  * drops; the site itself is not touched.
  *
