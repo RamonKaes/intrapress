@@ -266,6 +266,8 @@ final class TreeTest extends WP_UnitTestCase {
 		$this->assertSame( '', $this->found()['child'], 'Not below itself.' );
 		$this->put( 'alpha', $this->ids['sibling'] );
 		$this->assertSame( array( $this->ids['alpha'] ), Tree::all_above( get_post( $this->ids['sibling'] ) ) );
+		$this->put( 'echo', $this->ids['sibling'] );
+		$this->assertSame( array( $this->ids['sibling'], $this->ids['alpha'] ), Tree::all_above( get_post( $this->ids['echo'] ) ), 'Below a circle, each of them once.' );
 	}
 
 	/**
