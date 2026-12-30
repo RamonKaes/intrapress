@@ -8,13 +8,17 @@
 
 namespace IntraPress\REST;
 
+use IntraPress\Assignments\Days;
 use IntraPress\Audience\Audiences;
 use IntraPress\Audience\Field;
 use IntraPress\Audience\Rule;
 use IntraPress\Audience\Senders;
 use IntraPress\Audience\Term_Store;
+use IntraPress\Info_Pages\Details;
 use IntraPress\Info_Pages\New_Page;
 use IntraPress\Info_Pages\Place;
+use IntraPress\Info_Pages\Post_Type;
+use IntraPress\Info_Pages\Responsible;
 use IntraPress\Permissions\Scope;
 use IntraPress\Visibility\Known_Ids;
 use IntraPress\Visibility\Tree;
@@ -22,6 +26,7 @@ use IntraPress\Visibility\Tree_Changes;
 use WP_Error;
 use WP_Post;
 use WP_REST_Request;
+use WP_REST_Response;
 
 defined( 'ABSPATH' ) || exit;
 
@@ -55,6 +60,25 @@ final class Info_Pages_Controller extends Contents_Controller {
 				'description' => __( 'The place of the page among those beside it. The smallest number stands first.', 'intrapress' ),
 				'type'        => 'integer',
 				'context'     => array( 'edit' ),
+			);
+			$schema['properties']               += array(
+				'responsible'      => array(
+					'description' => __( 'The ID of the account of whoever is responsible for the page, 0 for nobody. You can choose yourself and people whose assignments you see.', 'intrapress' ),
+					'type'        => 'integer',
+					'minimum'     => 0,
+					'context'     => array( 'edit' ),
+				),
+				'responsible_name' => array(
+					'description' => __( 'The name of whoever is responsible for the page, empty for nobody.', 'intrapress' ),
+					'type'        => 'string',
+					'context'     => array( 'view', 'edit', 'embed' ),
+					'readonly'    => true,
+				),
+				'review_date'      => array(
+					'description' => __( 'The day from which the page is due for review, as 2027-12-31. Empty for none.', 'intrapress' ),
+					'type'        => 'string',
+					'context'     => array( 'edit' ),
+				),
 			);
 		}
 
@@ -157,38 +181,158 @@ final class Info_Pages_Controller extends Contents_Controller {
 		if ( ! isset( $request[ self::ORDER ] ) && 0 === ( $before->menu_order ?? 0 ) ) {
 			$values[ self::ORDER ] = New_Page::order( $area, $above );
 		}
+		$details = Details::of( $before->ID ?? 0 );
+		$user_id = get_current_user_id();
+		if ( ! isset( $request['responsible'] ) && null === $details->person() && Responsible::can_be_chosen( $user_id ) ) {
+			$values['responsible'] = $user_id;
+		}
+		if ( ! isset( $request['review_date'] ) && '' === $details->review_date ) {
+			$values['review_date'] = Details::first_review();
+		}
 
 		return $values;
 	}
 
 	/**
-	 * Says that a page needs nothing besides title, sender and audience.
+	 * Returns the details a page will have if a request is carried out.
+	 *
+	 * @since 0.1.0
+	 *
+	 * @param WP_REST_Request $request Request.
+	 * @param int             $post_id ID of the page, or 0 for a new one.
+	 * @return Details|WP_Error
+	 *
+	 * @phpstan-param WP_REST_Request<array<string, mixed>> $request
+	 */
+	private function details( WP_REST_Request $request, int $post_id ): Details|WP_Error {
+		$before = Details::of( $post_id );
+		$person = is_int( $request['responsible'] ) ? $request['responsible'] : $before->responsible;
+		$sent   = $request['review_date'];
+		$date   = match ( true ) {
+			null === $sent          => $before->review_date,
+			'' === $sent            => '',
+			Days::is_valid( $sent ) => $sent,
+			default                 => null,
+		};
+		// Whoever is stored already can stay, whoever chose them.
+		if ( 0 !== $person && $person !== $before->responsible && ! Responsible::can_be_chosen( $person ) ) {
+			// The same for an account that does not exist.
+			return self::invalid( 'responsible', __( 'This person cannot be chosen. Choose yourself, or somebody whose assignments you see.', 'intrapress' ) );
+		}
+		if ( null === $date ) {
+			return self::invalid( 'review_date', __( 'The review date is no day.', 'intrapress' ) );
+		}
+
+		return new Details( $person, $date );
+	}
+
+	/**
+	 * Checks the details before anything is stored, also those of a draft.
+	 *
+	 * @since 0.1.0
+	 *
+	 * @param WP_REST_Request $request Request.
+	 * @return \stdClass|WP_Error
+	 */
+	protected function prepare_item_for_database( $request ) {
+		$details = $this->details( $request, is_numeric( $request['id'] ) ? (int) $request['id'] : 0 );
+
+		return $details instanceof WP_Error ? $details : parent::prepare_item_for_database( $request );
+	}
+
+	/**
+	 * Says whether the page lacks somebody who is responsible, or a day for its review.
 	 *
 	 * @since 0.1.0
 	 *
 	 * @param WP_REST_Request $request Request.
 	 * @param int             $post_id ID of the page, or 0 for a new one.
 	 * @param int|null        $start   Moment at which it goes live, as Unix time, or null if it is out already.
-	 * @return null
+	 * @return WP_Error|null
 	 *
 	 * @phpstan-param WP_REST_Request<array<string, mixed>> $request
 	 */
 	protected function missing( WP_REST_Request $request, int $post_id, ?int $start ): ?WP_Error {
-		return null;
+		$details = $this->details( $request, $post_id );
+		if ( $details instanceof WP_Error ) {
+			return $details;
+		}
+
+		// A page that is out must not lose them either.
+		return $details->refusal( $start ?? ( Details::of( $post_id )->loses( $details ) ? time() : null ) );
 	}
 
 	/**
-	 * Stores nothing: a page has no fields of its own yet.
+	 * Stores the details.
 	 *
 	 * @since 0.1.0
 	 *
 	 * @param WP_REST_Request $request Request.
 	 * @param int             $post_id ID of the page.
-	 * @return null
+	 * @return WP_Error|null
 	 *
 	 * @phpstan-param WP_REST_Request<array<string, mixed>> $request
 	 */
 	protected function store( WP_REST_Request $request, int $post_id ): ?WP_Error {
-		return null;
+		$details = $this->details( $request, $post_id );
+		$is_sent = isset( $request['responsible'] ) || isset( $request['review_date'] );
+		if ( ! $is_sent || $details instanceof WP_Error || $post_id < 1 ) {
+			return $details instanceof WP_Error ? $details : null;
+		}
+
+		return $details->store( $post_id ) ? null : new WP_Error( 'intrapress_info_page_unwritten', __( 'Not everything about the info page could be stored. Please look at what it has now.', 'intrapress' ), array( 'status' => 500 ) );
+	}
+
+	/**
+	 * Returns a list, and loads the people who are responsible for its pages at once.
+	 *
+	 * @since 0.1.0
+	 *
+	 * @param WP_REST_Request $request Request.
+	 * @return WP_REST_Response|WP_Error
+	 */
+	public function get_items( $request ) {
+		$load = static function ( mixed $posts ): mixed {
+			if ( is_array( $posts ) ) {
+				Details::load_people( array_map( static fn ( mixed $post ): int => $post instanceof WP_Post && Post_Type::NAME === $post->post_type ? $post->ID : 0, $posts ) );
+			}
+
+			return $posts;
+		};
+		add_filter( 'the_posts', $load, PHP_INT_MAX );
+		try {
+			return parent::get_items( $request );
+		} finally {
+			remove_filter( 'the_posts', $load, PHP_INT_MAX );
+		}
+	}
+
+	/**
+	 * Prepares a page for the answer. Everybody who sees it learns who is responsible, by name. The account and the day are for those who may edit it.
+	 *
+	 * @since 0.1.0
+	 *
+	 * @param WP_Post         $item    Page.
+	 * @param WP_REST_Request $request Request.
+	 * @return WP_REST_Response
+	 */
+	public function prepare_item_for_response( $item, $request ) {
+		$response = parent::prepare_item_for_response( $item, $request );
+		$data     = $response instanceof WP_REST_Response ? $response->get_data() : null;
+		if ( ! is_array( $data ) ) {
+			return $response;
+		}
+		$details = Details::of( $item->ID );
+		$person  = $details->person();
+		$values  = array(
+			'responsible'      => $person->ID ?? 0,
+			'responsible_name' => $person->display_name ?? '',
+			'review_date'      => $details->review_date,
+		);
+		// Only those of the context.
+		$fields = $this->get_fields_for_response( $request );
+		$response->set_data( $data + array_filter( $values, static fn ( string $name ): bool => rest_is_field_included( $name, $fields ), ARRAY_FILTER_USE_KEY ) );
+
+		return $response;
 	}
 }

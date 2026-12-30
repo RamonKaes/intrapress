@@ -18,6 +18,8 @@ What info pages share with news is described once: sender and audience in [audie
 | Audience | Required to publish. Only those who may edit the page see all of it. |
 | Page above it | Another info page of [the same area](#the-same-area-as-the-page-above), or none. Each page has an audience of its own, see [visibility.md](visibility.md#contents-below-others). |
 | Order | A number, the smallest one stands first. Only those who may edit the page learn it. A gap between two numbers says no more than that something is or was in between: a deleted page leaves one as well. |
+| Responsible person | Required to publish, see [below](#responsible-person-and-review-date) |
+| Review date | Required to publish: the day from which the page is due for review |
 
 It has nothing that ends or stands in front of others, and no channels. There are no comments, as on news.
 
@@ -48,9 +50,31 @@ A page is new as long as it has no area, whatever its status is: the block edito
 | Audience | Below another page the audience of that one, also if that is nobody. A rule that nobody could choose any more, for example for an archived department, is left out. If none is left, the page gets the audience of the area. Who may not edit the page above is not told for whom else it is meant, and gets the audience of the area. |
 | Audience of an area | Organization and human resources: the whole organization. A location: everybody there. A department, also at one location: with its sub-departments, or without them if whoever writes may not write to them. |
 | Order | The last place among the pages they see beside it |
+| Responsible person | Whoever gives the page its area |
+| Review date | The day in a year |
 
 It counts as if it had been sent, so the same rights are asked for, and the answer has it. It is read under the lock, so a colleague who gives the page an area in the same moment is not overruled. An empty audience that is sent is meant: nobody. **Once a page has an area, nothing comes by itself any more:** neither another page above nor another area changes its audience. A program that calls
 `Audience\Editor` or `wp_insert_post()` gets nothing by itself.
+
+## Responsible person and review date
+
+Readers have to know whom to tell about a mistake, and somebody has to look at a page from time to time. `Info_Pages\Details` has both.
+
+- **A page goes live only with both.** What is out keeps them: the REST API refuses to take them away. A draft can lose them.
+- **Being responsible gives no right.** Rights come from roles only. It is no author either, whom WordPress gives rights.
+- **You can choose yourself, and people of whom you see an assignment.** Anybody else is refused in the same words as an account that does not exist, or everybody who writes pages could find out who has an account. Whoever is stored already can stay.
+- **Everybody who sees the page learns the name.** The ID of the account and the review date are for those who may edit the page.
+- **A page does not end.** After the review date it stays as it is.
+- The first review is due after 12 months. Another plugin can change that with [`intrapress_review_months`](hooks.md#filters). There is no setting, since the day can be changed at each page.
+
+| What happens | Effect |
+| --- | --- |
+| The account is deleted, or on a network the person leaves the site | Nobody is responsible. The page stays out and can be saved. If it becomes a draft, it goes live again only with somebody else. |
+| An ID without an account is left, for example by a restored backup | The same |
+| WordPress exports the contents, or imports them | The responsible person is left out: on another site the ID belongs to somebody else. The review date goes along. |
+| Export Personal Data | Adds the pages the person is responsible for. A page that whoever runs the export does not see stands there without its title. |
+| Erase Personal Data | Takes the person from all pages |
+| Privacy policy guide | Suggests a text |
 
 ## The address
 
@@ -70,6 +94,8 @@ WordPress shows a page of any type but its own as an entry of a blog: with the d
 
 `menu_order` is the place in the order, in the context `edit` only. Everybody can ask for the list in that order with `orderby=menu_order`, but not for the pages with one number.
 
+`responsible` is the ID of an account, 0 for nobody, and `review_date` a day such as `2027-12-31`, both in the context `edit` only. `responsible_name` is for everybody and cannot be written.
+
 ## Counterparts in WordPress
 
 The model is the type `page`. `InfoPagesTest` compares the arguments of both and is red for each difference that was not decided.
@@ -79,6 +105,7 @@ The model is the type `page`. `InfoPagesTest` compares the arguments of both and
 | Type `intrapress_page`, hierarchical, at the same place in the menu | `page` |
 | Capabilities of its own, for the sender and the audience of each page | `edit_pages` and the others, for the whole site |
 | Neither **Parent** nor **Order** in the form (`page-attributes`). If the theme has templates to choose from for info pages, the classic editor shows **Parent** in the box for that, with the pages somebody sees. | Both. The choice there names pages of every area. |
+| A responsible person, who gets no right by it | The author, who may edit the page |
 | No author to choose. A page stays if the account of whoever wrote it is deleted, on a network with the [exception for all contents](visibility.md#what-remains). | Pages can be deleted with the account |
 | Not offered to other programs by the abilities of WordPress 7.2 | Offered |
 | Its address can be written as `/?intrapress_page=123` as well | `/?page_id=123` |

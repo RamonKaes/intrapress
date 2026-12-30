@@ -557,6 +557,13 @@ Fields of a news item are post meta too. The rules are in [news.md](news.md#urge
 | `_intrapress_pinned` | `1` if it is pinned |
 | `_intrapress_end` | Moment at which it leaves the lists, in UTC as `2026-12-31 22:59:00`, a whole minute |
 
+Fields of an info page are post meta as well. The rules are in [info-pages.md](info-pages.md#responsible-person-and-review-date). There is a row only for what is set.
+
+| Post meta | Content |
+| --- | --- |
+| `_intrapress_responsible` | ID of the account of whoever is responsible |
+| `_intrapress_review` | Day from which the page is due for review, as `2027-12-31` |
+
 A file has one field as well, if the content it was attached to is deleted, see [visibility.md](visibility.md#one-place-decides).
 
 | Post meta | Content |

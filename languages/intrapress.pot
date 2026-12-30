@@ -8,7 +8,7 @@ msgstr ""
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "MIME-Version: 1.0\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
-"POT-Creation-Date: 2026-12-30T19:52:00+00:00\n"
+"POT-Creation-Date: 2026-12-30T20:25:49+00:00\n"
 "Project-Id-Version: IntraPress 0.1.0\n"
 "Report-Msgid-Bugs-To: https://wordpress.org/support/plugin/intrapress\n"
 "X-Domain: intrapress\n"
@@ -2343,6 +2343,12 @@ msgstr ""
 msgid "Somebody else is changing the organization right now, so nothing was changed. Please try again."
 msgstr ""
 
+msgid "Choose who is responsible for the page before you publish. Readers tell them about mistakes."
+msgstr ""
+
+msgid "Choose a day for the next review of the page before you publish."
+msgstr ""
+
 msgid "An info page can only stand below another info page."
 msgstr ""
 
@@ -2440,6 +2446,39 @@ msgstr ""
 
 msgctxt "navigation link block description"
 msgid "A link to an info page."
+msgstr ""
+
+msgid "IntraPress info pages"
+msgstr ""
+
+msgid "The info pages could not be read. Please try again."
+msgstr ""
+
+msgid "Title"
+msgstr ""
+
+msgid "A page that whoever has made this export does not see"
+msgstr ""
+
+msgid "Info pages"
+msgstr ""
+
+msgid "Pages the person is responsible for."
+msgstr ""
+
+msgid "IntraPress stores who is responsible for an info page. Everybody who can read the page sees the name."
+msgstr ""
+
+msgid "If you are responsible for a page in the intranet, your name stands on it for everybody who can read the page, so that they know whom to tell about a mistake. It is removed together with your account."
+msgstr ""
+
+msgid "IntraPress: Info pages"
+msgstr ""
+
+msgid "Responsible person"
+msgstr ""
+
+msgid "Review date"
 msgstr ""
 
 msgid "A location cannot be deleted while people are or were assigned to it, somebody has or had a role for it, a department exists there, or a content is meant for it or written in its name. It can stay in the Trash."
@@ -3349,6 +3388,24 @@ msgid "Limit results to roles that hold now, later or no longer."
 msgstr ""
 
 msgid "The place of the page among those beside it. The smallest number stands first."
+msgstr ""
+
+msgid "The ID of the account of whoever is responsible for the page, 0 for nobody. You can choose yourself and people whose assignments you see."
+msgstr ""
+
+msgid "The name of whoever is responsible for the page, empty for nobody."
+msgstr ""
+
+msgid "The day from which the page is due for review, as 2027-12-31. Empty for none."
+msgstr ""
+
+msgid "This person cannot be chosen. Choose yourself, or somebody whose assignments you see."
+msgstr ""
+
+msgid "The review date is no day."
+msgstr ""
+
+msgid "Not everything about the info page could be stored. Please look at what it has now."
 msgstr ""
 
 msgid "A location needs a name."
