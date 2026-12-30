@@ -94,6 +94,20 @@ final class SourceGuardTest extends TestCase {
 	}
 
 	/**
+	 * Until step 12 the conditions of the plugin stood in the `WHERE` of WordPress, where an `OR` of another plugin let hidden contents past them.
+	 */
+	public function test_no_condition_stands_beside_those_of_others(): void {
+		$this->assertSame( array(), $this->breaches( static fn ( string $source ): array => Source_Audit::loose_conditions( $source ) ) );
+	}
+
+	public function test_the_guard_sees_a_condition_beside_those_of_others(): void {
+		$this->assertSame(
+			array( 'posts_where, line 1', 'where, line 2', 'query_where, line 3', 'getarchives_where, line 4', 'posts_search, line 4' ),
+			Source_Audit::loose_conditions( "<?php add_filter( 'posts_where', 'a' );\n\$clauses['where'] .= ' AND 1';\n\$query->query_where .= ' AND 1';\nadd_filter( \"getarchives_where\", 'a' ); add_filter( 'posts_search', 'a' );\n\$reader->where( 'p' ); \$clauses['join'] = DB::limit( \$join, 'WHERE 1' );" )
+		);
+	}
+
+	/**
 	 * That the new place of an assignment was not asked for was a gap of step 6. The same holds for roles: whoever grants without the question
 	 * gives rights to anybody.
 	 */

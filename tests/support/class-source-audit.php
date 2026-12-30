@@ -347,6 +347,24 @@ final class Source_Audit {
 	}
 
 	/**
+	 * Finds conditions added to the `WHERE` of a statement others change as well. Only as a join with `DB::limit()` do they hold beside an `OR`.
+	 *
+	 * @param string $source PHP source.
+	 * @return string[]
+	 */
+	public static function loose_conditions( string $source ): array {
+		$found = array();
+		foreach ( self::tokens( $source ) as $token ) {
+			$text = $token->is( T_CONSTANT_ENCAPSED_STRING ) ? substr( $token->text, 1, -1 ) : '';
+			if ( 1 === preg_match( '/^(\w+_)?where(_\w+)?$|^posts_search$|^get_(meta|date)_sql$/', $text ) || ( $token->is( T_STRING ) && 'query_where' === $token->text ) ) {
+				$found[] = trim( $token->text, '\'"' ) . ', line ' . $token->line;
+			}
+		}
+
+		return $found;
+	}
+
+	/**
 	 * Returns the editors a source uses.
 	 *
 	 * @param string $source PHP source.
