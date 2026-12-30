@@ -225,7 +225,19 @@ final class References {
 	}
 
 	/**
-	 * Leaves out in the REST API that something stands below a hidden content.
+	 * Returns what stands above a post, as whoever is logged in sees it.
+	 *
+	 * @since 0.1.0
+	 *
+	 * @param WP_Post $post Post.
+	 * @return int ID, or 0 for none. Only a content moves up if the one above is hidden, as only children of the same type do if WordPress deletes a post.
+	 */
+	private static function above( WP_Post $post ): int {
+		return Tree::has( $post ) ? Tree::above( $post ) : self::seen( $post->post_parent );
+	}
+
+	/**
+	 * Has the REST API say of a post what stands above it as somebody sees it.
 	 *
 	 * @since 0.1.0
 	 *
@@ -234,20 +246,33 @@ final class References {
 	 * @return mixed
 	 */
 	public static function limit_rest( mixed $response, mixed $post = null ): mixed {
-		if ( ! $response instanceof WP_REST_Response || ! $post instanceof WP_Post || $post->post_parent < 1 || self::seen( $post->post_parent ) > 0 ) {
+		if ( ! $response instanceof WP_REST_Response || ! $post instanceof WP_Post || $post->post_parent < 1 ) {
+			return $response;
+		}
+		$above = self::above( $post );
+		if ( $above === $post->post_parent ) {
 			return $response;
 		}
 		$data = $response->get_data();
 		if ( is_array( $data ) && isset( $data['parent'] ) ) {
-			$response->set_data( array_merge( $data, array( 'parent' => 0 ) ) );
+			$response->set_data( array_merge( $data, array( 'parent' => $above ) ) );
 		}
-		$response->remove_link( 'up' );
+		// The links keep their order. One that has moved to the end would tell what happened.
+		foreach ( $response->get_links() as $name => $links ) {
+			$response->remove_link( $name );
+			if ( 'up' === $name ) {
+				$links = $above > 0 ? array( array( 'href' => rest_url( rest_get_route_for_post( $above ) ) ) + $links[0] ) : array();
+			}
+			foreach ( $links as $link ) {
+				$response->add_link( $name, $link['href'], $link['attributes'] );
+			}
+		}
 
 		return $response;
 	}
 
 	/**
-	 * Leaves out in XML-RPC that something stands below a hidden content.
+	 * Has XML-RPC say of a post what stands above it as somebody sees it.
 	 *
 	 * @since 0.1.0
 	 *
@@ -258,12 +283,19 @@ final class References {
 		if ( ! is_array( $answer ) ) {
 			return $answer;
 		}
-		// A post has a text there, a page a number.
+		$id   = $answer['post_id'] ?? $answer['page_id'] ?? 0;
+		$post = is_numeric( $id ) && (int) $id > 0 ? get_post( (int) $id ) : null;
+		// Without an ID somebody else asks this hook.
+		$above = $post instanceof WP_Post ? self::above( $post ) : self::seen( $answer['post_parent'] ?? $answer['wp_page_parent_id'] ?? 0 );
+		// A post has a text there, a page a number and the title.
 		if ( isset( $answer['post_parent'] ) ) {
-			$answer['post_parent'] = (string) self::seen( $answer['post_parent'] );
+			$answer['post_parent'] = (string) $above;
 		}
 		if ( isset( $answer['wp_page_parent_id'] ) ) {
-			$answer['wp_page_parent_id'] = self::seen( $answer['wp_page_parent_id'] );
+			$answer['wp_page_parent_id'] = $above;
+			if ( $above < 1 && isset( $answer['wp_page_parent_title'] ) ) {
+				$answer['wp_page_parent_title'] = '';
+			}
 		}
 
 		return $answer;

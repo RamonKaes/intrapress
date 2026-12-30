@@ -145,7 +145,7 @@ final class Export {
 	}
 
 	/**
-	 * Ends the export at a post that should not be in it. That happens if WordPress asks in another way than `limit()` knows. What stands below a hidden content, or below one that is gone, goes into the file as standing below none.
+	 * Ends the export at a post that should not be in it. That happens if WordPress asks in another way than `limit()` knows. Each content goes into the file below the one it is shown below, see `Tree`, and something else below a hidden content, or below one that is gone, below none.
 	 *
 	 * @since 0.1.0
 	 *
@@ -157,7 +157,12 @@ final class Export {
 		}
 		// WordPress writes the post of its loop, which is a plain row.
 		$row = $GLOBALS['post'] ?? null;
-		if ( $row instanceof stdClass && is_numeric( $row->post_parent ?? null ) && Known_Ids::NONE === Known_Ids::post( (int) $row->post_parent ) ) {
+		if ( ! $row instanceof stdClass || ! is_numeric( $row->post_parent ?? null ) ) {
+			return;
+		}
+		if ( Tree::has( $post ) ) {
+			$row->post_parent = Tree::shown( array( $post->ID => (int) $row->post_parent ) )[ $post->ID ];
+		} elseif ( Known_Ids::NONE === Known_Ids::post( (int) $row->post_parent ) ) {
 			$row->post_parent = 0;
 		}
 	}

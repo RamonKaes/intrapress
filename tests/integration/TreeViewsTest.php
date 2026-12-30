@@ -1,0 +1,239 @@
+<?php
+/**
+ * Tests for places where WordPress says what stands above a content.
+ *
+ * @package IntraPress
+ */
+
+namespace IntraPress\Tests\Integration;
+
+use IntraPress\Admin\Contents_List_Table;
+use IntraPress\Tests\Support\Assignments;
+use IntraPress\Tests\Support\Departments;
+use IntraPress\Tests\Support\Notice_Tree;
+use IntraPress\Tests\Support\Notices;
+use IntraPress\Tests\Support\Query_Count;
+use IntraPress\Visibility\Tree_Views;
+use WP_Posts_List_Table;
+use WP_REST_Request;
+use WP_REST_Response;
+use WP_UnitTestCase;
+use wp_xmlrpc_server;
+
+/**
+ * Holds what the ways of `LeakTest` do not show there: what a list costs, what other plugins do, and what a form or a program gets.
+ *
+ * @covers \IntraPress\Visibility\Tree_Views
+ * @covers \IntraPress\Visibility\References
+ * @covers \IntraPress\Admin\Contents_List_Table
+ */
+final class TreeViewsTest extends WP_UnitTestCase {
+
+	use Notice_Tree;
+
+	public function set_up(): void {
+		parent::set_up();
+		Notices::register( true, true );
+		$this->plant();
+		// Somebody who may edit all of them and still does not see what is for sales only.
+		wp_set_current_user( $this->reader );
+		wp_get_current_user()->set_role( 'editor' );
+		$GLOBALS['wp_rest_server'] = null; // phpcs:ignore WordPress.WP.GlobalVariablesOverride.Prohibited -- One of another test does not know the type.
+	}
+
+	public function tear_down(): void {
+		$_GET     = array();
+		$_REQUEST = array();
+		unset( $GLOBALS['current_screen'], $GLOBALS['per_page'], $GLOBALS['mode'] );
+		Notices::unregister();
+		parent::tear_down();
+	}
+
+	/**
+	 * Returns the rows of the admin list.
+	 *
+	 * @param array<string, mixed> $request  What the address asks for.
+	 * @param int                  $per_page Contents on a page.
+	 * @return array<string, array{int, int, string}> For the name of each content the number in its class, the number of dashes, and the title of the one above in the text of the row.
+	 */
+	private function rows( array $request = array(), int $per_page = 100 ): array {
+		$request  = $request + array( 'post_type' => Notices::TYPE );
+		$_GET     = $request;
+		$_REQUEST = $request; // phpcs:ignore WordPress.Security -- As in a request.
+		set_current_screen( 'edit-' . Notices::TYPE );
+		$GLOBALS['per_page'] = $per_page; // phpcs:ignore WordPress.WP.GlobalVariablesOverride.Prohibited -- As the screen does.
+		$GLOBALS['mode']     = 'list'; // phpcs:ignore WordPress.WP.GlobalVariablesOverride.Prohibited -- As the screen does.
+		$limit               = static fn (): int => $per_page;
+		add_filter( 'edit_' . Notices::TYPE . '_per_page', $limit );
+		$table               = _get_list_table( 'WP_Posts_List_Table', array( 'screen' => 'edit-' . Notices::TYPE ) );
+		$table->prepare_items();
+		$html = get_echo( array( $table, 'display_rows' ) );
+		remove_filter( 'edit_' . Notices::TYPE . '_per_page', $limit );
+		$rows = array();
+		foreach ( array_slice( explode( '<tr id="post-', $html ), 1 ) as $row ) {
+			preg_match( '/ level-(\d+)/', $row, $level );
+			preg_match( '/ \| Parent[^:]*: ([^<]*)/', $row, $above );
+			$rows[ array_search( (int) $row, $this->ids, true ) ] = array( (int) $level[1], substr_count( explode( 'class="hidden"', $row )[0], '&#8212;' ), $above[1] ?? '' );
+		}
+		return $rows;
+	}
+
+	public function test_the_admin_list_has_the_levels_somebody_sees(): void {
+		$tree = array( 'alpha' => array( 0, 0, '' ), 'child' => array( 1, 1, '' ), 'grandchild' => array( 2, 2, '' ), 'deep' => array( 1, 1, '' ), 'sibling' => array( 1, 1, '' ), 'echo' => array( 0, 0, '' ) ); // phpcs:ignore WordPress.Arrays.ArrayDeclarationSpacing -- One line.
+		$sort = static function ( array $rows ): array {
+			ksort( $rows );
+			return $rows;
+		};
+		$this->assertSame( $sort( $tree ), $sort( $this->rows() ) );
+		// WordPress shows those above the first one on a page once more. A hidden one is not among them, nor a trace of it.
+		$pages = array();
+		foreach ( range( 1, 6 ) as $page ) {
+			$rows    = $this->rows( array( 'paged' => $page ), 1 );
+			$pages[] = array_keys( $rows );
+			foreach ( $rows as $name => $row ) {
+				$this->assertSame( $tree[ $name ], $row );
+			}
+		}
+		$this->assertContains( array( 'alpha', 'child', 'grandchild' ), $pages );
+		$this->assertContains( array( 'alpha', 'deep' ), $pages );
+
+		// In a search it does not know the level and finds it out from the database.
+		$this->assertSame( $sort( array( 'child' => array( 1, 1, 'alpha' ), 'grandchild' => array( 2, 2, 'child' ) ) ), $sort( $this->rows( array( 's' => 'child' ) ) ) ); // phpcs:ignore WordPress.Arrays.ArrayDeclarationSpacing -- One line.
+		$this->assertSame( array( 'deep' => array( 1, 1, 'alpha' ) ), $this->rows( array( 's' => 'deep' ) ) );
+		$this->assertSame( array( 'echo' => array( 0, 0, '' ) ), $this->rows( array( 's' => 'echo' ) ) );
+
+		// Sorted by something else it shows no level but in the class.
+		$this->assertSame( array( 1, 0, '' ), $this->rows( array( 'orderby' => 'title', 'order' => 'asc' ) )['deep'] ); // phpcs:ignore WordPress.Arrays.ArrayDeclarationSpacing -- A pair.
+
+		wp_set_current_user( $this->insider );
+		wp_get_current_user()->set_role( 'editor' );
+		$this->assertSame( array( 4, 4, 'lowest' ), $this->rows( array( 's' => 'deep' ) )['deep'] );
+	}
+
+	/**
+	 * The number of dashes is corrected in the HTML of WordPress, which counts from a visible one above on. A title can have some as well.
+	 */
+	public function test_a_dash_in_a_title_stays(): void {
+		$GLOBALS['wpdb']->update( $GLOBALS['wpdb']->posts, array( 'post_title' => '-- -- -- -- Xylophone' ), array( 'ID' => $this->ids['grandchild'] ) );
+		clean_post_cache( $this->ids['grandchild'] );
+		$this->rows( array( 's' => 'Xylophone' ) );
+		$this->assertSame( 2 + 4, $this->dashes() );
+	}
+
+	/**
+	 * Counts the dashes before and in the title of the first row.
+	 *
+	 * @return int
+	 */
+	private function dashes(): int {
+		$table = _get_list_table( 'WP_Posts_List_Table', array( 'screen' => 'edit-' . Notices::TYPE ) );
+		$table->prepare_items();
+		preg_match( '~<strong>.*?</a>~s', get_echo( array( $table, 'display_rows' ) ), $title );
+
+		return substr_count( (string) preg_replace( '/aria-label="[^"]*"/', '', $title[0] ), '&#8212;' );
+	}
+
+	/**
+	 * WordPress reads each content above by itself. The table asks once for each level.
+	 */
+	public function test_more_rows_need_no_more_statements(): void {
+		$measure = fn (): array => Query_Count::of( fn () => $this->rows( array( 's' => 'e' ) ) );
+		$measure();
+		$few     = $measure();
+		foreach ( range( 1, 5 ) as $number ) {
+			$this->add( "above $number", 'alpha' );
+			$this->add( "hide $number", "above $number", true );
+			$this->add( "below $number", "hide $number" );
+		}
+		$grown = array_filter( Query_Count::grown( $few, $measure() ), static fn ( string $statement ): bool => str_contains( $statement, 'post_parent' ) );
+		$this->assertSame( array(), $grown );
+	}
+
+	public function test_a_row_can_be_shown_by_itself(): void {
+		$this->rows( array( 'orderby' => 'title' ) );
+		$table = _get_list_table( 'WP_Posts_List_Table', array( 'screen' => 'edit-' . Notices::TYPE ) );
+		$this->assertInstanceOf( Contents_List_Table::class, $table );
+		$this->assertStringContainsString( ' level-1 ', get_echo( array( $table, 'single_row' ), array( $this->ids['deep'], 4 ) ) );
+		$this->assertStringContainsString( ' level-0 ', get_echo( array( $table, 'single_row' ), array( get_post( $this->ids['echo'] ) ) ) );
+		foreach ( array( $this->ids['hidden'], 999999999 ) as $id ) {
+			$this->assertSame( '', get_echo( array( $table, 'single_row' ), array( $id ) ) );
+		}
+		$this->assertContains( 'level-7', get_post_class( 'level-7', $this->ids['deep'] ), 'Only the classes of the row are corrected.' );
+	}
+
+	/**
+	 * A table of another plugin stays, and one for something else.
+	 */
+	public function test_only_the_table_of_wordpress_is_replaced(): void {
+		set_current_screen( 'edit-' . Notices::TYPE );
+		$arguments = array( 'screen' => get_current_screen() );
+		$this->assertSame( Contents_List_Table::class, Tree_Views::choose_table( WP_Posts_List_Table::class, $arguments ) );
+		$this->assertSame( 'Other_Table', Tree_Views::choose_table( 'Other_Table', $arguments ) );
+		$this->assertSame( WP_Posts_List_Table::class, Tree_Views::choose_table( WP_Posts_List_Table::class ) );
+		set_current_screen( 'edit-page' );
+		$this->assertSame( WP_Posts_List_Table::class, _get_list_table( 'WP_Posts_List_Table', array( 'screen' => 'edit-page' ) )::class );
+	}
+
+	/**
+	 * If another plugin adds a link, the order would tell that one was replaced.
+	 */
+	public function test_the_rest_api_links_to_the_one_above_that_somebody_sees(): void {
+		$add = static function ( WP_REST_Response $answer ): WP_REST_Response {
+			$answer->add_link( 'other', 'https://example.org/' );
+			return $answer;
+		};
+		add_filter( 'rest_prepare_' . Notices::TYPE, $add );
+		$ask = static fn ( string $path ): array => rest_get_server()->response_to_data( rest_do_request( new WP_REST_Request( 'GET', $path ) ), array( 'up' ) );
+		foreach ( array( 'deep' => 'alpha', 'grandchild' => 'child', 'echo' => '' ) as $name => $above ) { // phpcs:ignore WordPress.Arrays.ArrayDeclarationSpacing -- One line.
+			$data  = $ask( "/wp/v2/notices/{$this->ids[ $name ]}" );
+			$links = $data['_links'];
+			$this->assertSame( $this->ids[ $above ] ?? 0, $data['parent'] );
+			$usual = array_keys( $ask( "/wp/v2/notices/{$this->ids['grandchild']}" )['_links'] );
+			$this->assertSame( '' === $above ? array_values( array_diff( $usual, array( 'up' ) ) ) : $usual, array_keys( $links ) );
+			if ( '' !== $above ) {
+				$this->assertSame( array( array( 'embeddable' => true, 'href' => rest_url( "/wp/v2/notices/{$this->ids[ $above ]}" ) ) ), $links['up'] ); // phpcs:ignore WordPress.Arrays.ArrayDeclarationSpacing -- A pair.
+				$this->assertSame( $above, $data['_embedded']['up'][0]['title']['rendered'] );
+			}
+		}
+		$this->assertArrayNotHasKey( 'parent', $ask( "/wp/v2/notices/{$this->ids['deep']}?_fields=id" ) );
+	}
+
+	/**
+	 * A program can put a page below a content. Only what has the same type moves up in WordPress.
+	 */
+	public function test_xmlrpc_does_not_name_a_hidden_content_above_a_page(): void {
+		require_once ABSPATH . WPINC . '/class-wp-xmlrpc-server.php';
+		$user   = array( 'user_login' => 'editor-of-pages', 'user_pass' => 'intrapress-test' ); // phpcs:ignore WordPress.Arrays.ArrayDeclarationSpacing -- A pair.
+		$editor = self::factory()->user->create( $user + array( 'role' => 'editor' ) );
+		$ask    = function ( string $above ) use ( $user ): array {
+			$page              = self::factory()->post->create( array( 'post_type' => 'page' ) );
+			$this->ids['page'] = $page;
+			$this->put( 'page', $this->ids[ $above ] );
+			$answer = ( new wp_xmlrpc_server() )->wp_getPage( array( 1, $page, ...array_values( $user ) ) );
+			return array( $answer['wp_page_parent_id'], $answer['wp_page_parent_title'] );
+		};
+		$this->assertSame( array( 0, '' ), $ask( 'hidden' ) );
+		Assignments::add( $editor, array( 'department' => Departments::add( 'HR' ) ) );
+		$this->assertSame( array( $this->ids['alpha'], 'alpha' ), $ask( 'alpha' ) );
+		$this->assertSame( array( 0, '' ), $ask( 'hidden' ) );
+	}
+
+	/**
+	 * Other plugins ask the hooks of WordPress by themselves, some with fewer values.
+	 */
+	public function test_the_hooks_take_what_others_give_them(): void {
+		$deep = get_post( $this->ids['deep'] );
+		$this->assertSame( array( 'a' ), apply_filters( 'page_css_class', array( 'a' ) ) );
+		$this->assertSame( array( 'a', 'current_page_parent' ), Tree_Views::mark_parent( array( 'a' ), get_post( $this->ids['alpha'] ), 0, array(), $deep->ID ) );
+		$add = static fn ( array $classes ): array => array( ...$classes, 'b' );
+		add_filter( 'page_css_class', $add );
+		$this->assertSame( array( 'a', 'current_page_parent', 'b' ), apply_filters( 'page_css_class', array( 'a' ), get_post( $this->ids['alpha'] ), 0, array(), $deep->ID ), 'It stands where WordPress puts it.' );
+		$this->assertSame( array( 'current_page_parent' ), Tree_Views::mark_parent( array( 'current_page_parent' ), get_post( $this->ids['alpha'] ), 0, array(), $deep->ID ) );
+		$this->assertSame( array( 'a' ), Tree_Views::mark_parent( array( 'a' ), get_post( $this->ids['sibling'] ), 0, array(), $deep->ID ) );
+		$this->assertSame( array( 'a' => 1 ), apply_filters( 'page_attributes_dropdown_pages_args', array( 'a' => 1 ) ) );
+		$this->assertSame( $this->ids['alpha'], apply_filters( 'page_attributes_dropdown_pages_args', array( 'selected' => $deep->post_parent ), $deep )['selected'] );
+		$page = self::factory()->post->create_and_get( array( 'post_type' => 'page' ) );
+		$this->assertSame( 5, apply_filters( 'page_attributes_dropdown_pages_args', array( 'selected' => 5 ), $page )['selected'] );
+		$this->assertSame( array( 'title' => 'Mine' ), apply_filters( 'xmlrpc_prepare_post', array( 'title' => 'Mine' ) ) );
+	}
+}

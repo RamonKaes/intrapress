@@ -61,6 +61,7 @@ final class Plugin {
 		Blocks\Shortcode::register();
 		Visibility\Queries::register();
 		Visibility\Tree_Queries::register();
+		Visibility\Tree_Views::register();
 		Visibility\Single::register();
 		Visibility\REST_Requests::register();
 		Visibility\Requests::register();
