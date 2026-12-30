@@ -122,7 +122,7 @@ final class Tree_Changes {
 
 			return $parent_id;
 		}
-		if ( array() !== wp_find_hierarchy_loop( 'wp_get_post_parent_id', $post->ID, $post->post_parent ) ) {
+		if ( self::seems_circular( $post ) ) {
 			// WordPress looks for a circle next, and this one can be in the cache only: what was read before, together with what others have moved since.
 			self::way_up( $post->post_parent );
 			$post = get_post( $post->ID ) ?? $post;
@@ -325,6 +325,25 @@ final class Tree_Changes {
 	 */
 	private static function key( int $id ): string {
 		return get_current_blog_id() . ':' . $id;
+	}
+
+	/**
+	 * Tells whether what this request knows of the contents above one ends in a circle, as WordPress looks for it.
+	 *
+	 * @since 0.1.0
+	 *
+	 * @param WP_Post $post Content.
+	 * @return bool
+	 */
+	private static function seems_circular( WP_Post $post ): bool {
+		$passed = array();
+		$id     = $post->post_parent;
+		while ( $id > 0 && ! isset( $passed[ $id ] ) ) {
+			$passed[ $id ] = true;
+			$id            = get_post( $id )->post_parent ?? 0;
+		}
+
+		return $id > 0;
 	}
 
 	/**
