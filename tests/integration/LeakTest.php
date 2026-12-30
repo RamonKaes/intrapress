@@ -675,7 +675,7 @@ final class LeakTest extends WP_UnitTestCase {
 		);
 
 		return (string) preg_replace(
-			array( '/,\\\\*"' . Tree_Queries::SHOWN . '\\\\*":\d+/', '/\b\d\d:\d\d\b/', '/("(?:mn|ss|hh)\W{1,2})\d+/', '/("modified":)\d+/', '/(rand|_ajax_nonce)=\w+/', '/(meta[-_\[])\d+/', "/ id='\d+'/", '/(aria-label=\\\\?"[^"\\\\]*?) \d+(?=\\\\?")/', '/(menu-ways)-\d+/', '/<link rel=\W+alternate\W+title=\W+oEmbed[^>]*>(\\\\n)?/', '~\s*<category domain="(' . implode( '|', Term_Store::names() ) . ')".*?</category>~', '~\s*<wp:term>(?:(?!</wp:term>).)*<!\[CDATA\[intrapress_.*?</wp:term>~s' ),
+			array( '/,\\\\*"' . Tree_Queries::SHOWN . '\\\\*":\d+|<input type="hidden" name="' . Tree_Queries::SHOWN . '" value="\d+">/', '/\b\d\d:\d\d\b/', '/("(?:mn|ss|hh)\W{1,2}|"cur_(?:mn|hh)" value=")\d+/', '/("modified":)\d+/', '/(rand|_ajax_nonce)=\w+/', '/(meta[-_\[])\d+/', "/ id='\d+'/", '/(aria-label=\\\\?"[^"\\\\]*?) \d+(?=\\\\?")/', '/(menu-ways)-\d+/', '/<link rel=\W+alternate\W+title=\W+oEmbed[^>]*>(\\\\n)?/', '~\s*<category domain="(' . implode( '|', Term_Store::names() ) . ')".*?</category>~', '~\s*<wp:term>(?:(?!</wp:term>).)*<!\[CDATA\[intrapress_.*?</wp:term>~s' ),
 			array( '', 'TIME', '$1N', '$1N', '$1=N', '$1N', ' id=N', '$1', '$1', '', '', '' ),
 			html_entity_decode( $answer, ENT_QUOTES )
 		);
