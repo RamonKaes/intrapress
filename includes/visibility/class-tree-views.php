@@ -31,6 +31,7 @@ final class Tree_Views {
 		// First, so that the class stands where WordPress would have put it.
 		add_filter( 'page_css_class', array( self::class, 'mark_parent' ), PHP_INT_MIN, 5 );
 		add_filter( 'page_attributes_dropdown_pages_args', array( self::class, 'select_parent' ), PHP_INT_MIN, 2 );
+		// Last, to see whether another plugin has chosen one.
 		add_filter( 'wp_list_table_class_name', array( self::class, 'choose_table' ), PHP_INT_MAX, 2 );
 	}
 

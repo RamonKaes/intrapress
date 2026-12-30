@@ -121,6 +121,54 @@ final class TreeViewsTest extends WP_UnitTestCase {
 	}
 
 	/**
+	 * A later WordPress can print the levels in another way. Then no row may have the level of the database, and none may differ from the others.
+	 */
+	public function test_the_admin_list_tells_no_level_of_the_database_if_wordpress_prints_it_differently(): void {
+		$name  = self::changed_table();
+		$use   = static fn (): string => $name;
+		add_filter( 'wp_list_table_class_name', $use, PHP_INT_MAX );
+		$found = $this->rows( array( 's' => 'child' ) ) + $this->rows( array( 's' => 'deep' ) );
+		$all   = $this->rows();
+		wp_set_current_user( $this->insider );
+		wp_get_current_user()->set_role( 'editor' );
+		$inside = $this->rows( array( 's' => 'deep' ) );
+		remove_filter( 'wp_list_table_class_name', $use, PHP_INT_MAX );
+		ksort( $found );
+
+		$this->assertSame( array( 'child' => array( 1, 1, '' ), 'deep' => array( 1, 1, '' ), 'grandchild' => array( 2, 2, '' ) ), $found ); // phpcs:ignore WordPress.Arrays.ArrayDeclarationSpacing -- One line.
+		$this->assertSame( array( 2, 2, '' ), $all['grandchild'] );
+		$this->assertSame( array( 4, 4, '' ), $inside['deep'] );
+	}
+
+	/**
+	 * Makes the table of the plugin once more, above one of WordPress that prints something else around each dash.
+	 *
+	 * @return class-string
+	 */
+	private static function changed_table(): string {
+		$name = 'IntraPress\\Admin\\Contents_List_Table_Of_Later';
+		if ( ! class_exists( $name, false ) ) {
+			require_once ABSPATH . 'wp-admin/includes/class-wp-posts-list-table.php';
+			$core = (string) file_get_contents( ABSPATH . 'wp-admin/includes/class-wp-posts-list-table.php' );
+			$ours = (string) file_get_contents( dirname( __DIR__, 2 ) . '/includes/admin/class-contents-list-table.php' );
+			$code = array(
+				str_replace( array( 'class WP_Posts_List_Table ', '&#8212;' ), array( 'class WP_Posts_List_Table_Of_Later ', '<i>&#8212;</i>' ), $core, $changes ),
+				str_replace( array( 'class Contents_List_Table extends WP_Posts_List_Table ', 'use WP_Posts_List_Table;' ), array( 'class Contents_List_Table_Of_Later extends WP_Posts_List_Table_Of_Later ', 'use WP_Posts_List_Table_Of_Later;' ), $ours, $names ),
+			);
+			self::assertGreaterThan( 1, $changes );
+			self::assertSame( 2, $names );
+			foreach ( $code as $text ) {
+				$file = wp_tempnam();
+				file_put_contents( $file, $text ); // phpcs:ignore WordPress.WP.AlternativeFunctions -- A file of the test.
+				require $file;
+				wp_delete_file( $file );
+			}
+		}
+
+		return $name;
+	}
+
+	/**
 	 * Counts the dashes before and in the title of the first row.
 	 *
 	 * @return int

@@ -43,6 +43,7 @@ final class Numbered_Addresses {
 	 */
 	public static function register(): void {
 		add_action( 'registered_post_type', array( self::class, 'read_only_numbers' ), 10, 2 );
+		// Last, as another plugin can put a path or a type into the query.
 		add_action( 'pre_get_posts', array( self::class, 'read_last_part' ), PHP_INT_MAX );
 		add_filter( 'pre_wp_unique_post_slug', array( self::class, 'slug' ), 10, 5 );
 		add_filter( 'wp_insert_post_data', array( self::class, 'normalize' ), 10, 2 );

@@ -56,7 +56,9 @@ final class Tree_Queries {
 			add_action( 'pre_get_posts', array( self::class, 'ask' ), $priority );
 			add_filter( 'the_posts', array( self::class, 'show' ), $priority );
 		}
+		// The last hook for the parts of a statement, together with the condition of the audience.
 		add_filter( 'posts_clauses_request', array( self::class, 'sort' ), PHP_INT_MAX - 1, 2 );
+		// Only here is it known whether another plugin has WordPress split the query anyway.
 		add_filter( 'split_the_query', array( self::class, 'read_ids_first' ), PHP_INT_MAX, 4 );
 		add_action( 'pre_get_comments', array( self::class, 'ask_for_comments' ), PHP_INT_MAX );
 	}
@@ -149,6 +151,9 @@ final class Tree_Queries {
 	 * Says again in the query what somebody asked for, and takes the parent out of the order: it is a number, and that of a hidden content would tell when it was written.
 	 *
 	 * The ID comes last, so that contents that are the same in everything else always have the same order.
+	 *
+	 * The finished order is searched for the column, not the argument `orderby` for its names. WordPress writes the column from a word, a list, an array and `post_parent__in`, and other plugins add it by themselves. Besides,
+	 * a query for contents and pages together still sorts the pages by their parent, which the argument could not say.
 	 *
 	 * @since 0.1.0
 	 *

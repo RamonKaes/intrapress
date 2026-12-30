@@ -92,17 +92,29 @@ final class Contents_List_Table extends WP_Posts_List_Table {
 	/**
 	 * Shows the title. If WordPress does not know the level, such as in a search, it counts all contents above by itself.
 	 *
+	 * It names the one above in the row only if it has counted, so the level cannot simply be given to it: the name would be missing where something is hidden, and tell that.
+	 *
 	 * @since 0.1.0
 	 *
 	 * @param WP_Post $post Post.
 	 */
 	public function column_title( $post ): void {
-		ob_start();
-		parent::column_title( $post );
-		$html = (string) ob_get_clean();
-		if ( $this->current_level > 0 && $this->current_level !== $this->shown_level ) {
+		$print = function () use ( $post ): string {
+			ob_start();
+			parent::column_title( $post );
+
+			return (string) ob_get_clean();
+		};
+		$html  = $print();
+		// Also if the level is right, so that every row is made in the same way.
+		if ( $this->current_level > 0 ) {
 			// A dash for each level, in WordPress 6.7 with nothing around it.
-			$html = preg_replace_callback( '~(?<=>)((?:<span aria-hidden="true">)?&#8212;(?:</span>)? )(?:\1){' . ( $this->current_level - 1 ) . '}~', fn ( array $found ): string => str_repeat( $found[1], $this->shown_level ), $html, 1 );
+			$html = preg_replace_callback( '~(?<=>)((?:<span aria-hidden="true">)?&#8212;(?:</span>)? )(?:\1){' . ( $this->current_level - 1 ) . '}~', fn ( array $found ): string => str_repeat( $found[1], $this->shown_level ), $html, 1, $count );
+			if ( 1 !== $count ) {
+				// Another WordPress shows the level in another way. Then no row names the one above, but none has the level of the database either.
+				$this->current_level = $this->shown_level;
+				$html                = $print();
+			}
 		}
 		echo $html; // phpcs:ignore WordPress.Security.EscapeOutput -- Written by WordPress.
 	}

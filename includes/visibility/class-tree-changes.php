@@ -59,6 +59,7 @@ final class Tree_Changes {
 	 */
 	public static function watch_requests(): void {
 		foreach ( Tree::types() as $type ) {
+			// Last, as another plugin can name another parent, and nobody may refuse the request once the lock is taken.
 			add_filter( "rest_pre_insert_$type", array( self::class, 'refuse_parent' ), PHP_INT_MAX, 2 );
 		}
 	}
