@@ -50,6 +50,10 @@ Both answers are made of the same lists of rules, so the list, the single page a
 What leads to nothing without this: `WP_Query` with `tax_query` leaves the taxonomy out when it asks for one post by its ID or name, and a list from which something is taken out afterwards has a wrong total and a page
 with a gap, which tells that there is something.
 
+**The condition stands beside all others.** Other plugins add conditions as well, and an OR without brackets in `WHERE` would let contents past one that stands there too. So it is no part of `WHERE`: `DB::limit()` puts it right behind the table, as a join with a table of one row,
+`FROM wp_posts INNER JOIN ( SELECT 1 AS intrapress_1 ) AS intrapress_1 ON ( condition ) … WHERE …`. The database keeps only rows for which both hold, whatever stands in `WHERE`, and counts without the others. That costs no time, see [data-model.md](data-model.md#who-sees-what).
+`SourceGuardTest` holds that no condition of the plugin is added in another way. See [below](#queries-other-plugins-change).
+
 **A hidden ID is one that does not exist.** WordPress answers in many places in another way for a post that is private than for an ID nobody has, such as 401 and 404. So an ID in a request is looked at before WordPress does: one of a
 content whoever asks does not see is replaced by the highest number there can be, and so is one that leads nowhere. The answer is then the same, letter by letter. `Visibility\Known_Ids` does that for the
 REST API, `admin-ajax.php`, the screens and XML-RPC. It gives no right and changes no data: WordPress checks nonces and capabilities afterwards.
@@ -66,8 +70,8 @@ video: they go to the content the first file is attached to.
 
 | Way | How WordPress asks | What happens here |
 | --- | --- | --- |
-| Lists, search, archives, sticky posts, single pages, the admin lists, blocks and widgets that query, the ability `core/content-query` | `WP_Query` | The condition in `posts_where`. `suppress_filters`, which `get_posts()` sets, is switched off for queries that can find contents. If the condition is missing all the same, the query finds nothing. If another plugin answers instead of the database (`posts_pre_query`), its answer is thrown away and the database is asked |
-| Previous and next, lists of months | Statements of their own with a hook for the condition | The condition |
+| Lists, search, archives, sticky posts, single pages, the admin lists, blocks and widgets that query, the ability `core/content-query` | `WP_Query` | The condition in `posts_clauses_request`. `suppress_filters`, which `get_posts()` sets, is switched off for queries that can find contents. If the condition is missing all the same, the query finds nothing. If another plugin answers instead of the database (`posts_pre_query`), its answer is thrown away and the database is asked, with the statement WordPress wrote |
+| Previous and next, lists of months | Statements of their own with a hook for the joins | The condition |
 | Numbers above lists and in filters, months, MIME types, names of custom fields, last changes | Statements of their own, mostly one answer for everybody | Worked out again with the condition and kept for each condition (`Counts`). For "Mine", which has no hook, the condition is put into the statement |
 | One content by its ID | `get_post()`, without a hook | `read_post` and the rights to edit, publish and delete come from the `Reader`. The title, the excerpt, the address, the status, whether comments are open and the image are empty or closed for a content that is hidden |
 | Comments: lists, numbers, mails | `WP_Comment_Query`, `wp_count_comments()` | The condition on the post of the comment. Mails about a comment go only to people who see the content |
@@ -98,6 +102,17 @@ each time zone at another one.
 **In a task in the background there is no person,** so no content is found. A task that sends something has to say for whom, with `wp_set_current_user()` or a `Reader`. Only the revisions of a content that is just being saved
 are found without one, so that WordPress can delete the oldest.
 
+## Queries other plugins change
+
+- **What they add to the parts of a query stays,** with every hook from `posts_search` to `posts_clauses_request`, before or after this plugin. An OR, a GROUP BY behind the conditions, more tables or a hint for an index: the condition holds beside all of it. Only a hint that is added behind the other joins has to come before `PHP_INT_MAX`, since it has to stand right behind the table.
+- **The finished statement of a query for contents is the one WordPress wrote.** What others make of it in `posts_request` and `posts_request_ids` is taken back. Nobody can say what such a statement finds. The database counts before anybody else asks it something, so `found_posts_query` and `found_posts` can lower the total, as for a list
+  with an `offset`, but not raise it. That is one short question more for each list with pages.
+- **A query for other posts,** such as blog posts, finds no contents, files or revisions, whatever is added to it, not even those somebody may see: WordPress keeps some of these answers for everybody, such as the CSS of the site and its menus. Whoever wants news in a list of posts names their type in `post_type`. Such a query costs no question more, and
+  the finished statement belongs to whoever changes it.
+- The same holds for the statements for neighbours, months, comments, terms, comment feeds and the authors of contents, as far as WordPress has hooks for their parts.
+
+`WidenedQueriesTest` widens each of these hooks by itself, before and after the plugin, and `LeakTest` all of them at once.
+
 ## Connecting a content type
 
 The type names the taxonomies, see [audiences.md](audiences.md#connecting-a-content-type), and everything above holds for it. In addition:
@@ -106,7 +121,7 @@ The type names the taxonomies, see [audiences.md](audiences.md#connecting-a-cont
   audience and the author see one. It also says with which switch the type goes, see [modules.md](modules.md#adding-a-module). Do not unregister the type because of that.
 - Its capabilities have to come from [permissions.md](permissions.md), as for the locations. What stands here only takes away from them.
 - `has_archive`, `exclude_from_search` and the rest are free. `publicly_queryable` with `false` is no protection and not needed for one.
-- A statement of your own needs the condition: `Reader::of( get_current_user_id() )->where( $wpdb->posts )`. If it finds nothing but contents, name their types as the second argument: the condition is
+- A statement of your own needs the condition: `Reader::of( get_current_user_id() )->where( $wpdb->posts )`. In a statement others change as well it belongs into the joins, with `DB::limit()`. If it finds nothing but contents, name their types as the second argument: the condition is
   shorter then, and the database can stay in its index. It lets through nothing else in that case, so name only what the statement asks for.
 - `'hierarchical' => true` is possible. **A content below another one has an audience of its own:** it is not hidden because the one above it is. WordPress leaves out a page in its lists of pages if the one
   above is not among them, as it does with drafts. A type in which both belong together has to look at that when somebody saves.
@@ -121,7 +136,8 @@ WordPress functions that query are safe as they are. What takes a shortcut is no
   title and the address are empty then, `$post->post_title` and `$post->post_content` are not.
 - **A route of its own in the REST API** needs the same question in its `permission_callback`.
 - **Nothing that was made for one person may be kept for all,** as in a transient with the HTML of a list. `WP_Query` keeps its results in the right way.
-- **No search service** can answer for contents: for every query that can find some, also for one that asks for posts and contents together, its answer is thrown away and the database is asked.
+- **No search service** can answer for contents: for every query that can find some, also for one that asks for posts and contents together, its answer is thrown away and the database is asked. A site notices that by its search: it finds
+  what WordPress finds, in the order of WordPress, while queries that name nothing but other types still get the hits of the service. Its total cannot be corrected here: a service hands over the hits of one page and a number for all of them.
 - **A list for readers names the status,** `'post_status' => 'publish'`, as the block Latest Posts does. Otherwise WordPress looks for the private contents of whoever is logged in as well and reads every row for that, see [data-model.md](data-model.md#news).
 - **Queries with `suppress_filters`** are asked with all filters if they can find contents or files, since there is no other way to add the condition. Filters of other plugins then change these as well. Queries for
   posts and pages alone stay as they are.
@@ -131,7 +147,13 @@ WordPress functions that query are safe as they are. What takes a shortcut is no
 
 A plugin cannot prevent the following. It is written down so that nobody relies on it.
 
-- **Code with statements of its own** reads what it wants. That holds for the plugins of a site as for WP-CLI: `wp db query`, `wp export` and `wp post delete` ask no one. `wp post list` finds no contents without `--user`.
+- **Code with statements of its own** reads what it wants, and so does whoever changes a statement in the last hook of all, `query`, attaches a second one with UNION, or takes the condition out of the joins of a query for comments, terms or people. That holds for the plugins of a site as for WP-CLI: `wp db query`, `wp export` and `wp post delete` ask no one. `wp post list` finds no contents without `--user`.
+- **What another plugin puts into a finished list,** in `posts_results` or `the_posts`, or into a row, such as the title of another post it joined, is up to that plugin.
+- **A query for other posts with `suppress_filters`** asks none of the hooks for the condition, as WordPress is told. Three hooks change it all the same: `get_meta_sql`, `get_date_sql` and `posts_request_ids`. An OR without brackets there can find contents.
+- **A function that takes itself off a hook while the hook runs.** If another one with a lower priority stands before it, WordPress leaves out the next priority, which can be that of this plugin. Queries for contents are safe from that: without the condition they find nothing, and on the hooks before and after the statement this plugin stands with two priorities. On `posts_request`, `posts_request_ids` and `found_posts_query` it stands first, so a function that runs once can cost the next plugin its turn there, also in a query for other posts. A query for comments or terms has no condition in that case.
+- **A plugin that goes around the hooks of others.** Whoever takes all functions off a hook with `remove_all_filters()`, adds one behind all others while WordPress asks for the finished statement or its answer, or writes into the query between two hooks, decides alone what the query finds.
+- **A `RIGHT JOIN` of another plugin** adds rows of its table that belong to no post the query finds. They have no title and no ID, but with an OR in `WHERE` they count.
+- **The rules of a content somebody edits** are read with `get_the_terms()` and the like. A plugin that adds an OR to such a query, for the terms of a certain post, gives every post of the site wrong categories, and a content wrong rules.
 - **Numbers that are missing.** IDs are given in order. Whoever may write something learns from the next number how much was written since, but not what or by whom; so it is with drafts and revisions.
 - **An address that is taken.** Whoever writes a content with the address `/layoffs` gets `/layoffs-2` if there is one. WordPress asks the database for that without a hook that would help. The type decides what
   its addresses look like.
@@ -172,12 +194,13 @@ answers have to be the same.** So it finds not only words of the content but als
 - **Whoever sees everything gets what WordPress alone would say.** The test asks on all ways as the author of the hidden content, takes the hooks of `Visibility` away and asks again. So a number, a list of months or a neighbour that is
   worked out here cannot be another one than that of WordPress. Where it is another one on purpose, `OTHER_ON_PURPOSE` in the test says why: feeds, sitemaps, embeds, the calendar and trackbacks. The rules and the departments are taken out of an export before both are compared.
 - Routes and content types are taken from WordPress. One that is new and that the test does not know turns it red.
+- **In one round another plugin widens every query,** before and after this one, with a condition that is true for the hidden content, and counts all there is. An administrator of WordPress asks on every way then, and a visitor on pages and in the REST API.
 - Others name the content as well: a menu, a page with its address, sticky posts, a picture above a post that everybody sees, and in one round a content that everybody sees stands below it. Where the ID stands in an answer although nobody asked for it, that is red too.
 
 It takes some minutes. Whoever may do the least asks on every way, an employee and a visitor, the latter without the admin, which needs a login, and so does whoever may do the most: an administrator of WordPress, and for a content of a committee the Intranet Administrator and its author. Those in between, an editor,
 the head of another department and somebody without an assignment, ask on pages, in blocks and in the admin only, and `INTRAPRESS_LEAK_TEST=all` has them ask on every way as well, `--exclude-group leak,ms-required` leaves it out while working, on a multisite `--exclude-group leak,ms-excluded`. The second group stands in the configuration of PHPUnit, which does not count any more once one is named here.
 
-What it does not see: how long an answer takes, what another plugin adds, headers that only a web server sends, and the two requests that end the process of the test, the export of a theme and the image editor for a
+What it does not see: how long an answer takes, what another plugin asks the database by itself, headers that only a web server sends, and the two requests that end the process of the test, the export of a theme and the image editor for a
 file that is no image.
 
 `VisibilityTest` compares list, single content and the rules above for random people and contents, `HiddenContentTest` has what needs a test of its own.
@@ -186,7 +209,7 @@ file that is no image.
 
 | Here | WordPress |
 | --- | --- |
-| Condition in `posts_where` | `perm => readable` and private posts in `WP_Query` |
+| Condition in `posts_clauses_request` | `perm => readable` and private posts in `WP_Query` |
 | `read_post` | `map_meta_cap()` for private posts |
 | Rights for contents of others | `edit_others_posts`, which leaves out nothing in the admin lists |
 | An ID that is hidden | 404 for a private page |

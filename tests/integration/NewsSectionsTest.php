@@ -486,6 +486,23 @@ final class NewsSectionsTest extends WP_UnitTestCase {
 	/**
 	 * WordPress keeps the result of a query until a post changes, and only one with `tax_query` until a term does.
 	 */
+	public function test_a_section_holds_for_what_another_plugin_adds(): void {
+		$ids   = $GLOBALS['wpdb']->posts . '.ID IN ( ' . implode( ', ', $this->items ) . ' )';
+		$lists = static fn (): array => array_map(
+			static function ( Section $section ): array {
+				// Otherwise WordPress is asked to leave out what stands above.
+				Sections::forget();
+				return self::names( do_blocks( self::block( array( 'section' => $section->value ) ) ) );
+			},
+			Section::cases()
+		);
+		// Without the order of a list as well.
+		$plain = static fn (): array => wp_list_pluck( ( new WP_Query( array( 'post_type' => Post_Type::NAME, Sections::VARIABLE => Section::Urgent->value ) ) )->posts, 'post_title' ); // phpcs:ignore WordPress.Arrays.ArrayDeclarationSpacing -- A pair.
+		$alone = array( $lists(), $plain() );
+		add_filter( 'posts_where_paged', static fn ( string $where ): string => "$where OR $ids" );
+		$this->assertSame( $alone, array( $lists(), $plain() ) );
+	}
+
 	public function test_a_channel_shows_at_once_which_items_were_put_into_it_or_taken_out(): void {
 		$channel = self::factory()->term->create( array( 'taxonomy' => Channels::NAME ) );
 		$list    = static fn (): array => self::names( do_blocks( self::block( array( 'section' => 'channel', 'channels' => array( $channel ) ) ) ) ); // phpcs:ignore WordPress.Arrays.ArrayDeclarationSpacing -- One line.

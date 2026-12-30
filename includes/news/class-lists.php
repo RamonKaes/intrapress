@@ -50,9 +50,11 @@ final class Lists {
 	public static function register(): void {
 		add_action( 'pre_get_posts', array( self::class, 'mark' ) );
 		add_filter( 'posts_clauses', array( self::class, 'arrange' ), 10, 2 );
-		add_filter( 'get_previous_post_where', array( self::class, 'limit_neighbours' ), 10, 5 );
-		add_filter( 'get_next_post_where', array( self::class, 'limit_neighbours' ), 10, 5 );
-		add_filter( 'getarchives_where', array( self::class, 'limit_archives' ), 10, 2 );
+		// Behind all others, when they have written what they want behind the table.
+		add_filter( 'posts_clauses_request', array( self::class, 'limit' ), PHP_INT_MAX, 2 );
+		add_filter( 'get_previous_post_join', array( self::class, 'limit_neighbours' ), 10, 5 );
+		add_filter( 'get_next_post_join', array( self::class, 'limit_neighbours' ), 10, 5 );
+		add_filter( 'getarchives_join', array( self::class, 'limit_archives' ), 10, 2 );
 	}
 
 	/**
@@ -87,32 +89,48 @@ final class Lists {
 	}
 
 	/**
-	 * Leaves out what has ended, and puts urgent and pinned items first unless somebody has asked for another order. A query that names a section gets its items only, also if it is no such list.
+	 * Puts urgent and pinned items first unless somebody has asked for another order.
 	 *
 	 * @since 0.1.0
 	 *
-	 * @param mixed    $clauses Parts of the statement; another plugin may have made something else of them.
-	 * @param WP_Query $query   Query.
+	 * @param mixed $clauses Parts of the statement; another plugin may have made something else of them.
+	 * @param mixed $query   Query, a `WP_Query`.
 	 * @return mixed
 	 */
-	public static function arrange( mixed $clauses, WP_Query $query ): mixed {
-		$is_list = true === $query->get( self::VARIABLE );
-		if ( ( ! $is_list && '' === $query->get( Sections::VARIABLE ) ) || ! is_array( $clauses ) || ! is_string( $clauses['where'] ?? null ) || ! is_string( $clauses['orderby'] ?? null ) ) {
+	public static function arrange( mixed $clauses, mixed $query = null ): mixed {
+		if ( ! $query instanceof WP_Query || true !== $query->get( self::VARIABLE ) || ! is_array( $clauses ) || ! is_string( $clauses['orderby'] ?? null ) ) {
 			return $clauses;
 		}
-		$posts   = DB::wpdb()->posts;
-		$front   = self::in_front();
-		$section = Sections::where( $query, $posts, $front['urgent'] );
-		if ( $is_list ) {
-			$clauses['where'] .= ' AND ' . self::has_not_ended( $posts );
-		}
-		if ( '' !== $section ) {
-			$clauses['where'] .= " AND $section";
-		}
-		if ( $is_list && in_array( $query->get( 'orderby' ), array( '', 'date', 'post_date' ), true ) && 'ASC' !== $query->get( 'order' ) ) {
+		if ( in_array( $query->get( 'orderby' ), array( '', 'date', 'post_date' ), true ) && 'ASC' !== $query->get( 'order' ) ) {
+			$posts = DB::wpdb()->posts;
 			// The numbers are in the statement for everybody. Which of them somebody sees is decided by the other conditions.
-			$first              = array_map( static fn ( array $ids ): string => "$posts.ID IN ( " . DB::numbers( $ids ) . ' ) DESC', array_filter( $front ) );
+			$first              = array_map( static fn ( array $ids ): string => "$posts.ID IN ( " . DB::numbers( $ids ) . ' ) DESC', array_filter( self::in_front() ) );
 			$clauses['orderby'] = implode( ', ', array_filter( array( ...array_values( $first ), $clauses['orderby'] ) ) );
+		}
+
+		return $clauses;
+	}
+
+	/**
+	 * Leaves out what has ended. A query that names a section gets its items only, also if it is no such list.
+	 *
+	 * @since 0.1.0
+	 *
+	 * @param mixed $clauses Parts of the statement.
+	 * @param mixed $query   Query, a `WP_Query`.
+	 * @return mixed
+	 */
+	public static function limit( mixed $clauses, mixed $query = null ): mixed {
+		if ( ! $query instanceof WP_Query || ! is_array( $clauses ) ) {
+			return $clauses;
+		}
+		$posts      = DB::wpdb()->posts;
+		$conditions = array(
+			true === $query->get( self::VARIABLE ) ? self::has_not_ended( $posts ) : '',
+			'' !== $query->get( Sections::VARIABLE ) ? Sections::where( $query, $posts, self::in_front()['urgent'] ) : '',
+		);
+		foreach ( array_filter( $conditions ) as $condition ) {
+			$clauses['join'] = DB::limit( $clauses['join'] ?? '', $condition );
 		}
 
 		return $clauses;
@@ -123,15 +141,15 @@ final class Lists {
 	 *
 	 * @since 0.1.0
 	 *
-	 * @param mixed   $where          Condition.
-	 * @param mixed   $in_same_term   Not used.
-	 * @param mixed   $excluded_terms Not used.
-	 * @param mixed   $taxonomy       Not used.
-	 * @param WP_Post $post           Post it starts from.
+	 * @param mixed $join           Joins.
+	 * @param mixed $in_same_term   Not used.
+	 * @param mixed $excluded_terms Not used.
+	 * @param mixed $taxonomy       Not used.
+	 * @param mixed $post           Post it starts from, a `WP_Post`. Old themes ask without it.
 	 * @return mixed
 	 */
-	public static function limit_neighbours( mixed $where, mixed $in_same_term, mixed $excluded_terms, mixed $taxonomy, WP_Post $post ): mixed {
-		return is_string( $where ) && Post_Type::NAME === $post->post_type ? "$where AND p.post_status <> 'private' AND " . self::has_not_ended( 'p' ) : $where;
+	public static function limit_neighbours( mixed $join, mixed $in_same_term = false, mixed $excluded_terms = '', mixed $taxonomy = '', mixed $post = null ): mixed {
+		return $post instanceof WP_Post && Post_Type::NAME === $post->post_type ? DB::limit( $join, "p.post_status <> 'private' AND " . self::has_not_ended( 'p' ) ) : $join;
 	}
 
 	/**
@@ -139,12 +157,12 @@ final class Lists {
 	 *
 	 * @since 0.1.0
 	 *
-	 * @param mixed        $where     Condition.
-	 * @param array<mixed> $arguments Arguments of `wp_get_archives()`.
+	 * @param mixed $join      Joins.
+	 * @param mixed $arguments Arguments of `wp_get_archives()`.
 	 * @return mixed
 	 */
-	public static function limit_archives( mixed $where, array $arguments ): mixed {
-		return is_string( $where ) && Post_Type::NAME === ( $arguments['post_type'] ?? '' ) ? "$where AND " . self::has_not_ended( DB::wpdb()->posts ) : $where;
+	public static function limit_archives( mixed $join, mixed $arguments = null ): mixed {
+		return is_array( $arguments ) && Post_Type::NAME === ( $arguments['post_type'] ?? '' ) ? DB::limit( $join, self::has_not_ended( DB::wpdb()->posts ) ) : $join;
 	}
 
 	/**
@@ -156,7 +174,7 @@ final class Lists {
 	 * @return string
 	 */
 	public static function has_not_ended( string $posts ): string {
-		return 'NOT ' . self::has_ended( $posts );
+		return "$posts.ID NOT IN ( " . self::ended() . ' )';
 	}
 
 	/**
@@ -168,9 +186,20 @@ final class Lists {
 	 * @return string
 	 */
 	public static function has_ended( string $posts ): string {
+		return "$posts.ID IN ( " . self::ended() . ' )';
+	}
+
+	/**
+	 * Returns the statement for the IDs of the items whose end has passed. In a join MariaDB would ask `NOT EXISTS` for each row again.
+	 *
+	 * @since 0.1.0
+	 *
+	 * @return string
+	 */
+	private static function ended(): string {
 		$wpdb = DB::wpdb();
 
-		return (string) $wpdb->prepare( 'EXISTS ( SELECT 1 FROM %i AS passed WHERE passed.post_id = %i.ID AND passed.meta_key = %s AND passed.meta_value <= %s )', $wpdb->postmeta, $posts, Field::End->key(), Details::moment( time() ) );
+		return (string) $wpdb->prepare( 'SELECT passed.post_id FROM %i AS passed WHERE passed.meta_key = %s AND passed.meta_value <= %s', $wpdb->postmeta, Field::End->key(), Details::moment( time() ) );
 	}
 
 	/**

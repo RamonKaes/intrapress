@@ -14,19 +14,21 @@ None yet.
 
 ## Hooks of WordPress that IntraPress answers last
 
-To keep contents from people outside their audience, IntraPress uses the hooks of WordPress with the priority `PHP_INT_MAX`, so that what others change comes before. [visibility.md](visibility.md) names them by the way they close. What follows from it for
+To keep contents from people outside their audience, IntraPress uses the hooks of WordPress with the highest priorities, `PHP_INT_MAX` and the one below it, so that what others change comes before. On `posts_request`, `posts_request_ids` and `found_posts_query` it stands first as well (`PHP_INT_MIN`), to keep what WordPress wrote and counted. [visibility.md](visibility.md) names them by the way they close. What follows from it for
 a plugin or theme:
 
 | If you use | Then |
 | --- | --- |
-| `posts_where`, `posts_clauses` | Your condition stays. Whoever throws away that of IntraPress, later or by rewriting `posts_request`, gets an empty list for contents. |
+| `posts_where`, `posts_clauses` and the others for a part of the statement | What you add stays, and the condition of IntraPress holds beside it. It stands in the joins: whoever throws these away gets an empty list for contents. |
+| `posts_request`, `posts_request_ids` | For a query that can find contents the statement is the one WordPress wrote. Change its parts instead. |
+| `found_posts_query`, `found_posts` | You can lower the total of such a query, but not raise it. Do not count with the parts of the statement by yourself: the condition of IntraPress joins them last, so your number has contents somebody does not see. |
 | `posts_pre_query`, such as a search service | Your answer is not used for a query that can find contents. |
 | `suppress_filters` | It is switched off for such a query. `$query->get( 'suppress_filters' )` tells. |
 | `map_meta_cap` for one post | `do_not_allow` stands for whoever does not see the content, and `exist` for `read_post` of whoever does. |
 | `get_post_metadata` and `delete_post_metadata` for `_thumbnail_id` | Whoever does not see the picture gets the answer for a post without one, and does not take it away. |
 | `the_title`, `get_the_excerpt`, `post_type_link`, `page_link` | They are empty, or the address with the ID, for a content that is hidden from whoever is logged in. A page below such a content has the address with the ID as well. |
 
-A query for posts without an audience, such as blog posts, is left as it is. On a site without a content type that has an audience, all of this does nothing.
+A query for posts without an audience, such as blog posts, finds none of the contents, whatever you add to it. Name their type in `post_type` if you want them, see [visibility.md](visibility.md#queries-other-plugins-change). Everything else about it is left as it is. On a site without a content type that has an audience, all of this does nothing.
 
 ## Arguments of `WP_Query`
 

@@ -536,6 +536,18 @@ final class Reader {
 	}
 
 	/**
+	 * Returns the condition that leaves out contents, files and revisions, for queries that ask for none of them.
+	 *
+	 * @since 0.1.0
+	 *
+	 * @param string $posts Name of the table of the posts in the query, or its alias.
+	 * @return string Prepared SQL.
+	 */
+	public static function where_other( string $posts ): string {
+		return self::has_type( $posts, array( ...Audiences::types(), ...self::PARTS ), 'NOT IN' );
+	}
+
+	/**
 	 * Returns the condition for the type of a post.
 	 *
 	 * @since 0.1.0

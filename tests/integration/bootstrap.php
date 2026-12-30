@@ -66,6 +66,8 @@ require_once dirname( __DIR__ ) . '/support/class-leak-audit.php';
 require_once dirname( __DIR__ ) . '/support/class-stopped.php';
 require_once dirname( __DIR__ ) . '/support/class-term-screen.php';
 require_once dirname( __DIR__ ) . '/support/class-secret.php';
+require_once dirname( __DIR__ ) . '/support/class-widening.php';
+require_once dirname( __DIR__ ) . '/support/trait-queried-site.php';
 require_once dirname( __DIR__ ) . '/support/trait-page-ways.php';
 require_once dirname( __DIR__ ) . '/support/trait-rest-ways.php';
 require_once dirname( __DIR__ ) . '/support/trait-admin-ways.php';

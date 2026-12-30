@@ -69,7 +69,7 @@ final class Hidden_Terms {
 	}
 
 	/**
-	 * Leaves the terms of the plugin out of a query that names no taxonomy. Whoever wants them has to say so.
+	 * Leaves the terms of the plugin out of a query that does not name their taxonomy. Whoever wants them has to say so.
 	 *
 	 * With `term_exists()` WordPress looks in all taxonomies for a slug that is free, also for one of ours. That is still answered: it gets an ID and no name. So is a query for the number of a term in its taxonomy: for that WordPress drops the taxonomy somebody names in `get_term_by()`, and its hooks for the terms of a post hand on nothing else.
 	 *
@@ -83,14 +83,29 @@ final class Hidden_Terms {
 	public static function leave_out( mixed $clauses, mixed $taxonomies = array(), mixed $arguments = array() ): mixed {
 		$is_check   = is_array( $arguments ) && 'all' === ( $arguments['get'] ?? '' ) && 'ids' === ( $arguments['fields'] ?? '' );
 		$has_number = is_array( $arguments ) && ! empty( $arguments['term_taxonomy_id'] );
-		if ( array() !== (array) $taxonomies || $is_check || $has_number || ! is_array( $clauses ) ) {
-			return $clauses;
+		$hidden     = array_filter( get_taxonomies(), static fn ( string $name ): bool => self::is_hidden( $name ) && ! in_array( $name, (array) $taxonomies, true ) );
+
+		return $is_check || $has_number || ! is_array( $clauses ) ? $clauses : self::without( $clauses, array_values( $hidden ) );
+	}
+
+	/**
+	 * Leaves the terms of some taxonomies out of a query.
+	 *
+	 * @since 0.1.0
+	 *
+	 * @param mixed[]  $clauses    Parts of the query.
+	 * @param string[] $taxonomies Names of the taxonomies.
+	 * @return mixed[]
+	 *
+	 * @phpstan-param list<string> $taxonomies
+	 */
+	public static function without( array $clauses, array $taxonomies ): array {
+		if ( array() !== $taxonomies ) {
+			$wpdb = DB::wpdb();
+			// phpcs:ignore WordPress.DB.PreparedSQL, WordPress.DB.PreparedSQLPlaceholders -- One placeholder for each taxonomy.
+			$condition       = (string) $wpdb->prepare( 'tt.taxonomy NOT IN ( ' . implode( ', ', array_fill( 0, count( $taxonomies ), '%s' ) ) . ' )', ...$taxonomies );
+			$clauses['join'] = DB::limit( $clauses['join'] ?? '', $condition, "INNER JOIN $wpdb->term_taxonomy AS tt ON t.term_id = tt.term_id" );
 		}
-		$where = is_string( $clauses['where'] ?? null ) ? $clauses['where'] : '';
-		foreach ( array_filter( get_taxonomies(), array( self::class, 'is_hidden' ) ) as $name ) {
-			$where = ( '' === $where ? '' : "$where AND " ) . DB::wpdb()->prepare( 'tt.taxonomy != %s', $name );
-		}
-		$clauses['where'] = $where;
 
 		return $clauses;
 	}

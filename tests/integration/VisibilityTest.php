@@ -32,6 +32,7 @@ use IntraPress\Tests\Support\Grants;
 use IntraPress\Tests\Support\Locations;
 use IntraPress\Tests\Support\Notices;
 use IntraPress\Tests\Support\Query_Count;
+use IntraPress\Visibility\Queries;
 use IntraPress\Visibility\Reader;
 use IntraPress\Visibility\References;
 use WP_Post;
@@ -632,9 +633,24 @@ final class VisibilityTest extends WP_UnitTestCase {
 
 		$request = static fn (): string => "SELECT ID FROM {$GLOBALS['wpdb']->posts}";
 		add_filter( 'posts_request', $request, PHP_INT_MAX );
-		$this->assertSame( array(), $this->seen( $admin ), 'Nobody gets more than the condition allows, so nothing is found if it is missing.' );
+		$this->assertSame( array( array(), array( $id ) ), array( $this->seen( $other ), $this->seen( $admin ) ), 'The statement of WordPress is asked.' );
 		remove_filter( 'posts_request', $request, PHP_INT_MAX );
+
+		$less = static fn ( array $clauses ): array => array( 'join' => '' ) + $clauses;
+		add_filter( 'posts_clauses_request', $less, PHP_INT_MAX );
+		$this->assertSame( array(), $this->seen( $admin ), 'Nobody gets more than the condition allows, so nothing is found if it is missing.' );
+		remove_filter( 'posts_clauses_request', $less, PHP_INT_MAX );
+		$loose = static fn ( array $clauses ): array => array( 'join' => str_replace( 'INNER JOIN', 'LEFT JOIN', $clauses['join'] ) ) + $clauses;
+		add_filter( 'posts_clauses_request', $loose, PHP_INT_MAX );
+		$this->assertSame( array(), $this->seen( $admin ), 'The same if it does not hold any more.' );
+		remove_filter( 'posts_clauses_request', $loose, PHP_INT_MAX );
 		$this->assertSame( array( $id ), $this->seen( $admin ) );
+		$query = new WP_Query( array( 'post_type' => Notices::TYPE, 'posts_per_page' => 1 ) ); // phpcs:ignore WordPress.Arrays.ArrayDeclarationSpacing -- A pair.
+		$this->assertSame( array( $id ), wp_list_pluck( $query->posts, 'ID' ) );
+		$this->assertStringNotContainsString( '.*', $query->request, 'WordPress asks for the IDs first, and takes what it knows of the posts from its cache.' );
+		remove_all_filters( 'posts_clauses_request' );
+		$this->assertSame( array(), $this->seen( $admin ), 'The same if the condition was never asked for.' );
+		add_filter( 'posts_clauses_request', array( Queries::class, 'limit_posts' ), PHP_INT_MAX - 1, 2 );
 
 		foreach ( array( Notices::TYPE, 'any', array( 'post', Notices::TYPE ) ) as $type ) {
 			$query = array(
@@ -671,10 +687,20 @@ final class VisibilityTest extends WP_UnitTestCase {
 		$this->assertFalse( user_can( self::factory()->user->create( array( 'role' => 'subscriber' ) ), 'read_post', $draft ) );
 		unregister_post_type( self::OTHER );
 		Notices::unregister();
-		$this->assertSame( str_replace( '.ID', '.*', $with ), str_replace( '.ID', '.*', $ask() ) );
+		$plain = static fn ( string $sql ): string => (string) preg_replace( '/post_type NOT IN \( [^)]*/', 'post_type NOT IN ( ', str_replace( '.ID', '.*', $sql ) );
+		$this->assertSame( $plain( $with ), $plain( $ask() ) );
 		$query = new WP_Query( array( 'post_type' => 'any' ) );
 		$this->assertStringNotContainsString( 'term_relationships', $query->request );
 		$this->set_up_types_again();
+
+		$types = Audiences::types();
+		array_map( static fn ( string $type ): bool => unregister_taxonomy_for_object_type( Audiences::TAXONOMY, $type ), $types );
+		$left  = Audiences::types();
+		$query = new WP_Query( array( 'post_type' => 'post' ) );
+		$joins = array( apply_filters( 'getarchives_join', '', array( 'post_type' => 'post' ) ), apply_filters( 'get_next_post_join', '', false, '', 'category', get_post( $post ) ) ); // phpcs:ignore WordPress.NamingConventions.PrefixAllGlobals -- Hooks of WordPress.
+		array_map( static fn ( string $type ): bool => register_taxonomy_for_object_type( Audiences::TAXONOMY, $type ), $types );
+		$this->assertSame( array(), $left );
+		$this->assertStringNotContainsString( 'JOIN', $query->request . implode( '', $joins ) );
 	}
 
 	private function set_up_types_again(): void {

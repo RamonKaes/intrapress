@@ -19,6 +19,7 @@ use IntraPress\Tests\Support\Grants;
 use IntraPress\Tests\Support\Notices;
 use IntraPress\Tests\Support\Secret;
 use IntraPress\Tests\Support\Ways;
+use IntraPress\Tests\Support\Widening;
 use WP_UnitTestCase;
 
 /**
@@ -109,6 +110,7 @@ final class LeakTest extends WP_UnitTestCase {
 	}
 
 	public function tear_down(): void {
+		Widening::remove();
 		unregister_taxonomy( self::TOPIC );
 		Notices::unregister();
 		$GLOBALS['wp_rest_server'] = null;
@@ -273,9 +275,9 @@ final class LeakTest extends WP_UnitTestCase {
 	}
 
 	/**
-	 * Returns who must not see a content, with its type, the rule it has, for each group of ways, whether contents stand below others, and whether the module is switched off.
+	 * Returns who must not see a content, with its type, the rule it has, for each group of ways, whether contents stand below others, whether the module is switched off, and whether another plugin widens every query so that it would find the content.
 	 *
-	 * @return array<string, array{string, string, string, string, bool, bool}>
+	 * @return array<string, array{string, string, string, string, bool, bool, bool}>
 	 */
 	public function outsiders(): array {
 		// Whoever may do the most in WordPress and in the intranet, and whoever may do the least, ask on every way.
@@ -294,24 +296,50 @@ final class LeakTest extends WP_UnitTestCase {
 		}
 		$all = array();
 		foreach ( self::GROUPS as $group ) {
-			$all[ "notices, $group: administrator of WordPress, one below another" ] = array( Notices::TYPE, 'administrator of WordPress', '', $group, true, false );
+			$all[ "notices, $group: administrator of WordPress, one below another" ] = array( Notices::TYPE, 'administrator of WordPress', '', $group, true, false, false );
 			foreach ( self::TYPES as $kind => $type ) {
 				// Those who see it as long as the module is on.
-				$all[ "$kind, $group: author, module off" ]                        = array( $type, 'author', '', $group, false, true );
-				$all[ "$kind, $group: administrator of the intranet, module off" ] = array( $type, 'administrator of the intranet', '', $group, false, true );
+				$all[ "$kind, $group: author, module off" ]                         = array( $type, 'author', '', $group, false, true, false );
+				$all[ "$kind, $group: administrator of the intranet, module off" ]  = array( $type, 'administrator of the intranet', '', $group, false, true, false );
+				$all[ "$kind, $group: administrator of WordPress, another plugin" ] = array( $type, 'administrator of WordPress', '', $group, false, false, true );
+				if ( str_ends_with( $group, 'pages' ) || 'rest' === $group ) {
+					$all[ "$kind, $group: visitor, another plugin" ] = array( $type, 'visitor', '', $group, false, false, true );
+				}
 				foreach ( $people as list( $name, $rule, $asks_everywhere ) ) {
 					// Those in between take many minutes and are asked if somebody wants it, see README.md.
 					if ( ! $asks_everywhere && in_array( $group, array( 'ajax', 'rest', 'rest_changes', 'xmlrpc' ), true ) && 'all' !== getenv( 'INTRAPRESS_LEAK_TEST' ) ) {
 						continue;
 					}
 					if ( 'visitor' !== $name || ! in_array( $group, array( 'ajax', 'admin' ), true ) ) {
-						$all[ "$kind, $group: $name" . ( str_starts_with( $rule, 'committee' ) ? ', committee' : '' ) ] = array( $type, $name, $rule, $group, false, false );
+						$all[ "$kind, $group: $name" . ( str_starts_with( $rule, 'committee' ) ? ', committee' : '' ) ] = array( $type, $name, $rule, $group, false, false, false );
 					}
 				}
 			}
 		}
 
 		return $all;
+	}
+
+	/**
+	 * Holds that the ways take out the IDs of what they add and no others, also if a term of the site has the number the next post would get.
+	 */
+	public function test_an_answer_keeps_the_numbers_of_the_site(): void {
+		global $wpdb;
+		$this->prepare( 'rest_changes' );
+		$ways  = $this->site( Post_Type::NAME )[1];
+		$post  = self::factory()->post->create();
+		$topic = get_term_by( 'slug', 'common', self::TOPIC )->term_id;
+		foreach ( array( $wpdb->terms, $wpdb->term_taxonomy ) as $table ) {
+			$wpdb->update( $table, array( 'term_id' => $post + 1 ), array( 'term_id' => $topic ) ); // phpcs:ignore WordPress.Arrays.ArrayDeclarationSpacing -- A pair.
+		}
+		wp_cache_flush();
+		$add    = 'change: POST /wp/v2/posts ';
+		$change = 'change: POST /wp/v2/test_topic/' . ( $post + 1 ) . ' ';
+		$found  = $this->ask( $ways, 'administrator of the intranet', 'rest_changes', array( $add, $change ) );
+		$this->assertSame( array( $add, $change ), array_keys( $found ), 'The post is added first.' );
+		$this->assertStringContainsString( '"id":NEW,', $found[ $add ] );
+		$this->assertStringContainsString( '"id":' . ( $post + 1 ) . ',', $found[ $change ] );
+		$this->assertStringNotContainsString( 'NEW', $found[ $change ] );
 	}
 
 	/**
@@ -325,12 +353,16 @@ final class LeakTest extends WP_UnitTestCase {
 	 * @param string $group   Group of ways.
 	 * @param bool   $is_tree Whether a content that everybody sees stands below it.
 	 * @param bool   $is_off  Whether the module of the content is switched off.
+	 * @param bool   $widens  Whether another plugin adds conditions with an OR that hold for the content.
 	 */
-	public function test_an_outsider_gets_the_same_answers_as_without_the_content( string $type, string $name, string $rule, string $group, bool $is_tree, bool $is_off ): void {
+	public function test_an_outsider_gets_the_same_answers_as_without_the_content( string $type, string $name, string $rule, string $group, bool $is_tree, bool $is_off, bool $widens ): void {
 		$this->is_tree = $is_tree;
 		update_option( Options::MODULE_NEWS, $is_off ? '0' : '1' );
 		$this->prepare( $group );
 		list( $secret, $ways ) = $this->site( $type, $rule );
+		if ( $widens ) {
+			Widening::add_everywhere();
+		}
 		$this->ask( $ways, 'member', str_ends_with( $group, 'pages' ) ? $group : 'parts' );
 		if ( 'admin' === $group ) {
 			// The lists do some things only once in a request.

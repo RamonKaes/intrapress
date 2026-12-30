@@ -283,7 +283,8 @@ final class DepartmentsTest extends WP_UnitTestCase {
 		$number = get_term( $child, Type::NAME )->term_taxonomy_id;
 		$this->assertSame( $child, get_term_by( 'term_taxonomy_id', $number, Type::NAME )->term_id ?? null );
 		$this->assertSame( array(), get_terms( array( 'include' => array( $child ), 'term_taxonomy_id' => '', 'hide_empty' => false ) ) ); // phpcs:ignore WordPress.Arrays.ArrayDeclarationSpacing -- One line.
-		$this->assertSame( array( 'where' => 'x' ), Hidden_Terms::leave_out( array( 'where' => 'x' ), array( 'category' ) ) );
+		$this->assertSame( array( 'join' => 'x' ), Hidden_Terms::without( array( 'join' => 'x' ), array() ) );
+		$this->assertStringNotContainsString( Type::NAME, Hidden_Terms::leave_out( array(), array( Type::NAME ) )['join'] );
 		$this->assertNull( Hidden_Terms::leave_out( null ) );
 	}
 

@@ -217,6 +217,45 @@ final class NewsListsTest extends WP_UnitTestCase {
 	}
 
 	/**
+	 * An index stands right behind the table, and everybody who writes there does it before the plugin. An end is compared in a form that MariaDB asks for once, not for each item: 40 ms in place of 200 for 40,000 news.
+	 */
+	public function test_another_plugin_names_an_index(): void {
+		add_filter( 'posts_clauses_request', static fn ( array $clauses ): array => array( 'join' => $clauses['join'] . ' FORCE INDEX (type_status_date)' ) + $clauses, 11 );
+		$this->go_to( get_post_type_archive_link( Post_Type::NAME ) );
+		$this->assertSame( self::LISTED, $this->names( $GLOBALS['wp_query']->posts ) );
+		$this->assertMatchesRegularExpression( '/FORCE INDEX.*NOT IN.*passed.*term_relationships/s', $GLOBALS['wp_query']->request, 'MariaDB begins with the last join, and the audience leaves out more.' );
+		$this->assertStringNotContainsString( 'EXISTS', Lists::has_not_ended( 'p' ) );
+		wp_set_current_user( Grants::administrator() );
+		$this->assertCount( 7, self::cells( $this->admin_list( array( 'intrapress_ended' => 'no' ) ), 'date' ) );
+		$_GET['intrapress_ended'] = 'no';
+		$this->assertTrue( is_admin() );
+		$this->assertSame( array(), News_List::filter( array() ), 'Another plugin asks the hook without a query.' );
+	}
+
+	/**
+	 * What another plugin adds to a list follows its rules as well.
+	 */
+	public function test_nothing_that_has_ended_comes_back_with_a_condition_of_another_plugin(): void {
+		$ids = $GLOBALS['wpdb']->posts . '.ID IN ( ' . implode( ', ', $this->items ) . ' )';
+		$add = static fn ( string $where ): string => "$where OR $ids";
+		add_filter( 'posts_where', $add, 5 );
+		add_filter( 'posts_where_paged', $add );
+		$this->assertSame( self::LISTED, $this->listed() );
+		remove_filter( 'posts_where_paged', $add );
+		wp_set_current_user( Grants::administrator() );
+		$ended = fn ( string $answer ): array => array_keys( self::cells( $this->admin_list( array( 'intrapress_ended' => $answer ) ), 'date' ) );
+		$this->assertSame( array( 'over', 'urgent, over', 'pinned, over' ), $ended( 'yes' ) );
+		$this->assertCount( 7, $ended( 'no' ) );
+
+		add_filter( 'getarchives_where', $add, 5 );
+		$this->assertStringNotContainsString( 'September', wp_get_archives( array( 'post_type' => Post_Type::NAME, 'echo' => false ) ) ); // phpcs:ignore WordPress.Arrays.ArrayDeclarationSpacing -- A pair.
+		add_filter( 'get_next_post_where', fn ( string $where ): string => "$where OR p.ID = {$this->items['pinned, over']}", 5 );
+		$GLOBALS['post'] = get_post( $this->items['pinned, soon over'] ); // phpcs:ignore WordPress.WP.GlobalVariablesOverride.Prohibited -- That of the loop.
+		$this->assertSame( array( 'urgent, no end' ), $this->names( array( get_next_post() ) ) );
+		unset( $GLOBALS['post'] );
+	}
+
+	/**
 	 * Returns a list without emptying the object cache before, as `go_to()` does.
 	 *
 	 * @return string[]

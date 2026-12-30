@@ -29,6 +29,7 @@ use IntraPress\Tests\Support\Grants;
 use IntraPress\Tests\Support\Locations;
 use IntraPress\Tests\Support\Log_Data;
 use IntraPress\Tests\Support\Notices;
+use IntraPress\Tests\Support\Table_Audit;
 use WP_Error;
 use WP_Query;
 use WP_UnitTestCase;
@@ -308,11 +309,12 @@ final class SendersTest extends WP_UnitTestCase {
 
 		global $wpdb;
 		$suppress = $wpdb->suppress_errors();
-		$break    = static fn ( string $query ): string => str_contains( $query, Senders::TAXONOMY ) ? 'SELECT NOTHING FROM' : $query;
+		$break    = Table_Audit::breaks_terms_of( Senders::TAXONOMY );
 		$other    = Departments::add( 'Other' );
 		$place    = Locations::add();
 		add_filter( 'query', $break );
 		$this->assertStringContainsString( 'could not be read, so nothing was deleted.', $refusal( $other ) );
+		$this->assertNotNull( get_term( $other, Type::NAME ) );
 		$this->assertFalse( Term_Deletion::prime( Type::NAME ) );
 		$this->assertNull( Deletion::is_used( $place ) );
 		$this->assertInstanceOf( WP_Error::class, Editor::send_as( $one, Scope::organization() ) );

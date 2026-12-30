@@ -22,7 +22,8 @@ defined( 'ABSPATH' ) || exit;
  * Puts the condition of the `Reader` into every query with which WordPress looks for posts and comments.
  *
  * `WP_Query` leaves its filters out if somebody asks with `suppress_filters`, as `get_posts()` does. So that is switched off for queries that can find contents.
- * Should the condition be missing all the same, or somebody else answer instead of the database, the query finds nothing.
+ * Another plugin may add what it likes to the conditions, before or after this one: see `DB::limit()`. In a query for contents only WordPress and the database answer, with the statement
+ * WordPress wrote. Should the condition be missing there all the same, the query finds nothing. A query for other posts finds no contents, whatever somebody adds to it.
  *
  * A feed has no contents of the intranet at all: programs read it without a login, keep it and pass it on.
  *
@@ -31,13 +32,20 @@ defined( 'ABSPATH' ) || exit;
 final class Queries {
 
 	/**
-	 * Conditions the running queries were given.
+	 * Priorities of a function that has to come last. It stands there twice: if another function takes itself off a hook while it runs, WordPress can leave out the next priority.
+	 *
+	 * @since 0.1.0
+	 */
+	private const LAST = array( PHP_INT_MAX - 1, PHP_INT_MAX );
+
+	/**
+	 * What is known of the queries for contents: the join with their condition, the statements WordPress wrote for them by the hook it hands them to, and how many contents the database counted.
 	 *
 	 * @since 0.1.0
 	 *
-	 * @var WeakMap<WP_Query, string>|null
+	 * @var WeakMap<WP_Query, array{join: string, statements: array<string, string>, total: int|null}>|null
 	 */
-	private static ?WeakMap $conditions = null;
+	private static ?WeakMap $known = null;
 
 	/**
 	 * IDs of the posts WordPress is saving at the moment. A revision is a post as well and is saved while its content is.
@@ -58,18 +66,23 @@ final class Queries {
 	private static bool $has_all_comments = false;
 
 	/**
-	 * Registers the hooks. They come last, so that nobody takes the condition out again.
+	 * Registers the hooks. They come last, so that nobody takes the condition out again, but for those that keep what WordPress wrote or counted before others change it. Only the lists of news add theirs after it, which puts them before it in the statement: MariaDB begins with the last join, and the audience leaves out more than an end does.
 	 *
 	 * @since 0.1.0
 	 */
 	public static function register(): void {
-		add_action( 'pre_get_posts', array( self::class, 'let_filters_in' ), PHP_INT_MAX );
-		add_filter( 'posts_where', array( self::class, 'limit_posts' ), PHP_INT_MAX, 2 );
-		add_filter( 'posts_pre_query', array( self::class, 'insist' ), PHP_INT_MAX, 2 );
-		add_filter( 'comment_feed_where', array( self::class, 'limit_comment_feed' ), PHP_INT_MAX );
-		add_filter( 'get_previous_post_where', array( self::class, 'limit_neighbours' ), PHP_INT_MAX, 5 );
-		add_filter( 'get_next_post_where', array( self::class, 'limit_neighbours' ), PHP_INT_MAX, 5 );
-		add_filter( 'getarchives_where', array( self::class, 'limit_archives' ), PHP_INT_MAX, 2 );
+		foreach ( self::LAST as $priority ) {
+			add_action( 'pre_get_posts', array( self::class, 'let_filters_in' ), $priority );
+		}
+		add_filter( 'posts_clauses_request', array( self::class, 'limit_posts' ), PHP_INT_MAX - 1, 2 );
+		add_filter( 'posts_request', array( self::class, 'keep_statement' ), PHP_INT_MIN, 2 );
+		add_filter( 'posts_request_ids', array( self::class, 'keep_statement' ), PHP_INT_MIN, 2 );
+		add_filter( 'found_posts_query', array( self::class, 'count' ), PHP_INT_MIN, 2 );
+		self::come_last();
+		add_filter( 'comment_feed_join', array( self::class, 'limit_comment_feed' ), PHP_INT_MAX );
+		add_filter( 'get_previous_post_join', array( self::class, 'limit_neighbours' ), PHP_INT_MAX, 5 );
+		add_filter( 'get_next_post_join', array( self::class, 'limit_neighbours' ), PHP_INT_MAX, 5 );
+		add_filter( 'getarchives_join', array( self::class, 'limit_archives' ), PHP_INT_MAX, 2 );
 		add_action( 'pre_get_comments', array( self::class, 'separate_comments' ), PHP_INT_MAX );
 		add_filter( 'comments_clauses', array( self::class, 'limit_comments' ), PHP_INT_MAX, 2 );
 		// WordPress saves a revision at 9.
@@ -125,9 +138,19 @@ final class Queries {
 	 * @return bool
 	 */
 	private static function concerns( WP_Query $query ): bool {
-		$is_saving = array( 'revision' ) === self::types( $query ) && $query->get( 'post_parent' ) > 0 && in_array( $query->get( 'post_parent' ), self::$saved, true );
+		return Reader::concerns( self::types( $query ) ) && ! self::is_saving( $query );
+	}
 
-		return ! $is_saving && Reader::concerns( self::types( $query ) );
+	/**
+	 * Tells whether WordPress looks for the revisions of the content it is saving.
+	 *
+	 * @since 0.1.0
+	 *
+	 * @param WP_Query $query Query.
+	 * @return bool
+	 */
+	private static function is_saving( WP_Query $query ): bool {
+		return array( 'revision' ) === self::types( $query ) && $query->get( 'post_parent' ) > 0 && in_array( $query->get( 'post_parent' ), self::$saved, true );
 	}
 
 	/**
@@ -158,15 +181,38 @@ final class Queries {
 	}
 
 	/**
-	 * Has WordPress ask the filters for a query that can find contents.
+	 * Has WordPress ask the filters for a query that can find contents, and forgets what the same object has asked before.
 	 *
 	 * @since 0.1.0
 	 *
 	 * @param WP_Query $query Query.
 	 */
 	public static function let_filters_in( WP_Query $query ): void {
+		unset( self::$known[ $query ] );
+		self::come_last();
 		if ( self::concerns( $query ) ) {
 			$query->set( 'suppress_filters', false );
+		}
+	}
+
+	/**
+	 * Puts the functions for the finished statement and what comes after it behind those somebody has added since. On a hook that is running they would get lost.
+	 *
+	 * @since 0.1.0
+	 */
+	private static function come_last(): void {
+		$last = array(
+			'posts_pre_query'   => 'insist',
+			'posts_request_ids' => 'ask_for_ids',
+			'found_posts'       => 'limit_total',
+		);
+		foreach ( $last as $hook => $method ) {
+			if ( ! doing_filter( $hook ) ) {
+				foreach ( self::LAST as $priority ) {
+					remove_filter( $hook, array( self::class, $method ), $priority );
+					add_filter( $hook, array( self::class, $method ), $priority, 2 );
+				}
+			}
 		}
 	}
 
@@ -175,40 +221,122 @@ final class Queries {
 	 *
 	 * @since 0.1.0
 	 *
-	 * @param mixed    $where Conditions so far.
-	 * @param WP_Query $query Query.
+	 * @param mixed $clauses Parts of the query.
+	 * @param mixed $query   Query, a `WP_Query`. Other plugins ask these hooks for queries of their own as well. Without one it can be for any posts.
 	 * @return mixed
 	 */
-	public static function limit_posts( mixed $where, WP_Query $query ): mixed {
-		if ( ! self::concerns( $query ) ) {
-			return $where;
+	public static function limit_posts( mixed $clauses, mixed $query = null ): mixed {
+		$query = $query instanceof WP_Query ? $query : new WP_Query();
+		if ( array() === Audiences::types() || self::is_saving( $query ) ) {
+			return $clauses;
 		}
-		$condition                  = self::condition( $query );
-		self::$conditions         ??= new WeakMap();
-		self::$conditions[ $query ] = $condition;
+		$concerns        = self::concerns( $query );
+		$condition       = $concerns ? self::condition( $query ) : Reader::where_other( DB::wpdb()->posts );
+		$clauses         = (array) $clauses;
+		$join            = DB::join( $clauses['join'] ?? '', $condition );
+		$clauses['join'] = DB::limit( $clauses['join'] ?? '', $condition );
+		if ( $concerns ) {
+			self::$known         ??= new WeakMap();
+			self::$known[ $query ] = array(
+				'join'       => $join,
+				'statements' => array(),
+				'total'      => null,
+			);
+		}
 
-		return ( is_string( $where ) ? $where : '' ) . " AND $condition";
+		return $clauses;
 	}
 
 	/**
-	 * Finds nothing if the condition did not get into the query, and lets nobody else answer. A search service knows no audience, and its number of
-	 * hits would tell that there is more.
+	 * Remembers a statement as WordPress wrote it. What others make of it does not count for contents. There is no telling what it finds then, and whoever wants another order or less has hooks for the parts of it.
 	 *
 	 * @since 0.1.0
 	 *
-	 * @param mixed    $posts Answer of somebody else, or null.
-	 * @param WP_Query $query Query.
+	 * @param mixed $statement Statement for the posts or for their IDs.
+	 * @param mixed $query     Query, a `WP_Query`.
+	 * @return mixed The same.
+	 */
+	public static function keep_statement( mixed $statement, mixed $query = null ): mixed {
+		if ( $query instanceof WP_Query && isset( self::$known[ $query ] ) ) {
+			$known = self::$known[ $query ];
+			// The first one stays: others ask the hook by themselves.
+			$known['statements']  += array( (string) current_filter() => (string) $query->request );
+			self::$known[ $query ] = $known;
+			self::come_last();
+		}
+
+		return $statement;
+	}
+
+	/**
+	 * Asks for the IDs of contents with the statement of WordPress as well.
+	 *
+	 * @since 0.1.0
+	 *
+	 * @param mixed $statement Statement for the IDs of the posts.
+	 * @param mixed $query     Query, a `WP_Query`.
 	 * @return mixed
 	 */
-	public static function insist( mixed $posts, WP_Query $query ): mixed {
-		if ( ! self::concerns( $query ) ) {
+	public static function ask_for_ids( mixed $statement, mixed $query = null ): mixed {
+		return $query instanceof WP_Query ? self::$known[ $query ]['statements']['posts_request_ids'] ?? $statement : $statement;
+	}
+
+	/**
+	 * Keeps how many contents the database counted. It has to be asked before somebody else asks it anything, since it tells the number of the last statement only.
+	 *
+	 * @since 0.1.0
+	 *
+	 * @param mixed $statement Statement for the number of the posts.
+	 * @param mixed $query     Query, a `WP_Query`.
+	 * @return mixed
+	 */
+	public static function count( mixed $statement, mixed $query = null ): mixed {
+		if ( ! $query instanceof WP_Query || ! isset( self::$known[ $query ] ) ) {
+			return $statement;
+		}
+		$total                 = (int) DB::wpdb()->get_var( 'SELECT FOUND_ROWS()' ); // phpcs:ignore WordPress.DB.DirectDatabaseQuery -- The question of WordPress.
+		self::$known[ $query ] = array( 'total' => $total ) + self::$known[ $query ];
+
+		return "SELECT $total";
+	}
+
+	/**
+	 * Has the database answer a query for contents, with the statement of WordPress, and nobody else. A search service knows no audience, and its number of
+	 * hits would tell that there is more. Without the condition the query finds nothing.
+	 *
+	 * @since 0.1.0
+	 *
+	 * @param mixed $posts Answer of somebody else, or null.
+	 * @param mixed $query Query, a `WP_Query`.
+	 * @return mixed
+	 */
+	public static function insist( mixed $posts, mixed $query = null ): mixed {
+		if ( ! $query instanceof WP_Query || ( ! isset( self::$known[ $query ] ) && ! self::concerns( $query ) ) ) {
 			return $posts;
 		}
-		$condition            = self::$conditions[ $query ] ?? '';
+		$known                = self::$known[ $query ] ?? null;
+		$statement            = $known['statements']['posts_request'] ?? '';
 		$query->found_posts   = 0;
 		$query->max_num_pages = 0;
+		if ( null === $known || ! str_contains( $statement, $known['join'] ) ) {
+			return array();
+		}
+		$query->request = $statement;
 
-		return '' !== $condition && str_contains( (string) $query->request, $condition ) ? null : array();
+		return null;
+	}
+
+	/**
+	 * Lets nobody make the number of contents higher than the database counted. Somebody who skips the first ones takes them off here.
+	 *
+	 * @since 0.1.0
+	 *
+	 * @param mixed $total Number of posts.
+	 * @param mixed $query Query, a `WP_Query`.
+	 * @return mixed
+	 */
+	public static function limit_total( mixed $total, mixed $query = null ): mixed {
+		return $query instanceof WP_Query && isset( self::$known[ $query ] ) ? min( is_numeric( $total ) ? (int) $total : 0, self::$known[ $query ]['total'] ?? count( (array) $query->posts ) ) : $total;
 	}
 
 	/**
@@ -216,12 +344,11 @@ final class Queries {
 	 *
 	 * @since 0.1.0
 	 *
-	 * @param mixed $where Conditions so far, with the word `WHERE`.
+	 * @param mixed $join Joins so far.
 	 * @return mixed
 	 */
-	public static function limit_comment_feed( mixed $where ): mixed {
-		// Whatever another plugin leaves of it, this condition stands there.
-		return ( is_string( $where ) && '' !== trim( $where ) ? "$where AND " : 'WHERE ' ) . Reader::nobody()->where_comment( DB::wpdb()->comments );
+	public static function limit_comment_feed( mixed $join ): mixed {
+		return DB::limit( $join, Reader::nobody()->where_comment( DB::wpdb()->comments ) );
 	}
 
 	/**
@@ -229,15 +356,15 @@ final class Queries {
 	 *
 	 * @since 0.1.0
 	 *
-	 * @param mixed   $where          Conditions so far. The posts are called `p` there.
-	 * @param mixed   $in_same_term   Not used.
-	 * @param mixed   $excluded_terms Not used.
-	 * @param mixed   $taxonomy       Not used.
-	 * @param WP_Post $post           Post to start from.
+	 * @param mixed $join           Joins so far. The posts are called `p` there.
+	 * @param mixed $in_same_term   Not used.
+	 * @param mixed $excluded_terms Not used.
+	 * @param mixed $taxonomy       Not used.
+	 * @param mixed $post           Post to start from, a `WP_Post`. Old themes ask without it.
 	 * @return mixed
 	 */
-	public static function limit_neighbours( mixed $where, mixed $in_same_term, mixed $excluded_terms, mixed $taxonomy, WP_Post $post ): mixed {
-		return is_string( $where ) && Reader::concerns( array( $post->post_type ) ) ? $where . ' AND ' . Reader::of( get_current_user_id() )->where( 'p', array( $post->post_type ) ) : $where;
+	public static function limit_neighbours( mixed $join, mixed $in_same_term = false, mixed $excluded_terms = '', mixed $taxonomy = '', mixed $post = null ): mixed {
+		return self::limit_type( $join, 'p', $post instanceof WP_Post ? $post->post_type : '' );
 	}
 
 	/**
@@ -245,14 +372,32 @@ final class Queries {
 	 *
 	 * @since 0.1.0
 	 *
-	 * @param mixed   $where     Conditions so far.
-	 * @param mixed[] $arguments Arguments of `wp_get_archives()`.
+	 * @param mixed $join      Joins so far.
+	 * @param mixed $arguments Arguments of `wp_get_archives()`.
 	 * @return mixed
 	 */
-	public static function limit_archives( mixed $where, array $arguments ): mixed {
-		$type = $arguments['post_type'] ?? '';
+	public static function limit_archives( mixed $join, mixed $arguments = null ): mixed {
+		$type = is_array( $arguments ) ? $arguments['post_type'] ?? '' : '';
 
-		return is_string( $where ) && is_string( $type ) && Reader::concerns( array( $type ) ) ? $where . ' AND ' . Reader::of( get_current_user_id() )->where( DB::wpdb()->posts, array( $type ) ) : $where;
+		return self::limit_type( $join, DB::wpdb()->posts, is_string( $type ) ? $type : '' );
+	}
+
+	/**
+	 * Adds the condition to a query for the posts of one type.
+	 *
+	 * @since 0.1.0
+	 *
+	 * @param mixed  $join  Joins so far.
+	 * @param string $posts Name of the table of the posts in the query, or its alias.
+	 * @param string $type  Post type. Empty for all of them.
+	 * @return mixed
+	 */
+	private static function limit_type( mixed $join, string $posts, string $type ): mixed {
+		if ( array() === Audiences::types() ) {
+			return $join;
+		}
+
+		return DB::limit( $join, Reader::concerns( array( $type ) ) ? Reader::of( get_current_user_id() )->where( $posts, array( $type ) ) : Reader::where_other( $posts ) );
 	}
 
 	/**
@@ -282,10 +427,9 @@ final class Queries {
 		if ( self::$has_all_comments || ! is_array( $clauses ) || ! Reader::concerns( array() ) ) {
 			return $clauses;
 		}
-		$where            = is_string( $clauses['where'] ?? null ) ? $clauses['where'] : '';
-		$asked            = $query instanceof WP_Comment_Query ? $query->query_vars : array();
-		$is_few           = array() !== array_filter( array_intersect_key( $asked, array_flip( array( 'post_id', 'post__in', 'comment__in' ) ) ) );
-		$clauses['where'] = ( '' === $where ? '' : "$where AND " ) . Reader::of( get_current_user_id() )->where_comment( DB::wpdb()->comments, $is_few );
+		$asked           = $query instanceof WP_Comment_Query ? $query->query_vars : array();
+		$is_few          = array() !== array_filter( array_intersect_key( $asked, array_flip( array( 'post_id', 'post__in', 'comment__in' ) ) ) );
+		$clauses['join'] = DB::limit( $clauses['join'] ?? '', Reader::of( get_current_user_id() )->where_comment( DB::wpdb()->comments, $is_few ) );
 
 		return $clauses;
 	}

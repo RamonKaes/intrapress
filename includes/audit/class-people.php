@@ -162,7 +162,7 @@ final class People {
 	 * @param WP_User_Query $query Query.
 	 */
 	public static function limit_to_log( WP_User_Query $query ): void {
-		if ( true !== $query->get( 'intrapress_in_log' ) || ! is_string( $query->query_where ) ) {
+		if ( true !== $query->get( 'intrapress_in_log' ) ) {
 			return;
 		}
 
@@ -170,6 +170,8 @@ final class People {
 		$table = Schema::table( 'audit_log' );
 
 		// Not EXISTS: MariaDB turns that into a list of everybody in the log, which it reads all of for it.
-		$query->query_where .= (string) $wpdb->prepare( ' AND ( ( SELECT 1 FROM %i WHERE actor_id = %i.ID LIMIT 1 ) IS NOT NULL OR ( SELECT 1 FROM %i WHERE user_id = %i.ID LIMIT 1 ) IS NOT NULL )', $table, $wpdb->users, $table, $wpdb->users );
+		$condition = (string) $wpdb->prepare( '( ( SELECT 1 FROM %i WHERE actor_id = %i.ID LIMIT 1 ) IS NOT NULL OR ( SELECT 1 FROM %i WHERE user_id = %i.ID LIMIT 1 ) IS NOT NULL )', $table, $wpdb->users, $table, $wpdb->users );
+
+		$query->query_from = DB::limit( $query->query_from, $condition, "FROM $wpdb->users" );
 	}
 }

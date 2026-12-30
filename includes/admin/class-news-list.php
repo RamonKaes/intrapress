@@ -54,7 +54,7 @@ final class News_List {
 		add_action( "manage_{$type}_posts_custom_column", array( self::class, 'show_column' ), 10, 2 );
 		add_filter( 'display_post_states', array( self::class, 'states' ), 10, 2 );
 		add_action( 'restrict_manage_posts', array( self::class, 'show_filter' ), 10, 2 );
-		add_filter( 'posts_where', array( self::class, 'filter' ), 10, 2 );
+		add_filter( 'posts_clauses_request', array( self::class, 'filter' ), PHP_INT_MAX, 2 );
 	}
 
 	/**
@@ -165,17 +165,18 @@ final class News_List {
 	 *
 	 * @since 0.1.0
 	 *
-	 * @param mixed    $where Condition; another plugin may have made something else of it.
-	 * @param WP_Query $query Query.
+	 * @param mixed $clauses Parts of the statement; another plugin may have made something else of them.
+	 * @param mixed $query   Query, a `WP_Query`.
 	 * @return mixed
 	 */
-	public static function filter( mixed $where, WP_Query $query ): mixed {
+	public static function filter( mixed $clauses, mixed $query = null ): mixed {
 		$chosen = self::chosen();
-		if ( '' === $chosen || ! is_string( $where ) || ! is_admin() || ! $query->is_main_query() || Post_Type::NAME !== $query->get( 'post_type' ) ) {
-			return $where;
+		if ( '' === $chosen || ! is_admin() || ! is_array( $clauses ) || ! $query instanceof WP_Query || ! $query->is_main_query() || Post_Type::NAME !== $query->get( 'post_type' ) ) {
+			return $clauses;
 		}
-		$posts = DB::wpdb()->posts;
+		$posts           = DB::wpdb()->posts;
+		$clauses['join'] = DB::limit( $clauses['join'] ?? '', 'yes' === $chosen ? Lists::has_ended( $posts ) : Lists::has_not_ended( $posts ) );
 
-		return "$where AND " . ( 'yes' === $chosen ? Lists::has_ended( $posts ) : Lists::has_not_ended( $posts ) );
+		return $clauses;
 	}
 }

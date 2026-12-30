@@ -178,6 +178,22 @@ final class AuditQueryTest extends WP_UnitTestCase {
 		$this->assertSame( array(), People::search( 'nobody has this name' ) );
 	}
 
+	public function test_nobody_the_log_does_not_know_is_found_with_a_condition_of_another_plugin(): void {
+		$stranger = self::factory()->user->create();
+		wp_set_current_user( 1 );
+		Log_Data::clear();
+		foreach ( array( 10, PHP_INT_MAX ) as $priority ) {
+			add_action(
+				'pre_user_query',
+				static function ( \WP_User_Query $query ) use ( $stranger ): void {
+					$query->query_where .= " OR ID = $stranger";
+				},
+				$priority
+			);
+		}
+		$this->assertSame( array(), People::search( 'nobody has this name' ) );
+	}
+
 	public function test_a_search_that_matches_too_many_says_so(): void {
 		global $wpdb;
 		wp_set_current_user( 1 );
