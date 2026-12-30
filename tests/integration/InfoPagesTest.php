@@ -376,8 +376,12 @@ final class InfoPagesTest extends WP_UnitTestCase {
 	 * WordPress takes whatever another plugin makes of an answer: an array, with or without the links in it, or a simpler object.
 	 */
 	public function test_an_answer_another_plugin_has_made_new_says_no_more(): void {
-		$hidden = Info_Pages::add( rules: array( 'departments-' . Departments::add( 'Sales' ) ) );
+		$sales  = array( 'departments-' . Departments::add( 'Sales' ) );
+		$hidden = Info_Pages::add( rules: $sales );
 		$below  = Info_Pages::add( post: array( 'post_parent' => $hidden ) );
+		$top    = Info_Pages::add();
+		$next   = Info_Pages::add( post: array( 'post_parent' => $top ) );
+		$deeper = Info_Pages::add( post: array( 'post_parent' => Info_Pages::add( rules: $sales, post: array( 'post_parent' => $top ) ) ) );
 		$reader = Grants::person();
 		$editor = Grants::person( 'editor' );
 		Assignments::add( $reader, array( 'department' => Departments::add( 'IT' ) ) );
@@ -417,6 +421,11 @@ final class InfoPagesTest extends WP_UnitTestCase {
 				$this->assertSame( array( $below, 0 ), array( $answer['id'], $answer['parent'] ), $name );
 				$this->assertArrayNotHasKey( 'up', $answer['_links'] ?? array(), $name );
 			}
+			// One that has moved up looks like one that always stood there, down to the order.
+			$moved = $ask( 'GET', "info-pages/$deeper" )[1];
+			$there = $ask( 'GET', "info-pages/$next" )[1];
+			$this->assertSame( array( $top, $top ), array( $moved['parent'], $there['parent'] ), $name );
+			$this->assertSame( wp_json_encode( $there['_links']['up'] ?? null ), wp_json_encode( $moved['_links']['up'] ?? null ), $name );
 			remove_filter( 'rest_prepare_' . Post_Type::NAME, $way );
 			remove_filter( 'rest_prepare_' . News_Type::NAME, $way );
 		}

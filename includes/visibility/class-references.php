@@ -263,7 +263,9 @@ final class References {
 		}
 		$links = $data['_links'] ?? null;
 		if ( is_array( $links ) && isset( $links['up'] ) ) {
-			$links['up']    = array( array( 'href' => rest_url( rest_get_route_for_post( $above ) ) ) );
+			// Its other attributes stay, in their order, as everything else would tell what happened.
+			$link           = is_array( $links['up'] ) ? reset( $links['up'] ) : null;
+			$links['up']    = array( array_merge( is_array( $link ) ? $link : array(), array( 'href' => rest_url( rest_get_route_for_post( $above ) ) ) ) );
 			$data['_links'] = $above > 0 ? $links : array_diff_key( $links, array( 'up' => true ) );
 		}
 		if ( ! $response instanceof WP_HTTP_Response ) {
