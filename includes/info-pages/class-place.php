@@ -10,7 +10,10 @@ namespace IntraPress\Info_Pages;
 
 use IntraPress\Audience\Senders;
 use IntraPress\Audience\Term_Store;
+use IntraPress\Database\DB;
+use IntraPress\Visibility\Tree_Changes;
 use WP_Error;
+use WP_Post;
 
 defined( 'ABSPATH' ) || exit;
 
@@ -19,9 +22,59 @@ defined( 'ABSPATH' ) || exit;
  *
  * A page without an area is no page of another area. An import has the pages before anybody has given them one, and the tree has to stay meanwhile.
  *
+ * What stands above and below a page that gets another area is put right by `Audience\Editor` with `Tree_Changes::settle()`, in the same step.
+ *
  * @since 0.1.0
  */
 final class Place {
+
+	/**
+	 * Registers the hook.
+	 *
+	 * @since 0.1.0
+	 */
+	public static function register(): void {
+		// After area and audience are stored, on every way.
+		add_action( 'wp_after_insert_post', array( self::class, 'repair' ), 10, 2 );
+	}
+
+	/**
+	 * Puts right what a request has left behind that died after it had stored another area for the page.
+	 *
+	 * @since 0.1.0
+	 *
+	 * @param mixed $post_id Not used.
+	 * @param mixed $post    Page that was saved, or another post.
+	 */
+	public static function repair( mixed $post_id, mixed $post = null ): void {
+		if ( ! $post instanceof WP_Post || Post_Type::NAME !== $post->post_type ) {
+			return;
+		}
+		$wpdb = DB::wpdb();
+		$rows = DB::rows(
+			(string) $wpdb->prepare(
+				'SELECT other.ID FROM %i AS page
+				INNER JOIN %i AS other ON other.post_type = page.post_type AND ( other.ID = page.post_parent OR other.post_parent = page.ID )
+				INNER JOIN %i AS own ON own.object_id = page.ID
+				INNER JOIN %i AS own_kind ON own_kind.term_taxonomy_id = own.term_taxonomy_id AND own_kind.taxonomy = %s
+				INNER JOIN %i AS theirs ON theirs.object_id = other.ID AND theirs.term_taxonomy_id <> own.term_taxonomy_id
+				INNER JOIN %i AS their_kind ON their_kind.term_taxonomy_id = theirs.term_taxonomy_id AND their_kind.taxonomy = %s
+				WHERE page.ID = %d LIMIT 1',
+				$wpdb->posts,
+				$wpdb->posts,
+				$wpdb->term_relationships,
+				$wpdb->term_taxonomy,
+				Senders::TAXONOMY,
+				$wpdb->term_relationships,
+				$wpdb->term_taxonomy,
+				Senders::TAXONOMY,
+				$post->ID
+			)
+		);
+		if ( array() !== ( $rows ?? array() ) ) {
+			Tree_Changes::repair( $post->ID );
+		}
+	}
 
 	/**
 	 * Says why a page cannot stand below another one, for `Tree_Changes`.
@@ -37,29 +90,33 @@ final class Place {
 	}
 
 	/**
-	 * Says why a page with an area cannot stand below another page.
+	 * Says why a page with an area cannot stand below another page. One that is not there is a matter of WordPress: an import can bring it later.
 	 *
 	 * @since 0.1.0
 	 *
-	 * @param string[]|WP_Error $area  Keys of the area of the page. There is one, or none yet; with more nobody knows where it belongs.
+	 * @param string[]|WP_Error $area  Keys of the area of the page. There is one, or none yet.
 	 * @param int               $above ID of the one above.
-	 * @return WP_Error|null
+	 * @return WP_Error|null With the status 500 if it is not known, since one of them has several areas, or one this version does not know.
 	 *
 	 * @phpstan-param list<string>|WP_Error $area
 	 */
 	public static function refusal( array|WP_Error $area, int $above ): ?WP_Error {
-		if ( Post_Type::NAME !== get_post_type( $above ) ) {
-			return self::refuse( __( 'An info page can only stand below another info page.', 'intrapress' ) );
+		$type = get_post_type( $above );
+		if ( Post_Type::NAME !== $type ) {
+			return false === $type ? null : self::refuse( __( 'An info page can only stand below another info page.', 'intrapress' ) );
 		}
-		$other = Term_Store::stored( $above, Senders::TAXONOMY );
+		$areas = array();
+		foreach ( array( $area, Term_Store::stored( $above, Senders::TAXONOMY ) ) as $keys ) {
+			$known = $keys instanceof WP_Error ? $keys : Senders::from_keys( $keys );
+			if ( $known instanceof WP_Error ) {
+				return $known;
+			}
+			$areas[] = $known;
+		}
+		list( $own, $other ) = $areas;
 
-		return match ( true ) {
-			$area instanceof WP_Error             => $area,
-			$other instanceof WP_Error            => $other,
-			array() === $area, array() === $other => null,
-			array( $area[0] ) === $area && $other === $area => null,
-			default                               => self::refuse( __( 'The page above belongs to another area. Choose one of the same area, or none.', 'intrapress' ) ),
-		};
+		return null === $own || null === $other || $own->equals( $other ) ? null
+			: self::refuse( __( 'The page above belongs to another area. Choose one of the same area, or none.', 'intrapress' ) );
 	}
 
 	/**

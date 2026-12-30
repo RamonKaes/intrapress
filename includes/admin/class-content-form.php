@@ -17,6 +17,7 @@ use IntraPress\Audience\Rule;
 use IntraPress\Audience\Senders;
 use IntraPress\Capabilities;
 use IntraPress\Permissions\Scope;
+use IntraPress\Visibility\Tree_Changes;
 use WP_Error;
 use WP_Post;
 
@@ -180,6 +181,9 @@ final class Content_Form {
 		$is_stopped = null !== $error && Publication::is_out( $post->post_status ) && Publication::is_out( $status );
 		if ( null !== $error ) {
 			$exchange->release();
+		}
+		if ( null !== $sent['sender'] ) {
+			Tree_Changes::await_area( $id );
 		}
 		self::$sent[ $id ] = $sent + array(
 			'error'         => $error,

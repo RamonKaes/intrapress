@@ -12,6 +12,7 @@ use IntraPress\Audience\Exchange;
 use IntraPress\Audience\Field;
 use IntraPress\Audience\Numbered_Addresses;
 use IntraPress\Audience\Publication;
+use IntraPress\Database\Lock;
 use stdClass;
 use WP_Error;
 use WP_Post;
@@ -131,7 +132,7 @@ abstract class Contents_Controller extends Posts_Controller {
 	}
 
 	/**
-	 * Saves a content with what it gets by itself. The request is as it was sent afterwards.
+	 * Saves a content with what it gets by itself. That goes into a copy, so the request stays as it was sent.
 	 *
 	 * @since 0.1.0
 	 *
@@ -142,25 +143,43 @@ abstract class Contents_Controller extends Posts_Controller {
 	 * @phpstan-param WP_REST_Request<array<string, mixed>> $request
 	 */
 	private function save( WP_REST_Request $request, ?WP_Post $before ): WP_REST_Response|WP_Error {
-		$defaults = $this->defaults( $request, $before );
-		if ( $defaults instanceof WP_Error ) {
-			return $defaults;
+		$is_filled = $this->has_defaults( $request, $before );
+		if ( ! $is_filled ) {
+			return $this->save_as_sent( $request, $before );
 		}
-		$sent = array();
-		foreach ( $defaults as $name => $value ) {
-			$sent[ $name ] = $request[ $name ];
-			$request->set_param( $name, $value );
+		// Until the content is stored nobody else changes what they come from.
+		if ( ! Lock::take() ) {
+			return Lock::refusal();
 		}
 		try {
-			return $this->save_as_sent( $request, $before );
-		} finally {
-			foreach ( $sent as $name => $value ) {
-				unset( $request[ $name ] );
-				if ( null !== $value ) {
-					$request->set_param( $name, $value );
-				}
+			$defaults = $this->defaults( $request, $before );
+			if ( $defaults instanceof WP_Error ) {
+				return $defaults;
 			}
+			$filled = clone $request;
+			foreach ( $defaults as $name => $value ) {
+				$filled->set_param( $name, $value );
+			}
+
+			return $this->save_as_sent( $filled, $before );
+		} finally {
+			Lock::release();
 		}
+	}
+
+	/**
+	 * Tells whether `defaults()` has something to say about a request.
+	 *
+	 * @since 0.1.0
+	 *
+	 * @param WP_REST_Request $request Request.
+	 * @param WP_Post|null    $before  Content as it is, or null for a new one.
+	 * @return bool
+	 *
+	 * @phpstan-param WP_REST_Request<array<string, mixed>> $request
+	 */
+	protected function has_defaults( WP_REST_Request $request, ?WP_Post $before ): bool { // phpcs:ignore Generic.CodeAnalysis.UnusedFunctionParameter -- For the types that have some.
+		return false;
 	}
 
 	/**

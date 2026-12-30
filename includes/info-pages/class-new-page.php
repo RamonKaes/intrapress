@@ -11,6 +11,7 @@ namespace IntraPress\Info_Pages;
 use IntraPress\Audience\Areas;
 use IntraPress\Audience\Audiences;
 use IntraPress\Audience\Rule;
+use IntraPress\Audience\Rules;
 use IntraPress\Audience\Senders;
 use IntraPress\Capabilities;
 use IntraPress\Permissions\Module;
@@ -51,7 +52,12 @@ final class New_Page {
 			if ( $keys instanceof WP_Error ) {
 				return $keys;
 			}
-			array_unshift( $choices, Audiences::rules( $keys ) );
+			$rules = Audiences::rules( $keys );
+			// A rule for something that is archived by now stays where it is, but nobody could choose it again.
+			$possible = array_values( array_filter( $rules, static fn ( Rule $rule ): bool => null === Rules::check( array( $rule ), array(), null ) ) );
+			if ( array() === $rules || array() !== $possible ) {
+				array_unshift( $choices, $possible );
+			}
 		}
 		foreach ( $choices as $rules ) {
 			$reached = Areas::of( $rules );

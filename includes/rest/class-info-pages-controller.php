@@ -18,6 +18,7 @@ use IntraPress\Info_Pages\Place;
 use IntraPress\Permissions\Scope;
 use IntraPress\Visibility\Known_Ids;
 use IntraPress\Visibility\Tree;
+use IntraPress\Visibility\Tree_Changes;
 use WP_Error;
 use WP_Post;
 use WP_REST_Request;
@@ -77,7 +78,23 @@ final class Info_Pages_Controller extends Contents_Controller {
 	}
 
 	/**
+	 * Tells whether a request can give a page its first area, or another one.
+	 *
+	 * @since 0.1.0
+	 *
+	 * @param WP_REST_Request $request Request.
+	 * @param WP_Post|null    $before  Page as it is, or null for a new one.
+	 * @return bool
+	 *
+	 * @phpstan-param WP_REST_Request<array<string, mixed>> $request
+	 */
+	protected function has_defaults( WP_REST_Request $request, ?WP_Post $before ): bool {
+		return isset( $request[ Field::SENDER ] ) || isset( $request['parent'] );
+	}
+
+	/**
 	 * Returns what a new page gets if a request does not say so: the area and the audience of the page above it, or the audience its area gives, and the last place. It is new as long as it has no area, see `New_Page`.
+	 * A page that has one and gets another one is only checked: whether it can stand below the page that was chosen for that.
 	 *
 	 * @since 0.1.0
 	 *
@@ -89,8 +106,8 @@ final class Info_Pages_Controller extends Contents_Controller {
 	 */
 	protected function defaults( WP_REST_Request $request, ?WP_Post $before ): array|WP_Error {
 		$stored = null === $before ? array() : Term_Store::stored( $before->ID, Senders::TAXONOMY );
-		if ( array() !== $stored ) {
-			return $stored instanceof WP_Error ? $stored : array();
+		if ( $stored instanceof WP_Error ) {
+			return $stored;
 		}
 		$shown = null === $before ? 0 : Tree::above( $before ) ?? 0;
 		$sent  = is_numeric( $request['parent'] ) ? (int) $request['parent'] : null;
@@ -101,11 +118,16 @@ final class Info_Pages_Controller extends Contents_Controller {
 		}
 		$key     = $request[ Field::SENDER ];
 		$is_sent = is_string( $key ) && '' !== $key;
+		$is_new  = array() === $stored;
 		$area    = match ( true ) {
-			$is_sent                     => Senders::from_key( $key ),
-			null !== $sent && $above > 0 => Senders::of( $above, true ),
-			default                      => null,
+			$is_sent                                => Senders::from_key( $key ),
+			$is_new && null !== $sent && $above > 0 => Senders::of( $above, true ),
+			default                                 => null,
 		};
+		if ( ! $is_new && ( null === $area || array( $key ) === $stored ) ) {
+			// It stays in its area, and `Tree_Changes` asks whether the page above fits.
+			return array();
+		}
 		$refusal = $above > 0 ? Place::refusal( $area instanceof Scope ? array( Senders::key( $area ) ) : array(), $above ) : null;
 		if ( null !== $refusal && $above !== $shown ) {
 			return $refusal;
@@ -113,6 +135,12 @@ final class Info_Pages_Controller extends Contents_Controller {
 		if ( ! $area instanceof Scope ) {
 			// It stays new. What is sent and no area is refused by `Field`.
 			return $area ?? array();
+		}
+		if ( null !== $before ) {
+			Tree_Changes::await_area( $before->ID );
+		}
+		if ( ! $is_new ) {
+			return array();
 		}
 		if ( null !== $refusal ) {
 			// What was shown above it is no choice for an area, so it goes to the top.

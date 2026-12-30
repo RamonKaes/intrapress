@@ -14,6 +14,7 @@ use IntraPress\Audit\Log;
 use IntraPress\Database\Lock;
 use IntraPress\Permissions\Access;
 use IntraPress\Permissions\Scope;
+use IntraPress\Visibility\Tree_Changes;
 use WP_Error;
 
 defined( 'ABSPATH' ) || exit;
@@ -138,12 +139,20 @@ final class Editor {
 			}
 			$change = static fn (): ?WP_Error => null === $sender ? null : self::replace_sender( $post_id, $senders, $sender );
 			if ( null === $rules || $before instanceof WP_Error ) {
-				return $change();
+				$stored = $change();
+			} else {
+				$error  = null === $may ? null : self::refuse_none( $post_id, $before, $rules );
+				$stored = $error ?? self::replace( $post_id, $before, self::once( $rules ), null !== $may, $change );
 			}
-			$error  = null === $may ? null : self::refuse_none( $post_id, $before, $rules );
-			$stored = $error ?? self::replace( $post_id, $before, self::once( $rules ), null !== $may, $change );
+			if ( $stored instanceof WP_Error ) {
+				return $stored;
+			}
+			if ( null !== $sender ) {
+				// Not before both are stored. If one of them is refused, the content gets the old ones back and has to be where it was.
+				Tree_Changes::settle( $post_id );
+			}
 
-			return $stored instanceof WP_Error ? $stored : null;
+			return null;
 		} finally {
 			Lock::release();
 		}

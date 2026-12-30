@@ -11,6 +11,7 @@ namespace IntraPress\Audience;
 use IntraPress\Capabilities;
 use IntraPress\Database\Lock;
 use IntraPress\Permissions\Scope;
+use IntraPress\Visibility\Tree_Changes;
 use WP_Error;
 
 defined( 'ABSPATH' ) || exit;
@@ -152,6 +153,7 @@ final class Exchange {
 	 */
 	public function release(): void {
 		$this->before = null;
+		Tree_Changes::forget_area( $this->post_id );
 		remove_action( 'shutdown', array( $this, 'stop' ), 0 );
 		if ( $this->is_locked ) {
 			$this->is_locked = false;
@@ -175,6 +177,8 @@ final class Exchange {
 		$now       = null === $sender ? null : Senders::of( $this->post_id, true );
 		$is_theirs = null === $sender || $now instanceof WP_Error || true === $now?->equals( $sender );
 		if ( ( array() !== $lost || ! $is_theirs ) && ( ! $is_written || $this->is_withdrawn() ) ) {
+			// With the old sender it stays where it is, whatever was chosen for the new one.
+			Tree_Changes::await_area( $this->post_id );
 			Editor::address( $this->post_id, $is_theirs ? null : $sender, array() === $lost ? null : Audiences::chosen( Audiences::rules( $lost ), array() ) );
 		}
 		$this->release();

@@ -17,16 +17,26 @@ What info pages share with news is described once: sender and audience in [audie
 | Sender | Required to publish: the area in whose name it is written. The page belongs to it. |
 | Audience | Required to publish. Only those who may edit the page see all of it. |
 | Page above it | Another info page of [the same area](#the-same-area-as-the-page-above), or none. Each page has an audience of its own, see [visibility.md](visibility.md#contents-below-others). |
-| Order | A number, the smallest one stands first. Only those who may edit the page learn it: a gap between two numbers would tell of a hidden page. |
+| Order | A number, the smallest one stands first. Only those who may edit the page learn it. A gap between two numbers says no more than that something is or was in between: a deleted page leaves one as well. |
 
 It has nothing that ends or stands in front of others, and no channels. There are no comments, as on news.
 
 ## The same area as the page above
 
 Readers go through the pages area by area, so a page and the one above it belong to the same one. `Info_Pages\Place` says so, and is asked whenever a page is moved, on every way: the REST API refuses it with 400 and says why, every other way leaves the page where it is and
-stores the rest. The page above is asked for under the lock, see [visibility.md](visibility.md#contents-below-others). Nothing but an info page can stand above one.
+stores the rest. The page above is asked for under the lock, see [visibility.md](visibility.md#contents-below-others). Nothing but an info page can stand above one. Whoever gives a page an area, the first one or another one, asks it once more, see [below](#another-area).
 
 **A page without an area is no page of another area.** An import brings the pages and no areas, and the tree has to stay until somebody has given each of them one. For the same reason a page can get its place first and its area later.
+
+### Another area
+
+If a page gets another area, the pages below it stay in the old one. They and the page itself then go where they belong, on every way:
+
+- **The pages below it move up,** as if the page had been deleted: below the one above it if that has their area, otherwise to the top. Those in the Trash as well, or one could come out of it below a page of another area. Their date stays, since nobody has changed them.
+- **The page itself goes to the top,** or below a page of the new area if one is chosen in the same step. The REST API refuses a page above that does not fit; the form puts the page at the top then. The parent that was shown and is sent back is no choice.
+- **A page that fits already stays,** and so does one below it. That is so if the page had no area before.
+
+Nothing is moved before area and audience are both stored. **If one of them is refused, the page keeps its place,** and so do those below it. If a request dies in between, the next one that saves the page puts the rest right. That a page above cannot be seen is no reason to refuse anything, or the answer would tell of it.
 
 ## What a new page begins with
 
@@ -35,11 +45,11 @@ A page is new as long as it has no area, whatever its status is: the block edito
 | Field | What it gets |
 | --- | --- |
 | Sender | The area of the page above, if the request names one |
-| Audience | Below another page the audience of that one, also if that is nobody. Who may not edit the page above is not told for whom else it is meant, and gets the audience of the area. |
+| Audience | Below another page the audience of that one, also if that is nobody. A rule that nobody could choose any more, for example for an archived department, is left out. If none is left, the page gets the audience of the area. Who may not edit the page above is not told for whom else it is meant, and gets the audience of the area. |
 | Audience of an area | Organization and human resources: the whole organization. A location: everybody there. A department, also at one location: with its sub-departments, or without them if whoever writes may not write to them. |
 | Order | The last place among the pages they see beside it |
 
-It counts as if it had been sent, so the same rights are asked for, and the answer has it. An empty audience that is sent is meant: nobody. **Once a page has an area, nothing comes by itself any more:** neither another page above nor another area changes its audience. A program that calls
+It counts as if it had been sent, so the same rights are asked for, and the answer has it. It is read under the lock, so a colleague who gives the page an area in the same moment is not overruled. An empty audience that is sent is meant: nobody. **Once a page has an area, nothing comes by itself any more:** neither another page above nor another area changes its audience. A program that calls
 `Audience\Editor` or `wp_insert_post()` gets nothing by itself.
 
 ## The address
