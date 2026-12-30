@@ -292,6 +292,23 @@ index of its own.
   the highest number there is keeps it from taking the list apart again. For the comments of a single content it still looks at the one post.
 - A shorter form for comments on files, with the parent as a value, gave wrong answers in MariaDB 12.3 for 46 of 98,000 comments. So nothing is asked in that way, and the random test compares comments as well.
 
+**The condition stands in a join since 2026-12-29,** so that nothing another plugin adds to `WHERE` lets a content past it, see [visibility.md](visibility.md#one-place-decides). Both versions were measured in turns, each question in a process of its own, while tests ran on the computer:
+
+| Median | In `WHERE` | In a join |
+| --- | --- | --- |
+| Newest 10 news, an employee | 7.0 ms | 6.8 ms |
+| Page 1 of the news with the total, an employee | 43.4 ms | 42.9 ms |
+| … somebody in human resources | 120 ms | 119 ms |
+| … the head of the largest division | 140 ms | 143 ms |
+| Archive of the news with the total, an employee | 76.1 ms | 74.6 ms |
+| … somebody in human resources | 128 ms | 127 ms |
+| The next content, an employee | 301 ms | 308 ms |
+| Page 1 of 5,000 blog posts with the total | 3.9 ms | 4.5 ms |
+| The same, while another plugin adds an OR | 359 ms, one content too many | 5.8 ms |
+
+- MySQL 8.4 answers the same statements with the same rows, and each of them takes as long in both forms.
+- A list with a total asks one short question more: the database counts before another plugin can ask it anything.
+
 **What stays slow:** a media library with 10,000 files attached to contents takes 260 to 440 ms, since the content of each file has to be found. Files whose content was deleted add nothing to that: the database makes a list of them once. To look for
 each file by itself took two to five times as long, with 1,000 contents and 11,000 files.
 
@@ -340,7 +357,7 @@ question which items stand in front, 13 ms, which a persistent object cache keep
 | An intranet administrator | 45.1 / 47.2 ms | 79.8 / 81.5 ms |
 
 - **What stands in front is looked for first,** and the list is ordered by these IDs. To ask each item in the order took 65 to 305 ms.
-- **The end is asked with `NOT EXISTS`.** That adds 10 ms. The end is compared with a whole minute, so the statement stays the same for a minute and `WP_Query` can keep its result.
+- **What has ended is left out with `NOT IN`,** after the audience. That adds 10 ms. With `NOT EXISTS` MariaDB asks for each item again as soon as the condition stands in a join: 180 to 230 ms for the archive in place of 40. The end is compared with a whole minute, so the statement stays the same for a minute and `WP_Query` can keep its result.
 - **A list names the status.** Without it WordPress asks for `post_status = 'publish' OR ( post_author = … AND post_status = 'private' )` as soon as somebody is logged in. No index has type, status, date and author, so the database reads all items: 351 ms for
   the first page and 854 ms for the newest ten, instead of 16 and 0.1, in WordPress alone and without an audience. The tables above name the status as well.
 
