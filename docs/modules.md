@@ -7,7 +7,7 @@ A module is a part of the intranet with rights of its own, a value of `Permissio
 | --- | --- | --- |
 | `locations`, `departments`, `positions`, `assignments`, `grants`, `audit_log` | No | – |
 | `news` | Yes | `intrapress_module_news` |
-| `info_pages` | Not offered yet: off, without a switch | `intrapress_module_info_pages` |
+| `info_pages`, see [info-pages.md](info-pages.md) | Not offered yet: off, without a switch | `intrapress_module_info_pages` |
 
 A module without a content type is not there yet and has no switch. One that is not finished has none either and is off, see `Module::is_offered()`: info pages are being built.
 

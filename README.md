@@ -96,7 +96,7 @@ The source is in English, and a German translation (informal "du") comes with th
 | `blocks/` | Definitions of the blocks, one `block.json` each |
 | `assets/` | Scripts for the browser, without a build step |
 | `languages/` | Translations, written by `npm run i18n` |
-| `docs/` | [Data model](docs/data-model.md), [locations](docs/locations.md), [departments](docs/departments.md), [assignments](docs/assignments.md), [permissions](docs/permissions.md), [audiences](docs/audiences.md), [modules](docs/modules.md), [news](docs/news.md), [who sees a content](docs/visibility.md), [audit log](docs/audit-log.md), [hooks](docs/hooks.md) and the [review matrix](docs/review.md) |
+| `docs/` | [Data model](docs/data-model.md), [locations](docs/locations.md), [departments](docs/departments.md), [assignments](docs/assignments.md), [permissions](docs/permissions.md), [audiences](docs/audiences.md), [modules](docs/modules.md), [news](docs/news.md), [info pages](docs/info-pages.md), [who sees a content](docs/visibility.md), [audit log](docs/audit-log.md), [hooks](docs/hooks.md) and the [review matrix](docs/review.md) |
 | `tests/support/` | Shared code of the guards |
 | `tests/unit/` | Tests without WordPress |
 | `tests/integration/` | Tests with the WordPress test suite |

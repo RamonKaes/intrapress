@@ -9,10 +9,12 @@ namespace IntraPress\Tests\Integration;
 
 use IntraPress\Audience\Audiences;
 use IntraPress\Capabilities;
+use IntraPress\Database\Schema;
 use IntraPress\Info_Pages\Page_View;
 use IntraPress\Info_Pages\Post_Type;
 use IntraPress\News\Post_Type as News_Type;
 use IntraPress\Options;
+use IntraPress\Permissions\Grants as Stored_Grants;
 use IntraPress\Permissions\Module;
 use IntraPress\Permissions\Right;
 use IntraPress\Permissions\Role;
@@ -199,6 +201,20 @@ final class InfoPagesTest extends WP_UnitTestCase {
 		$author = Grants::person( 'editor', Scope::department( $it ) );
 		$member = Grants::person();
 		$other  = Grants::person();
+		$chair  = Grants::person();
+		// There are no committees yet, so nobody can grant a role there or write for one.
+		$GLOBALS['wpdb']->insert(
+			Schema::table( 'grants' ),
+			array(
+				'user_id'   => $chair,
+				'role'      => 'committee_chair',
+				'scope'     => 'committee',
+				'scope_id'  => 5,
+				'first_day' => '2020-01-01',
+				'starts_at' => '2020-01-01 00:00:00',
+			)
+		);
+		Stored_Grants::forget();
 		Assignments::add( $member, array( 'department' => $sales ) );
 		Assignments::add( $other, array( 'department' => $it ) );
 		$people = array(
@@ -208,6 +224,8 @@ final class InfoPagesTest extends WP_UnitTestCase {
 			'resources'     => Grants::person( 'human_resources' ),
 			'administrator' => Grants::administrator(),
 			'employee'      => $other,
+			// Whoever wrote something for a committee sees it only with a right there, so what they wrote has a condition for each module.
+			'chair'         => $chair,
 		);
 		$ids    = array();
 		foreach ( array( "departments-$sales", "departments-$it", 'organization' ) as $rule ) {
@@ -218,6 +236,10 @@ final class InfoPagesTest extends WP_UnitTestCase {
 					$ids[] = Info_Pages::add( $sender, array( $rule ), $post );
 				}
 			}
+		}
+		foreach ( array( News::add( post: array( 'post_author' => $chair ) ), Info_Pages::add( post: array( 'post_author' => $chair ) ) ) as $post_id ) {
+			wp_set_object_terms( $post_id, 'committee-5', Audiences::TAXONOMY );
+			$ids[] = $post_id;
 		}
 		foreach ( array( array( '1', '1' ), array( '1', '0' ), array( '0', '1' ), array( '0', '0' ) ) as list( $news, $pages ) ) {
 			update_option( Options::MODULE_NEWS, $news );

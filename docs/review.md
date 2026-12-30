@@ -66,6 +66,7 @@ was red without a reason in the code. To repeat an order, take the seed from its
 | Permissions | partly | ✓ | partly | partly | partly | partly | partly | – | ✓ | ✓ |
 | Audiences | partly | ✓ | partly | partly | partly | partly | partly | partly | partly | ✓ |
 | News | ✓ | partly | partly | partly | partly | partly | partly | partly | partly | ✓ |
+| Info pages | ✓ | partly | partly | partly | partly | partly | partly | partly | partly | ✓ |
 | Switches for modules | ✓ | ✓ | ✓ | ✓ | – | ✓ | – | partly | partly | ✓ |
 | Admin screens | partly | ✓ | partly | partly | partly | partly | partly | partly | partly | ✓ |
 | Actions of `admin-post.php` | – | ✓ | – | partly | – | ✓ | ✓ | – | ✓ | ✓ |
@@ -356,7 +357,7 @@ An entry that fits no row is a new row.
   - Multisite: the suite runs on a network. Each site has its own rules, and `NetworkTest` asks for the same person and the same IDs on two sites.
   - Core: the counterparts stand in the document. `DataModelGuardTest` and `ContentTypeGuardTest` hold that the taxonomy and the option are documented and go with the uninstall.
 - **Ways to a content:** lists, search, archives, feeds, sitemaps, single pages, numbers, comments, the REST API, `admin-ajax.php`, screens, XML-RPC, menus, blocks, redirects, embeds, exports. What is done on each of them stands in
-  [visibility.md](visibility.md). The tests ask about news and about two types of their own.
+  [visibility.md](visibility.md). The tests ask about news, about info pages and about types of their own.
   - Audience: `LeakTest` asks on every way with the content and on the same site without it, and both answers have to be the same letter by letter. It takes the routes and their parameters, the actions of `admin-ajax.php`, the methods of
     XML-RPC, the blocks, the widgets and the content types from WordPress; a route or a type it does not know is red. The counter-test asks as those who see the content, so that a way that no longer answers is noticed. A second one asks as somebody who sees everything, with the plugin and with WordPress alone, and what differs on purpose is listed in the test. It found that the filter for months left out months. While it was built it found, among others: 401 instead of 404 for an ID
     in seven places, the date of the last comment in the feeds, the number of a term, months and custom fields in filters, a second address for the same method of XML-RPC, the title of a picture in XML-RPC, the slug of a content in the address of the one below it, the ID in **Insert into post**, and the ID of a hidden picture in the media window, the box of the classic editor and an export. That last one came up when it asked as a super admin on every way and looked for IDs on the screens as well. `HiddenContentTest` has what needs a request of its own: mails about comments, trackbacks, embeds, **Empty Trash**, exports, page caches.
@@ -381,7 +382,7 @@ An entry that fits no row is a new row.
     administrator of WordPress and as the Intranet Administrator, the dashboard, the link to edit and the export as the former, the editor as the latter; the pages without a login. Missing: a test in a browser; WordPress 6.7, 320 pixels, the menus and the media library by hand.
   - Multisite: the suite and the leak test run on a network as well, the latter also as a super admin for a content of a committee. `NetworkContentsTest` has contents with the same IDs on two sites, and asks from one of them who wrote something on the other. Missing: the search of the network admin.
   - Core: the counterparts stand in the document.
-- **Contents below others:** what somebody sees above and below a content if one in between is hidden, and what is stored then; the rules stand in [visibility.md](visibility.md#contents-below-others). No type of the plugin is hierarchical yet, so the tests have one of their own.
+- **Contents below others:** what somebody sees above and below a content if one in between is hidden, and what is stored then; the rules stand in [visibility.md](visibility.md#contents-below-others). Info pages are such a type, and `LeakTest` asks for one that stands among others; the other tests have a type of their own.
   - Audience: `LeakTest` lets visible contents stand directly below the hidden one, below two hidden ones in a row, below a hidden one at the top and below each other, takes the hidden ones out as `wp_delete_post()` does, and compares every answer.
     It asks for the parent and for what is below each of them, by the arguments of queries, functions, the REST API, abilities and XML-RPC, sorts by parent, opens the list in the admin with each number of rows, and moves each content below each other one. Not seen: `get_post()` without a query, see [visibility.md](visibility.md#what-remains).
   - Rights: whoever does not see a content cannot put something below it, and learns no more from the refusal than for an ID nobody has, which `TreeChangesTest` holds for the REST API, a form, XML-RPC and `wp_update_post()`. Who may move something is decided by the type, therefore `partly`.
@@ -427,6 +428,17 @@ An entry that fits no row is a new row.
     screen reader. Missing: a real screen reader.
   - Multisite: the suite and the leak test run on a network. `NetworkTest` holds that every site makes its addresses again. Missing: news on two sites.
   - Core: the counterparts stand in the document: `wp_insert_post_data`, `save_post`, post states, the date panel of the block editor.
+- **Info pages:** the type, its rights and its addresses; the rules stand in [info-pages.md](info-pages.md). The module is not finished, off and not offered. Its routes, its screens and its fields are held by the guards of the REST API, of the menu and of the content types.
+  - Audience: `LeakTest` asks for a hidden page on every way WordPress has, one with visible pages above and below it, also with the module off and with a plugin that widens the queries.
+  - Rights: `InfoPagesTest` compares who may read, edit, publish and delete a page with a news item of the same sender, audience and status, for nine people, holds that a right for news is none for info pages, and that a list with both types has what each of six people may read, with each of the two modules on and off. Examples, therefore `partly`.
+  - Input: `RestGuardTest` tries every parameter. Examples, therefore `partly`.
+  - At once: a page goes through the same classes as a news item, `Publication`, `Exchange` and `Contents_Controller`, and `NewsSavingTest` holds the order there. Missing: the same test for a page.
+  - Volume: a list was measured with 50,000 contents of two modules, see [data-model.md](data-model.md#who-sees-what). Missing: the list in the admin, whose columns for sender and audience are not there yet.
+  - State: published, drafts and in the Trash; an author whose account is deleted. Missing: planned and private pages by themselves.
+  - Failure: the REST API names what is missing before a page goes live, and any other way leaves it a draft. Missing: the forms, which come with the panels for sender and audience.
+  - Display: `InfoPagesTest` holds that a theme shows it with its template for pages, for classic and block themes, and that there is no page before or after it. Missing: all that is seen by hand, since nothing leads to a page yet.
+  - Multisite: the suite and the leak test run on a network. Missing: pages on two sites.
+  - Core: `InfoPagesTest` compares the type with `page` and is red for each difference that is not listed there.
 - **Switches for modules:** what is closed while a module is off, and what stays, stands in [modules.md](modules.md). `ModulesTest` takes the modules with a switch from the plugin and registers a type of each.
   - Audience: contents, drafts, files, revisions, comments and the files of a deleted content are gone for a member, the author, a head, the intranet administrator, an administrator of WordPress and a super admin, and their
     number is 0. `LeakTest` asks on every way with the module off, as the author and as the intranet administrator, and `VisibilityTest` compares list and single content for random people.

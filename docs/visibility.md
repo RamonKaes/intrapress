@@ -135,7 +135,7 @@ are found without one, so that WordPress can delete the oldest.
 
 The type names the taxonomies, see [audiences.md](audiences.md#connecting-a-content-type), and everything above holds for it. In addition:
 
-- `'intrapress_module' => 'news'` in `register_post_type()` says to which module the type belongs, with a value of `Permissions\Module`. The rights of that module open contents to those who have them. Without it only the
+- `'intrapress_module' => 'news'` in `register_post_type()` says to which module the type belongs, with a value of `Permissions\Module`. Where somebody has the same rights in several modules, their types share one condition. The rights of that module open contents to those who have them. Without it only the
   audience and the author see one. It also says with which switch the type goes, see [modules.md](modules.md#adding-a-module). Do not unregister the type because of that.
 - Its capabilities have to come from [permissions.md](permissions.md), as for the locations. What stands here only takes away from them.
 - `has_archive`, `exclude_from_search` and the rest are free. `publicly_queryable` with `false` is no protection and not needed for one.
