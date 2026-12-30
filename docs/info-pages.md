@@ -44,7 +44,7 @@ The model is the type `page`. `InfoPagesTest` compares the arguments of both and
 | --- | --- |
 | Type `intrapress_page`, hierarchical, at the same place in the menu | `page` |
 | Capabilities of its own, for the sender and the audience of each page | `edit_pages` and the others, for the whole site |
-| Neither **Parent** nor **Order** in the form (`page-attributes`). If the theme has templates to choose from for info pages, the classic editor shows both in the box for that; only pages somebody sees stand there. | Both. The choice there names pages of every area. |
+| Neither **Parent** nor **Order** in the form (`page-attributes`). If the theme has templates to choose from for info pages, the classic editor shows **Parent** in the box for that, with the pages somebody sees. | Both. The choice there names pages of every area. |
 | No author to choose. A page stays if the account of whoever wrote it is deleted, on a network with the [exception for all contents](visibility.md#what-remains). | Pages can be deleted with the account |
 | Not offered to other programs by the abilities of WordPress 7.2 | Offered |
 | Its address can be written as `/?intrapress_page=123` as well | `/?page_id=123` |

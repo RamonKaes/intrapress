@@ -408,6 +408,18 @@ final class TreeTest extends WP_UnitTestCase {
 		update_option( Options::MODULE_INFO_PAGES, '0' );
 		$this->assertSame( array( false, false, false ), array( Tree::concerns( array() ), Tree::concerns( array( 'any' ) ), Tree::concerns( array( Info_Pages::NAME ) ) ) );
 		$this->assertSame( array( Info_Pages::NAME ), Tree::types(), 'What is stored is still kept.' );
+		// Another plugin can ask for posts while it answers for a setting.
+		$count = 0;
+		$ask   = static function ( mixed $value ) use ( &$count ): mixed {
+			++$count;
+			return $value;
+		};
+		add_filter( 'pre_option_' . Options::MODULE_INFO_PAGES, $ask );
+		add_filter( 'pre_option_' . Options::MODULE_NEWS, $ask );
+		$this->assertFalse( Tree::concerns( array( 'post', 'page' ) ) );
+		$this->assertSame( 0, $count );
+		$this->assertFalse( Tree::concerns( array( 'any' ) ) );
+		$this->assertGreaterThan( 0, $count );
 		delete_option( Options::MODULE_INFO_PAGES );
 		unregister_post_type( Info_Pages::NAME );
 		$this->assertSame( array(), Tree::types() );

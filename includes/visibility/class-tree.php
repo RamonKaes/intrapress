@@ -90,15 +90,18 @@ final class Tree {
 	/**
 	 * Tells whether a query for posts of some types can find such contents. It finds none of a module that is off, so nothing has to be done for them.
 	 *
+	 * The settings are read only if it asks for such a type: another plugin can ask for posts while it answers for a setting.
+	 *
 	 * @since 0.1.0
 	 *
 	 * @param string[] $types Names of post types. None and `any` stand for all of them, as in `WP_Query`.
 	 * @return bool
 	 */
 	public static function concerns( array $types ): bool {
-		$contents = array_values( array_diff( self::types(), Audiences::switched_off() ) );
+		$is_any = array() === $types || array() !== array_intersect( $types, array( '', 'any' ) );
+		$asked  = $is_any ? self::types() : array_intersect( $types, self::types() );
 
-		return array() !== $contents && ( array() === $types || array() !== array_intersect( $types, array( '', 'any', ...$contents ) ) );
+		return array() !== $asked && array() !== array_diff( $asked, Audiences::switched_off() );
 	}
 
 	/**

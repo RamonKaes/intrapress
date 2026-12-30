@@ -149,8 +149,11 @@ abstract class Contents_Controller extends Posts_Controller {
 		if ( null !== $error || ! $post instanceof WP_Post ) {
 			return $this->explain( $error ?? new WP_Error( 'rest_post_invalid_id', __( 'The content is gone.', 'intrapress' ), array( 'status' => 404 ) ), $post );
 		}
-		// WordPress has made its answer before the content went live.
-		$answer = $this->prepare_item_for_response( $post, $request );
+		// WordPress has made its answer before the content went live. As there, another plugin can have made something else of it.
+		$answer = rest_ensure_response( $this->prepare_item_for_response( $post, $request ) );
+		if ( $answer instanceof WP_Error ) {
+			return $answer;
+		}
 		$answer->set_status( $response->get_status() );
 		$answer->set_headers( $response->get_headers() );
 

@@ -28,8 +28,10 @@ use IntraPress\Tests\Support\Grants;
 use IntraPress\Tests\Support\Info_Pages;
 use IntraPress\Tests\Support\News;
 use IntraPress\Visibility\Reader;
+use WP_HTTP_Response;
 use WP_Query;
 use WP_REST_Request;
+use WP_REST_Response;
 use WP_UnitTestCase;
 
 /**
@@ -368,12 +370,55 @@ final class InfoPagesTest extends WP_UnitTestCase {
 		$this->assertSame( 400, $send( array( 'status' => 'publish' ), "/{$draft['id']}" )[0], 'It has no area yet.' );
 		wp_update_post( array( 'ID' => $draft['id'], 'post_status' => 'publish' ) ); // phpcs:ignore WordPress.Arrays.ArrayDeclarationSpacing -- One page.
 		$this->assertSame( 'draft', get_post_status( $draft['id'] ), 'No other way leads past that.' );
+	}
 
-		// WordPress takes whatever another plugin makes of the answers in a list.
-		News::add();
-		foreach ( array( Post_Type::NAME => 'info-pages', News_Type::NAME => 'news' ) as $type => $route ) { // phpcs:ignore WordPress.Arrays.ArrayDeclarationSpacing -- Two routes.
-			add_filter( "rest_prepare_$type", static fn (): array => array( 'id' => 7 ) );
-			$this->assertSame( array( array( 'id' => 7 ) ), rest_do_request( new WP_REST_Request( 'GET', "/intrapress/v1/$route" ) )->get_data() );
+	/**
+	 * WordPress takes whatever another plugin makes of an answer: an array, with or without the links in it, or a simpler object.
+	 */
+	public function test_an_answer_another_plugin_has_made_new_says_no_more(): void {
+		$hidden = Info_Pages::add( rules: array( 'departments-' . Departments::add( 'Sales' ) ) );
+		$below  = Info_Pages::add( post: array( 'post_parent' => $hidden ) );
+		$reader = Grants::person();
+		$editor = Grants::person( 'editor' );
+		Assignments::add( $reader, array( 'department' => Departments::add( 'IT' ) ) );
+		$whole = array(
+			'title'    => 'Canteen',
+			'status'   => 'publish',
+			'sender'   => 'organization',
+			'audience' => array( array( 'type' => 'organization' ) ),
+		);
+		$ask   = static function ( string $method, string $route, array $values = array() ): array {
+			$request = new WP_REST_Request( $method, "/intrapress/v1/$route" );
+			'GET' === $method ? $request->set_query_params( $values ) : $request->set_body_params( $values );
+			$response = rest_do_request( $request );
+			return array( $response->get_status(), rest_get_server()->response_to_data( $response, false ) );
+		};
+		$ways  = array(
+			'as it is'   => static fn ( WP_REST_Response $answer ): WP_REST_Response => $answer,
+			'array'      => static fn ( WP_REST_Response $answer ): array => $answer->get_data(),
+			'with links' => static fn ( WP_REST_Response $answer ): array => rest_get_server()->response_to_data( $answer, false ),
+			'object'     => static fn ( WP_REST_Response $answer ): WP_HTTP_Response => new WP_HTTP_Response( $answer->get_data() ),
+		);
+		foreach ( $ways as $name => $way ) {
+			add_filter( 'rest_prepare_' . Post_Type::NAME, $way );
+			add_filter( 'rest_prepare_' . News_Type::NAME, $way );
+			wp_set_current_user( $editor );
+			$one = $ask( 'GET', "info-pages/$below" )[1];
+			$this->assertSame( array( $below, $hidden ), array( $one['id'], $one['parent'] ), $name );
+			foreach ( array( 'info-pages', 'news' ) as $route ) {
+				list( $status, $new ) = $ask( 'POST', $route, $whole );
+				$this->assertSame( array( 201, 'publish' ), array( $status, $new['status'] ), "$name, $route" );
+			}
+			wp_set_current_user( $reader );
+			$one  = $ask( 'GET', "info-pages/$below" )[1];
+			$list = $ask( 'GET', 'info-pages', array( 'include' => array( $below ) ) )[1];
+			foreach ( array( $one, $list[0] ) as $answer ) {
+				$answer = $answer instanceof WP_HTTP_Response ? $answer->get_data() : $answer;
+				$this->assertSame( array( $below, 0 ), array( $answer['id'], $answer['parent'] ), $name );
+				$this->assertArrayNotHasKey( 'up', $answer['_links'] ?? array(), $name );
+			}
+			remove_filter( 'rest_prepare_' . Post_Type::NAME, $way );
+			remove_filter( 'rest_prepare_' . News_Type::NAME, $way );
 		}
 	}
 }
