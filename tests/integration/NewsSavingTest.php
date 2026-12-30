@@ -439,6 +439,31 @@ final class NewsSavingTest extends WP_UnitTestCase {
 	}
 
 	/**
+	 * The new audience is stored, and the database does not answer when it is read once more. The old one alone comes back, not both.
+	 */
+	public function test_an_item_gets_back_only_the_audience_it_had(): void {
+		global $wpdb;
+		foreach ( array( 'form', 'rest' ) as $way ) {
+			$id = $this->add();
+			$this->log_in_colleague();
+			$is_added = false;
+			$count    = 0;
+			$break    = static function ( string $query ) use ( &$is_added, &$count, $wpdb, $id ): string {
+				$is_added = $is_added || 1 === preg_match( "/^INSERT[A-Z ]* INTO `$wpdb->term_relationships`/", $query );
+				return $is_added && 1 === preg_match( "/^SELECT term\.slug .* WHERE relation\.object_id = $id AND kind\.taxonomy = 'intrapress_audience'/", $query ) && 0 === $count++ ? 'SELECT NOTHING FROM' : $query;
+			};
+			$quiet    = $wpdb->suppress_errors();
+			add_filter( 'query', $break );
+			$text = $this->save( $way, $id, 'publish' );
+			remove_filter( 'query', $break );
+			$wpdb->suppress_errors( $quiet );
+			$this->assertGreaterThan( 0, $count );
+			$this->assertNotSame( '', $text, $way );
+			$this->assertSame( array( 'draft', array( "department-{$this->departments[0]}" ), array( "departments-{$this->departments[0]}" ) ), News::stored( $id ), $way );
+		}
+	}
+
+	/**
 	 * An item with a sender and without an audience would look as if somebody had chosen that.
 	 */
 	public function test_a_first_sender_goes_again_if_its_audience_is_not_stored(): void {

@@ -10,9 +10,9 @@ namespace IntraPress\Visibility;
 
 use IntraPress\Database\DB;
 use IntraPress\Database\Lock;
+use Throwable;
 use WP_Error;
 use WP_Post;
-use Throwable;
 use WP_REST_Request;
 
 defined( 'ABSPATH' ) || exit;

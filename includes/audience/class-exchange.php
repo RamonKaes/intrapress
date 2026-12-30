@@ -195,6 +195,7 @@ final class Exchange {
 	public function end( bool $is_written ): void {
 		$rules     = null === $this->before ? null : Audiences::keys( $this->post_id );
 		$lost      = is_array( $rules ) ? array_diff( $this->before ?? array(), $rules ) : array();
+		$new       = is_array( $rules ) ? array_diff( $rules, $this->before ?? array() ) : array();
 		$is_known  = null !== $this->before && ( null !== $this->sender || $this->is_without_sender );
 		$now       = $is_known ? Senders::of( $this->post_id, true ) : null;
 		$is_first  = $this->is_without_sender && $now instanceof Scope;
@@ -203,7 +204,7 @@ final class Exchange {
 			// With the old sender it stays where it is, whatever was chosen for the new one.
 			Tree_Changes::await_area( $this->post_id );
 			if ( ! $is_written || $this->is_withdrawn() ) {
-				Editor::address( $this->post_id, $is_theirs ? null : $this->sender, array() === $lost ? null : Audiences::chosen( Audiences::rules( $lost ), array() ) );
+				Editor::address( $this->post_id, $is_theirs ? null : $this->sender, array() === $lost && array() === $new ? null : Audiences::chosen( Audiences::rules( $lost ), $new ) );
 				if ( $is_first ) {
 					Editor::forget_sender( $this->post_id );
 				}
