@@ -449,8 +449,19 @@ final class InfoPagesSavingTest extends WP_UnitTestCase {
 		$answer = rest_do_request( $request );
 		$this->assertSame( 201, $answer->get_status() );
 		$this->assertSame( array( "department-$this->sales" ), $this->stored( $answer->get_data()['id'] )[1] );
-		$this->assertEquals( $before, array( $request->get_params(), $request->get_json_params(), $request->get_query_params() ) );
+		// WordPress asks itself for everything whoever edits may see.
+		$context = array( 'context' => 'edit' );
+		$this->assertEquals( array( $before[0] + $context, $before[1] + $context, $before[2] ), array( $request->get_params(), $request->get_json_params(), $request->get_query_params() ) );
 		$this->assertFalse( $request->has_param( 'audience' ) );
+
+		// What another plugin puts there stays.
+		$note = static function ( mixed $post, WP_REST_Request $request ): mixed {
+			$request->set_param( 'note', 'Of another plugin.' );
+			return $post;
+		};
+		add_filter( 'rest_pre_insert_' . Post_Type::NAME, $note, 10, 2 );
+		$this->assertSame( 201, rest_do_request( $request )->get_status() );
+		$this->assertSame( 'Of another plugin.', $request['note'] );
 	}
 
 	/**
@@ -720,8 +731,198 @@ final class InfoPagesSavingTest extends WP_UnitTestCase {
 		$tree  = $this->plant();
 		$other = $this->page( $this->sales );
 		Editor::set( $tree['page'], array( Rule::from_key( "department-$this->sales" ) ) );
-		$this->assertSame( 403, $this->send( array( 'sender' => "department-$this->it" ), "/{$tree['page']}" )[0] );
-		wp_update_post( array( 'ID' => $tree['page'], 'post_parent' => $other ) ); // phpcs:ignore WordPress.Arrays.ArrayDeclarationSpacing -- One page.
-		$this->assertSame( $other, $this->above( $tree['page'] ) );
+		foreach ( array( $other, $tree['above'] ) as $number => $place ) {
+			if ( 0 === $number ) {
+				$this->assertSame( 403, $this->send( array( 'sender' => "department-$this->it" ), "/{$tree['page']}" )[0] );
+			} else {
+				$this->fill_in( $tree['page'], array( 'sender' => "department-$this->it", 'sender_shown' => "department-$this->sales" ) ); // phpcs:ignore WordPress.Arrays.ArrayDeclarationSpacing -- One form.
+			}
+			$this->assertSame( array( "department-$this->sales" ), $this->stored( $tree['page'] )[0] );
+			wp_update_post( array( 'ID' => $tree['page'], 'post_parent' => $place ) ); // phpcs:ignore WordPress.Arrays.ArrayDeclarationSpacing -- One page.
+			$this->assertSame( $place, $this->above( $tree['page'] ) );
+		}
+	}
+
+	/**
+	 * Makes the database refuse one of its statements.
+	 *
+	 * @param string   $statement Regular expression for the statement.
+	 * @param int      $number    Number of the statement among those that match, from 0 on.
+	 * @param callable $change    Changes something meanwhile.
+	 * @return mixed What the change returns.
+	 */
+	private function without_answer( string $statement, int $number, callable $change ): mixed {
+		global $wpdb;
+		$count = 0;
+		$break = static function ( string $query ) use ( &$count, $statement, $number ): string {
+			return 1 === preg_match( $statement, $query ) && $number === $count++ ? 'SELECT NOTHING FROM' : $query;
+		};
+		$quiet = $wpdb->suppress_errors();
+		add_filter( 'query', $break );
+		$result = $change();
+		remove_filter( 'query', $break );
+		$wpdb->suppress_errors( $quiet );
+		$this->assertGreaterThan( $number, $count, 'It was refused.' );
+
+		return $result;
+	}
+
+	/**
+	 * A request inside of another one ends before that has stored the area.
+	 *
+	 * @param string $hook Hook in which the other plugin saves the title.
+	 *
+	 * @testWith ["rest_pre_insert_intrapress_page"]
+	 *           ["pre_post_update"]
+	 *           ["post_updated"]
+	 */
+	public function test_what_was_chosen_counts_if_another_plugin_saves_meanwhile( string $hook ): void {
+		foreach ( array( 'REST API', 'form' ) as $way ) {
+			if ( 'form' === $way && 'rest_pre_insert_intrapress_page' === $hook ) {
+				continue;
+			}
+			$this->log_in();
+			$tree  = $this->plant();
+			$there = $this->page( $this->it );
+			$count = 0;
+			$save  = function ( mixed $value ) use ( &$count, $tree ): mixed {
+				if ( 0 === $count++ ) {
+					$this->assertSame( 200, $this->send( array( 'title' => 'Gamma' ), "/{$tree['page']}" )[0] );
+				}
+				return $value;
+			};
+			add_filter( $hook, $save );
+			if ( 'form' === $way ) {
+				$this->fill_in( $tree['page'], array( 'sender' => "department-$this->it", 'sender_shown' => "department-$this->sales" ), array( 'parent_id' => $there ) ); // phpcs:ignore WordPress.Arrays.ArrayDeclarationSpacing -- One form.
+			} else {
+				$this->assertSame( 200, $this->send( array( 'sender' => "department-$this->it", 'parent' => $there ), "/{$tree['page']}" )[0] ); // phpcs:ignore WordPress.Arrays.ArrayDeclarationSpacing -- One page.
+			}
+			remove_filter( $hook, $save );
+			$this->assertSame( array( "department-$this->it" ), $this->stored( $tree['page'] )[0], $way );
+			$this->assertSame( $there, $this->above( $tree['page'] ), $way );
+		}
+	}
+
+	public function test_a_first_area_is_taken_back_if_the_audience_is_not_stored(): void {
+		global $wpdb;
+		foreach ( array( 'REST API', 'form' ) as $way ) {
+			$this->log_in();
+			$above  = $this->page( $this->it );
+			$page   = Info_Pages::add( '', array(), array( 'post_parent' => $above, 'post_status' => 'draft' ) ); // phpcs:ignore WordPress.Arrays.ArrayDeclarationSpacing -- One page.
+			$before = array( $this->above( $page ), ...array_slice( $this->stored( $page ), 0, 2 ) );
+			$this->without_answer(
+				// After the one for the area.
+				"/^INSERT[A-Z ]* INTO `$wpdb->term_relationships`/",
+				1,
+				function () use ( $way, $page ): void {
+					if ( 'form' === $way ) {
+						$this->fill_in( $page, array( 'sender' => "department-$this->sales", 'department' => (string) $this->sales ) ); // phpcs:ignore WordPress.Arrays.ArrayDeclarationSpacing -- One form.
+					} else {
+						$this->assertSame( 500, $this->send( array( 'sender' => "department-$this->sales" ), "/$page" )[0] );
+					}
+				}
+			);
+			$this->assertSame( $before, array( $this->above( $page ), ...array_slice( $this->stored( $page ), 0, 2 ) ), $way );
+			// It is as new as before.
+			$this->assertSame( 200, $this->send( array( 'sender' => "department-$this->sales" ), "/$page" )[0] );
+			$this->assertSame( array( 0, array( "department-$this->sales" ), array( "departments-$this->sales" ) ), array( $this->above( $page ), ...array_slice( $this->stored( $page ), 0, 2 ) ) );
+		}
+	}
+
+	public function test_a_program_whose_audience_is_not_stored_leaves_no_wrong_place(): void {
+		global $wpdb;
+		$this->log_in();
+		$tree   = $this->plant();
+		$result = $this->without_answer(
+			"/^INSERT[A-Z ]* INTO `$wpdb->term_relationships`/",
+			1,
+			fn (): mixed => Editor::address( $tree['page'], Senders::from_key( "department-$this->it" ), array( Rule::from_key( "department-$this->sales" ) ) )
+		);
+		$this->assertWPError( $result );
+		$this->assertSame( array( "department-$this->it" ), $this->stored( $tree['page'] )[0] );
+		$this->assertSame( array( 0, $tree['above'] ), array( $this->above( $tree['page'] ), $this->above( $tree['below'] ) ) );
+	}
+
+	public function test_a_page_keeps_its_place_if_an_exception_stops_the_move(): void {
+		$this->log_in();
+		$tree   = $this->plant();
+		$before = array( $this->above( $tree['page'] ), $this->stored( $tree['page'] ) );
+		$count  = 0;
+		$throw  = static function ( mixed $post_id ) use ( &$count, $tree ): void {
+			if ( $tree['below'] === $post_id && 0 === $count++ ) {
+				throw new \RuntimeException( 'Of another plugin.' );
+			}
+		};
+		add_action( 'clean_post_cache', $throw );
+		try {
+			$this->send( array( 'sender' => "department-$this->it", 'audience' => array( array( 'type' => 'organization' ) ) ), "/{$tree['page']}" ); // phpcs:ignore WordPress.Arrays.ArrayDeclarationSpacing -- One page.
+			$this->fail( 'The exception was swallowed.' );
+		} catch ( \RuntimeException $exception ) {
+			$this->assertSame( 'Of another plugin.', $exception->getMessage() );
+		} finally {
+			remove_action( 'clean_post_cache', $throw );
+		}
+		$this->assertSame( $before, array( $this->above( $tree['page'] ), $this->stored( $tree['page'] ) ) );
+	}
+
+	public function test_a_deleted_page_without_an_area_joins_no_two_areas(): void {
+		$this->log_in();
+		$above  = $this->page( $this->it );
+		$middle = Info_Pages::add( '', array(), array( 'post_parent' => $above ) );
+		$other  = $this->page( $this->sales, 0 );
+		$same   = $this->page( $this->it, 0 );
+		foreach ( array( $other, $same ) as $page ) {
+			wp_update_post( array( 'ID' => $page, 'post_parent' => $middle ) ); // phpcs:ignore WordPress.Arrays.ArrayDeclarationSpacing -- One page.
+			$this->assertSame( $middle, $this->above( $page ) );
+		}
+		wp_delete_post( $middle, true );
+		$this->assertSame( array( 0, $above ), array( $this->above( $other ), $this->above( $same ) ) );
+	}
+
+	public function test_nobody_waits_for_a_lock_after_an_exception(): void {
+		$this->log_in();
+		$above = $this->page( $this->sales );
+		$page  = $this->page( $this->sales );
+		$type  = get_post_type_object( Post_Type::NAME );
+		$check = $type->intrapress_parent;
+
+		$type->intrapress_parent = static function (): void {
+			throw new \RuntimeException( 'Of another plugin.' );
+		};
+		try {
+			wp_update_post( array( 'ID' => $page, 'post_parent' => $above ) ); // phpcs:ignore WordPress.Arrays.ArrayDeclarationSpacing -- One page.
+			$this->fail( 'The exception was swallowed.' );
+		} catch ( \RuntimeException $exception ) {
+			$this->assertSame( 'Of another plugin.', $exception->getMessage() );
+		} finally {
+			$type->intrapress_parent = $check;
+		}
+		$this->assertSame( array(), array_filter( array_column( ( new \ReflectionClass( Lock::class ) )->getStaticPropertyValue( 'held' ), 'depth' ) ) );
+	}
+
+	public function test_an_audience_that_cannot_be_read_leaves_nothing_behind_for_the_next_move(): void {
+		global $wpdb;
+		$this->log_in();
+		$above = $this->page( $this->sales );
+		$page  = Info_Pages::add( '', array(), array( 'post_status' => 'draft' ) );
+		$this->without_answer(
+			"/^SELECT term\.slug .* WHERE relation\.object_id = $above AND kind\.taxonomy = 'intrapress_audience'/",
+			// Those before are for the right to edit that page.
+			2,
+			fn () => $this->assertSame( 500, $this->send( array( 'sender' => "department-$this->sales", 'parent' => $above ), "/$page" )[0] ) // phpcs:ignore WordPress.Arrays.ArrayDeclarationSpacing -- One page.
+		);
+		$this->assertSame( array(), $this->stored( $page )[0] );
+		wp_update_post( array( 'ID' => $page, 'post_parent' => $above ) ); // phpcs:ignore WordPress.Arrays.ArrayDeclarationSpacing -- One page.
+		$this->assertSame( $above, $this->above( $page ) );
+	}
+
+	public function test_nothing_moves_below_a_page_that_is_not_there(): void {
+		$this->log_in();
+		$tree    = $this->plant();
+		$missing = $tree['deep'] + 100000;
+		$GLOBALS['wpdb']->update( $GLOBALS['wpdb']->posts, array( 'post_parent' => $missing ), array( 'ID' => $tree['page'] ) );
+		clean_post_cache( $tree['page'] );
+		Editor::send_as( $tree['page'], Senders::from_key( "department-$this->it" ) );
+		$this->assertSame( array( $missing, 0 ), array( $this->above( $tree['page'] ), $this->above( $tree['below'] ) ) );
 	}
 }

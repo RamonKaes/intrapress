@@ -13,6 +13,7 @@ use IntraPress\Audience\Field;
 use IntraPress\Audience\Numbered_Addresses;
 use IntraPress\Audience\Publication;
 use IntraPress\Database\Lock;
+use IntraPress\Visibility\Tree_Changes;
 use stdClass;
 use WP_Error;
 use WP_Post;
@@ -151,18 +152,32 @@ abstract class Contents_Controller extends Posts_Controller {
 		if ( ! Lock::take() ) {
 			return Lock::refusal();
 		}
+		$post_id    = $before->ID ?? 0;
+		$is_awaited = Tree_Changes::is_awaited( $post_id );
+		$sent       = $request->get_params();
+		$defaults   = array();
 		try {
 			$defaults = $this->defaults( $request, $before );
 			if ( $defaults instanceof WP_Error ) {
 				return $defaults;
 			}
-			$filled = clone $request;
 			foreach ( $defaults as $name => $value ) {
-				$filled->set_param( $name, $value );
+				$request->set_param( $name, $value );
 			}
 
-			return $this->save_as_sent( $filled, $before );
+			return $this->save_as_sent( $request, $before );
 		} finally {
+			// For whoever looks at the request afterwards, it is the one that was sent, with what other plugins have added.
+			foreach ( is_array( $defaults ) ? array_keys( $defaults ) : array() as $name ) {
+				if ( array_key_exists( $name, $sent ) ) {
+					$request->set_param( $name, $sent[ $name ] );
+				} else {
+					unset( $request[ $name ] );
+				}
+			}
+			if ( ! $is_awaited ) {
+				Tree_Changes::forget_area( $post_id );
+			}
 			Lock::release();
 		}
 	}

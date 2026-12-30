@@ -439,6 +439,32 @@ final class NewsSavingTest extends WP_UnitTestCase {
 	}
 
 	/**
+	 * An item with a sender and without an audience would look as if somebody had chosen that.
+	 */
+	public function test_a_first_sender_goes_again_if_its_audience_is_not_stored(): void {
+		global $wpdb;
+		foreach ( array( 'form', 'rest' ) as $way ) {
+			$id = News::add( '', array(), array( 'post_status' => 'draft' ) );
+			wp_set_current_user( Grants::administrator() );
+			$count = 0;
+			// The sender is the first one.
+			$break = static function ( string $query ) use ( &$count, $wpdb ): string {
+				return 1 === preg_match( "/^INSERT[A-Z ]* INTO `$wpdb->term_relationships`/", $query ) && 1 === $count++ ? 'SELECT NOTHING FROM' : $query;
+			};
+			$quiet = $wpdb->suppress_errors();
+			add_filter( 'query', $break );
+			$text = $this->save( $way, $id, 'draft' );
+			remove_filter( 'query', $break );
+			$wpdb->suppress_errors( $quiet );
+			$this->assertNotSame( '', $text, $way );
+			$this->assertSame( array( 'draft', array(), array() ), News::stored( $id ), $way );
+			// The next attempt is one of a new item.
+			$this->assertSame( '', $this->save( $way, $id, 'draft' ), $way );
+			$this->assertSame( array( "department-{$this->departments[0]}" ), News::stored( $id )[1], $way );
+		}
+	}
+
+	/**
 	 * Somebody makes a draft of an item with an audience they have no right for, and another plugin wants to keep it published.
 	 */
 	public function test_another_plugin_keeps_no_new_text_out_whose_audience_is_refused(): void {

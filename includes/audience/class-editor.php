@@ -144,15 +144,13 @@ final class Editor {
 				$error  = null === $may ? null : self::refuse_none( $post_id, $before, $rules );
 				$stored = $error ?? self::replace( $post_id, $before, self::once( $rules ), null !== $may, $change );
 			}
-			if ( $stored instanceof WP_Error ) {
-				return $stored;
-			}
-			if ( null !== $sender ) {
-				// Not before both are stored. If one of them is refused, the content gets the old ones back and has to be where it was.
+			$error = $stored instanceof WP_Error ? $stored : null;
+			if ( null !== $sender && ( null === $error || ! Tree_Changes::is_awaited( $post_id ) ) ) {
+				// Not before both are stored. If one of them is refused, an `Exchange` gives the content the old ones back, and it has to be where it was.
 				Tree_Changes::settle( $post_id );
 			}
 
-			return null;
+			return $error;
 		} finally {
 			Lock::release();
 		}
@@ -348,6 +346,26 @@ final class Editor {
 	}
 
 	/**
+	 * Takes away the first sender of a content again, for `Exchange`, if the audience that came with it could not be stored.
+	 *
+	 * Nobody is asked for a right, since the content had none right before.
+	 *
+	 * @since 0.1.0
+	 *
+	 * @param int $post_id ID of the content.
+	 */
+	public static function forget_sender( int $post_id ): void {
+		if ( ! self::lock() ) {
+			return;
+		}
+		$before = Term_Store::stored( $post_id, Senders::TAXONOMY );
+		if ( ! $before instanceof WP_Error ) {
+			self::replace_sender( $post_id, $before, null );
+		}
+		Lock::release();
+	}
+
+	/**
 	 * Takes the lock of the organization and forgets what was read before: a role that was withdrawn while this request waited must not count.
 	 *
 	 * @since 0.1.0
@@ -368,20 +386,20 @@ final class Editor {
 	 *
 	 * @since 0.1.0
 	 *
-	 * @param int      $post_id ID of the content.
-	 * @param string[] $before  Keys it has.
-	 * @param Scope    $sender  New sender.
+	 * @param int        $post_id ID of the content.
+	 * @param string[]   $before  Keys it has.
+	 * @param Scope|null $sender  New sender, or null for none.
 	 * @return WP_Error|null Null if it is stored.
 	 *
 	 * @phpstan-param list<string> $before
 	 */
-	private static function replace_sender( int $post_id, array $before, Scope $sender ): ?WP_Error {
-		$key = Senders::key( $sender );
-		if ( array( $key ) === $before ) {
+	private static function replace_sender( int $post_id, array $before, ?Scope $sender ): ?WP_Error {
+		$keys = null === $sender ? array() : array( Senders::key( $sender ) );
+		if ( $keys === $before ) {
 			return null;
 		}
-		$id = Term_Store::term( $key, Senders::TAXONOMY );
-		if ( $id > 0 ) {
+		$id = array() === $keys ? array() : Term_Store::term( $keys[0], Senders::TAXONOMY );
+		if ( 0 !== $id ) {
 			// WordPress adds the new one before it takes away the old one. If the request dies in between, a right is needed for both.
 			wp_set_object_terms( $post_id, $id, Senders::TAXONOMY );
 		}
@@ -394,7 +412,7 @@ final class Editor {
 		}
 		Audience_Changes::sender_changed( $post_id, $before, $after );
 
-		return array( $key ) === $after ? null : new WP_Error( 'intrapress_sender_unwritten', __( 'The sender could not be stored. Please look at which one the content has now.', 'intrapress' ), array( 'status' => 500 ) );
+		return $keys === $after ? null : new WP_Error( 'intrapress_sender_unwritten', __( 'The sender could not be stored. Please look at which one the content has now.', 'intrapress' ), array( 'status' => 500 ) );
 	}
 
 	/**

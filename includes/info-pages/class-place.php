@@ -36,6 +36,7 @@ final class Place {
 	public static function register(): void {
 		// After area and audience are stored, on every way.
 		add_action( 'wp_after_insert_post', array( self::class, 'repair' ), 10, 2 );
+		add_action( 'after_delete_post', array( self::class, 'close_gap' ), 10, 2 );
 	}
 
 	/**
@@ -73,6 +74,20 @@ final class Place {
 		);
 		if ( array() !== ( $rows ?? array() ) ) {
 			Tree_Changes::repair( $post->ID );
+		}
+	}
+
+	/**
+	 * Looks at what WordPress has moved up from below a deleted page. If that had no area, pages of two areas can meet now.
+	 *
+	 * @since 0.1.0
+	 *
+	 * @param mixed $post_id Not used.
+	 * @param mixed $post    Page that was deleted, or another post.
+	 */
+	public static function close_gap( mixed $post_id, mixed $post = null ): void {
+		if ( $post instanceof WP_Post && Post_Type::NAME === $post->post_type && $post->post_parent > 0 ) {
+			self::repair( $post->post_parent, get_post( $post->post_parent ) );
 		}
 	}
 

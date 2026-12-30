@@ -12,6 +12,7 @@ use IntraPress\Database\DB;
 use IntraPress\Database\Lock;
 use WP_Error;
 use WP_Post;
+use Throwable;
 use WP_REST_Request;
 
 defined( 'ABSPATH' ) || exit;
@@ -282,6 +283,8 @@ final class Tree_Changes {
 	 * @param WP_Post $post  Content.
 	 * @param int     $above ID of the one above, 0 for none.
 	 * @return WP_Error|null Null if it can be moved. The lock is kept then until it is written.
+	 *
+	 * @throws Throwable What the function of the type throws.
 	 */
 	private static function allow( WP_Post $post, int $above ): ?WP_Error {
 		if ( 0 === $above ) {
@@ -295,11 +298,17 @@ final class Tree_Changes {
 		$way = self::way_up( $above );
 		// If it gets another area, whoever stores that has asked, and it is moved later.
 		$is_later = array_key_exists( $key, self::$changing );
-		$refusal  = match ( true ) {
-			null === $way                         => self::no_answer(),
-			self::is_circle( $post->ID, $way )    => new WP_Error( 'intrapress_below_itself', __( 'Nothing can stand below itself or below something that stands below it.', 'intrapress' ), array( 'status' => 400 ) ),
-			default                               => $is_later ? null : self::refusal( $post->post_type, $post->ID, $above ),
-		};
+		try {
+			$refusal = match ( true ) {
+				null === $way                      => self::no_answer(),
+				self::is_circle( $post->ID, $way ) => new WP_Error( 'intrapress_below_itself', __( 'Nothing can stand below itself or below something that stands below it.', 'intrapress' ), array( 'status' => 400 ) ),
+				default                            => $is_later ? null : self::refusal( $post->post_type, $post->ID, $above ),
+			};
+		} catch ( Throwable $exception ) {
+			// Thrown by the function of the type. Whoever catches it goes on without the lock.
+			Lock::release();
+			throw $exception;
+		}
 		if ( null !== $refusal ) {
 			Lock::release();
 
@@ -339,6 +348,18 @@ final class Tree_Changes {
 	}
 
 	/**
+	 * Tells whether a content is about to get another area.
+	 *
+	 * @since 0.1.0
+	 *
+	 * @param int $post_id ID of the content.
+	 * @return bool
+	 */
+	public static function is_awaited( int $post_id ): bool {
+		return array_key_exists( self::key( $post_id ), self::$changing );
+	}
+
+	/**
 	 * Ends that, whether another area was stored or not.
 	 *
 	 * @since 0.1.0
@@ -374,9 +395,11 @@ final class Tree_Changes {
 			return;
 		}
 		$places = array();
+		// The one above can be gone, or still to come with an import.
+		$is_there = false !== get_post_type( $above );
 		foreach ( array_map( 'intval', array_filter( array_column( $rows, 'ID' ), 'is_numeric' ) ) as $id ) {
 			if ( ! self::fits( $type, $id, $post_id ) ) {
-				$places[ self::fits( $type, $id, $above ) ? $above : 0 ][] = $id;
+				$places[ $is_there && self::fits( $type, $id, $above ) ? $above : 0 ][] = $id;
 			}
 		}
 		foreach ( $places as $place => $ids ) {
@@ -403,7 +426,7 @@ final class Tree_Changes {
 	 * @param int $post_id ID of the content.
 	 */
 	public static function repair( int $post_id ): void {
-		if ( ! array_key_exists( self::key( $post_id ), self::$changing ) && Lock::take() ) {
+		if ( ! self::is_awaited( $post_id ) && Lock::take() ) {
 			self::settle( $post_id );
 			Lock::release();
 		}
