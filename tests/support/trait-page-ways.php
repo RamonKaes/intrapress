@@ -330,7 +330,7 @@ trait Page_Ways {
 				foreach ( array( $type, 'any', array( $type, 'post' ), 'attachment', 'revision', '' ) as $types ) {
 					foreach ( array( array(), array( 'suppress_filters' => true ), array( 'post_status' => 'any' ), array( 'post_status' => array( 'draft', 'publish', 'inherit' ) ), array( 'fields' => 'ids' ), array( 'fields' => 'id=>parent' ), array( 'p' => Secret::CONTENT ), array( 'post__in' => Secret::posts(), 'post_status' => array( 'any', 'inherit' ) ), array( 'post_parent' => Secret::CONTENT, 'post_status' => 'any' ), array( 'no_found_rows' => true, 'posts_per_page' => 50 ), array( 'perm' => 'readable', 'post_status' => array( 'private', 'draft', 'publish' ) ) ) as $arguments ) { // phpcs:ignore WordPress.Arrays.ArrayDeclarationSpacing -- One question each.
 						$query   = new WP_Query( array( 'post_type' => $types ) + $arguments );
-						$found[] = array( wp_json_encode( $query->posts ), $query->found_posts, $query->max_num_pages );
+						$found[] = array( wp_json_encode( $query->posts ?? array() ), $query->found_posts, $query->max_num_pages );
 					}
 				}
 				return array( $found, wp_json_encode( get_posts( array( 'post_type' => $type, 'numberposts' => -1 ) ) ), wp_json_encode( get_children( Secret::CONTENT ) ), wp_json_encode( get_attached_media( 'image', Secret::CONTENT ) ) ); // phpcs:ignore WordPress.Arrays.ArrayDeclarationSpacing -- One line.

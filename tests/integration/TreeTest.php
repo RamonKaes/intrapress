@@ -208,6 +208,19 @@ final class TreeTest extends WP_UnitTestCase {
 		$this->assertSame( array_reverse( $ids ), $ask( array() ) );
 		$this->assertSame( $ids, $ask( array( 'order' => 'ASC' ) ) );
 	}
+	/**
+	 * Then nobody but its author sees it, or nobody at all.
+	 */
+	public function test_what_is_above_can_change_its_status(): void {
+		foreach ( array( 'draft', 'future', 'private', 'trash', 'publish' ) as $status ) {
+			$GLOBALS['wpdb']->update( $GLOBALS['wpdb']->posts, array( 'post_status' => $status ), array( 'ID' => $this->ids['child'] ) );
+			clean_post_cache( $this->ids['child'] );
+			$this->assertSame( 'publish' === $status ? 'child' : 'alpha', $this->found( array( 'post_status' => 'publish' ) )['grandchild'], $status );
+			$this->assertSame( 'publish' !== $status, array_key_exists( 'grandchild', $this->found( array( 'post_status' => 'publish', 'post_parent' => $this->ids['alpha'] ) ) ), $status ); // phpcs:ignore WordPress.Arrays.ArrayDeclarationSpacing -- A pair.
+		}
+		wp_delete_post( $this->ids['child'], true );
+		$this->assertSame( 'alpha', $this->found()['grandchild'] );
+	}
 
 	/**
 	 * Other posts keep the place and the order WordPress gives them, also next to contents.

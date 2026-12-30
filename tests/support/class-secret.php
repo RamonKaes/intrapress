@@ -48,6 +48,11 @@ final class Secret {
 	public const LEFT = 918273005;
 
 	/**
+	 * ID of one at the top that has another content below it, see `stand_among()`. It is added last, and the database gives the next ID after the highest one to something else.
+	 */
+	public const TOP = 918273000;
+
+	/**
 	 * ID of an approved comment.
 	 */
 	public const COMMENT = 817263011;
@@ -71,9 +76,9 @@ final class Secret {
 	 * @param string $rule   Key of the rule of its audience.
 	 * @param int    $author ID of the author.
 	 */
-	public function __construct( public readonly string $type, string $rule, public readonly int $author ) {
+	public function __construct( public readonly string $type, private readonly string $rule, public readonly int $author ) {
 		global $wpdb;
-		foreach ( array( 'title', 'text', 'excerpt', 'slug', 'old_slug', 'key', 'value', 'draft_title', 'draft_text', 'draft_slug', 'file_title', 'file_text', 'file_slug', 'file_alt', 'file_name', 'left_title', 'left_text', 'left_slug', 'left_name', 'revision_title', 'revision_text', 'comment', 'commenter', 'held_comment', 'held_commenter' ) as $place ) {
+		foreach ( array( 'title', 'text', 'excerpt', 'slug', 'old_slug', 'key', 'value', 'draft_title', 'draft_text', 'draft_slug', 'file_title', 'file_text', 'file_slug', 'file_alt', 'file_name', 'left_title', 'left_text', 'left_slug', 'left_name', 'revision_title', 'revision_text', 'comment', 'commenter', 'held_comment', 'held_commenter', 'top_title' ) as $place ) {
 			$this->words[ $place ] = 'leak' . substr( md5( "$type $place" ), 0, 10 ) . 'leak';
 		}
 		$common = array(
@@ -179,20 +184,62 @@ final class Secret {
 			);
 		}
 		wp_update_comment_count_now( self::CONTENT );
-		foreach ( array( self::CONTENT, self::DRAFT ) as $id ) {
-			Notices::force( $id, $rule );
-			// Written by those it is for.
-			Notices::send_as( $id, str_replace( 'departments-', 'department-', $rule ) );
-			foreach ( array_diff( get_object_taxonomies( $type ), Term_Store::names() ) as $taxonomy ) {
-				// Terms of two taxonomies with the same name have no order in an export: it depends on the plan of the database, which MySQL changes from one question to the next.
-				wp_set_object_terms( $id, Channels::NAME === $taxonomy ? 'Common channel' : 'Common', $taxonomy );
-			}
-		}
+		$this->give_terms( self::CONTENT );
+		$this->give_terms( self::DRAFT );
 		if ( Post_Type::NAME === $type ) {
 			// It would stand in front of all others.
 			( new Details( true, true, Details::moment( time() + DAY_IN_SECONDS ) ) )->store( self::CONTENT );
 		}
 		wp_cache_flush();
+	}
+
+	/**
+	 * Puts the content among others that everybody sees: below one, with the other hidden one below it, and with contents below both. Another one is added at the top.
+	 *
+	 * @param int $above     ID of the one above the content.
+	 * @param int $below_one ID of one right below the content.
+	 * @param int $below_two ID of one that has both hidden ones above it.
+	 * @param int $below_top ID of one that has the added one above it.
+	 */
+	public function stand_among( int $above, int $below_one, int $below_two, int $below_top ): void {
+		global $wpdb;
+		$this->post(
+			array(
+				'import_id'   => self::TOP,
+				'post_type'   => $this->type,
+				'post_author' => $this->author,
+				'post_status' => 'publish',
+				'post_title'  => $this->words['top_title'],
+				'post_date'   => '2024-01-11 12:00:00',
+			)
+		);
+		$this->give_terms( self::TOP );
+		foreach ( array(
+			self::CONTENT => $above,
+			self::DRAFT   => self::CONTENT,
+			$below_one    => self::CONTENT,
+			$below_two    => self::DRAFT,
+			$below_top    => self::TOP,
+		) as $id => $parent ) {
+			// As it is if somebody has moved it who sees all of them.
+			$wpdb->update( $wpdb->posts, array( 'post_parent' => $parent ), array( 'ID' => $id ) );
+		}
+		wp_cache_flush();
+	}
+
+	/**
+	 * Gives a content its audience, its sender and a term of each other taxonomy.
+	 *
+	 * @param int $id ID.
+	 */
+	private function give_terms( int $id ): void {
+		Notices::force( $id, $this->rule );
+		// Written by those it is for.
+		Notices::send_as( $id, str_replace( 'departments-', 'department-', $this->rule ) );
+		foreach ( array_diff( get_object_taxonomies( $this->type ), Term_Store::names() ) as $taxonomy ) {
+			// Terms of two taxonomies with the same name have no order in an export: it depends on the plan of the database, which MySQL changes from one question to the next.
+			wp_set_object_terms( $id, Channels::NAME === $taxonomy ? 'Common channel' : 'Common', $taxonomy );
+		}
 	}
 
 	/**
@@ -218,11 +265,14 @@ final class Secret {
 	}
 
 	/**
-	 * Takes everything out of the database.
+	 * Takes everything out of the database. What stood below a content goes one level up, as `wp_delete_post()` moves it.
 	 */
 	public function remove(): void {
 		global $wpdb;
-		$posts    = implode( ',', self::posts() );
+		foreach ( array( self::DRAFT, self::CONTENT, self::TOP ) as $id ) {
+			$wpdb->query( $wpdb->prepare( "UPDATE $wpdb->posts AS below INNER JOIN $wpdb->posts AS gone ON gone.ID = below.post_parent SET below.post_parent = gone.post_parent WHERE gone.ID = %d AND below.post_type = gone.post_type", $id ) );
+		}
+		$posts    = implode( ',', array( ...self::posts(), self::TOP ) );
 		$comments = implode( ',', array( self::COMMENT, self::HELD_COMMENT ) );
 		// phpcs:disable WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- Constants of this class.
 		foreach ( array(

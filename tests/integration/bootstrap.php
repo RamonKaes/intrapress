@@ -73,5 +73,6 @@ require_once dirname( __DIR__ ) . '/support/trait-page-ways.php';
 require_once dirname( __DIR__ ) . '/support/trait-rest-ways.php';
 require_once dirname( __DIR__ ) . '/support/trait-admin-ways.php';
 require_once dirname( __DIR__ ) . '/support/trait-xmlrpc-ways.php';
+require_once dirname( __DIR__ ) . '/support/trait-tree-ways.php';
 require_once dirname( __DIR__ ) . '/support/class-ways.php';
 require_once dirname( __DIR__ ) . '/support/class-clean-state.php';
