@@ -6,7 +6,7 @@ msgstr ""
 "Language-Team: German\n"
 "Last-Translator: Ramon Kaes\n"
 "MIME-Version: 1.0\n"
-"PO-Revision-Date: 2026-12-30T17:45:12+00:00\n"
+"PO-Revision-Date: 2026-12-30T17:52:35+00:00\n"
 "POT-Creation-Date: 2026-12-22T18:59:36+00:00\n"
 "Plural-Forms: nplurals=2; plural=(n != 1);\n"
 "Project-Id-Version: IntraPress 0.1.0\n"
@@ -2342,6 +2342,99 @@ msgstr "In diesem Kanal gibt es im Moment nichts Neues für dich."
 
 msgid "Somebody else is changing the organization right now, so nothing was changed. Please try again."
 msgstr "Jemand anderes ändert gerade die Organisation, deshalb wurde nichts geändert. Bitte versuche es noch einmal."
+
+msgid "Lasting information from the organization, its locations and departments, and human resources. Everybody sees what is meant for them."
+msgstr "Dauerhafte Informationen der Organisation, ihrer Standorte und Abteilungen und der Personalabteilung. Alle sehen, was für sie bestimmt ist."
+
+msgctxt "post type general name"
+msgid "Info Pages"
+msgstr "Infoseiten"
+
+msgctxt "post type singular name"
+msgid "Info Page"
+msgstr "Infoseite"
+
+msgctxt "admin menu"
+msgid "Info Pages"
+msgstr "Infoseiten"
+
+msgctxt "add new from admin bar"
+msgid "Info Page"
+msgstr "Infoseite"
+
+msgid "Add Info Page"
+msgstr "Infoseite hinzufügen"
+
+msgid "Edit Info Page"
+msgstr "Infoseite bearbeiten"
+
+msgid "New Info Page"
+msgstr "Neue Infoseite"
+
+msgid "View Info Page"
+msgstr "Infoseite ansehen"
+
+msgid "View Info Pages"
+msgstr "Infoseiten ansehen"
+
+msgid "Search Info Pages"
+msgstr "Infoseiten durchsuchen"
+
+msgid "No info pages found."
+msgstr "Keine Infoseiten gefunden."
+
+msgid "No info pages found in Trash."
+msgstr "Keine Infoseiten im Papierkorb gefunden."
+
+msgid "Parent Info Page:"
+msgstr "Übergeordnete Infoseite:"
+
+msgid "All Info Pages"
+msgstr "Alle Infoseiten"
+
+msgid "Info Page Attributes"
+msgstr "Attribute der Infoseite"
+
+msgid "Insert into info page"
+msgstr "In Infoseite einfügen"
+
+msgid "Uploaded to this info page"
+msgstr "Zu dieser Infoseite hochgeladen"
+
+msgid "Filter info pages list"
+msgstr "Liste der Infoseiten filtern"
+
+msgid "Info pages list navigation"
+msgstr "Navigation der Infoseiten-Liste"
+
+msgid "Info pages list"
+msgstr "Liste der Infoseiten"
+
+msgid "Info page published."
+msgstr "Infoseite veröffentlicht."
+
+msgid "Info page published privately."
+msgstr "Infoseite privat veröffentlicht."
+
+msgid "Info page reverted to draft."
+msgstr "Infoseite auf Entwurf zurückgesetzt."
+
+msgid "Info page moved to the Trash."
+msgstr "Infoseite in den Papierkorb verschoben."
+
+msgid "Info page scheduled."
+msgstr "Infoseite geplant."
+
+msgid "Info page updated."
+msgstr "Infoseite aktualisiert."
+
+msgctxt "navigation link block title"
+msgid "Info Page Link"
+msgstr "Link zu einer Infoseite"
+
+msgctxt "navigation link block description"
+msgid "A link to an info page."
+msgstr "Ein Link zu einer Infoseite."
 
 msgid "A location cannot be deleted while people are or were assigned to it, somebody has or had a role for it, a department exists there, or a content is meant for it or written in its name. It can stay in the Trash."
 msgstr "Ein Standort lässt sich nicht löschen, solange ihm Personen zugeordnet sind oder waren, jemand eine Rolle für ihn hat oder hatte, es dort eine Abteilung gibt oder ein Inhalt für ihn bestimmt oder in seinem Namen geschrieben ist. Er kann im Papierkorb bleiben."

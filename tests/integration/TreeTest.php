@@ -7,6 +7,7 @@
 
 namespace IntraPress\Tests\Integration;
 
+use IntraPress\Info_Pages\Post_Type as Info_Pages;
 use IntraPress\Tests\Support\Notice_Tree;
 use IntraPress\Tests\Support\Notices;
 use IntraPress\Tests\Support\Query_Count;
@@ -37,6 +38,7 @@ final class TreeTest extends WP_UnitTestCase {
 
 	public function tear_down(): void {
 		Notices::unregister();
+		Info_Pages::register_type();
 		parent::tear_down();
 	}
 
@@ -400,6 +402,7 @@ final class TreeTest extends WP_UnitTestCase {
 
 	public function test_a_site_without_such_a_type_is_left_alone(): void {
 		Notices::register();
+		unregister_post_type( Info_Pages::NAME );
 		$this->assertSame( array(), Tree::types() );
 		$this->assertFalse( Tree::concerns( array() ) );
 		$this->assertSame( '1 = 0', Tree::is_content( 'posts' ) );

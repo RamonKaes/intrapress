@@ -10,6 +10,7 @@ namespace IntraPress\REST;
 
 use IntraPress\Audience\Exchange;
 use IntraPress\Audience\Field;
+use IntraPress\Audience\Numbered_Addresses;
 use IntraPress\Audience\Publication;
 use stdClass;
 use WP_Error;
@@ -341,6 +342,10 @@ abstract class Contents_Controller extends Posts_Controller {
 		if ( $post instanceof WP_Error ) {
 			return $post;
 		}
+		if ( Numbered_Addresses::has( $this->post_type ) ) {
+			// The address has the ID. WordPress would look for a free slug for a new draft, with an ID it does not have yet.
+			unset( $post->post_name );
+		}
 		$id    = isset( $post->ID ) && is_numeric( $post->ID ) ? (int) $post->ID : 0;
 		$title = isset( $post->post_title ) && is_string( $post->post_title ) ? $post->post_title : null;
 		foreach ( self::TEXTS as $column => list( $name, $limit ) ) {
@@ -477,6 +482,14 @@ abstract class Contents_Controller extends Posts_Controller {
 			unset( $request['excerpt_length'] );
 		}
 
-		return parent::prepare_item_for_response( $item, $request );
+		$response = parent::prepare_item_for_response( $item, $request );
+		$data     = $response->get_data();
+		if ( is_array( $data ) && isset( $data['slug'] ) && Numbered_Addresses::has( $this->post_type ) ) {
+			// A content that was only opened has none yet, and the block editor would show one made from the title.
+			$data['slug'] = (string) $item->ID;
+			$response->set_data( $data );
+		}
+
+		return $response;
 	}
 }

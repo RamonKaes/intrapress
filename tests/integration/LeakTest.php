@@ -10,6 +10,7 @@ namespace IntraPress\Tests\Integration;
 use IntraPress\Audience\Audiences;
 use IntraPress\Audience\Numbered_Addresses;
 use IntraPress\Audience\Term_Store;
+use IntraPress\Info_Pages\Post_Type as Info_Pages;
 use IntraPress\News\Post_Type;
 use IntraPress\Options;
 use IntraPress\Permissions\Roles;
@@ -30,7 +31,7 @@ use WP_UnitTestCase;
  * Every way is asked twice, once with the content and once on the same site without it. Both answers have to be the same, letter by letter: then they tell nothing, whatever somebody
  * knows or guesses about the content. Before, somebody who sees it asks on the same ways, so that anything WordPress keeps for the next one comes out as well.
  *
- * It runs for every content type that has an audience, and `Ways` finds new routes of the REST API and new actions of `admin-ajax.php` by itself. `Notices` stand for what the plugin's own types do not have: feeds, comments and one content below another.
+ * It runs for every content type that has an audience, and `Ways` finds new routes of the REST API and new actions of `admin-ajax.php` by itself. `Notices` stand for what the plugin's own types do not have: feeds and comments.
  *
  * It takes some minutes. While working, leave it out as README.md says.
  *
@@ -48,8 +49,9 @@ final class LeakTest extends WP_UnitTestCase {
 	 * Content types by the name they have in the data sets.
 	 */
 	private const TYPES = array(
-		'news'    => Post_Type::NAME,
-		'notices' => Notices::TYPE,
+		'news'       => Post_Type::NAME,
+		'info pages' => Info_Pages::NAME,
+		'notices'    => Notices::TYPE,
 	);
 
 	/**
@@ -125,6 +127,7 @@ final class LeakTest extends WP_UnitTestCase {
 		// WordPress keeps the schema of a type in the REST API as long as the type is registered, and there the taxonomy above would stand for all other tests.
 		wp_cache_flush();
 		Post_Type::register_type();
+		Info_Pages::register_type();
 		// A constant stays for the rest of the process, and with one of these WordPress behaves in another way in the tests that follow.
 		foreach ( array( 'DOING_AUTOSAVE', 'DOING_AJAX', 'DOING_CRON', 'IFRAME_REQUEST', 'REST_REQUEST', 'XMLRPC_REQUEST', 'WP_ADMIN' ) as $constant ) {
 			$this->assertFalse( defined( $constant ), "$constant is set for all other tests." );
@@ -178,11 +181,13 @@ final class LeakTest extends WP_UnitTestCase {
 	 * @return array{Secret, Ways}
 	 */
 	private function site( string $type, string $rule = '' ): array {
-		$this->sales = Departments::add( 'Sales' );
-		$it          = Departments::add( 'IT' );
+		// One stands above and one below it.
+		$this->is_tree = is_post_type_hierarchical( $type );
+		$this->sales   = Departments::add( 'Sales' );
+		$it            = Departments::add( 'IT' );
 		$this->person( 'member', 'editor', $this->sales );
-		// A news item takes a right in the intranet to work on it. Without one its author can only read it.
-		$writes = Post_Type::NAME === $type;
+		// The contents of the plugin take a right in the intranet to work on them. Without one their author can only read them.
+		$writes = Notices::TYPE !== $type;
 		$this->person( 'author', 'editor', $it, $writes ? 'head_of_department' : '', $writes ? Scope::department( $this->sales ) : null );
 		$this->person( 'other author', 'editor', $it );
 		$this->person( 'employee', 'subscriber', $it );
@@ -261,7 +266,8 @@ final class LeakTest extends WP_UnitTestCase {
 		$this->set_permalink_structure( 'pretty_pages' === $group ? '/%year%/%monthnum%/%day%/%postname%/' : '' );
 		create_initial_taxonomies();
 		Post_Type::register_type();
-		Notices::register( $this->is_tree, $this->is_tree );
+		Info_Pages::register_type();
+		Notices::register();
 		flush_rewrite_rules();
 	}
 
@@ -283,9 +289,9 @@ final class LeakTest extends WP_UnitTestCase {
 	}
 
 	/**
-	 * Returns who must not see a content, with its type, the rule it has, for each group of ways, whether contents stand below others, whether the module is switched off, and whether another plugin widens every query so that it would find the content.
+	 * Returns who must not see a content, with its type, the rule it has, for each group of ways, whether the module is switched off, and whether another plugin widens every query so that it would find the content.
 	 *
-	 * @return array<string, array{string, string, string, string, bool, bool, bool}>
+	 * @return array<string, array{string, string, string, string, bool, bool}>
 	 */
 	public function outsiders(): array {
 		// Whoever may do the most in WordPress and in the intranet, and whoever may do the least, ask on every way.
@@ -304,17 +310,13 @@ final class LeakTest extends WP_UnitTestCase {
 		}
 		$all = array();
 		foreach ( self::GROUPS as $group ) {
-			$all[ "notices, $group: administrator of WordPress, one below another" ] = array( Notices::TYPE, 'administrator of WordPress', '', $group, true, false, false );
-			if ( in_array( $group, array( 'pages', 'parts', 'rest' ), true ) ) {
-				$all[ "notices, $group: employee, one below another" ] = array( Notices::TYPE, 'employee', '', $group, true, false, false );
-			}
 			foreach ( self::TYPES as $kind => $type ) {
 				// Those who see it as long as the module is on.
-				$all[ "$kind, $group: author, module off" ]                         = array( $type, 'author', '', $group, false, true, false );
-				$all[ "$kind, $group: administrator of the intranet, module off" ]  = array( $type, 'administrator of the intranet', '', $group, false, true, false );
-				$all[ "$kind, $group: administrator of WordPress, another plugin" ] = array( $type, 'administrator of WordPress', '', $group, false, false, true );
+				$all[ "$kind, $group: author, module off" ]                         = array( $type, 'author', '', $group, true, false );
+				$all[ "$kind, $group: administrator of the intranet, module off" ]  = array( $type, 'administrator of the intranet', '', $group, true, false );
+				$all[ "$kind, $group: administrator of WordPress, another plugin" ] = array( $type, 'administrator of WordPress', '', $group, false, true );
 				if ( str_ends_with( $group, 'pages' ) || 'rest' === $group ) {
-					$all[ "$kind, $group: visitor, another plugin" ] = array( $type, 'visitor', '', $group, false, false, true );
+					$all[ "$kind, $group: visitor, another plugin" ] = array( $type, 'visitor', '', $group, false, true );
 				}
 				foreach ( $people as list( $name, $rule, $asks_everywhere ) ) {
 					// Those in between take many minutes and are asked if somebody wants it, see README.md.
@@ -322,7 +324,7 @@ final class LeakTest extends WP_UnitTestCase {
 						continue;
 					}
 					if ( 'visitor' !== $name || ! in_array( $group, array( 'ajax', 'admin' ), true ) ) {
-						$all[ "$kind, $group: $name" . ( str_starts_with( $rule, 'committee' ) ? ', committee' : '' ) ] = array( $type, $name, $rule, $group, false, false, false );
+						$all[ "$kind, $group: $name" . ( str_starts_with( $rule, 'committee' ) ? ', committee' : '' ) ] = array( $type, $name, $rule, $group, false, false );
 					}
 				}
 			}
@@ -362,13 +364,11 @@ final class LeakTest extends WP_UnitTestCase {
 	 * @param string $name    Name of the person.
 	 * @param string $rule    Rule of the content, or empty for that of a department.
 	 * @param string $group   Group of ways.
-	 * @param bool   $is_tree Whether it stands among contents that everybody sees, above and below it.
 	 * @param bool   $is_off  Whether the module of the content is switched off.
 	 * @param bool   $widens  Whether another plugin adds conditions with an OR that hold for the content.
 	 */
-	public function test_an_outsider_gets_the_same_answers_as_without_the_content( string $type, string $name, string $rule, string $group, bool $is_tree, bool $is_off, bool $widens ): void {
-		$this->is_tree = $is_tree;
-		update_option( Options::MODULE_NEWS, $is_off ? '0' : '1' );
+	public function test_an_outsider_gets_the_same_answers_as_without_the_content( string $type, string $name, string $rule, string $group, bool $is_off, bool $widens ): void {
+		update_option( (string) Audiences::module( $type )?->option(), $is_off ? '0' : '1' );
 		$this->prepare( $group );
 		list( $secret, $ways ) = $this->site( $type, $rule );
 		if ( $widens ) {
@@ -409,16 +409,16 @@ final class LeakTest extends WP_UnitTestCase {
 	/**
 	 * Returns who sees a content of each type, with the words they find on some of the ways.
 	 *
-	 * @return array<string, array{0: string, 1: string, 2: string, 3: array<string, string[]>, 4?: bool}>
+	 * @return array<string, array{string, string, string, array<string, string[]>}>
 	 */
 	public function insiders(): array {
 		$list = array( 'tree, list, 2 on a page, page 1' => array( 'title', 'draft_title' ), 'tree, box of below_one' => array( 'title' ) ); // phpcs:ignore WordPress.Arrays.ArrayDeclarationSpacing -- A pair.
 		$rest = array( 'tree, parent, the one above' => array( 'title' ), 'tree, parent, the top' => array( 'top_title' ), 'tree, parent_exclude, the top' => array( 'title' ) ); // phpcs:ignore WordPress.Arrays.ArrayDeclarationSpacing -- One line.
 		$all  = array(
-			'notices, one below another, parts: member' => array( Notices::TYPE, 'member', 'parts', array_fill_keys( array( 'tree, all', 'tree, under the one above', 'tree, query below the one above', 'tree, children of the one above', 'tree, block below the one above', ...( is_wp_version_compatible( '7.0' ) ? array( 'tree, breadcrumbs of below_one' ) : array() ) ), array( 'title' ) ), true ),
-			'notices, one below another, pages: member' => array( Notices::TYPE, 'member', 'pages', array( 'tree, next to below_one' => array( 'title', 'top_title' ) ), true ),
-			'notices, one below another, rest: author'  => array( Notices::TYPE, 'author', 'rest', $rest, true ),
-			'notices, one below another, admin: administrator of the intranet' => array( Notices::TYPE, 'administrator of the intranet', 'admin', $list, true ),
+			'info pages in a tree, parts: member' => array( Info_Pages::NAME, 'member', 'parts', array_fill_keys( array( 'tree, all', 'tree, under the one above', 'tree, query below the one above', 'tree, children of the one above', 'tree, block below the one above', ...( is_wp_version_compatible( '7.0' ) ? array( 'tree, breadcrumbs of below_one' ) : array() ) ), array( 'title' ) ) ),
+			'info pages in a tree, pages: member' => array( Info_Pages::NAME, 'member', 'pages', array( 'tree, next to below_one' => array( 'title', 'top_title' ) ) ),
+			'info pages in a tree, rest: author'  => array( Info_Pages::NAME, 'author', 'rest', $rest ),
+			'info pages in a tree, admin: administrator of the intranet' => array( Info_Pages::NAME, 'administrator of the intranet', 'admin', $list ),
 		);
 		foreach ( self::TYPES as $kind => $type ) {
 			foreach ( $this->finds( $type ) as $name => $case ) {
@@ -437,7 +437,11 @@ final class LeakTest extends WP_UnitTestCase {
 	 */
 	private function finds( string $type ): array {
 		$is_news = Post_Type::NAME === $type;
-		$route   = $is_news ? '/intrapress/v1/news' : '/wp/v2/notices';
+		$route   = (string) match ( $type ) {
+			Post_Type::NAME  => '/intrapress/v1/news',
+			Info_Pages::NAME => '/intrapress/v1/info-pages',
+			default          => '/wp/v2/notices',
+		};
 		$content = Secret::CONTENT;
 		$draft   = Secret::DRAFT;
 		$file    = Secret::ATTACHMENT;
@@ -465,12 +469,26 @@ final class LeakTest extends WP_UnitTestCase {
 			'queries'              => array( 'title', 'text', 'file_title' ),
 			'title and link'       => array( 'title', 'excerpt', 'slug', 'file_name' ),
 		);
+		$pretty  = array(
+			'pretty'             => array( 'title', 'text' ),
+			'pretty, start'      => array( 'slug' ),
+			'pretty, no type'    => array( 'slug' ),
+			'pretty, old slug'   => array( 'slug' ),
+			'pretty, with a day' => array( 'slug' ),
+			'pretty, month'      => array(),
+		);
+		if ( Info_Pages::NAME === $type ) {
+			// WordPress keeps no old addresses for a type whose contents stand below each other, and takes what is behind the name of the type for a path, without a guess.
+			unset( $pages['by old slug'], $pretty['pretty, old slug'], $pretty['pretty, start'] );
+			// The ID of the one at the top begins in the same way and comes first. And more contents are visible, so this one is not among the first three of a block.
+			unset( $pages['by the start of it'], $parts['query'] );
+		}
 		// Urgent, in a channel, and for the department of the member. The others see it for another reason.
 		$own     = $is_news ? array_fill_keys( array( 'section urgent', 'section own_area', 'section channel', 'shortcode urgent', 'shortcode own_area', 'shortcode channel' ), array( 'title' ) ) : array();
 		$section = $is_news ? array( "GET $route of the section channel" => array( 'title', 'text' ) ) : array();
 		$drafts  = array( 'queries' => array( 'draft_title', 'draft_text' ) );
-		// WordPress offers a type to other programs only if it says so, and news do not.
-		$ability = ! $is_news && is_wp_version_compatible( '7.2' ) ? array( 'ability: the newest' => array( 'title', 'text', 'slug' ) ) : array();
+		// WordPress offers a type to other programs only if it says so, and those of the plugin do not.
+		$ability = Notices::TYPE === $type && is_wp_version_compatible( '7.2' ) ? array( 'ability: the newest' => array( 'title', 'text', 'slug' ) ) : array();
 
 		return array(
 			'pages: member'                        => array( 'member', 'pages', $pages ),
@@ -480,14 +498,7 @@ final class LeakTest extends WP_UnitTestCase {
 			'pretty pages: member'                 => array(
 				'member',
 				'pretty_pages',
-				array(
-					'pretty'             => array( 'title', 'text' ),
-					'pretty, start'      => array( 'slug' ),
-					'pretty, no type'    => array( 'slug' ),
-					'pretty, old slug'   => array( 'slug' ),
-					'pretty, with a day' => array( 'slug' ),
-					'pretty, month'      => array(),
-				),
+				$pretty,
 			),
 			'parts: member'                        => array( 'member', 'parts', $parts + $own ),
 			'parts: author'                        => array( 'author', 'parts', array_merge_recursive( $parts, $drafts ) ),
@@ -584,10 +595,8 @@ final class LeakTest extends WP_UnitTestCase {
 	 * @param string                  $name  Name of the person.
 	 * @param string                  $group Group of ways.
 	 * @param array<string, string[]> $ways  Way to the places of the words that have to be in the answer.
-	 * @param bool                    $is_tree Whether the content stands among others, above and below it.
 	 */
-	public function test_somebody_who_sees_the_content_finds_it_there( string $type, string $name, string $group, array $ways, bool $is_tree = false ): void {
-		$this->is_tree = $is_tree;
+	public function test_somebody_who_sees_the_content_finds_it_there( string $type, string $name, string $group, array $ways ): void {
 		$this->prepare( $group );
 		list( $secret, $all ) = $this->site( $type );
 		$answers              = $this->ask( $all, $name, $group, array_keys( $ways ) );
@@ -602,19 +611,16 @@ final class LeakTest extends WP_UnitTestCase {
 	}
 
 	/**
-	 * Returns the groups of ways for each content type, and whether contents stand below others.
+	 * Returns the groups of ways for each content type.
 	 *
-	 * @return array<string, array{string, string, bool}>
+	 * @return array<string, array{string, string}>
 	 */
 	public function groups(): array {
 		$all = array();
 		foreach ( self::TYPES as $kind => $type ) {
 			foreach ( self::GROUPS as $group ) {
-				$all[ "$kind, $group" ] = array( $type, $group, false );
+				$all[ "$kind, $group" ] = array( $type, $group );
 			}
-		}
-		foreach ( self::GROUPS as $group ) {
-			$all[ "notices, one below another, $group" ] = array( Notices::TYPE, $group, true );
 		}
 
 		return $all;
@@ -627,10 +633,8 @@ final class LeakTest extends WP_UnitTestCase {
 	 *
 	 * @param string $type    Content type.
 	 * @param string $group   Group of ways.
-	 * @param bool   $is_tree Whether contents stand below each other.
 	 */
-	public function test_somebody_who_sees_everything_gets_what_wordpress_says( string $type, string $group, bool $is_tree ): void {
-		$this->is_tree = $is_tree;
+	public function test_somebody_who_sees_everything_gets_what_wordpress_says( string $type, string $group ): void {
 		$this->prepare( $group );
 		list( , $ways ) = $this->site( $type );
 		// The file of a deleted content is seen by whoever uploaded it.
@@ -716,7 +720,7 @@ final class LeakTest extends WP_UnitTestCase {
 	public function test_every_content_type_is_known(): void {
 		Notices::unregister();
 
-		$this->assertSame( array( Post_Type::NAME ), array_values( Audiences::types() ), 'Add the new type to `TYPES`, and its own ways to `Ways`.' );
+		$this->assertSame( array( Post_Type::NAME, Info_Pages::NAME ), array_values( Audiences::types() ), 'Add the new type to `TYPES`, and its own ways to `Ways`.' );
 	}
 
 	/**

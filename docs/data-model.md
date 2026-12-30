@@ -520,6 +520,7 @@ would have made an entry two statements, of which the second can fail.
 | --- | --- |
 | `intrapress_location` | Post type for the locations, with revisions |
 | `intrapress_news` | Post type for the news, with revisions |
+| `intrapress_page` | Post type for the info pages, with revisions, hierarchical, see [info-pages.md](info-pages.md) |
 | `intrapress_region` | Taxonomy for the regions, hierarchical |
 | `intrapress_department` | Taxonomy for the departments, hierarchical, without a post type |
 | `intrapress_position` | Taxonomy for the positions, without a post type |
@@ -607,6 +608,12 @@ What users choose for a screen or a notice. It holds on all sites of a network, 
 | `metaboxhidden_intrapress_news` | Boxes of the form that are hidden |
 | `meta-box-order_intrapress_news` | Order of the boxes |
 | `screen_layout_intrapress_news` | Columns of the form |
+| `edit_intrapress_page_per_page` | Info pages per page |
+| `manageedit-intrapress_pagecolumnshidden` | Columns of the list of info pages that are hidden |
+| `closedpostboxes_intrapress_page` | Boxes of the form that are closed |
+| `metaboxhidden_intrapress_page` | Boxes of the form that are hidden |
+| `meta-box-order_intrapress_page` | Order of the boxes |
+| `screen_layout_intrapress_page` | Columns of the form |
 | `edit_intrapress_region_per_page` | Regions per page |
 | `manageedit-intrapress_regioncolumnshidden` | Columns of the list of regions that are hidden |
 | `edit_intrapress_department_per_page` | Departments per page |

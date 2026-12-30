@@ -8,7 +8,7 @@ msgstr ""
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "MIME-Version: 1.0\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
-"POT-Creation-Date: 2026-12-30T17:45:11+00:00\n"
+"POT-Creation-Date: 2026-12-30T17:52:33+00:00\n"
 "Project-Id-Version: IntraPress 0.1.0\n"
 "Report-Msgid-Bugs-To: https://wordpress.org/support/plugin/intrapress\n"
 "X-Domain: intrapress\n"
@@ -2341,6 +2341,99 @@ msgid "There is nothing new for you in this channel at the moment."
 msgstr ""
 
 msgid "Somebody else is changing the organization right now, so nothing was changed. Please try again."
+msgstr ""
+
+msgid "Lasting information from the organization, its locations and departments, and human resources. Everybody sees what is meant for them."
+msgstr ""
+
+msgctxt "post type general name"
+msgid "Info Pages"
+msgstr ""
+
+msgctxt "post type singular name"
+msgid "Info Page"
+msgstr ""
+
+msgctxt "admin menu"
+msgid "Info Pages"
+msgstr ""
+
+msgctxt "add new from admin bar"
+msgid "Info Page"
+msgstr ""
+
+msgid "Add Info Page"
+msgstr ""
+
+msgid "Edit Info Page"
+msgstr ""
+
+msgid "New Info Page"
+msgstr ""
+
+msgid "View Info Page"
+msgstr ""
+
+msgid "View Info Pages"
+msgstr ""
+
+msgid "Search Info Pages"
+msgstr ""
+
+msgid "No info pages found."
+msgstr ""
+
+msgid "No info pages found in Trash."
+msgstr ""
+
+msgid "Parent Info Page:"
+msgstr ""
+
+msgid "All Info Pages"
+msgstr ""
+
+msgid "Info Page Attributes"
+msgstr ""
+
+msgid "Insert into info page"
+msgstr ""
+
+msgid "Uploaded to this info page"
+msgstr ""
+
+msgid "Filter info pages list"
+msgstr ""
+
+msgid "Info pages list navigation"
+msgstr ""
+
+msgid "Info pages list"
+msgstr ""
+
+msgid "Info page published."
+msgstr ""
+
+msgid "Info page published privately."
+msgstr ""
+
+msgid "Info page reverted to draft."
+msgstr ""
+
+msgid "Info page moved to the Trash."
+msgstr ""
+
+msgid "Info page scheduled."
+msgstr ""
+
+msgid "Info page updated."
+msgstr ""
+
+msgctxt "navigation link block title"
+msgid "Info Page Link"
+msgstr ""
+
+msgctxt "navigation link block description"
+msgid "A link to an info page."
 msgstr ""
 
 msgid "A location cannot be deleted while people are or were assigned to it, somebody has or had a role for it, a department exists there, or a content is meant for it or written in its name. It can stay in the Trash."

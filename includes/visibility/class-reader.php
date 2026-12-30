@@ -160,19 +160,20 @@ final class Reader {
 			return self::nobody();
 		}
 
-		$types = array();
-		foreach ( Audiences::types() as $type ) {
-			$types[ Audiences::module( $type )->value ?? '' ][ (int) in_array( $type, Senders::types(), true ) ][] = $type;
-		}
+		$types   = array();
 		$rights  = array();
 		$is_long = $has_own;
-		foreach ( array_keys( $types ) as $name ) {
-			$found = self::areas( $user_id, (string) $name );
+		foreach ( self::shown_types() as $type ) {
+			$found = self::areas( $user_id, Audiences::module( $type )->value ?? '' );
 			if ( $found instanceof WP_Error ) {
 				return self::nobody();
 			}
+			// Where somebody has the same rights in several modules, as every role gives them, one condition is enough for all of them.
+			$name            = (string) wp_json_encode( $found );
 			$rights[ $name ] = $found;
-			$is_long         = $is_long || array() !== array_filter( $found, static fn ( array $areas ): bool => self::is_everywhere( $areas ) || array() !== self::to_everybody( $areas ) );
+			$types[ $name ][ (int) in_array( $type, Senders::types(), true ) ][] = $type;
+
+			$is_long = $is_long || array() !== array_filter( $found, static fn ( array $areas ): bool => self::is_everywhere( $areas ) || array() !== self::to_everybody( $areas ) );
 		}
 		// Every rule has to be read for this. Most people need nothing of it.
 		$closed         = $is_long ? Rule_Terms::closed() : array();
@@ -185,7 +186,7 @@ final class Reader {
 		foreach ( $types as $name => $kinds ) {
 			$opened = $member;
 			$sets   = array();
-			foreach ( $rights[ $name ] ?? array() as $areas ) {
+			foreach ( $rights[ $name ] as $areas ) {
 				$within  = Rule_Terms::within( $areas );
 				$senders = Sender_Terms::within( $areas );
 				$free    = Sender_Terms::within( self::to_everybody( $areas ) );

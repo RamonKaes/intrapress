@@ -62,6 +62,7 @@ require_once dirname( __DIR__ ) . '/support/class-grants.php';
 require_once dirname( __DIR__ ) . '/support/class-notices.php';
 require_once dirname( __DIR__ ) . '/support/trait-notice-tree.php';
 require_once dirname( __DIR__ ) . '/support/class-news.php';
+require_once dirname( __DIR__ ) . '/support/class-info-pages.php';
 require_once dirname( __DIR__ ) . '/support/class-parallel.php';
 require_once dirname( __DIR__ ) . '/support/class-meanwhile.php';
 require_once dirname( __DIR__ ) . '/support/class-leak-audit.php';
