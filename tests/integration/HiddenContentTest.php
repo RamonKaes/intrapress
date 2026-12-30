@@ -690,6 +690,15 @@ final class HiddenContentTest extends WP_UnitTestCase {
 		$this->assertSame( array(), wp_get_post_revisions( $this->content ), 'Afterwards nobody sees them again.' );
 		wp_set_current_user( $this->member );
 		$this->assertSame( array( 'Four', 'Three' ), array_values( wp_list_pluck( wp_get_post_revisions( $this->content ), 'post_content' ) ) );
+
+		// Plugins for languages have WordPress ask the filters for every query.
+		add_action( 'pre_get_posts', static fn ( WP_Query $query ) => $query->set( 'suppress_filters', false ) );
+		wp_set_current_user( 0 );
+		foreach ( array( 'Four', 'Five' ) as $text ) {
+			wp_update_post( array( 'ID' => $this->content, 'post_content' => $text ) ); // phpcs:ignore WordPress.Arrays.ArrayDeclarationSpacing -- A pair.
+		}
+		wp_set_current_user( $this->member );
+		$this->assertSame( array( 'Five', 'Four' ), array_values( wp_list_pluck( wp_get_post_revisions( $this->content ), 'post_content' ) ) );
 	}
 
 	/**
@@ -1655,7 +1664,7 @@ final class HiddenContentTest extends WP_UnitTestCase {
 		}
 		$this->assertSame( 'days', apply_filters( 'get_calendar', 'days', array( 'post_type' => 'post' ) ) );
 		$this->assertSame( '', apply_filters( 'get_calendar', 'days', array( 'post_type' => Notices::TYPE ) ) );
-		$this->assertStringStartsWith( 'WHERE', apply_filters( 'comment_feed_where', '' ), 'Another plugin leaves out the condition.' );
+		$this->assertStringStartsWith( ' INNER JOIN', apply_filters( 'comment_feed_join', null ), 'Another plugin leaves nothing of the joins.' );
 	}
 
 	/**

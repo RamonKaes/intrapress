@@ -10,6 +10,7 @@ namespace IntraPress\Audience;
 
 use IntraPress\Database\DB;
 use IntraPress\Database\Term_Map;
+use IntraPress\Organization\Hidden_Terms;
 use IntraPress\Organization\Inheritance;
 use WP_Error;
 use WP_Term;
@@ -415,13 +416,8 @@ final class Term_Store {
 		if ( $is_certain || ! is_array( $clauses ) || array() === $hidden ) {
 			return $clauses;
 		}
-		$where = is_string( $clauses['where'] ?? null ) ? $clauses['where'] : '';
-		foreach ( $hidden as $name ) {
-			$where = ( '' === $where ? '' : "$where AND " ) . DB::wpdb()->prepare( 'tt.taxonomy != %s', $name );
-		}
-		$clauses['where'] = $where;
 
-		return $clauses;
+		return Hidden_Terms::without( $clauses, array_values( $hidden ) );
 	}
 
 	/**

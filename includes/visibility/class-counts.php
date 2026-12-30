@@ -271,12 +271,12 @@ final class Counts {
 		}
 		$wpdb = DB::wpdb();
 		// phpcs:ignore WordPress.DB.PreparedSQL, WordPress.DB.PreparedSQLPlaceholders -- One placeholder for each type.
-		$where = $wpdb->prepare( " AND %i.ID IN ( SELECT post_author FROM %i WHERE post_status = 'publish' AND post_type IN ( " . implode( ', ', array_fill( 0, count( $types ), '%s' ) ) . ' ) AND ', $wpdb->users, $wpdb->posts, ...$types ) . self::visible( $types ) . ' )';
+		$condition = $wpdb->prepare( "%i.ID IN ( SELECT post_author FROM %i WHERE post_status = 'publish' AND post_type IN ( " . implode( ', ', array_fill( 0, count( $types ), '%s' ) ) . ' ) AND ', $wpdb->users, $wpdb->posts, ...$types ) . self::visible( $types ) . ' )';
 		if ( $is_other ) {
 			restore_current_blog();
 		}
 
-		$query->query_where = ( is_string( $query->query_where ) ? $query->query_where : 'WHERE 1=1' ) . $where;
+		$query->query_from = DB::limit( $query->query_from, $condition, "FROM $wpdb->users" );
 	}
 
 	/**
