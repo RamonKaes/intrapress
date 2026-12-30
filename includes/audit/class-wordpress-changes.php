@@ -11,6 +11,7 @@ namespace IntraPress\Audit;
 use IntraPress\Database\DB;
 use IntraPress\Database\Network;
 use IntraPress\Options;
+use IntraPress\Permissions\Module;
 
 defined( 'ABSPATH' ) || exit;
 
@@ -88,6 +89,7 @@ final class WordPress_Changes {
 			Options::DELETE_DATA              => Field::Delete_Data,
 			Options::AUDIENCE_REGIONS         => Field::Audience_Regions,
 			Options::MODULE_NEWS              => Field::Module_News,
+			Options::MODULE_INFO_PAGES        => Field::Module_Info_Pages,
 		);
 	}
 
@@ -407,10 +409,11 @@ final class WordPress_Changes {
 	 */
 	private static function stored( string $option ): mixed {
 		return match ( $option ) {
-			Options::DELETE_DATA      => get_option( Options::DELETE_DATA ),
-			Options::AUDIENCE_REGIONS => get_option( Options::AUDIENCE_REGIONS ),
-			Options::MODULE_NEWS      => get_option( Options::MODULE_NEWS ),
-			default                   => get_option( Options::AUDIT_LOG_RETENTION_DAYS ),
+			Options::DELETE_DATA       => get_option( Options::DELETE_DATA ),
+			Options::AUDIENCE_REGIONS  => get_option( Options::AUDIENCE_REGIONS ),
+			Options::MODULE_NEWS       => get_option( Options::MODULE_NEWS ),
+			Options::MODULE_INFO_PAGES => get_option( Options::MODULE_INFO_PAGES ),
+			default                    => get_option( Options::AUDIT_LOG_RETENTION_DAYS ),
 		};
 	}
 
@@ -425,10 +428,10 @@ final class WordPress_Changes {
 	 */
 	private static function effect( Field $field, mixed $value ): int|bool {
 		return match ( $field ) {
-			Field::Retention_Days => Retention::to_days( $value ),
-			// A module is on until somebody switches it off.
-			Field::Module_News    => null === $value || Options::is_chosen( $value ),
-			default               => Options::is_chosen( $value ),
+			Field::Retention_Days    => Retention::to_days( $value ),
+			Field::Module_News       => Module::News->is_on_with( $value ),
+			Field::Module_Info_Pages => Module::Info_Pages->is_on_with( $value ),
+			default                  => Options::is_chosen( $value ),
 		};
 	}
 }

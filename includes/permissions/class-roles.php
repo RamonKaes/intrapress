@@ -71,39 +71,35 @@ final class Roles {
 		$write = array( Right::Create, Right::Edit, Right::Publish, Right::Delete );
 		$read  = array( Right::Read );
 		$give  = array( Right::Read, Right::Edit, Right::Delete );
+		$lead  = array( ...$write, Right::Approve );
 		$list  = array(
 			new Role(
 				'editor',
 				array( Scope_Type::Organization, Scope_Type::Location, Scope_Type::Department, Scope_Type::Team, Scope_Type::Committee ),
-				array( Module::News->value => $write )
+				self::for_contents( $write )
 			),
 			new Role(
 				'team_lead',
 				array( Scope_Type::Department, Scope_Type::Team ),
-				array(
-					Module::News->value        => $write,
-					Module::Assignments->value => array( Right::Read, Right::Edit ),
-				)
+				array( Module::Assignments->value => array( Right::Read, Right::Edit ) ) + self::for_contents( $write )
 			),
 			new Role(
 				'head_of_department',
 				array( Scope_Type::Department, Scope_Type::Team ),
 				array(
-					Module::News->value        => array( ...$write, Right::Approve ),
 					Module::Assignments->value => array( Right::Read, Right::Edit ),
 					Module::Departments->value => array( Right::Read, Right::Edit ),
 					Module::Grants->value      => $give,
-				),
+				) + self::for_contents( $lead ),
 				array( 'editor', 'team_lead' )
 			),
 			new Role(
 				'head_of_location',
 				array( Scope_Type::Location ),
 				array(
-					Module::News->value      => array( ...$write, Right::Approve ),
 					Module::Locations->value => array( Right::Read, Right::Edit ),
 					Module::Grants->value    => $give,
-				),
+				) + self::for_contents( $lead ),
 				array( 'editor' )
 			),
 			new Role(
@@ -115,14 +111,14 @@ final class Roles {
 					Module::Departments->value => $read,
 					Module::Positions->value   => $read,
 				),
-				// A right for news in the whole organization would open what all others write.
+				// A right for contents in the whole organization would open what all others write.
 				name: Scope::human_resources(),
-				name_rights: array( Module::News->value => array( ...$write, Right::Approve ) )
+				name_rights: self::for_contents( $lead )
 			),
 			new Role(
 				'committee_chair',
 				array( Scope_Type::Committee ),
-				array( Module::News->value => array( ...$write, Right::Approve ) )
+				self::for_contents( $lead )
 			),
 			new Role(
 				'auditor',
@@ -154,6 +150,20 @@ final class Roles {
 		);
 
 		return array_combine( array_column( $list, 'key' ), $list );
+	}
+
+	/**
+	 * Returns the same rights for each module with contents. Whoever writes the news of an area writes its info pages as well.
+	 *
+	 * @since 0.1.0
+	 *
+	 * @param Right[] $rights Rights.
+	 * @return array<string, list<Right>> Module to the rights.
+	 *
+	 * @phpstan-param list<Right> $rights
+	 */
+	private static function for_contents( array $rights ): array {
+		return array_fill_keys( array_column( Module::with_contents(), 'value' ), $rights );
 	}
 
 	/**

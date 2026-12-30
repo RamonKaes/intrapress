@@ -8,7 +8,7 @@ msgstr ""
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "MIME-Version: 1.0\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
-"POT-Creation-Date: 2026-12-30T13:51:20+00:00\n"
+"POT-Creation-Date: 2026-12-30T17:45:11+00:00\n"
 "Project-Id-Version: IntraPress 0.1.0\n"
 "Report-Msgid-Bugs-To: https://wordpress.org/support/plugin/intrapress\n"
 "X-Domain: intrapress\n"
@@ -1422,6 +1422,9 @@ msgstr ""
 msgid "News"
 msgstr ""
 
+msgid "Info Pages"
+msgstr ""
+
 msgid "Modules"
 msgstr ""
 
@@ -2201,6 +2204,9 @@ msgid "Parent Region"
 msgstr ""
 
 msgid "Module for news"
+msgstr ""
+
+msgid "Module for info pages"
 msgstr ""
 
 msgid "Delete all data with the plugin"

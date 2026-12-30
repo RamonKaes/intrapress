@@ -304,6 +304,60 @@ final class Capabilities {
 	public const MANAGE_CHANNELS = 'intrapress_manage_channels';
 
 	/**
+	 * Right to publish info pages, with sender and audiences as for news.
+	 *
+	 * @since 0.1.0
+	 *
+	 * @var string
+	 */
+	public const PUBLISH_INFO_PAGES = 'intrapress_publish_info_pages';
+
+	/**
+	 * Right to publish info pages in at least one area, or everywhere.
+	 *
+	 * @since 0.1.0
+	 *
+	 * @var string
+	 */
+	public const PUBLISH_SOME_INFO_PAGES = 'intrapress_publish_some_info_pages';
+
+	/**
+	 * Right to write info pages in at least one area, or everywhere.
+	 *
+	 * @since 0.1.0
+	 *
+	 * @var string
+	 */
+	public const CREATE_SOME_INFO_PAGES = 'intrapress_create_some_info_pages';
+
+	/**
+	 * Right to change info pages in at least one area, or everywhere. Asked with a page, as `edit_post`, it is the right for this one.
+	 *
+	 * @since 0.1.0
+	 *
+	 * @var string
+	 */
+	public const EDIT_SOME_INFO_PAGES = 'intrapress_edit_some_info_pages';
+
+	/**
+	 * Right to delete info pages in at least one area, or everywhere. Asked with a page, as `delete_post`, it is the right for this one.
+	 *
+	 * @since 0.1.0
+	 *
+	 * @var string
+	 */
+	public const DELETE_SOME_INFO_PAGES = 'intrapress_delete_some_info_pages';
+
+	/**
+	 * Right to approve the info pages of others, with sender and audiences as well.
+	 *
+	 * @since 0.1.0
+	 *
+	 * @var string
+	 */
+	public const APPROVE_INFO_PAGES = 'intrapress_approve_info_pages';
+
+	/**
 	 * Every capability of the plugin with its module and right.
 	 *
 	 * @since 0.1.0
@@ -333,6 +387,8 @@ final class Capabilities {
 		self::PUBLISH_NEWS        => array( Module::News, Right::Publish ),
 		self::APPROVE_NEWS        => array( Module::News, Right::Approve ),
 		self::MANAGE_CHANNELS     => array( Module::News, Right::Manage ),
+		self::PUBLISH_INFO_PAGES  => array( Module::Info_Pages, Right::Publish ),
+		self::APPROVE_INFO_PAGES  => array( Module::Info_Pages, Right::Approve ),
 	);
 
 	/**
@@ -343,12 +399,16 @@ final class Capabilities {
 	 * @var array<string, array{Module, Right}>
 	 */
 	private const SOMEWHERE = array(
-		self::READ_SOME_ASSIGNMENTS => array( Module::Assignments, Right::Read ),
-		self::READ_SOME_GRANTS      => array( Module::Grants, Right::Read ),
-		self::CREATE_SOME_NEWS      => array( Module::News, Right::Create ),
-		self::EDIT_SOME_NEWS        => array( Module::News, Right::Edit ),
-		self::PUBLISH_SOME_NEWS     => array( Module::News, Right::Publish ),
-		self::DELETE_SOME_NEWS      => array( Module::News, Right::Delete ),
+		self::READ_SOME_ASSIGNMENTS   => array( Module::Assignments, Right::Read ),
+		self::READ_SOME_GRANTS        => array( Module::Grants, Right::Read ),
+		self::CREATE_SOME_NEWS        => array( Module::News, Right::Create ),
+		self::EDIT_SOME_NEWS          => array( Module::News, Right::Edit ),
+		self::PUBLISH_SOME_NEWS       => array( Module::News, Right::Publish ),
+		self::DELETE_SOME_NEWS        => array( Module::News, Right::Delete ),
+		self::CREATE_SOME_INFO_PAGES  => array( Module::Info_Pages, Right::Create ),
+		self::EDIT_SOME_INFO_PAGES    => array( Module::Info_Pages, Right::Edit ),
+		self::PUBLISH_SOME_INFO_PAGES => array( Module::Info_Pages, Right::Publish ),
+		self::DELETE_SOME_INFO_PAGES  => array( Module::Info_Pages, Right::Delete ),
 	);
 
 	/**
@@ -450,7 +510,7 @@ final class Capabilities {
 	 * @phpstan-param list<mixed> $args
 	 */
 	private static function is_allowed( int $user_id, Module $module, Right $right, string $cap, array $args ): bool {
-		if ( Module::News === $module && Right::Manage !== $right ) {
+		if ( $module->is_content() && Right::Manage !== $right ) {
 			$audiences = is_array( $args[1] ?? null ) ? $args[1] : array();
 			$scopes    = array_values( array_filter( $audiences, static fn ( mixed $scope ): bool => $scope instanceof Scope ) );
 
@@ -496,6 +556,37 @@ final class Capabilities {
 	}
 
 	/**
+	 * Returns the capabilities of the content type of a module, for `register_post_type()`.
+	 *
+	 * Without a content each asks whether somebody has the right anywhere. For a content `map()` asks for the areas it names.
+	 *
+	 * @since 0.1.0
+	 *
+	 * @param Module $module Module.
+	 * @return array<string, string> Capability of a post type to that of the plugin.
+	 */
+	public static function of_contents( Module $module ): array {
+		$some = static fn ( Right $right ): string => (string) array_search( array( $module, $right ), self::SOMEWHERE, true );
+		$edit = array( 'edit_posts', 'edit_others_posts', 'edit_private_posts', 'edit_published_posts', 'read_private_posts' );
+
+		return array(
+			'create_posts'  => $some( Right::Create ),
+			'publish_posts' => $some( Right::Publish ),
+		) + array_fill_keys( $edit, $some( Right::Edit ) ) + array_fill_keys( array( 'delete_posts', 'delete_others_posts', 'delete_private_posts', 'delete_published_posts' ), $some( Right::Delete ) );
+	}
+
+	/**
+	 * Tells whether whoever is logged in may publish contents of any kind in at least one area.
+	 *
+	 * @since 0.1.0
+	 *
+	 * @return bool
+	 */
+	public static function may_publish_somewhere(): bool {
+		return array() !== array_filter( Module::with_contents(), static fn ( Module $module ): bool => current_user_can( self::of_contents( $module )['publish_posts'] ) );
+	}
+
+	/**
 	 * Returns the question whether whoever is logged in may write to areas, for the editor of the audiences.
 	 *
 	 * With a sender it is the whole question, as for publishing. As long as a content has none, each area is asked for in its own name.
@@ -508,6 +599,18 @@ final class Capabilities {
 	 */
 	public static function may_address( ?Module $module, ?Scope $sender = null ): Closure {
 		return static fn ( array $areas ): bool => self::may_write_to( $module, $sender, $areas );
+	}
+
+	/**
+	 * Returns the same question for a content of any kind.
+	 *
+	 * @since 0.1.0
+	 *
+	 * @param Scope|null $sender Area in whose name the content is written, or null if none is chosen yet.
+	 * @return Closure(list<Scope>): bool
+	 */
+	public static function may_address_somehow( ?Scope $sender = null ): Closure {
+		return static fn ( array $areas ): bool => array() !== array_filter( Module::with_contents(), static fn ( Module $module ): bool => self::may_write_to( $module, $sender, $areas ) );
 	}
 
 	/**

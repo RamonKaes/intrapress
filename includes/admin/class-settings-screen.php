@@ -132,7 +132,7 @@ final class Settings_Screen {
 	}
 
 	/**
-	 * Returns the modules that can be switched off. One without contents is not there yet and has no switch.
+	 * Returns the modules that can be switched off. One that is not finished or has no contents is not there yet and has no switch.
 	 *
 	 * @since 0.1.0
 	 *
@@ -143,7 +143,7 @@ final class Settings_Screen {
 		$found = array();
 		foreach ( Module::cases() as $module ) {
 			$option = $module->option();
-			if ( null !== $option && in_array( $module, $there, true ) ) {
+			if ( null !== $option && $module->is_offered() && in_array( $module, $there, true ) ) {
 				$found[ $option ] = $module;
 			}
 		}
@@ -160,7 +160,11 @@ final class Settings_Screen {
 	 * @return string
 	 */
 	private static function name_of( Module $module ): string {
-		return Module::News === $module ? __( 'News', 'intrapress' ) : $module->value;
+		return match ( $module ) {
+			Module::News       => __( 'News', 'intrapress' ),
+			Module::Info_Pages => __( 'Info Pages', 'intrapress' ),
+			default            => $module->value,
+		};
 	}
 
 	/**

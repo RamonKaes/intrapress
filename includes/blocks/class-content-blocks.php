@@ -77,7 +77,8 @@ final class Content_Blocks {
 				\IntraPress\PLUGIN_DIR . "/blocks/$name",
 				array( 'render_callback' => static fn ( array $attributes, string $content, WP_Block $block ): string => self::render( $text( $block->context['postId'] ?? 0, (bool) ( $attributes['hasLabel'] ?? true ) ), 'news-urgent' === $name ) )
 			);
-			if ( false !== $type && ! Module::News->is_on() ) {
+			// Every content has a sender and an audience.
+			if ( false !== $type && ! ( str_starts_with( $name, 'news-' ) ? Module::News->is_on() : Module::has_contents() ) ) {
 				$type->supports = array( 'inserter' => false ) + (array) $type->supports;
 			}
 		}

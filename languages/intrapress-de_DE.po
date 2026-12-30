@@ -6,7 +6,7 @@ msgstr ""
 "Language-Team: German\n"
 "Last-Translator: Ramon Kaes\n"
 "MIME-Version: 1.0\n"
-"PO-Revision-Date: 2026-12-30T13:51:21+00:00\n"
+"PO-Revision-Date: 2026-12-30T17:45:12+00:00\n"
 "POT-Creation-Date: 2026-12-22T18:59:36+00:00\n"
 "Plural-Forms: nplurals=2; plural=(n != 1);\n"
 "Project-Id-Version: IntraPress 0.1.0\n"
@@ -1422,6 +1422,9 @@ msgstr "Daten zusammen mit dem Plugin löschen"
 msgid "News"
 msgstr "News"
 
+msgid "Info Pages"
+msgstr "Infoseiten"
+
 msgid "Modules"
 msgstr "Module"
 
@@ -2202,6 +2205,9 @@ msgstr "Übergeordnete Region"
 
 msgid "Module for news"
 msgstr "Modul für News"
+
+msgid "Module for info pages"
+msgstr "Modul für Infoseiten"
 
 msgid "Delete all data with the plugin"
 msgstr "Alle Daten mit dem Plugin löschen"

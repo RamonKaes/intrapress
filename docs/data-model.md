@@ -572,6 +572,7 @@ Fields of a department are term meta. The rules are in [departments.md](departme
 | `intrapress_headquarters` | ID of the location that is the headquarters | Yes |
 | `intrapress_audience_regions` | `1` if a content can be meant for a region; under Settings > IntraPress | Yes |
 | `intrapress_module_news` | `0` if the module for news is switched off; on without a value, off with any other than `1`; under Settings > IntraPress | Yes |
+| `intrapress_module_info_pages` | `1` if the module for info pages is on; off without a value and with any other. It has no switch yet, see [modules.md](modules.md) | Yes |
 | `intrapress_news_channels` | `1` if the news are sorted into channels; under Settings > IntraPress | Yes |
 | `intrapress_region_children` | Regions with the regions in them, which WordPress keeps for every hierarchical taxonomy | Yes |
 | `intrapress_department_children` | The same for the departments | Yes |

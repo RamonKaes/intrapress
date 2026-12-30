@@ -369,6 +369,8 @@ final class ContentBlocksTest extends WP_UnitTestCase {
 		$this->reset( array( Options::MODULE_NEWS => '0' ) );
 		$this->assertSame( array(), $this->variations() );
 		$this->assertSame( array(), $this->patterns() );
+		$this->assertSame( array( true, true, false, false, false ), $inserter(), 'Info pages have a sender and an audience as well.' );
+		$this->reset( array( Options::MODULE_INFO_PAGES => '0' ) );
 		$this->assertSame( array_fill( 0, 5, false ), $inserter() );
 		wp_set_current_user( Grants::administrator() );
 		$this->assertSame( '', $this->text( 'sender', $this->item ) );

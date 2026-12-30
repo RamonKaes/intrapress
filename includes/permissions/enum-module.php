@@ -62,11 +62,54 @@ enum Module: string {
 	case Audit_Log = 'audit_log';
 
 	/**
-	 * News. The module itself is not there yet.
+	 * News.
 	 *
 	 * @since 0.1.0
 	 */
 	case News = 'news';
+
+	/**
+	 * Info pages. They are not finished, see `is_offered()`.
+	 *
+	 * @since 0.1.0
+	 */
+	case Info_Pages = 'info_pages';
+
+	/**
+	 * Returns the modules whose contents are written in the name of an area and meant for an audience. A role has the same rights in each of them.
+	 *
+	 * @since 0.1.0
+	 *
+	 * @return list<self>
+	 */
+	public static function with_contents(): array {
+		return array_values( array_filter( self::cases(), static fn ( self $module ): bool => $module->is_content() ) );
+	}
+
+	/**
+	 * Tells whether one of these is on.
+	 *
+	 * @since 0.1.0
+	 *
+	 * @return bool
+	 */
+	public static function has_contents(): bool {
+		return array() !== array_filter( self::with_contents(), static fn ( self $module ): bool => $module->is_on() );
+	}
+
+	/**
+	 * Tells whether the module is one of these. To publish or approve something in it takes a right for the sender and for each area of the audience, see `Publishing`.
+	 *
+	 * @since 0.1.0
+	 *
+	 * @return bool
+	 */
+	public function is_content(): bool {
+		return match ( $this ) {
+			self::News, self::Info_Pages => true,
+			default                      => false,
+		};
+	}
 
 	/**
 	 * Returns the option that switches the module off. The organization and its rights are what everything else stands on, so they have none.
@@ -77,9 +120,21 @@ enum Module: string {
 	 */
 	public function option(): ?string {
 		return match ( $this ) {
-			self::News => Options::MODULE_NEWS,
-			default    => null,
+			self::News       => Options::MODULE_NEWS,
+			self::Info_Pages => Options::MODULE_INFO_PAGES,
+			default          => null,
 		};
+	}
+
+	/**
+	 * Tells whether the module is finished. One that is not has no switch in the settings, and is off as long as nobody stores a yes in its option.
+	 *
+	 * @since 0.1.0
+	 *
+	 * @return bool
+	 */
+	public function is_offered(): bool {
+		return self::Info_Pages !== $this;
 	}
 
 	/**
@@ -94,8 +149,21 @@ enum Module: string {
 	 */
 	public function is_on(): bool {
 		return match ( $this ) {
-			self::News => Options::is_chosen( get_option( Options::MODULE_NEWS, '1' ) ),
-			default    => true,
+			self::News       => $this->is_on_with( get_option( Options::MODULE_NEWS, null ) ),
+			self::Info_Pages => $this->is_on_with( get_option( Options::MODULE_INFO_PAGES, null ) ),
+			default          => true,
 		};
+	}
+
+	/**
+	 * Tells whether the module is on with a stored value.
+	 *
+	 * @since 0.1.0
+	 *
+	 * @param mixed $value Value of its option, null if nothing is stored.
+	 * @return bool
+	 */
+	public function is_on_with( mixed $value ): bool {
+		return null === $value ? $this->is_offered() : Options::is_chosen( $value );
 	}
 }

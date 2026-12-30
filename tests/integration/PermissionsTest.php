@@ -51,21 +51,27 @@ final class PermissionsTest extends WP_UnitTestCase {
 	 * Every role with its rights in each module, as decided. A change of a role is red until it is changed here and in the document as well.
 	 */
 	private const RIGHTS = array(
-		'editor'             => array( 'news' => 'create edit publish delete' ),
+		'editor'             => array(
+			'news'       => 'create edit publish delete',
+			'info_pages' => 'create edit publish delete',
+		),
 		'team_lead'          => array(
 			'news'        => 'create edit publish delete',
+			'info_pages'  => 'create edit publish delete',
 			'assignments' => 'read edit',
 		),
 		'head_of_department' => array(
 			'news'        => 'create edit publish approve delete',
+			'info_pages'  => 'create edit publish approve delete',
 			'assignments' => 'read edit',
 			'departments' => 'read edit',
 			'grants'      => 'read edit delete',
 		),
 		'head_of_location'   => array(
-			'news'      => 'create edit publish approve delete',
-			'locations' => 'read edit',
-			'grants'    => 'read edit delete',
+			'news'       => 'create edit publish approve delete',
+			'info_pages' => 'create edit publish approve delete',
+			'locations'  => 'read edit',
+			'grants'     => 'read edit delete',
 		),
 		'human_resources'    => array(
 			'assignments' => 'read edit delete',
@@ -73,7 +79,10 @@ final class PermissionsTest extends WP_UnitTestCase {
 			'departments' => 'read',
 			'positions'   => 'read',
 		),
-		'committee_chair'    => array( 'news' => 'create edit publish approve delete' ),
+		'committee_chair'    => array(
+			'news'       => 'create edit publish approve delete',
+			'info_pages' => 'create edit publish approve delete',
+		),
 		'auditor'            => array(
 			'audit_log'   => 'read',
 			'locations'   => 'read',
@@ -88,6 +97,7 @@ final class PermissionsTest extends WP_UnitTestCase {
 			'grants'      => 'read create edit publish approve delete manage',
 			'audit_log'   => 'read create edit publish approve delete manage',
 			'news'        => 'read create edit publish approve delete manage',
+			'info_pages'  => 'read create edit publish approve delete manage',
 		),
 		'employee'           => array(
 			'assignments' => 'read',
@@ -99,7 +109,10 @@ final class PermissionsTest extends WP_UnitTestCase {
 	 * What a role allows in the area that comes with it, and only there.
 	 */
 	private const NAME_RIGHTS = array(
-		'human_resources' => array( 'news' => 'create edit publish approve delete' ),
+		'human_resources' => array(
+			'news'       => 'create edit publish approve delete',
+			'info_pages' => 'create edit publish approve delete',
+		),
 	);
 
 	/**
@@ -213,7 +226,7 @@ final class PermissionsTest extends WP_UnitTestCase {
 		foreach ( array( '', ...array_keys( wp_roles()->roles ) ) as $role ) {
 			$people[ "WordPress: $role" ] = self::factory()->user->create( array( 'role' => $role ) );
 		}
-		$this->assertCount( 29, self::capabilities() );
+		$this->assertCount( 35, self::capabilities() );
 		foreach ( $people as $name => $user_id ) {
 			// That one is a right in WordPress.
 			$this->assertSame( user_can( $user_id, 'manage_options' ), user_can( $user_id, Capabilities::BECOME_ADMINISTRATOR ) );
@@ -236,8 +249,8 @@ final class PermissionsTest extends WP_UnitTestCase {
 		$admin  = Grants::person( Roles::ADMINISTRATOR );
 		$region = self::factory()->term->create( array( 'taxonomy' => Post_Type::REGION ) );
 		foreach ( self::capabilities() as $capability ) {
-			$is_other = in_array( $capability, array( Capabilities::PUBLISH_NEWS, Capabilities::APPROVE_NEWS, Capabilities::BECOME_ADMINISTRATOR ), true );
-			$this->assertSame( ! $is_other, user_can( $admin, $capability ), "$capability. News needs a sender and audiences, and the last one is a right in WordPress." );
+			$is_other = in_array( $capability, array( Capabilities::PUBLISH_NEWS, Capabilities::APPROVE_NEWS, Capabilities::PUBLISH_INFO_PAGES, Capabilities::APPROVE_INFO_PAGES, Capabilities::BECOME_ADMINISTRATOR ), true );
+			$this->assertSame( ! $is_other, user_can( $admin, $capability ), "$capability. Contents need a sender and audiences, and the last one is a right in WordPress." );
 		}
 		foreach ( array( 'read_post', 'edit_post', 'delete_post', 'publish_post' ) as $capability ) {
 			$this->assertTrue( user_can( $admin, $capability, $this->hamburg ), $capability );
@@ -461,7 +474,7 @@ final class PermissionsTest extends WP_UnitTestCase {
 		$GLOBALS['post'] = get_post( $this->hamburg ); // phpcs:ignore WordPress.WP.GlobalVariablesOverride.Prohibited -- As in a loop.
 		foreach ( self::capabilities() as $capability ) {
 			// These ask whether there is any area, whatever comes with the question.
-			$is_somewhere = in_array( $capability, array( Capabilities::READ_SOME_ASSIGNMENTS, Capabilities::READ_SOME_GRANTS, Capabilities::CREATE_SOME_NEWS, Capabilities::EDIT_SOME_NEWS, Capabilities::PUBLISH_SOME_NEWS, Capabilities::DELETE_SOME_NEWS ), true );
+			$is_somewhere = str_contains( $capability, '_some_' );
 			$this->assertSame( $is_somewhere, user_can( $user_id, $capability, $about ), $capability );
 		}
 		unset( $GLOBALS['post'] );

@@ -15,6 +15,7 @@ use IntraPress\Options;
 use IntraPress\Permissions\Access;
 use IntraPress\Permissions\Module;
 use IntraPress\Permissions\Right;
+use IntraPress\Permissions\Roles;
 use IntraPress\Permissions\Scope;
 use IntraPress\Tests\Support\Assignments;
 use IntraPress\Tests\Support\Departments;
@@ -111,11 +112,14 @@ final class ModulesTest extends WP_UnitTestCase {
 	 */
 	public function test_a_module_that_is_off_is_closed_to_everybody_and_comes_back_as_it_was(): void {
 		$this->assertNotSame( array(), self::modules() );
+		// In the tests every module is on.
+		array_map( static fn ( string $option ): bool => remove_all_filters( "default_option_$option" ), array_keys( self::modules() ) );
 		foreach ( self::modules() as $option => $module ) {
 			self::register( $module );
 			$sales  = Departments::add( "Sales $option" );
 			$member = Grants::person();
 			Assignments::add( $member, array( 'department' => $sales ) );
+			update_option( $option, '1' );
 			$people = array(
 				'member'                     => $member,
 				'author'                     => Grants::person( '', null, array( 'role' => 'editor' ) ),
@@ -174,15 +178,21 @@ final class ModulesTest extends WP_UnitTestCase {
 			update_option( $option, '1' );
 			$this->assertSame( $before, $all() );
 			delete_option( $option );
-			$this->assertTrue( $module->is_on(), 'As long as nobody has chosen.' );
-			$this->assertSame( $before, $all() );
+			$this->assertSame( $module->is_offered(), $module->is_on(), 'As long as nobody has chosen.' );
+			$this->assertSame( $module->is_offered(), $before === $all() );
 			array_map( static fn ( int $id ): mixed => wp_delete_comment( $id, true ), $comments );
 			unregister_post_type( self::TYPE );
 		}
 	}
 
 	public function test_the_organization_has_no_switch(): void {
-		$this->assertSame( array( Options::MODULE_NEWS => Module::News ), self::modules() );
+		$this->assertSame(
+			array(
+				Options::MODULE_NEWS       => Module::News,
+				Options::MODULE_INFO_PAGES => Module::Info_Pages,
+			),
+			self::modules()
+		);
 		foreach ( array( Module::Locations, Module::Departments, Module::Positions, Module::Assignments, Module::Grants, Module::Audit_Log ) as $module ) {
 			$this->assertTrue( $module->is_on() );
 		}
@@ -192,7 +202,7 @@ final class ModulesTest extends WP_UnitTestCase {
 	 * Forgets the setting. WordPress keeps it for the next test, and as often as it was registered.
 	 */
 	private function forget_settings(): void {
-		unregister_setting( Settings_Screen::PAGE, Options::MODULE_NEWS );
+		array_map( static fn ( string $option ): mixed => unregister_setting( Settings_Screen::PAGE, $option ), array_keys( self::modules() ) );
 		unset( $GLOBALS['new_allowed_options'][ Settings_Screen::PAGE ] );
 	}
 
@@ -237,6 +247,32 @@ final class ModulesTest extends WP_UnitTestCase {
 		$this->assertContains( Options::MODULE_NEWS, apply_filters( 'allowed_options', array() )[ Settings_Screen::PAGE ] ); // phpcs:ignore WordPress.NamingConventions.PrefixAllGlobals -- A hook of WordPress.
 	}
 
+	/**
+	 * Its contents would be there for whoever is meant, without the pages, menus and checks that belong to them.
+	 */
+	public function test_a_module_that_is_not_finished_is_off_and_nobody_is_offered_it(): void {
+		$open = array_filter( self::modules(), static fn ( Module $module ): bool => ! $module->is_offered() );
+		$this->assertSame( array( Options::MODULE_INFO_PAGES => Module::Info_Pages ), $open );
+		wp_set_current_user( Grants::administrator() );
+		foreach ( $open as $option => $module ) {
+			$this->assertTrue( $module->is_on(), 'The tests switch it on.' );
+			remove_all_filters( "default_option_$option" );
+			$this->assertFalse( $module->is_on() );
+			self::register( $module );
+			$this->register_settings();
+			foreach ( array( '0', '1' ) as $value ) {
+				update_option( $option, $value );
+				$this->assertSame( '1' === $value, $module->is_on() );
+				$this->assertStringNotContainsString( $option, $this->screen() );
+				$this->assertNotContains( $option, apply_filters( 'allowed_options', array() )[ Settings_Screen::PAGE ] ); // phpcs:ignore WordPress.NamingConventions.PrefixAllGlobals -- A hook of WordPress.
+				$this->assertArrayNotHasKey( $option, get_registered_settings() );
+			}
+			unregister_post_type( self::TYPE );
+		}
+		$lines = array_values( array_filter( Log_Data::lines(), static fn ( string $line ): bool => str_contains( $line, 'module_info_pages' ) ) );
+		$this->assertSame( array( 'setting_changed 0 {"module_info_pages":false}>{"module_info_pages":true}' ), $lines, 'A no changes nothing here.' );
+	}
+
 	public function test_an_administrator_of_wordpress_switches_a_module_on_the_screen_and_by_the_rest_api(): void {
 		Notices::register();
 		$this->register_settings();
@@ -279,5 +315,53 @@ final class ModulesTest extends WP_UnitTestCase {
 		update_option( Options::MODULE_NEWS, '0' );
 		$this->assertFalse( user_can( $editor, Capabilities::PUBLISH_SOME_NEWS ) );
 		$this->assertFalse( user_can( $editor, Capabilities::PUBLISH_NEWS, Scope::organization(), array( Scope::organization() ) ) );
+		$this->assertTrue( user_can( $editor, Capabilities::PUBLISH_SOME_INFO_PAGES ), 'Each module for itself.' );
+	}
+
+	/**
+	 * How many people an audience has is the same in every module, and whoever writes in one of them may know it.
+	 */
+	public function test_the_reach_of_an_audience_is_told_as_long_as_somebody_can_write_anything(): void {
+		$ask = static function (): int {
+			$request = new WP_REST_Request( 'POST', '/intrapress/v1/audience-reach' );
+			$request->set_body_params( array( 'audience' => array( array( 'type' => 'organization' ) ) ) );
+
+			return rest_do_request( $request )->get_status();
+		};
+		wp_set_current_user( Grants::person( 'editor' ) );
+		foreach ( Module::with_contents() as $module ) {
+			array_map( static fn ( Module $other ): bool => update_option( (string) $other->option(), $other === $module ? '1' : '0' ), Module::with_contents() );
+			$this->assertSame( 200, $ask(), $module->value );
+			update_option( (string) $module->option(), '0' );
+			$this->assertSame( 403, $ask(), 'Nothing can be written now.' );
+		}
+	}
+
+	/**
+	 * Places that know one module by its name forget the next one. So every role, right and switch is asked for each of them.
+	 */
+	public function test_every_module_with_contents_has_what_the_others_have(): void {
+		$modules = Module::with_contents();
+		$this->assertContains( Module::News, $modules );
+		$this->assertSame( array_values( self::modules() ), $modules, 'What has a switch has contents.' );
+		$here  = array( Scope::organization() );
+		$names = array();
+		foreach ( $modules as $module ) {
+			foreach ( Roles::all() as $role ) {
+				$this->assertSame( array( $role->rights['news'] ?? null, $role->name_rights['news'] ?? null ), array( $role->rights[ $module->value ] ?? null, $role->name_rights[ $module->value ] ?? null ), "$role->key, $module->value" );
+			}
+			$caps = Capabilities::of_contents( $module );
+			$this->assertSame( 11, count( array_filter( $caps ) ), $module->value );
+			$names  = array( ...$names, ...array_unique( array_values( $caps ) ) );
+			$editor = Grants::person( 'editor' );
+			wp_set_current_user( $editor );
+			$this->assertTrue( Capabilities::may_address( $module )( $here ), $module->value );
+			foreach ( array( Right::Publish, Right::Approve ) as $right ) {
+				$cap = 'intrapress_' . $right->value . '_' . $module->value;
+				$this->assertFalse( user_can( Grants::administrator(), $cap ), "$cap needs a sender and audiences." );
+				$this->assertTrue( user_can( Grants::administrator(), $cap, $here[0], $here ), $cap );
+			}
+		}
+		$this->assertSame( array_unique( $names ), $names, 'Each has rights of its own.' );
 	}
 }
