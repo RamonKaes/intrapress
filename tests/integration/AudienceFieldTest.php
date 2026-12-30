@@ -792,7 +792,7 @@ final class AudienceFieldTest extends WP_UnitTestCase {
 		wp_cache_flush();
 		$break = Table_Audit::breaks_terms_of( Audiences::TAXONOMY );
 		add_filter( 'query', $break );
-		$html  = $this->box( $id );
+		$html = $this->box( $id );
 		remove_filter( 'query', $break );
 		$wpdb->suppress_errors( $suppress );
 		$this->assertStringContainsString( 'The audience could not be read.', $html );

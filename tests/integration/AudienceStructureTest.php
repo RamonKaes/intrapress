@@ -273,7 +273,7 @@ final class AudienceStructureTest extends WP_UnitTestCase {
 		$suppress = $wpdb->suppress_errors();
 		$break    = Table_Audit::breaks_terms_of( Audiences::TAXONOMY );
 		add_filter( 'query', $break );
-		$html     = $show();
+		$html = $show();
 		remove_filter( 'query', $break );
 		$wpdb->suppress_errors( $suppress );
 		$this->assertStringContainsString( 'The audience could not be read.', $html, 'Not known is not none.' );
