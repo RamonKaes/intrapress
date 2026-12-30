@@ -27,16 +27,34 @@ defined( 'ABSPATH' ) || exit;
 final class Tree {
 
 	/**
-	 * What is known of posts that stand above others, for one reader: whether they see it, and what stands above it.
+	 * What is known of posts that stand above others, for one reader: whether they see it, whether it is no longer there, and what stands above it.
 	 *
 	 * @since 0.1.0
 	 *
-	 * @var array<int, array{is_seen: bool, above: int}>
+	 * @var array<int, array{is_seen: bool, is_gone: bool, above: int}>
 	 */
 	private static array $known = array();
 
 	/**
-	 * What that depends on: the reader, and the state of the posts.
+	 * The reader for whom that was asked last.
+	 *
+	 * @since 0.1.0
+	 *
+	 * @var Reader|null
+	 */
+	private static ?Reader $reader = null;
+
+	/**
+	 * Their condition for the database.
+	 *
+	 * @since 0.1.0
+	 *
+	 * @var string
+	 */
+	private static string $where = '';
+
+	/**
+	 * What that depends on: the condition, and the state of the posts.
 	 *
 	 * @since 0.1.0
 	 *
@@ -89,13 +107,14 @@ final class Tree {
 	 * @since 0.1.0
 	 *
 	 * @param WP_Post $post Content.
-	 * @return int ID, or 0 if it stands at the top for them.
+	 * @return int|null ID, 0 if it stands at the top for them, or null if the database does not answer.
 	 */
-	public static function above( WP_Post $post ): int {
+	public static function above( WP_Post $post ): ?int {
 		// The object at hand can be a result of a query, which has the shown one already. WordPress takes 0 for the post of the loop.
-		$stored = $post->ID > 0 ? get_post( $post->ID ) : null;
+		$id     = (int) $post->ID;
+		$stored = (int) ( ( $id > 0 ? get_post( $id ) : null ) ?? $post )->post_parent;
 
-		return self::shown( array( $post->ID => ( $stored ?? $post )->post_parent ) )[ $post->ID ];
+		return self::look_up( array( $stored ) ) ? self::shown( array( $id => $stored ) )[ $id ] : null;
 	}
 
 	/**
@@ -107,7 +126,7 @@ final class Tree {
 	 * @return list<int<1, max>> IDs.
 	 */
 	public static function all_above( WP_Post $post ): array {
-		return self::all_above_each( array( $post->ID ) )[ $post->ID ];
+		return self::all_above_each( array( (int) $post->ID ) )[ (int) $post->ID ];
 	}
 
 	/**
@@ -147,7 +166,9 @@ final class Tree {
 	 * @return array<int, int<0, max>> For the ID of each content that of what is shown above it, or 0.
 	 */
 	public static function shown( array $stored, array $seen = array() ): array {
-		$seen = array_flip( $seen );
+		// Another plugin can put a post without a parent into a result.
+		$stored = array_map( 'intval', $stored );
+		$seen   = array_flip( $seen );
 		self::look_up( array_values( array_diff( $stored, array_keys( $seen ) ) ) );
 		$shown = array();
 		foreach ( $stored as $id => $above ) {
@@ -172,7 +193,9 @@ final class Tree {
 	 * @return list<int> IDs. Without a hidden content somebody asks for, as nothing is shown below it.
 	 */
 	public static function stored_parents( array $ids ): array {
-		$parents = array_values( array_unique( array_filter( $ids, static fn ( int $id ): bool => $id < 1 || ! self::has( get_post( $id ) ) || ! Single::is_hidden( $id ) ) ) );
+		self::look_up( $ids );
+		// Below one that is gone other posts can stand, and another plugin may look for them.
+		$parents = array_values( array_unique( array_filter( $ids, static fn ( int $id ): bool => $id < 1 || ( self::$known[ $id ]['is_seen'] ?? false ) || ( self::$known[ $id ]['is_gone'] ?? false ) ) ) );
 		$posts   = DB::wpdb()->posts;
 		$hidden  = self::is_content( $posts ) . ' AND NOT ' . Reader::of( get_current_user_id() )->where( $posts, self::types() );
 		$next    = $parents;
@@ -221,21 +244,26 @@ final class Tree {
 	 * @since 0.1.0
 	 *
 	 * @param int[] $ids IDs.
+	 * @return bool False if the database does not answer.
 	 */
-	private static function look_up( array $ids ): void {
-		$posts = DB::wpdb()->posts;
-		$where = Reader::of( get_current_user_id() )->where( $posts );
-		// Another audience counts as a change of the posts, see `Term_Store::forget_queries()`.
-		$key = md5( $where . wp_cache_get_last_changed( 'posts' ) );
-		if ( self::$key !== $key ) {
+	private static function look_up( array $ids ): bool {
+		$posts  = DB::wpdb()->posts;
+		$reader = Reader::of( get_current_user_id() );
+		// It is another one after each change of the posts or of what somebody may see, but also in each new second.
+		if ( self::$reader !== $reader ) {
+			self::$reader = $reader;
+			self::$where  = $reader->where( $posts );
+			// Another audience counts as a change of the posts, see `Term_Store::forget_queries()`.
+			$key         = md5( self::$where . wp_cache_get_last_changed( 'posts' ) );
+			self::$known = self::$key === $key ? self::$known : array();
 			self::$key   = $key;
-			self::$known = array();
 		}
-		$next = self::unknown( $ids );
+		$where = self::$where;
+		$next  = self::unknown( $ids );
 		while ( array() !== $next ) {
 			$rows = DB::rows( "SELECT $posts.ID, $posts.post_parent, $where AS is_seen FROM $posts WHERE $posts.ID IN ( " . DB::numbers( $next ) . ' )' );
 			if ( null === $rows ) {
-				return;
+				return false;
 			}
 			$above = array_column( $rows, 'post_parent', 'ID' );
 			$seen  = array_column( $rows, 'is_seen', 'ID' );
@@ -243,12 +271,15 @@ final class Tree {
 				// One that is gone counts as hidden.
 				self::$known[ $id ] = array(
 					'is_seen' => ! empty( $seen[ $id ] ),
+					'is_gone' => ! isset( $seen[ $id ] ),
 					'above'   => is_numeric( $above[ $id ] ?? null ) ? (int) $above[ $id ] : 0,
 				);
 			}
 			$hidden = array_filter( $next, static fn ( int $id ): bool => ! self::$known[ $id ]['is_seen'] );
 			$next   = self::unknown( array_map( static fn ( int $id ): int => self::$known[ $id ]['above'], $hidden ) );
 		}
+
+		return true;
 	}
 
 	/**

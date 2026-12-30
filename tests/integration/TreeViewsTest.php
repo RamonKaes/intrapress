@@ -84,7 +84,7 @@ final class TreeViewsTest extends WP_UnitTestCase {
 			ksort( $rows );
 			return $rows;
 		};
-		$this->assertSame( $sort( $tree ), $sort( $this->rows() ) );
+		$this->assertSame( $tree, $this->rows() );
 		// WordPress shows those above the first one on a page once more. A hidden one is not among them, nor a trace of it.
 		$pages = array();
 		foreach ( range( 1, 6 ) as $page ) {
@@ -101,6 +101,7 @@ final class TreeViewsTest extends WP_UnitTestCase {
 		$this->assertSame( $sort( array( 'child' => array( 1, 1, 'alpha' ), 'grandchild' => array( 2, 2, 'child' ) ) ), $sort( $this->rows( array( 's' => 'child' ) ) ) ); // phpcs:ignore WordPress.Arrays.ArrayDeclarationSpacing -- One line.
 		$this->assertSame( array( 'deep' => array( 1, 1, 'alpha' ) ), $this->rows( array( 's' => 'deep' ) ) );
 		$this->assertSame( array( 'echo' => array( 0, 0, '' ) ), $this->rows( array( 's' => 'echo' ) ) );
+		$this->assertSame( array( 1, 1, 'alpha' ), $this->rows( array( 's' => 'l' ) )['child'], 'Also if the one above is found as well.' );
 
 		// Sorted by something else it shows no level but in the class.
 		$this->assertSame( array( 1, 0, '' ), $this->rows( array( 'orderby' => 'title', 'order' => 'asc' ) )['deep'] ); // phpcs:ignore WordPress.Arrays.ArrayDeclarationSpacing -- A pair.
@@ -108,6 +109,9 @@ final class TreeViewsTest extends WP_UnitTestCase {
 		wp_set_current_user( $this->insider );
 		wp_get_current_user()->set_role( 'editor' );
 		$this->assertSame( array( 4, 4, 'lowest' ), $this->rows( array( 's' => 'deep' ) )['deep'] );
+		$GLOBALS['wpdb']->update( $GLOBALS['wpdb']->posts, array( 'post_title' => 'A < B' ), array( 'ID' => $this->ids['lowest'] ) );
+		clean_post_cache( $this->ids['lowest'] );
+		$this->assertSame( array( 4, 4, 'A &lt; B' ), $this->rows( array( 's' => 'deep' ) )['deep'] );
 	}
 
 	/**
@@ -121,7 +125,38 @@ final class TreeViewsTest extends WP_UnitTestCase {
 	}
 
 	/**
-	 * A later WordPress can print the levels in another way. Then no row may have the level of the database, and none may differ from the others.
+	 * WordPress goes up from the first one on a page in the database: it counts hidden levels, never ends in a circle, and finds nothing where one is gone.
+	 */
+	public function test_a_page_that_begins_within_a_branch_goes_by_what_somebody_sees(): void {
+		$this->add( 'gap', 'sibling', true );
+		$this->add( 'under', 'gap' );
+		$this->add( 'last', 'under' );
+		$branch = array( 'alpha' => array( 0, 0, '' ), 'sibling' => array( 1, 1, '' ), 'under' => array( 2, 2, '' ), 'last' => array( 3, 3, '' ) ); // phpcs:ignore WordPress.Arrays.ArrayDeclarationSpacing -- One line.
+		$find   = function () use ( $branch ): array {
+			foreach ( range( 1, 9 ) as $page ) {
+				$rows = $this->rows( array( 'paged' => $page ), 1 );
+				if ( 'last' === array_key_last( $rows ) ) {
+					return $rows;
+				}
+			}
+			return array();
+		};
+		$this->assertSame( $branch, $find() );
+		$this->put( 'alpha', 999999999 );
+		$this->assertSame( $branch, $find(), 'Above alpha one is gone.' );
+		$this->put( 'alpha', $this->ids['top'] );
+		$this->add( 'round', 'top', true );
+		$this->put( 'top', $this->ids['round'] );
+		$this->assertSame( $branch, $find(), 'Above alpha two hidden ones stand below each other.' );
+
+		// What stands below something they see but that is not in the list, such as their own draft, has no level there. WordPress names the one above.
+		wp_update_post( array( 'ID' => $this->ids['sibling'], 'post_status' => 'draft', 'post_author' => $this->reader ) ); // phpcs:ignore WordPress.Arrays.ArrayDeclarationSpacing -- One line.
+		$rows = $this->rows( array( 'post_status' => 'publish' ) );
+		$this->assertSame( array( array( 2, 2, 'sibling' ), array( 3, 3, 'under' ) ), array( $rows['under'], $rows['last'] ) );
+	}
+
+	/**
+	 * A later WordPress can print the title in another way. Then no row may have the level of the database, and none may differ from the others.
 	 */
 	public function test_the_admin_list_tells_no_level_of_the_database_if_wordpress_prints_it_differently(): void {
 		$name  = self::changed_table();
@@ -141,7 +176,7 @@ final class TreeViewsTest extends WP_UnitTestCase {
 	}
 
 	/**
-	 * Makes the table of the plugin once more, above one of WordPress that prints something else around each dash.
+	 * Makes the table of the plugin once more, above one of WordPress that prints something else around each dash and behind the title.
 	 *
 	 * @return class-string
 	 */
@@ -152,10 +187,10 @@ final class TreeViewsTest extends WP_UnitTestCase {
 			$core = (string) file_get_contents( ABSPATH . 'wp-admin/includes/class-wp-posts-list-table.php' );
 			$ours = (string) file_get_contents( dirname( __DIR__, 2 ) . '/includes/admin/class-contents-list-table.php' );
 			$code = array(
-				str_replace( array( 'class WP_Posts_List_Table ', '&#8212;' ), array( 'class WP_Posts_List_Table_Of_Later ', '<i>&#8212;</i>' ), $core, $changes ),
+				str_replace( array( 'class WP_Posts_List_Table ', '&#8212;', 'echo "</strong>' ), array( 'class WP_Posts_List_Table_Of_Later ', '<i>&#8212;</i>', 'echo "</b>' ), $core, $changes ),
 				str_replace( array( 'class Contents_List_Table extends WP_Posts_List_Table ', 'use WP_Posts_List_Table;' ), array( 'class Contents_List_Table_Of_Later extends WP_Posts_List_Table_Of_Later ', 'use WP_Posts_List_Table_Of_Later;' ), $ours, $names ),
 			);
-			self::assertGreaterThan( 1, $changes );
+			self::assertGreaterThan( 2, $changes );
 			self::assertSame( 2, $names );
 			foreach ( $code as $text ) {
 				$file = wp_tempnam();
@@ -182,9 +217,11 @@ final class TreeViewsTest extends WP_UnitTestCase {
 	}
 
 	/**
-	 * WordPress reads each content above by itself. The table asks once for each level.
+	 * WordPress reads the title and the audience of each content above by itself. The table asks once for each level.
 	 */
 	public function test_more_rows_need_no_more_statements(): void {
+		// The column for the sender asks for each row, in every list.
+		remove_all_actions( 'manage_pages_custom_column' );
 		$measure = fn (): array => Query_Count::of( fn () => $this->rows( array( 's' => 'e' ) ) );
 		$measure();
 		$few     = $measure();
@@ -193,8 +230,8 @@ final class TreeViewsTest extends WP_UnitTestCase {
 			$this->add( "hide $number", "above $number", true );
 			$this->add( "below $number", "hide $number" );
 		}
-		$grown = array_filter( Query_Count::grown( $few, $measure() ), static fn ( string $statement ): bool => str_contains( $statement, 'post_parent' ) );
-		$this->assertSame( array(), $grown );
+		// For the class of the row WordPress goes up in the database, one content after the other.
+		$this->assertSame( array(), preg_grep( '/FROM \S+ WHERE ID = \? LIMIT/', Query_Count::grown( $few, $measure() ), PREG_GREP_INVERT ) );
 	}
 
 	public function test_a_row_can_be_shown_by_itself(): void {
@@ -247,6 +284,20 @@ final class TreeViewsTest extends WP_UnitTestCase {
 	}
 
 	/**
+	 * The parent of an item is the item above it, and WordPress keeps that of the page beside it.
+	 */
+	public function test_the_items_of_a_menu_keep_their_order(): void {
+		wp_set_current_user( self::factory()->user->create( array( 'role' => 'administrator' ) ) );
+		$menu  = wp_create_nav_menu( 'Menu' );
+		$above = self::factory()->post->create( array( 'post_type' => 'page' ) );
+		$page  = self::factory()->post->create( array( 'post_type' => 'page', 'post_parent' => $above ) ); // phpcs:ignore WordPress.Arrays.ArrayDeclarationSpacing -- A pair.
+		$group = wp_update_nav_menu_item( $menu, 0, array( 'menu-item-title' => 'Group', 'menu-item-url' => '/', 'menu-item-status' => 'publish' ) ); // phpcs:ignore WordPress.Arrays.ArrayDeclarationSpacing -- One line.
+		$item  = wp_update_nav_menu_item( $menu, 0, array( 'menu-item-type' => 'post_type', 'menu-item-object' => 'page', 'menu-item-object-id' => $page, 'menu-item-parent-id' => $group, 'menu-item-status' => 'publish' ) ); // phpcs:ignore WordPress.Arrays.ArrayDeclarationSpacing -- One line.
+		wp_delete_post( $above, true );
+		$this->assertSame( $group, rest_do_request( new WP_REST_Request( 'GET', "/wp/v2/menu-items/$item" ) )->get_data()['parent'] );
+	}
+
+	/**
 	 * A program can put a page below a content. Only what has the same type moves up in WordPress.
 	 */
 	public function test_xmlrpc_does_not_name_a_hidden_content_above_a_page(): void {
@@ -283,5 +334,10 @@ final class TreeViewsTest extends WP_UnitTestCase {
 		$page = self::factory()->post->create_and_get( array( 'post_type' => 'page' ) );
 		$this->assertSame( 5, apply_filters( 'page_attributes_dropdown_pages_args', array( 'selected' => 5 ), $page )['selected'] );
 		$this->assertSame( array( 'title' => 'Mine' ), apply_filters( 'xmlrpc_prepare_post', array( 'title' => 'Mine' ) ) );
+		$this->assertSame( array( array( $this->ids['alpha'] ), array() ), array( get_ancestors( $deep->ID, Notices::TYPE, 'post_type' ), get_ancestors( $page->ID, 'page', 'post_type' ) ) );
+		$this->assertSame( array( 9 ), apply_filters( 'get_ancestors', array( 9 ), $deep->ID, 'category', 'taxonomy' ) );
+		foreach ( array( array(), array( 'name' => 'parent_id', 'post_type' => 'page' ), array( 'name' => 'other', 'post_type' => Notices::TYPE ) ) as $arguments ) { // phpcs:ignore WordPress.Arrays.ArrayDeclarationSpacing -- One line.
+			$this->assertSame( '<select>', apply_filters( 'wp_dropdown_pages', '<select>', $arguments ) );
+		}
 	}
 }

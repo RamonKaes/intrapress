@@ -217,10 +217,12 @@ final class References {
 	/**
 	 * Watches what the REST API says about posts. Anything can stand below a content, not only another one.
 	 *
+	 * An item of a menu is another matter: its `parent` is the item above it, not that of the post it leads to.
+	 *
 	 * @since 0.1.0
 	 */
 	public static function watch_answers(): void {
-		foreach ( get_post_types( array( 'show_in_rest' => true ) ) as $type ) {
+		foreach ( array_diff( get_post_types( array( 'show_in_rest' => true ) ), array( 'nav_menu_item' ) ) as $type ) {
 			add_filter( "rest_prepare_$type", array( self::class, 'limit_rest' ), PHP_INT_MAX, 2 );
 		}
 	}
@@ -234,7 +236,7 @@ final class References {
 	 * @return int ID, or 0 for none. Only a content moves up if the one above is hidden, as only children of the same type do if WordPress deletes a post.
 	 */
 	private static function above( WP_Post $post ): int {
-		return Tree::has( $post ) ? Tree::above( $post ) : self::seen( $post->post_parent );
+		return Tree::has( $post ) ? (int) Tree::above( $post ) : self::seen( $post->post_parent );
 	}
 
 	/**

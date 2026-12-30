@@ -100,7 +100,7 @@ final class Numbered_Addresses {
 			return;
 		}
 		$last = wp_basename( (string) end( $paths ) );
-		$id   = ctype_digit( $last ) ? (int) $last : Known_Ids::NONE;
+		$id   = ctype_digit( $last ) && (int) $last > 0 ? (int) $last : Known_Ids::NONE;
 		if ( count( $numbered ) < count( $types ) && ! in_array( get_post_type( $id ), $numbered, true ) ) {
 			// It can be the path of something else.
 			return;
@@ -118,19 +118,19 @@ final class Numbered_Addresses {
 	 *
 	 * @since 0.1.0
 	 *
-	 * @param mixed    $slug    Slug of somebody else, or null.
-	 * @param string   $wanted  Slug WordPress has made from the title.
-	 * @param int|null $post_id ID of the post, 0 or null if it is not stored yet. WordPress asks again then.
-	 * @param string   $status  Not used.
-	 * @param string   $type    Post type.
+	 * @param mixed $slug    Slug of somebody else, or null.
+	 * @param mixed $wanted  Not used.
+	 * @param mixed $post_id ID of the post, 0 or null if it is not stored yet. WordPress asks again then.
+	 * @param mixed $status  Not used.
+	 * @param mixed $type    Post type.
 	 * @return mixed
 	 */
-	public static function slug( mixed $slug, string $wanted = '', ?int $post_id = 0, string $status = '', string $type = '' ): mixed {
+	public static function slug( mixed $slug, mixed $wanted = '', mixed $post_id = 0, mixed $status = '', mixed $type = '' ): mixed {
 		if ( ! self::has( $type ) ) {
 			return $slug;
 		}
 
-		return $post_id > 0 ? (string) $post_id : '';
+		return is_numeric( $post_id ) && (int) $post_id > 0 ? (string) (int) $post_id : '';
 	}
 
 	/**

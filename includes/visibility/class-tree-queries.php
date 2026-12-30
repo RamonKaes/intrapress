@@ -145,6 +145,10 @@ final class Tree_Queries {
 		$stored = Tree::stored_parents( array_map( 'intval', array_filter( (array) $query->query_vars['post_parent'], 'is_numeric' ) ) );
 
 		$query->query_vars['post_parent'] = array() === $stored ? array( Known_Ids::NONE ) : $stored;
+		// The same order, but named, and WordPress adds the ID to it. For comments of the same second it would depend on where the contents stand.
+		if ( '' === ( $query->query_vars['orderby'] ?? '' ) ) {
+			$query->query_vars['orderby'] = 'comment_date_gmt';
+		}
 	}
 
 	/**
@@ -153,7 +157,7 @@ final class Tree_Queries {
 	 * The ID comes last, so that contents that are the same in everything else always have the same order.
 	 *
 	 * The finished order is searched for the column, not the argument `orderby` for its names. WordPress writes the column from a word, a list, an array and `post_parent__in`, and other plugins add it by themselves. Besides,
-	 * a query for contents and pages together still sorts the pages by their parent, which the argument could not say.
+	 * a query for contents and pages together still sorts the pages by their parent, which the argument could not say. A text in the order, such as a slug somebody asks for, is no column.
 	 *
 	 * @since 0.1.0
 	 *
@@ -175,7 +179,7 @@ final class Tree_Queries {
 			return $clauses;
 		}
 		$posts  = DB::wpdb()->posts;
-		$parent = '~(?<![\w.`])(?:`?' . preg_quote( $posts, '~' ) . '`?\s*\.\s*)?`?\bpost_parent\b`?~i';
+		$parent = '~\'(?:[^\'\\\\]++|\\\\.)*+\'(*SKIP)(*FAIL)|(?<![\w.`])(?:`?' . preg_quote( $posts, '~' ) . '`?\s*\.\s*)?`?\bpost_parent\b`?~i';
 		$order  = (string) preg_replace( $parent, '( CASE WHEN ' . Tree::is_content( $posts ) . " THEN 0 ELSE $posts.post_parent END )", $order );
 		if ( array() !== array_intersect( $types, array( 'any', ...Tree::types() ) ) ) {
 			$order .= ", $posts.ID " . ( 1 === preg_match( '/\bDESC\s*$/i', $order ) ? 'DESC' : 'ASC' );
@@ -218,11 +222,14 @@ final class Tree_Queries {
 		if ( ! is_array( $posts ) || array() === $contents ) {
 			return $posts;
 		}
-		$stored = array_column( $contents, 'post_parent', 'ID' );
-		$shown  = Tree::shown( $stored, array_keys( $stored ) );
+		$stored = array();
+		foreach ( $contents as $post ) {
+			$stored[ (int) $post->ID ] = $post->post_parent;
+		}
+		$shown = Tree::shown( $stored, array_keys( $stored ) );
 		foreach ( $contents as $index => $post ) {
 			// A copy, since WordPress keeps the object itself for everybody.
-			$place           = array_fill_keys( array( 'post_parent', self::SHOWN ), $shown[ $post->ID ] );
+			$place           = array_fill_keys( array( 'post_parent', self::SHOWN ), $shown[ (int) $post->ID ] );
 			$posts[ $index ] = new WP_Post( (object) ( $place + get_object_vars( $post ) ) );
 		}
 

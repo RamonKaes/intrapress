@@ -182,6 +182,21 @@ final class Parallel {
 	}
 
 	/**
+	 * Adds a content below another one, as an import does.
+	 *
+	 * @param int $above   ID of the other one.
+	 * @param int $user_id Who runs the import.
+	 * @return mixed ID of the new one.
+	 */
+	public static function import( int $above, int $user_id ): mixed {
+		define( 'WP_IMPORTING', true );
+		Notices::register( true );
+		wp_set_current_user( $user_id );
+
+		return wp_insert_post( array( 'post_type' => Notices::TYPE, 'post_title' => 'Imported', 'post_parent' => $above ), true ); // phpcs:ignore WordPress.Arrays.ArrayDeclarationSpacing -- One line.
+	}
+
+	/**
 	 * Adds one to a number while it has the lock, in two steps that others could get between.
 	 *
 	 * @return bool Whether it got the lock.

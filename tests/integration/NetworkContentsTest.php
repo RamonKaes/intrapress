@@ -134,6 +134,32 @@ final class NetworkContentsTest extends WP_UnitTestCase {
 	}
 
 	/**
+	 * A content of another site can have the same ID, and one request can move both of them.
+	 */
+	public function test_a_move_on_one_site_says_nothing_about_the_other_one(): void {
+		Notices::register( true );
+		$add  = static fn (): array => array_map( static fn ( int $id ): int => wp_insert_post( array( 'import_id' => $id, 'post_type' => Notices::TYPE, 'post_title' => 'Notice', 'post_status' => 'publish' ) ), array( 700005, 700006 ) ); // phpcs:ignore WordPress.Arrays.ArrayDeclarationSpacing -- One line.
+		$move = static function ( int $id, int $above ): int {
+			wp_update_post( array( 'ID' => $id, 'post_parent' => $above ) ); // phpcs:ignore WordPress.Arrays.ArrayDeclarationSpacing -- A pair.
+			return get_post( $id )->post_parent;
+		};
+		$add();
+		switch_to_blog( self::$other );
+		$add();
+		restore_current_blog();
+		$there = 0;
+		$once  = static function () use ( &$once, &$there, $move ): void {
+			remove_action( 'pre_post_update', $once );
+			switch_to_blog( self::$other );
+			$there = $move( 700006, 700005 );
+			restore_current_blog();
+		};
+		add_action( 'pre_post_update', $once );
+		$this->assertSame( array( 700006, 700005 ), array( $move( 700005, 700006 ), &$there ) );
+		Notices::unregister();
+	}
+
+	/**
 	 * What is known about somebody is kept for as long as nothing has changed. That a site notices a change by stamps of its own must not be all that keeps the two apart.
 	 */
 	public function test_what_is_kept_for_one_site_is_not_used_on_the_other_one(): void {

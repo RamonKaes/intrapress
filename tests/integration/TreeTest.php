@@ -13,6 +13,8 @@ use IntraPress\Tests\Support\Query_Count;
 use IntraPress\Tests\Support\Table_Audit;
 use IntraPress\Visibility\Tree;
 use IntraPress\Visibility\Tree_Queries;
+use WP_Comment_Query;
+use WP_Post;
 use WP_Query;
 use WP_UnitTestCase;
 
@@ -135,6 +137,8 @@ final class TreeTest extends WP_UnitTestCase {
 		foreach ( ( new WP_Query( array( 'post_type' => 'page' ) ) )->posts as $post ) {
 			$this->assertEquals( $page, $post );
 		}
+		$odd = new WP_Post( (object) array( 'ID' => $page->ID, 'post_type' => Notices::TYPE, 'post_parent' => null ) ); // phpcs:ignore WordPress.Arrays.ArrayDeclarationSpacing -- One line.
+		$this->assertSame( array( 0, 0 ), array( Tree_Queries::show( array( $odd ) )[0]->post_parent, Tree::above( $odd ) ), 'Another plugin can put anything into a result.' );
 	}
 
 	/**
@@ -207,7 +211,12 @@ final class TreeTest extends WP_UnitTestCase {
 		$ask = static fn ( array $arguments ): array => wp_list_pluck( ( new WP_Query( $arguments + array( 'post_type' => Notices::TYPE ) ) )->posts, 'ID' );
 		$this->assertSame( array_reverse( $ids ), $ask( array() ) );
 		$this->assertSame( $ids, $ask( array( 'order' => 'ASC' ) ) );
+
+		// A slug somebody asks for is no column.
+		$GLOBALS['wpdb']->update( $GLOBALS['wpdb']->posts, array( 'post_name' => 'post_parent' ), array( 'ID' => $this->ids['echo'] ) );
+		$this->assertSame( array( $this->ids['echo'] ), $ask( array( 'post_name__in' => array( 'post_parent' ), 'orderby' => 'post_name__in' ) ) ); // phpcs:ignore WordPress.Arrays.ArrayDeclarationSpacing -- A pair.
 	}
+
 	/**
 	 * Then nobody but its author sees it, or nobody at all.
 	 */
@@ -264,6 +273,8 @@ final class TreeTest extends WP_UnitTestCase {
 		$this->assertSame( array( 'sibling' ), array_keys( $this->found( array( 'post_parent' => $this->ids['alpha'] ) ) ) );
 		$this->put( 'hidden', $this->ids['child'] );
 		$this->assertSame( '', $this->found()['child'], 'Not below itself.' );
+		$this->put( 'alpha', $this->ids['alpha'] );
+		$this->assertSame( 0, Tree::above( get_post( $this->ids['alpha'] ) ) );
 		$this->put( 'alpha', $this->ids['sibling'] );
 		$this->assertSame( array( $this->ids['alpha'] ), Tree::all_above( get_post( $this->ids['sibling'] ) ) );
 		$this->put( 'echo', $this->ids['sibling'] );
@@ -274,8 +285,11 @@ final class TreeTest extends WP_UnitTestCase {
 	 * A list must not ask for each content, nor twice for the same.
 	 */
 	public function test_more_contents_need_no_more_statements(): void {
-		$measure = fn ( array $arguments = array() ): array => Query_Count::of( fn () => $this->found( $arguments ) );
-		$total   = static fn ( array $count ): int => (int) array_sum( $count );
+		$measure   = fn ( array $arguments = array() ): array => Query_Count::of( fn () => $this->found( $arguments ) );
+		$total     = static fn ( array $count ): int => (int) array_sum( $count );
+		$below     = fn (): array => $measure( array( 'post_parent__in' => array_values( $this->ids ) ) );
+		$below();
+		$below_few = $below();
 		foreach ( array( array(), array( 'fields' => 'id=>parent' ), array( 'post_parent' => $this->ids['alpha'] ) ) as $round => $question ) {
 			$measure( $question );
 			$few = $measure( $question );
@@ -286,6 +300,7 @@ final class TreeTest extends WP_UnitTestCase {
 			}
 			$this->assertSame( array(), Query_Count::grown( $few, $measure( $question ) ) );
 		}
+		$this->assertSame( array(), Query_Count::grown( $below_few, $below() ), 'However many somebody asks for.' );
 		// One more statement for each level that is hidden.
 		$few = $total( $measure() );
 		$this->add( 'lower still', 'lowest', true );
@@ -330,6 +345,10 @@ final class TreeTest extends WP_UnitTestCase {
 			$this->assertSame( array( 'grandchild' ), $ask( $this->ids['child'], array( 'post_type' => Notices::TYPE ) ) );
 		}
 		$this->assertCount( 5 - 1, $ask( '' ) );
+		// WordPress leaves it to the database which of two comments of the same second comes first.
+		$query = new WP_Comment_Query( array( 'post_parent' => $this->ids['alpha'], 'number' => 7 ) ); // phpcs:ignore WordPress.Arrays.ArrayDeclarationSpacing -- A pair.
+		$this->assertMatchesRegularExpression( '/comment_date_gmt DESC, \w+\.comment_ID DESC/', $query->request );
+		$this->assertSame( 'comment_ID', ( new WP_Comment_Query( array( 'post_parent' => $this->ids['alpha'], 'orderby' => 'comment_ID' ) ) )->query_vars['orderby'] ); // phpcs:ignore WordPress.Arrays.ArrayDeclarationSpacing -- A pair.
 	}
 
 	/**
@@ -345,10 +364,11 @@ final class TreeTest extends WP_UnitTestCase {
 		$this->assertSame( array( 0, 0 ), array( Tree::above( $deep ), Tree::above( $child ) ) );
 		$this->assertSame( array(), Tree::stored_parents( array( $this->ids['alpha'] ) ), 'Nobody sees anything then.' );
 		remove_filter( 'query', array( Table_Audit::class, 'break_reading' ) );
-		// Or only then.
+		// Or only then, which is no answer.
 		$break = static fn ( string $sql ): string => str_contains( $sql, ' AS is_seen ' ) ? 'SELECT NOTHING FROM' : $sql;
 		add_filter( 'query', $break );
-		$this->assertSame( array( 0, 0 ), array( Tree::above( $deep ), Tree::above( $child ) ) );
+		$this->assertSame( array( null, null ), array( Tree::above( $deep ), Tree::above( $child ) ) );
+		$this->assertSame( array( '', '' ), array( $this->found()['deep'] ?? '', Tree::all_above( $deep )[0] ?? '' ) );
 		remove_filter( 'query', $break );
 		$GLOBALS['wpdb']->suppress_errors( false );
 		$this->assertSame( array( $this->ids['alpha'], $this->ids['child'] ), array( Tree::above( $deep ), Tree::above( $child ) ), 'It is not kept.' );

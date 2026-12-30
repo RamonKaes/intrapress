@@ -453,6 +453,18 @@ final class ParallelTest extends WP_UnitTestCase {
 		}
 	}
 
+	/**
+	 * Whoever runs an import does not see each content of others, and it would lose its tree. An import has a process of its own here, since WordPress knows it by a constant.
+	 */
+	public function test_an_import_keeps_what_is_above(): void {
+		Notices::register( true );
+		$above   = Notices::add( array(), array( 'post_author' => self::factory()->user->create() ) );
+		$answers = $this->run_at_once( array( array( array( Parallel::class, 'import' ), array( $above, self::factory()->user->create( array( 'role' => 'editor' ) ) ) ) ) );
+
+		$this->assertSame( array( 'ok' ), $answers );
+		$this->assertSame( array( 'Imported' ), $GLOBALS['wpdb']->get_col( $GLOBALS['wpdb']->prepare( 'SELECT post_title FROM %i WHERE post_parent = %d', $GLOBALS['wpdb']->posts, $above ) ) );
+	}
+
 	public function test_no_department_is_put_below_one_that_is_deleted_in_that_moment(): void {
 		$gone  = Departments::add( 'Gone' );
 		$moved = Departments::add( 'Moved' );

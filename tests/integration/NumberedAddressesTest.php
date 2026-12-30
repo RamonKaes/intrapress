@@ -141,7 +141,9 @@ final class NumberedAddressesTest extends WP_UnitTestCase {
 				$this->assertSame( $answers[ $hidden ], $answers[999999] );
 			}
 		}
-		$this->assertSame( array( true, 0, null ), $this->open( "/?post_type=$type&pagename=canteen" ) );
+		foreach ( array( 'canteen', '0', "$top/0" ) as $path ) {
+			$this->assertSame( array( true, 0, null ), $this->open( "/?post_type=$type&pagename=$path" ), $path );
+		}
 	}
 
 	public function test_the_path_of_a_page_stays_what_it_is(): void {
@@ -168,6 +170,7 @@ final class NumberedAddressesTest extends WP_UnitTestCase {
 			$this->assertSame( array( home_url( '/' . Notices::TYPE . "/$id/" ), (string) $id ), get_sample_permalink( $id, 'Secret' ) );
 		}
 		$this->assertSame( 'kept', apply_filters( 'get_sample_permalink', 'kept', $this->ids['top'] ), 'Other plugins ask with fewer values.' );
+		$this->assertSame( '', wp_unique_post_slug( 'canteen', null, null, Notices::TYPE, null ), 'Or with none.' );
 	}
 
 	public function test_a_type_that_does_not_say_so_keeps_its_titles(): void {

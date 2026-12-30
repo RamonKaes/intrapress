@@ -13,6 +13,7 @@ use IntraPress\Visibility\Single;
 use IntraPress\Visibility\Tree;
 use WP_Post;
 use WP_Posts_List_Table;
+use WP_Query;
 
 defined( 'ABSPATH' ) || exit;
 
@@ -50,7 +51,16 @@ final class Contents_List_Table extends WP_Posts_List_Table {
 	 * @param int                $level Level of the first one.
 	 */
 	public function display_rows( $posts = array(), $level = 0 ): void {
-		// WordPress finds out first which rows there are, among them those above the first one on a page. It writes something for each, also for one that is hidden.
+		$query  = $GLOBALS['wp_query'] ?? null;
+		$posts  = array() === $posts && $query instanceof WP_Query ? (array) $query->posts : $posts;
+		$placed = array();
+		// In a search WordPress makes no tree.
+		if ( $this->hierarchical_display && empty( $_REQUEST['s'] ) ) { // phpcs:ignore WordPress.Security -- As WordPress asks.
+			$placed = self::tree( $posts );
+			$rest   = array_diff( array_filter( array_column( $posts, 'ID' ), 'is_numeric' ), $placed );
+			// WordPress finds out which of them are on the page. It would go up from the first one in the database, so nothing seems to stand above any.
+			$posts = array_map( static fn ( mixed $id ): object => (object) array( 'ID' => $id, 'post_parent' => 0 ), array( ...$placed, ...$rest ) ); // phpcs:ignore WordPress.Arrays.ArrayDeclarationSpacing -- A pair.
+		}
 		/**
 		 * Rows, see `$rows`.
 		 *
@@ -58,15 +68,53 @@ final class Contents_List_Table extends WP_Posts_List_Table {
 		 */
 		$rows       = new ArrayObject();
 		$this->rows = $rows;
+		// It writes something for each row, also for one that is hidden.
 		ob_start();
 		parent::display_rows( $posts, $level );
 		ob_end_clean();
 		$this->rows = null;
 		$above      = Tree::all_above_each( array_map( static fn ( array $row ): int => $row[0]->ID, $rows->getArrayCopy() ) );
+		// The title of each one above is shown, and WordPress asks for its audience.
+		_prime_post_caches( array_values( array_unique( array_merge( ...array_values( $above ) ) ) ), true, false );
+		$first = isset( $rows[0] ) ? $rows[0][0]->ID : 0;
+		foreach ( in_array( $first, $placed, true ) ? array_reverse( $above[ $first ], true ) : array() as $index => $id ) {
+			$post = get_post( $id );
+			if ( $post instanceof WP_Post ) {
+				$this->show( $post, 1, array_slice( $above[ $first ], $index + 1 ) );
+			}
+		}
 		foreach ( $rows as list( $post, $level ) ) {
 			echo $this->hierarchical_display ? "\t" : '';
-			$this->show( $post, $level, $above[ $post->ID ] );
+			$this->show( $post, in_array( $post->ID, $placed, true ) ? 1 : $level, $above[ $post->ID ] );
 		}
+	}
+
+	/**
+	 * Returns the contents that can be reached from the top, each followed by what stands below it, as WordPress puts them into the list.
+	 *
+	 * @since 0.1.0
+	 *
+	 * @param array $posts Contents with their IDs and what somebody sees above them.
+	 * @return list<int> IDs.
+	 *
+	 * @phpstan-param array<mixed> $posts
+	 */
+	private static function tree( array $posts ): array {
+		$below = array();
+		foreach ( $posts as $post ) {
+			if ( is_object( $post ) && isset( $post->ID, $post->post_parent ) && is_numeric( $post->ID ) && is_numeric( $post->post_parent ) ) {
+				$below[ (int) $post->post_parent ][] = (int) $post->ID;
+			}
+		}
+		$tree = array();
+		$next = array_reverse( $below[0] ?? array() );
+		while ( array() !== $next ) {
+			$id     = array_pop( $next );
+			$tree[] = $id;
+			array_push( $next, ...array_reverse( $below[ $id ] ?? array() ) );
+		}
+
+		return $tree;
 	}
 
 	/**
@@ -83,40 +131,41 @@ final class Contents_List_Table extends WP_Posts_List_Table {
 			return;
 		}
 		if ( null === $this->rows ) {
-			$this->show( $post, $level, Tree::all_above( $post ) );
+			$this->show( $post, (int) $level, Tree::all_above( $post ) );
 		} else {
-			$this->rows[] = array( $post, $level );
+			$this->rows[] = array( $post, (int) $level );
 		}
 	}
 
 	/**
-	 * Shows the title. If WordPress does not know the level, such as in a search, it counts all contents above by itself.
+	 * Shows the title.
 	 *
-	 * It names the one above in the row only if it has counted, so the level cannot simply be given to it: the name would be missing where something is hidden, and tell that.
+	 * If WordPress does not know the level, such as in a search, it counts all contents above by itself, as the database has them, and names the next one. So it always gets the level here, and the name is added for it. If it
+	 * cannot be added one day, it is missing in every such row, also where nothing is hidden.
 	 *
 	 * @since 0.1.0
 	 *
 	 * @param WP_Post $post Post.
 	 */
 	public function column_title( $post ): void {
-		$print = function () use ( $post ): string {
-			ob_start();
+		$above = $this->hierarchical_display && 0 === $this->current_level && $this->shown_level > 0 ? get_post( $post->post_parent ) : null;
+		if ( null === $above ) {
 			parent::column_title( $post );
 
-			return (string) ob_get_clean();
-		};
-		$html  = $print();
-		// Also if the level is right, so that every row is made in the same way.
-		if ( $this->current_level > 0 ) {
-			// A dash for each level, in WordPress 6.7 with nothing around it.
-			$html = preg_replace_callback( '~(?<=>)((?:<span aria-hidden="true">)?&#8212;(?:</span>)? )(?:\1){' . ( $this->current_level - 1 ) . '}~', fn ( array $found ): string => str_repeat( $found[1], $this->shown_level ), $html, 1, $count );
-			if ( 1 !== $count ) {
-				// Another WordPress shows the level in another way. Then no row names the one above, but none has the level of the database either.
-				$this->current_level = $this->shown_level;
-				$html                = $print();
-			}
+			return;
 		}
-		echo $html; // phpcs:ignore WordPress.Security.EscapeOutput -- Written by WordPress.
+		$this->current_level = $this->shown_level;
+		ob_start();
+		parent::column_title( $post );
+		$html = (string) ob_get_clean();
+		/** This filter is documented in wp-includes/post-template.php */
+		$title = apply_filters( 'the_title', $above->post_title, $above->ID ); // phpcs:ignore WordPress.NamingConventions.PrefixAllGlobals -- As WordPress asks for it here.
+		$type  = get_post_type_object( $post->post_type );
+		$label = null === $type ? '' : get_post_type_labels( $type )->parent_item_colon;
+		$name  = " | $label " . esc_html( is_string( $title ) ? $title : '' );
+		$end   = strpos( $html, "</strong>\n" );
+
+		echo false === $end ? $html : substr_replace( $html, $name, $end, 0 ); // phpcs:ignore WordPress.Security.EscapeOutput -- Written by WordPress, and the name as WordPress writes it.
 	}
 
 	/**

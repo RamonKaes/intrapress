@@ -11,6 +11,7 @@ use IntraPress\Options;
 use IntraPress\Tests\Support\Meanwhile;
 use IntraPress\Tests\Support\Notice_Tree;
 use IntraPress\Tests\Support\Notices;
+use IntraPress\Visibility\Single;
 use IntraPress\Visibility\Tree_Changes;
 use WP_Error;
 use WP_Post;
@@ -187,7 +188,7 @@ final class TreeChangesTest extends WP_UnitTestCase {
 		$this->assertSame( 'hidden', $this->save( 'child', 'grandchild' ), 'It stays below a hidden one.' );
 		$this->assertSame( '0', $this->lock(), 'A refusal frees the lock.' );
 		wp_set_current_user( 0 );
-		$this->assertSame( '', $this->save( 'alpha', 'deep' ), 'Nor in a task in the background.' );
+		$this->assertSame( array( '', 'hidden' ), array( $this->save( 'alpha', 'deep' ), $this->save( 'child', 'grandchild' ) ), 'Nor in a task in the background.' );
 		$this->assertSame( self::NOTHING, (int) $this->save( 'sibling', self::NOTHING ), 'What else a program does is up to it.' );
 		$this->assertSame( 'hidden', $this->save( 'sibling', 'hidden' ) );
 	}
@@ -197,8 +198,8 @@ final class TreeChangesTest extends WP_UnitTestCase {
 	 */
 	public function test_an_autosave_keeps_the_text(): void {
 		$draft = Notices::add( array( 'organization' ), array( 'post_status' => 'draft', 'post_author' => $this->reader ) ); // phpcs:ignore WordPress.Arrays.ArrayDeclarationSpacing -- A pair.
-		foreach ( array( $this->ids['alpha'], $draft ) as $id ) {
-			$request = new WP_REST_Request( 'POST', "/wp/v2/notices/$id/autosaves" );
+		foreach ( array( $this->ids['alpha'] => 'autosaves', $draft => 'Autosaves' ) as $id => $route ) { // phpcs:ignore WordPress.Arrays.ArrayDeclarationSpacing -- A pair.
+			$request = new WP_REST_Request( 'POST', "/wp/v2/notices/$id/$route" );
 			$request->set_body_params( array( 'title' => 'Typed', 'content' => 'A long text.', 'parent' => $id ) ); // phpcs:ignore WordPress.Arrays.ArrayDeclarationSpacing -- One line.
 			$data = rest_do_request( $request )->get_data();
 			$this->assertSame( array( 'Typed', 'A long text.' ), array( $data['title']['raw'], $data['content']['raw'] ) );
@@ -259,6 +260,7 @@ final class TreeChangesTest extends WP_UnitTestCase {
 		$this->assertSame( 'hidden', $this->save( 'child', 'sibling' ) );
 		$this->assertSame( array( 'intrapress_organization_locked', 'hidden' ), $this->request( 'child', array( 'parent' => $this->ids['sibling'] ) ) );
 		$this->assertSame( array( $this->ids['alpha'], 'hidden' ), $this->request( 'child', array( 'parent' => $this->ids['alpha'] ) ), 'Whoever does not move anything need not wait.' );
+		$this->assertSame( '', $this->save( 'deep', 0 ), 'Nor who takes it to the top, as that makes no circle.' );
 		$this->assertStringEndsWith( ' another', $this->lock() );
 	}
 
@@ -276,7 +278,8 @@ final class TreeChangesTest extends WP_UnitTestCase {
 		$this->save( 'child', 'sibling' );
 		$this->assertNotSame( '0', $seen['pre_post_update'] );
 		$this->assertSame( array( '0', '0' ), array( $seen['transition_post_status'], $seen['save_post'] ) );
-		$this->request( 'child', array( 'parent' => 0 ) );
+		$this->request( 'child', array( 'parent' => $this->ids['echo'] ) );
+		$this->assertNotSame( '0', $seen['pre_post_update'] );
 		$this->assertSame( array( '0', '0' ), array( $seen['transition_post_status'], $seen['save_post'] ), 'The REST API has taken it twice.' );
 		wp_suspend_cache_invalidation( true );
 		$this->update( 'child', 'sibling' );
@@ -285,18 +288,133 @@ final class TreeChangesTest extends WP_UnitTestCase {
 	}
 
 	/**
-	 * Without an answer nobody can say whether it would stand below itself.
+	 * Whoever saves a title does not mean the place. WordPress would write back what the request has read before.
+	 */
+	public function test_saving_something_else_leaves_a_move_of_somebody_else_alone(): void {
+		global $wpdb;
+		$moved = function () use ( $wpdb ): void {
+			$wpdb->update( $wpdb->posts, array( 'post_parent' => $this->ids['echo'] ), array( 'ID' => $this->ids['child'] ) );
+		};
+		$title = fn (): mixed => wp_update_post( array( 'ID' => $this->ids['child'], 'post_title' => 'New' ) ); // phpcs:ignore WordPress.Arrays.ArrayDeclarationSpacing -- A pair.
+		$ways  = array( $title, fn (): mixed => $this->request( 'child', array( 'title' => 'New' ) ), fn (): mixed => $this->save( 'child', 'grandchild' ) ); // phpcs:ignore WordPress.Arrays.ArrayDeclarationSpacing -- One line.
+		foreach ( $ways as $way ) {
+			$this->put( 'child', $this->ids['hidden'] );
+			add_action( 'pre_post_update', $moved );
+			$way();
+			remove_action( 'pre_post_update', $moved );
+			$this->assertSame( 'echo', $this->above( 'child' ) );
+		}
+		$this->put( 'child', $this->ids['hidden'] );
+		$other = fn ( array $data ): array => array( 'post_parent' => $this->ids['echo'] ) + $data;
+		add_filter( 'wp_insert_post_data', $other );
+		$title();
+		$this->assertSame( 'echo', $this->above( 'child' ), 'Another plugin can still move it.' );
+	}
+
+	/**
+	 * Without an answer nobody can say whether it would stand below itself, nor whether it is a move at all.
 	 */
 	public function test_nothing_moves_if_the_database_does_not_say_what_is_above(): void {
 		global $wpdb;
-		$break    = static fn ( string $sql ): string => str_starts_with( $sql, 'SELECT post_parent FROM' ) ? 'SELECT broken' : $sql;
-		add_filter( 'query', $break );
 		$suppress = $wpdb->suppress_errors();
-		$this->update( 'child', 'sibling' );
+		foreach ( array( 'SELECT post_parent FROM' => 'sibling', 'AS is_seen FROM' => 'alpha' ) as $question => $above ) { // phpcs:ignore WordPress.Arrays.ArrayDeclarationSpacing -- A pair.
+			$break = static fn ( string $sql ): string => str_contains( $sql, $question ) ? 'SELECT broken' : $sql;
+			clean_post_cache( $this->ids['child'] );
+			add_filter( 'query', $break );
+			$request = new WP_REST_Request( 'POST', "/wp/v2/notices/{$this->ids['child']}" );
+			$request->set_body_params( array( 'parent' => $this->ids[ $above ] ) );
+			$answer = rest_do_request( $request );
+			$this->update( 'child', $above );
+			remove_filter( 'query', $break );
+			$this->assertSame( 'hidden', $this->above( 'child' ) );
+			$this->assertSame( 'sibling' === $above ? 'intrapress_parent_unknown' : null, $answer->as_error()?->get_error_code() );
+		}
 		$wpdb->suppress_errors( $suppress );
-		remove_filter( 'query', $break );
-		$this->assertSame( 'hidden', $this->above( 'child' ) );
 		$this->assertSame( 'sibling', $this->save( 'child', 'sibling' ) );
+	}
+
+	/**
+	 * WordPress and other plugins can refuse a request after the lock was taken, or write something else first.
+	 */
+	public function test_the_lock_is_kept_for_the_move_only(): void {
+		$above = array( 'parent' => $this->ids['echo'] );
+		add_filter( 'wp_insert_post_empty_content', '__return_true' );
+		$this->assertSame( array( 'empty_content', 'hidden' ), $this->request( 'child', $above ) );
+		remove_filter( 'wp_insert_post_empty_content', '__return_true' );
+		$this->assertSame( '0', $this->lock() );
+
+		// For the Trash WordPress changes the slug and cleans the cache before it writes the rest.
+		$seen = null;
+		add_action(
+			'pre_post_update',
+			function () use ( &$seen ): void {
+				$seen ??= $this->lock();
+			}
+		);
+		wp_update_post( array( 'ID' => $this->ids['child'], 'post_status' => 'trash', 'post_parent' => $this->ids['echo'] ) ); // phpcs:ignore WordPress.Arrays.ArrayDeclarationSpacing -- One line.
+		$this->assertNotSame( '0', $seen );
+		$this->assertSame( array( 'echo', '0' ), array( $this->above( 'child' ), $this->lock() ) );
+	}
+
+	public function test_a_move_within_a_move_makes_no_circle(): void {
+		$once = function () use ( &$once ): void {
+			remove_action( 'pre_post_update', $once );
+			$this->update( 'sibling', 'child' );
+		};
+		add_action( 'pre_post_update', $once );
+		$this->update( 'child', 'sibling' );
+		$this->assertSame( array( 'sibling', 'alpha' ), array( $this->above( 'child' ), $this->above( 'sibling' ) ) );
+		$this->assertSame( '0', $this->lock() );
+	}
+
+	/**
+	 * A plugin that brings back what it had before means the move, although the result says that it was shown there.
+	 */
+	public function test_a_result_can_be_moved_there_and_back(): void {
+		$this->log_in( $this->insider );
+		$sibling              = ( new WP_Query( array( 'post_type' => Notices::TYPE, 'p' => $this->ids['sibling'] ) ) )->posts[0]; // phpcs:ignore WordPress.Arrays.ArrayDeclarationSpacing -- A pair.
+		$sibling->post_parent = $this->ids['top'];
+		wp_update_post( $sibling );
+		$this->assertSame( 'top', $this->above( 'sibling' ) );
+		$sibling->post_parent = $this->ids['alpha'];
+		wp_update_post( $sibling );
+		$this->assertSame( 'alpha', $this->above( 'sibling' ) );
+	}
+
+	/**
+	 * Returns what the form of a content sends as the one above.
+	 *
+	 * @param string $name Name of the content.
+	 * @return array<string, string> Values by the names of the fields.
+	 */
+	private function form( string $name ): array {
+		require_once ABSPATH . 'wp-admin/includes/meta-boxes.php';
+		$html = get_echo( 'page_attributes_meta_box', array( get_post( $this->ids[ $name ] ) ) );
+		preg_match( '/value="(\d*)" selected/', $html, $chosen );
+		preg_match( '/<input type="hidden" name="(\w+)" value="(\d+)"/', $html, $shown );
+
+		return array( 'parent_id' => $chosen[1] ?? '' ) + ( isset( $shown[1] ) ? array( $shown[1] => $shown[2] ) : array() );
+	}
+
+	/**
+	 * The one above can become visible, move or be a draft, which WordPress does not offer, while the form is open.
+	 */
+	public function test_an_old_form_moves_nothing(): void {
+		$send = function ( string $name, array $values ): string {
+			$_POST = $values + array( 'post_type' => Notices::TYPE, 'post_ID' => $this->ids[ $name ], 'post_title' => 'By form', 'user_ID' => get_current_user_id() ); // phpcs:ignore WordPress.Arrays.ArrayDeclarationSpacing -- One line.
+			edit_post();
+			return $this->above( $name );
+		};
+		$form = $this->form( 'child' );
+		$this->assertSame( (string) $this->ids['alpha'], $form['parent_id'] );
+		$this->put( 'hidden', $this->ids['sibling'] );
+		$this->assertSame( 'hidden', $send( 'child', $form ) );
+		$this->assertSame( 'echo', $send( 'child', array( 'parent_id' => (string) $this->ids['echo'] ) + $form ) );
+
+		wp_update_post( array( 'ID' => $this->ids['alpha'], 'post_status' => 'draft', 'post_author' => $this->reader ) ); // phpcs:ignore WordPress.Arrays.ArrayDeclarationSpacing -- One line.
+		$form = $this->form( 'deep' );
+		$this->assertSame( '', $form['parent_id'] );
+		$this->assertSame( 'lowest', $send( 'deep', $form ) );
 	}
 
 	public function test_xmlrpc_keeps_and_moves_as_well(): void {
@@ -323,5 +441,19 @@ final class TreeChangesTest extends WP_UnitTestCase {
 		foreach ( array( null, $refusal, (object) array( 'post_parent' => 7 ), (object) array( 'ID' => $page ), (object) array( 'ID' => self::NOTHING, 'post_parent' => 7 ) ) as $prepared ) { // phpcs:ignore WordPress.Arrays.ArrayDeclarationSpacing -- One line.
 			$this->assertSame( $prepared, Tree_Changes::refuse_parent( $prepared ) );
 		}
+
+		// They find all values, and the parent they name in a request is looked at as well.
+		$seen = array();
+		add_filter(
+			'wp_insert_post_data',
+			static function ( array $data ) use ( &$seen ): array {
+				$seen[] = $data['post_parent'] ?? null;
+				return $data;
+			}
+		);
+		$this->save( 'child', 'alpha' );
+		$this->assertSame( $this->ids['hidden'], $seen[0] );
+		add_filter( 'rest_pre_insert_' . Notices::TYPE, fn ( object $prepared ): object => (object) ( array( 'post_parent' => $this->ids['grandchild'] ) + (array) $prepared ) );
+		$this->assertSame( array( 'intrapress_below_itself', 'hidden' ), $this->request( 'child', array( 'title' => 'Child' ) ) );
 	}
 }
