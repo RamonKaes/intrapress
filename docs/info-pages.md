@@ -3,7 +3,7 @@
 An info page holds what stays right for a long time: how to book a holiday, what the canteen offers, who to call when the heating fails. Like a news item it is written in the name of an area and meant for certain people, and one page can
 stand below another one.
 
-**This part is being built.** The module is off and has no switch yet, see [modules.md](modules.md). What stands here is there already: the type, its rights and its addresses.
+**This part is being built.** The module is off and has no switch yet, see [modules.md](modules.md). What stands here is there already: the type, its rights, its addresses, and saving with the REST API.
 
 What info pages share with news is described once: sender and audience in [audiences.md](audiences.md), who sees a page in [visibility.md](visibility.md), who may publish it in [permissions.md](permissions.md#sender-and-audience), how it goes live in
 [news.md](news.md#going-live), and who may change which one in [news.md](news.md#who-may-do-what).
@@ -14,11 +14,33 @@ What info pages share with news is described once: sender and audience in [audie
 | --- | --- |
 | Title | Required to publish |
 | Text, excerpt, featured image | As for pages and posts |
-| Sender | Required to publish: the area in whose name it is written |
+| Sender | Required to publish: the area in whose name it is written. The page belongs to it. |
 | Audience | Required to publish. Only those who may edit the page see all of it. |
-| Page above it | Another info page, or none. Each page has an audience of its own, see [visibility.md](visibility.md#contents-below-others). |
+| Page above it | Another info page of [the same area](#the-same-area-as-the-page-above), or none. Each page has an audience of its own, see [visibility.md](visibility.md#contents-below-others). |
+| Order | A number, the smallest one stands first. Only those who may edit the page learn it: a gap between two numbers would tell of a hidden page. |
 
 It has nothing that ends or stands in front of others, and no channels. There are no comments, as on news.
+
+## The same area as the page above
+
+Readers go through the pages area by area, so a page and the one above it belong to the same one. `Info_Pages\Place` says so, and is asked whenever a page is moved, on every way: the REST API refuses it with 400 and says why, every other way leaves the page where it is and
+stores the rest. The page above is asked for under the lock, see [visibility.md](visibility.md#contents-below-others). Nothing but an info page can stand above one.
+
+**A page without an area is no page of another area.** An import brings the pages and no areas, and the tree has to stay until somebody has given each of them one. For the same reason a page can get its place first and its area later.
+
+## What a new page begins with
+
+A page is new as long as it has no area, whatever its status is: the block editor saves by itself after a minute, before anybody has chosen anything. With its first area it gets what the request does not name and the page does not have:
+
+| Field | What it gets |
+| --- | --- |
+| Sender | The area of the page above, if the request names one |
+| Audience | Below another page the audience of that one, also if that is nobody. Who may not edit the page above is not told for whom else it is meant, and gets the audience of the area. |
+| Audience of an area | Organization and human resources: the whole organization. A location: everybody there. A department, also at one location: with its sub-departments, or without them if whoever writes may not write to them. |
+| Order | The last place among the pages they see beside it |
+
+It counts as if it had been sent, so the same rights are asked for, and the answer has it. An empty audience that is sent is meant: nobody. **Once a page has an area, nothing comes by itself any more:** neither another page above nor another area changes its audience. A program that calls
+`Audience\Editor` or `wp_insert_post()` gets nothing by itself.
 
 ## The address
 
@@ -35,6 +57,8 @@ WordPress shows a page of any type but its own as an entry of a blog: with the d
 ## With the REST API
 
 `/intrapress/v1/info-pages` works as `/intrapress/v1/news`, without what only news have. `parent` is the ID of the page above. It names the one somebody sees, and one they do not see is refused like one that does not exist.
+
+`menu_order` is the place in the order, in the context `edit` only. Everybody can ask for the list in that order with `orderby=menu_order`, but not for the pages with one number.
 
 ## Counterparts in WordPress
 

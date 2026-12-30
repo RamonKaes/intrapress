@@ -8,7 +8,18 @@
 
 namespace IntraPress\REST;
 
+use IntraPress\Audience\Audiences;
+use IntraPress\Audience\Field;
+use IntraPress\Audience\Rule;
+use IntraPress\Audience\Senders;
+use IntraPress\Audience\Term_Store;
+use IntraPress\Info_Pages\New_Page;
+use IntraPress\Info_Pages\Place;
+use IntraPress\Permissions\Scope;
+use IntraPress\Visibility\Known_Ids;
+use IntraPress\Visibility\Tree;
 use WP_Error;
+use WP_Post;
 use WP_REST_Request;
 
 defined( 'ABSPATH' ) || exit;
@@ -19,6 +30,108 @@ defined( 'ABSPATH' ) || exit;
  * @since 0.1.0
  */
 final class Info_Pages_Controller extends Contents_Controller {
+
+	/**
+	 * Name of the field for the place in the order. WordPress stores and answers it as soon as the schema has it.
+	 *
+	 * @since 0.1.0
+	 *
+	 * @var string
+	 */
+	private const ORDER = 'menu_order';
+
+	/**
+	 * Returns the schema with the place in the order, only for those who edit: a gap in the numbers would tell of a hidden page.
+	 *
+	 * @since 0.1.0
+	 *
+	 * @return array<string, mixed>
+	 */
+	public function get_item_schema() {
+		$schema = parent::get_item_schema();
+		if ( is_array( $schema['properties'] ?? null ) ) {
+			$schema['properties'][ self::ORDER ] = array(
+				'description' => __( 'The place of the page among those beside it. The smallest number stands first.', 'intrapress' ),
+				'type'        => 'integer',
+				'context'     => array( 'edit' ),
+			);
+		}
+
+		return $schema;
+	}
+
+	/**
+	 * Returns the parameters of the list, which can come in the order of the pages. A list of the pages with one number is not offered, as it would tell the number.
+	 *
+	 * @since 0.1.0
+	 *
+	 * @return mixed[]
+	 */
+	public function get_collection_params() {
+		$parameters = parent::get_collection_params();
+		if ( is_array( $parameters['orderby'] ?? null ) && is_array( $parameters['orderby']['enum'] ?? null ) ) {
+			$parameters['orderby']['enum'][] = self::ORDER;
+		}
+
+		return $parameters;
+	}
+
+	/**
+	 * Returns what a new page gets if a request does not say so: the area and the audience of the page above it, or the audience its area gives, and the last place. It is new as long as it has no area, see `New_Page`.
+	 *
+	 * @since 0.1.0
+	 *
+	 * @param WP_REST_Request $request Request.
+	 * @param WP_Post|null    $before  Page as it is, or null for a new one.
+	 * @return array<string, mixed>|WP_Error
+	 *
+	 * @phpstan-param WP_REST_Request<array<string, mixed>> $request
+	 */
+	protected function defaults( WP_REST_Request $request, ?WP_Post $before ): array|WP_Error {
+		$stored = null === $before ? array() : Term_Store::stored( $before->ID, Senders::TAXONOMY );
+		if ( array() !== $stored ) {
+			return $stored instanceof WP_Error ? $stored : array();
+		}
+		$shown = null === $before ? 0 : Tree::above( $before ) ?? 0;
+		$sent  = is_numeric( $request['parent'] ) ? (int) $request['parent'] : null;
+		$above = $sent ?? $shown;
+		if ( Known_Ids::NONE === Known_Ids::post( $above ) ) {
+			// WordPress refuses a hidden page like one that is not there.
+			return array();
+		}
+		$key     = $request[ Field::SENDER ];
+		$is_sent = is_string( $key ) && '' !== $key;
+		$area    = match ( true ) {
+			$is_sent                     => Senders::from_key( $key ),
+			null !== $sent && $above > 0 => Senders::of( $above, true ),
+			default                      => null,
+		};
+		$refusal = $above > 0 ? Place::refusal( $area instanceof Scope ? array( Senders::key( $area ) ) : array(), $above ) : null;
+		if ( null !== $refusal && $above !== $shown ) {
+			return $refusal;
+		}
+		if ( ! $area instanceof Scope ) {
+			// It stays new. What is sent and no area is refused by `Field`.
+			return $area ?? array();
+		}
+		if ( null !== $refusal ) {
+			// What was shown above it is no choice for an area, so it goes to the top.
+			$above = 0;
+		}
+		$values = $is_sent ? array() : array( Field::SENDER => Senders::key( $area ) );
+		if ( ! isset( $request[ Field::NAME ] ) && ( null === $before || array() === Audiences::keys( $before->ID ) ) ) {
+			$rules = New_Page::audience( $area, $above );
+			if ( $rules instanceof WP_Error ) {
+				return $rules;
+			}
+			$values += null === $rules ? array() : array( Field::NAME => array_map( static fn ( Rule $rule ): array => Field::values( $rule ), $rules ) );
+		}
+		if ( ! isset( $request[ self::ORDER ] ) && 0 === ( $before->menu_order ?? 0 ) ) {
+			$values[ self::ORDER ] = New_Page::order( $area, $above );
+		}
+
+		return $values;
+	}
 
 	/**
 	 * Says that a page needs nothing besides title, sender and audience.

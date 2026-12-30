@@ -8,7 +8,7 @@ msgstr ""
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "MIME-Version: 1.0\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
-"POT-Creation-Date: 2026-12-30T17:52:33+00:00\n"
+"POT-Creation-Date: 2026-12-30T19:52:00+00:00\n"
 "Project-Id-Version: IntraPress 0.1.0\n"
 "Report-Msgid-Bugs-To: https://wordpress.org/support/plugin/intrapress\n"
 "X-Domain: intrapress\n"
@@ -2343,6 +2343,12 @@ msgstr ""
 msgid "Somebody else is changing the organization right now, so nothing was changed. Please try again."
 msgstr ""
 
+msgid "An info page can only stand below another info page."
+msgstr ""
+
+msgid "The page above belongs to another area. Choose one of the same area, or none."
+msgstr ""
+
 msgid "Lasting information from the organization, its locations and departments, and human resources. Everybody sees what is meant for them."
 msgstr ""
 
@@ -3340,6 +3346,9 @@ msgid "Roles do not support trashing. Set '%s' to take it back, or set the last 
 msgstr ""
 
 msgid "Limit results to roles that hold now, later or no longer."
+msgstr ""
+
+msgid "The place of the page among those beside it. The smallest number stands first."
 msgstr ""
 
 msgid "A location needs a name."

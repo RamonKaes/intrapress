@@ -32,6 +32,15 @@ defined( 'ABSPATH' ) || exit;
 final class Tree_Changes {
 
 	/**
+	 * Argument of a content type: a function `( int $post_id, int $above ): ?WP_Error` that says why a content cannot stand below another one. It is asked under the lock, and the ID is 0 for a new content.
+	 *
+	 * @since 0.1.0
+	 *
+	 * @var string
+	 */
+	public const ARGUMENT = 'intrapress_parent';
+
+	/**
 	 * Contents that are being moved, by their key: the ID of the one above, how many times this request has taken the lock for it, and whether it is about to be written.
 	 *
 	 * @since 0.1.0
@@ -109,7 +118,8 @@ final class Tree_Changes {
 		$above = is_numeric( $parent_id ) ? (int) $parent_id : 0;
 		if ( ! $post instanceof WP_Post ) {
 			// An import adds contents of others as well, and whoever runs it does not see each of them.
-			return $above > 0 && is_user_logged_in() && ! defined( 'WP_IMPORTING' ) && Known_Ids::NONE === Known_Ids::post( $above ) ? 0 : $parent_id;
+			$is_hidden = $above > 0 && is_user_logged_in() && ! defined( 'WP_IMPORTING' ) && Known_Ids::NONE === Known_Ids::post( $above );
+			return $is_hidden || ( $above > 0 && null !== self::refusal( $type, 0, $above ) ) ? 0 : $parent_id;
 		}
 		$key = self::key( $post->ID );
 		// The result of a query can be saved by somebody else than the one it was shown to. After a move in the same request it is too old to say that nothing is to be moved.
@@ -266,23 +276,43 @@ final class Tree_Changes {
 		if ( ! Lock::take() ) {
 			return Lock::refusal();
 		}
-		$key = self::key( $post->ID );
-		$way = self::way_up( $above );
-		// Below a circle nobody could say where it is.
-		if ( null !== $way && ! in_array( $post->ID, $way, true ) && array_unique( $way ) === $way ) {
-			self::$moves[ $key ] = array(
-				'above'    => $above,
-				'locks'    => 1 + ( self::$moves[ $key ]['locks'] ?? 0 ),
-				'is_ready' => false,
-			);
+		$key     = self::key( $post->ID );
+		$way     = self::way_up( $above );
+		$refusal = match ( true ) {
+			null === $way => self::no_answer(),
+			// Below a circle nobody could say where it is.
+			in_array( $post->ID, $way, true ), array_unique( $way ) !== $way => new WP_Error( 'intrapress_below_itself', __( 'Nothing can stand below itself or below something that stands below it.', 'intrapress' ), array( 'status' => 400 ) ),
+			default       => self::refusal( $post->post_type, $post->ID, $above ),
+		};
+		if ( null !== $refusal ) {
+			Lock::release();
 
-			return null;
+			return $refusal;
 		}
-		Lock::release();
+		self::$moves[ $key ] = array(
+			'above'    => $above,
+			'locks'    => 1 + ( self::$moves[ $key ]['locks'] ?? 0 ),
+			'is_ready' => false,
+		);
 
-		return null === $way
-			? self::no_answer()
-			: new WP_Error( 'intrapress_below_itself', __( 'Nothing can stand below itself or below something that stands below it.', 'intrapress' ), array( 'status' => 400 ) );
+		return null;
+	}
+
+	/**
+	 * Asks the content type why a content cannot stand below another one.
+	 *
+	 * @since 0.1.0
+	 *
+	 * @param string $type    Name of the type.
+	 * @param int    $post_id ID of the content, 0 for a new one.
+	 * @param int    $above   ID of the one above.
+	 * @return WP_Error|null
+	 */
+	private static function refusal( string $type, int $post_id, int $above ): ?WP_Error {
+		$check  = get_object_vars( get_post_type_object( $type ) ?? new \stdClass() )[ self::ARGUMENT ] ?? null;
+		$answer = is_callable( $check ) ? $check( $post_id, $above ) : null;
+
+		return $answer instanceof WP_Error ? $answer : null;
 	}
 
 	/**

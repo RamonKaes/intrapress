@@ -90,6 +90,21 @@ abstract class Contents_Controller extends Posts_Controller {
 	abstract protected function store( WP_REST_Request $request, int $post_id ): ?WP_Error;
 
 	/**
+	 * Returns what a content gets if a request does not say so. It counts as if it had been sent, so it is checked and stored like that.
+	 *
+	 * @since 0.1.0
+	 *
+	 * @param WP_REST_Request $request Request.
+	 * @param WP_Post|null    $before  Content as it is, or null for a new one.
+	 * @return array<string, mixed>|WP_Error Values by the name of the parameter, or why it cannot be saved.
+	 *
+	 * @phpstan-param WP_REST_Request<array<string, mixed>> $request
+	 */
+	protected function defaults( WP_REST_Request $request, ?WP_Post $before ): array|WP_Error {
+		return array();
+	}
+
+	/**
 	 * Adds a content.
 	 *
 	 * @since 0.1.0
@@ -116,7 +131,7 @@ abstract class Contents_Controller extends Posts_Controller {
 	}
 
 	/**
-	 * Saves a content, and lets it out at the end.
+	 * Saves a content with what it gets by itself. The request is as it was sent afterwards.
 	 *
 	 * @since 0.1.0
 	 *
@@ -127,6 +142,39 @@ abstract class Contents_Controller extends Posts_Controller {
 	 * @phpstan-param WP_REST_Request<array<string, mixed>> $request
 	 */
 	private function save( WP_REST_Request $request, ?WP_Post $before ): WP_REST_Response|WP_Error {
+		$defaults = $this->defaults( $request, $before );
+		if ( $defaults instanceof WP_Error ) {
+			return $defaults;
+		}
+		$sent = array();
+		foreach ( $defaults as $name => $value ) {
+			$sent[ $name ] = $request[ $name ];
+			$request->set_param( $name, $value );
+		}
+		try {
+			return $this->save_as_sent( $request, $before );
+		} finally {
+			foreach ( $sent as $name => $value ) {
+				unset( $request[ $name ] );
+				if ( null !== $value ) {
+					$request->set_param( $name, $value );
+				}
+			}
+		}
+	}
+
+	/**
+	 * Saves a content, and lets it out at the end.
+	 *
+	 * @since 0.1.0
+	 *
+	 * @param WP_REST_Request $request Request.
+	 * @param WP_Post|null    $before  Content as it is, or null for a new one.
+	 * @return WP_REST_Response|WP_Error
+	 *
+	 * @phpstan-param WP_REST_Request<array<string, mixed>> $request
+	 */
+	private function save_as_sent( WP_REST_Request $request, ?WP_Post $before ): WP_REST_Response|WP_Error {
 		$was    = $before->post_status ?? 'new';
 		$wanted = $this->status_after( $request, $before );
 		// With another date, what is scheduled is checked with the new end, which is stored later.

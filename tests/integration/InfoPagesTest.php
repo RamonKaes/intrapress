@@ -365,8 +365,8 @@ final class InfoPagesTest extends WP_UnitTestCase {
 		$this->assertSame( 0, $count() );
 		list( $status, $page ) = $send( $whole );
 		$this->assertSame( array( 201, 'publish', (string) $page['id'], 0 ), array( $status, $page['status'], $page['slug'], $page['parent'] ) );
-		list( $status, $draft ) = $send( array( 'title' => 'Opening hours', 'slug' => 'hours', 'parent' => $page['id'] ) ); // phpcs:ignore WordPress.Arrays.ArrayDeclarationSpacing -- One page.
-		$this->assertSame( array( 201, 'draft', (string) $draft['id'], $page['id'] ), array( $status, $draft['status'], $draft['slug'], $draft['parent'] ) );
+		list( $status, $draft ) = $send( array( 'title' => 'Opening hours', 'slug' => 'hours' ) ); // phpcs:ignore WordPress.Arrays.ArrayDeclarationSpacing -- One page.
+		$this->assertSame( array( 201, 'draft', (string) $draft['id'], 0 ), array( $status, $draft['status'], $draft['slug'], $draft['parent'] ) );
 		$this->assertSame( 400, $send( array( 'status' => 'publish' ), "/{$draft['id']}" )[0], 'It has no area yet.' );
 		wp_update_post( array( 'ID' => $draft['id'], 'post_status' => 'publish' ) ); // phpcs:ignore WordPress.Arrays.ArrayDeclarationSpacing -- One page.
 		$this->assertSame( 'draft', get_post_status( $draft['id'] ), 'No other way leads past that.' );

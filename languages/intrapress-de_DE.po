@@ -6,7 +6,7 @@ msgstr ""
 "Language-Team: German\n"
 "Last-Translator: Ramon Kaes\n"
 "MIME-Version: 1.0\n"
-"PO-Revision-Date: 2026-12-30T17:52:35+00:00\n"
+"PO-Revision-Date: 2026-12-30T19:52:02+00:00\n"
 "POT-Creation-Date: 2026-12-22T18:59:36+00:00\n"
 "Plural-Forms: nplurals=2; plural=(n != 1);\n"
 "Project-Id-Version: IntraPress 0.1.0\n"
@@ -2343,6 +2343,12 @@ msgstr "In diesem Kanal gibt es im Moment nichts Neues für dich."
 msgid "Somebody else is changing the organization right now, so nothing was changed. Please try again."
 msgstr "Jemand anderes ändert gerade die Organisation, deshalb wurde nichts geändert. Bitte versuche es noch einmal."
 
+msgid "An info page can only stand below another info page."
+msgstr "Eine Infoseite kann nur unter einer anderen Infoseite stehen."
+
+msgid "The page above belongs to another area. Choose one of the same area, or none."
+msgstr "Die übergeordnete Seite gehört zu einem anderen Bereich. Wähle eine aus demselben Bereich oder keine."
+
 msgid "Lasting information from the organization, its locations and departments, and human resources. Everybody sees what is meant for them."
 msgstr "Dauerhafte Informationen der Organisation, ihrer Standorte und Abteilungen und der Personalabteilung. Alle sehen, was für sie bestimmt ist."
 
@@ -3341,6 +3347,9 @@ msgstr "Für Rollen gibt es keinen Papierkorb. Setze zum Entziehen „%s“ oder
 
 msgid "Limit results to roles that hold now, later or no longer."
 msgstr "Ergebnisse auf Rollen beschränken, die jetzt, später oder nicht mehr gelten."
+
+msgid "The place of the page among those beside it. The smallest number stands first."
+msgstr "Der Platz der Seite unter denen neben ihr. Die kleinste Zahl steht zuerst."
 
 msgid "A location needs a name."
 msgstr "Ein Standort braucht einen Namen."
