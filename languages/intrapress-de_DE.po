@@ -6,7 +6,7 @@ msgstr ""
 "Language-Team: German\n"
 "Last-Translator: Ramon Kaes\n"
 "MIME-Version: 1.0\n"
-"PO-Revision-Date: 2026-12-29T12:27:55+00:00\n"
+"PO-Revision-Date: 2026-12-30T13:51:21+00:00\n"
 "POT-Creation-Date: 2026-12-22T18:59:36+00:00\n"
 "Plural-Forms: nplurals=2; plural=(n != 1);\n"
 "Project-Id-Version: IntraPress 0.1.0\n"
@@ -3331,6 +3331,9 @@ msgstr "Der Export wurde angehalten, weil er etwas enthalten hätte, das du nich
 
 msgid "It could not be found out what you can see. The log of the server says why."
 msgstr "Es ließ sich nicht feststellen, was du sehen darfst. Den Grund nennt das Protokoll des Servers."
+
+msgid "Nothing can stand below itself or below something that stands below it."
+msgstr "Nichts kann unter sich selbst stehen oder unter etwas, das darunter steht."
 
 #. translators: %s: rule of an audience, such as "Sales, Hamburg".
 #, js-format

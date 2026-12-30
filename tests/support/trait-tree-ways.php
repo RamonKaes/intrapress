@@ -1,0 +1,286 @@
+<?php
+/**
+ * Ways on which WordPress says what stands above a content.
+ *
+ * @package IntraPress
+ */
+
+namespace IntraPress\Tests\Support;
+
+use Closure;
+use WP_Query;
+
+/**
+ * Asks for what stands below something, and shows what stands above. Each method adds ways to the group with its name if contents of the type can stand below each other.
+ *
+ * A part of `Ways`.
+ */
+trait Tree_Ways {
+
+	/**
+	 * Returns IDs somebody can ask for what stands below them, by a name that does not say whether there is something.
+	 *
+	 * @return array<string, int>
+	 */
+	private function parents(): array {
+		return array(
+			'the top'            => 0,
+			'the one above'      => $this->places['above'],
+			'the one below two'  => $this->places['below_two'],
+			'the hidden one'     => Secret::CONTENT,
+			'the hidden draft'   => Secret::DRAFT,
+			'the one at the top' => Secret::TOP,
+			'nothing'            => 999999,
+		);
+	}
+
+	/**
+	 * Returns addresses that sort by the parent or name a way down to a content, and the lists of pages next to one.
+	 *
+	 * @return array<string, Closure>
+	 */
+	private function pages_in_a_tree(): array {
+		$type      = $this->secret->type;
+		$ways      = array();
+		$addresses = array(
+			'by parent'              => "/?post_type=$type&orderby=parent&order=asc",
+			'by parent and title'    => "/?post_type=$type&orderby=parent+title&order=desc",
+			'by parent in a list'    => "/?post_type=$type&orderby[parent]=desc&orderby[title]=asc",
+			'search by parent'       => '/?s=Visible&orderby=parent&order=asc',
+			'path that is right'     => "/?post_type=$type&pagename=" . implode( '/', array( $this->places['above'], Secret::CONTENT, $this->places['below_one'] ) ),
+			'path that was right'    => "/?post_type=$type&pagename={$this->places['above']}/{$this->places['below_one']}",
+			'path that is wrong'     => "/?post_type=$type&pagename={$this->places['below_top']}/{$this->places['below_one']}",
+			'path in the variable'   => "/?$type=" . Secret::TOP . "/{$this->places['below_top']}",
+			'pretty path'            => "/$type/{$this->places['above']}/" . Secret::CONTENT . "/{$this->places['below_one']}/",
+			'pretty path, no hidden' => "/$type/{$this->places['above']}/{$this->places['below_one']}/",
+		);
+		foreach ( $addresses as $name => $address ) {
+			$ways[ "tree, $name" ] = fn (): string => $this->page( $address );
+		}
+		foreach ( $this->places as $place => $id ) {
+			$ways[ "tree, next to $place" ] = fn (): string => $this->page( str_replace( home_url(), '', (string) get_permalink( $id ) ) ) . wp_list_pages( array( 'post_type' => $type, 'echo' => false, 'title_li' => '' ) ); // phpcs:ignore WordPress.Arrays.ArrayDeclarationSpacing -- One line.
+		}
+
+		return $ways;
+	}
+
+	/**
+	 * Returns the same for a site with pretty permalinks.
+	 *
+	 * @return array<string, Closure>
+	 */
+	private function pretty_pages_in_a_tree(): array {
+		return $this->pages_in_a_tree();
+	}
+
+	/**
+	 * Returns what themes and blocks can show of the tree on any page.
+	 *
+	 * @return array<string, Closure>
+	 */
+	private function parts_in_a_tree(): array {
+		$type    = $this->secret->type;
+		$ways    = array();
+		$lists   = array(
+			'all'             => array(),
+			'one level'       => array( 'depth' => 1 ),
+			'flat'            => array( 'depth' => -1 ),
+			'by parent'       => array( 'sort_column' => 'post_parent' ),
+			'a few'           => array( 'number' => 3 ),
+			'without a tree'  => array( 'hierarchical' => 0 ),
+			'without one'     => array( 'exclude' => $this->places['above'] ),
+			'without its own' => array( 'exclude_tree' => $this->places['above'] ),
+			'without hidden'  => array( 'exclude_tree' => Secret::CONTENT ),
+		);
+		$queries = array(
+			'by parent'              => array( 'orderby' => 'parent' ),
+			'by parent, up'          => array( 'orderby' => 'parent', 'order' => 'ASC' ), // phpcs:ignore WordPress.Arrays.ArrayDeclarationSpacing -- A pair.
+			'by parent and number'   => array( 'orderby' => array( 'parent' => 'DESC', 'menu_order' => 'ASC' ) ), // phpcs:ignore WordPress.Arrays.ArrayDeclarationSpacing -- A pair.
+			'as asked'               => array( 'post_parent__in' => array( Secret::TOP, $this->places['above'], 0, Secret::CONTENT ), 'orderby' => 'post_parent__in' ), // phpcs:ignore WordPress.Arrays.ArrayDeclarationSpacing -- A pair.
+			'the second page'        => array( 'posts_per_page' => 2, 'paged' => 2, 'orderby' => 'title', 'order' => 'ASC' ), // phpcs:ignore WordPress.Arrays.ArrayDeclarationSpacing -- One line.
+			'a page below one above' => array( 'posts_per_page' => 1, 'paged' => 2, 'post_parent' => $this->places['above'] ), // phpcs:ignore WordPress.Arrays.ArrayDeclarationSpacing -- One line.
+			'a search'               => array( 's' => 'Visible', 'post_parent__not_in' => array( 0 ) ), // phpcs:ignore WordPress.Arrays.ArrayDeclarationSpacing -- A pair.
+		);
+		foreach ( $this->parents() as $name => $id ) {
+			$lists[ "under $name" ]    = array( 'child_of' => $id );
+			$lists[ "directly $name" ] = array( 'parent' => $id, 'hierarchical' => 0 ); // phpcs:ignore WordPress.Arrays.ArrayDeclarationSpacing -- A pair.
+			$queries[ "below $name" ]  = array( 'post_parent' => $id );
+			$queries[ "in $name" ]     = array( 'post_parent__in' => array( $id, $this->places['below_two'] ) );
+			$queries[ "not in $name" ] = array( 'post_parent__not_in' => array( $id ) );
+
+			$ways[ "tree, children of $name" ]    = static fn (): string => (string) wp_json_encode( array( get_children( $id ), get_children( array( 'post_parent' => $id, 'post_type' => $type, 'fields' => 'ids' ) ) ) ); // phpcs:ignore WordPress.Arrays.ArrayDeclarationSpacing -- One line.
+			$ways[ "tree, block below $name" ]    = static fn (): string => do_blocks( self::block( 'core/query', array( 'query' => array( 'postType' => $type, 'perPage' => 2, 'inherit' => false, 'parents' => array( $id ) ) ), self::block( 'core/post-template', array(), self::block( 'core/post-title' ) ) . self::block( 'core/query-pagination', array(), self::block( 'core/query-pagination-numbers' ) ) ) ); // phpcs:ignore WordPress.Arrays.ArrayDeclarationSpacing -- One line per block.
+			$ways[ "tree, comments below $name" ] = static fn (): array => array_map( static fn ( mixed $above ): array => array( wp_list_pluck( get_comments( array( 'post_parent' => $above ) ), 'comment_ID' ), get_comments( array( 'post_parent' => $above, 'count' => true ) ) ), array( $id, array( $id ), array( $id, 999999 ) ) ); // phpcs:ignore WordPress.Arrays.ArrayDeclarationSpacing -- One line.
+		}
+		foreach ( $lists as $name => $arguments ) {
+			$arguments            += array( 'post_type' => $type, 'echo' => false, 'title_li' => '' ); // phpcs:ignore WordPress.Arrays.ArrayDeclarationSpacing -- One line.
+			$ways[ "tree, $name" ] = static fn (): string => wp_list_pages( $arguments ) . wp_dropdown_pages( $arguments ) . wp_json_encode( get_pages( $arguments ) ); // phpcs:ignore WordPress.Security.EscapeOutput -- Nothing is printed.
+		}
+		foreach ( $queries as $name => $arguments ) {
+			$ways[ "tree, query $name" ] = static function () use ( $type, $arguments ): array {
+				$found = array();
+				foreach ( array( $type, 'any', array( $type, 'page' ), '' ) as $types ) {
+					// The one after `id=>parent` is asked for what WordPress has kept of it.
+					foreach ( array( '', 'id=>parent', 'ids' ) as $fields ) {
+						$query = new WP_Query( array( 'post_type' => $types, 'fields' => $fields ) + $arguments + array( 'posts_per_page' => 3 ) ); // phpcs:ignore WordPress.Arrays.ArrayDeclarationSpacing -- One line.
+						// The question must not name what else was looked for. And WordPress 6.7 has no list at all if it knows already that there is nothing.
+						$found[] = array( wp_json_encode( $query->posts ?? array() ), $query->found_posts, $query->max_num_pages, array_filter( $query->query_vars, static fn ( mixed $value, string $name ): bool => str_starts_with( $name, 'post_parent' ) && ! in_array( $value, array( $arguments[ $name ] ?? '', array() ), true ), ARRAY_FILTER_USE_BOTH ) );
+					}
+				}
+				return $found;
+			};
+		}
+		foreach ( $this->places as $place => $id ) {
+			$ways[ "tree, breadcrumbs of $place" ] = static function () use ( $id ): string {
+				$GLOBALS['post'] = get_post( $id ); // phpcs:ignore WordPress.WP.GlobalVariablesOverride.Prohibited -- As in the loop.
+				return do_blocks( self::block( 'core/breadcrumbs' ) );
+			};
+		}
+
+		return $ways;
+	}
+
+	/**
+	 * Returns the list of the contents with pages that begin in the middle of a branch, and the box in which somebody chooses what is above.
+	 *
+	 * @return array<string, Closure>
+	 */
+	private function admin_in_a_tree(): array {
+		$type  = $this->secret->type;
+		$ways  = array();
+		$lists = array(
+			'search'               => array( array( 's' => 'Visible' ), 0 ),
+			'search, page 2'       => array( array( 's' => 'Visible', 'paged' => 2 ), 2 ), // phpcs:ignore WordPress.Arrays.ArrayDeclarationSpacing -- A pair.
+			'by parent'            => array( array( 'orderby' => 'parent', 'order' => 'asc' ), 0 ), // phpcs:ignore WordPress.Arrays.ArrayDeclarationSpacing -- A pair.
+			'by number and parent' => array( array( 'orderby' => 'menu_order parent', 'order' => 'desc' ), 0 ), // phpcs:ignore WordPress.Arrays.ArrayDeclarationSpacing -- A pair.
+			'by title, page 2'     => array( array( 'orderby' => 'title', 'order' => 'asc', 'paged' => 2 ), 2 ), // phpcs:ignore WordPress.Arrays.ArrayDeclarationSpacing -- One line.
+			'with excerpts'        => array( array( 'mode' => 'excerpt' ), 0 ),
+			'only what is public'  => array( array( 'post_status' => 'publish' ), 0 ),
+			'below the hidden one' => array( array( 'post_parent' => Secret::CONTENT ), 0 ),
+			'below the one above'  => array( array( 'post_parent' => $this->places['above'] ), 0 ),
+		);
+		foreach ( array( 1, 2, 3 ) as $per_page ) {
+			foreach ( range( 1, 5 ) as $page ) {
+				$lists[ "$per_page on a page, page $page" ] = array( array( 'paged' => $page ), $per_page );
+			}
+		}
+		foreach ( $lists as $name => list( $values, $per_page ) ) {
+			$ways[ "tree, list, $name" ] = static fn (): string => self::table( \WP_Posts_List_Table::class, "edit-$type", array( 'post_type' => $type ) + $values, "tree-$name", $per_page );
+		}
+		foreach ( $this->places as $place => $id ) {
+			$ways[ "tree, box of $place" ] = static function () use ( $id ): string {
+				require_once ABSPATH . 'wp-admin/includes/meta-boxes.php';
+				return self::printed( static fn () => page_attributes_meta_box( get_post( $id ) ) );
+			};
+		}
+
+		return $ways;
+	}
+
+	/**
+	 * Returns Quick Edit of the visible contents. WordPress sends back the row of the list.
+	 *
+	 * @return array<string, Closure>
+	 */
+	private function ajax_in_a_tree(): array {
+		$ways = array();
+		foreach ( $this->places as $place => $id ) {
+			foreach ( array( 'list', 'excerpt' ) as $view ) {
+				// Both send what the row showed as the one above.
+				$ways[ "change: tree, Quick Edit of $place, $view" ] = fn (): string => $this->act( 'inline-save', $id, array( 'screen' => "edit-{$this->secret->type}", 'post_view' => $view, '_status' => 'publish', 'post_parent' => (string) self::shown_above( $id, $this->secret->type ) ) ); // phpcs:ignore WordPress.Arrays.ArrayDeclarationSpacing -- One line.
+			}
+		}
+
+		return $ways;
+	}
+
+	/**
+	 * Returns what a list shows above a content, as a form of the admin would send it back.
+	 *
+	 * @param int    $id   ID.
+	 * @param string $type Content type.
+	 * @return int
+	 */
+	private static function shown_above( int $id, string $type ): int {
+		$found = ( new WP_Query( array( 'post_type' => $type, 'p' => $id ) ) )->posts; // phpcs:ignore WordPress.Arrays.ArrayDeclarationSpacing -- A pair.
+
+		return $found[0]->post_parent ?? 0;
+	}
+
+	/**
+	 * Returns questions of the REST API and of an ability for what stands below something.
+	 *
+	 * @return array<string, Closure>
+	 */
+	private function rest_in_a_tree(): array {
+		$base    = rest_get_route_for_post_type_items( $this->secret->type );
+		$ability = function_exists( 'wp_get_ability' ) ? wp_get_ability( 'core/content-query' ) : null;
+		$ways    = array(
+			'tree, by parent'         => static fn (): array => self::dispatch( 'GET', $base, array( 'orderby' => 'parent', 'order' => 'asc' ) ), // phpcs:ignore WordPress.Arrays.ArrayDeclarationSpacing -- A pair.
+			'tree, by parent, page 2' => static fn (): array => self::dispatch( 'GET', $base, array( 'orderby' => 'parent', 'per_page' => 2, 'page' => 2 ) ), // phpcs:ignore WordPress.Arrays.ArrayDeclarationSpacing -- One line.
+		);
+		foreach ( $this->parents() as $name => $id ) {
+			foreach ( array( 'parent', 'parent_exclude' ) as $argument ) {
+				$ways[ "tree, $argument, $name" ] = static fn (): array => self::dispatch( 'GET', $base, array( $argument => $id ) );
+				// The links to the pages before and after repeat the question.
+				$ways[ "tree, $argument, $name, $id, page 2" ] = static fn (): array => self::dispatch( 'GET', $base, array( $argument => $id, 'per_page' => 1, 'page' => 2 ) ); // phpcs:ignore WordPress.Arrays.ArrayDeclarationSpacing -- One line.
+			}
+			if ( null !== $ability ) {
+				$ways[ "tree, ability, below $name" ] = fn (): mixed => $ability->execute( array( 'where' => array( 'type' => $this->secret->type, 'parent' => $id ), 'fields' => array( 'title', 'parent' ) ) ); // phpcs:ignore WordPress.Arrays.ArrayDeclarationSpacing -- One line.
+			}
+		}
+		foreach ( $this->places as $place => $id ) {
+			foreach ( array( 'view', 'edit', 'embed' ) as $context ) {
+				$ways[ "tree, $place in the context $context" ] = static fn (): array => self::dispatch( 'GET', "$base/$id", array( 'context' => $context ) );
+			}
+		}
+
+		return $ways;
+	}
+
+	/**
+	 * Returns changes of the visible contents, with another one above and with the same.
+	 *
+	 * @return array<string, Closure>
+	 */
+	private function rest_changes_in_a_tree(): array {
+		$base = rest_get_route_for_post_type_items( $this->secret->type );
+		$ways = array();
+		foreach ( $this->places as $place => $id ) {
+			$ways[ "change: tree, title of $place" ] = static fn (): array => self::dispatch( 'POST', "$base/$id", array( 'title' => 'Mine' ) );
+			$ways[ "change: tree, delete $place" ]   = static fn (): array => self::dispatch( 'DELETE', "$base/$id", array( 'force' => true ) );
+			foreach ( $this->parents() as $name => $parent ) {
+				$ways[ "change: tree, $place below $name" ] = static fn (): array => array( self::dispatch( 'POST', "$base/$id", array( 'parent' => $parent ) ), self::dispatch( 'GET', $base, array( 'orderby' => 'title', 'order' => 'asc' ) ) ); // phpcs:ignore WordPress.Arrays.ArrayDeclarationSpacing -- One line.
+			}
+		}
+		foreach ( $this->parents() as $name => $parent ) {
+			$ways[ "change: tree, a new one below $name" ] = static fn (): array => self::dispatch( 'POST', $base, array( 'title' => 'Mine', 'status' => 'draft', 'parent' => $parent ) ); // phpcs:ignore WordPress.Arrays.ArrayDeclarationSpacing -- One line.
+		}
+
+		return $ways;
+	}
+
+	/**
+	 * Returns the methods of XML-RPC that say or change what stands above a visible content.
+	 *
+	 * @return array<string, Closure>
+	 */
+	private function xmlrpc_in_a_tree(): array {
+		$login = wp_get_current_user()->user_login;
+		$pass  = self::PASSWORD;
+		$type  = $this->secret->type;
+		$ways  = array(
+			'change: tree, wp.getPosts' => static fn (): mixed => self::call( 'wp.getPosts', array( 1, $login, $pass, array( 'post_type' => $type, 'number' => 100, 'orderby' => 'parent' ) ) ), // phpcs:ignore WordPress.Arrays.ArrayDeclarationSpacing -- One line.
+		);
+		foreach ( $this->places as $place => $id ) {
+			foreach ( array( 'wp.getPost', 'metaWeblog.getPost' ) as $method ) {
+				$ways[ "change: tree, $method of $place" ] = static fn (): mixed => self::call( $method, 'wp.getPost' === $method ? array( 1, $login, $pass, $id ) : array( $id, $login, $pass ) );
+			}
+			foreach ( $this->parents() as $name => $parent ) {
+				$ways[ "change: tree, wp.editPost, $place below $name" ] = static fn (): array => array( self::call( 'wp.editPost', array( 1, $login, $pass, $id, array( 'post_parent' => $parent ) ) ), self::call( 'wp.getPost', array( 1, $login, $pass, $id ) ) );
+			}
+		}
+
+		return $ways;
+	}
+}

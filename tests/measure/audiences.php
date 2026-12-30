@@ -4,7 +4,7 @@
  *
  * Call: `npm run measure:audiences -- 50000`
  *
- * The number is that of the contents, 50000 if there is none. It takes about four minutes. Method and results stand in
+ * The number is that of the contents, 50000 if there is none. It takes about eight minutes. Method and results stand in
  * docs/data-model.md. It works in tables with a prefix of its own in the database of the development site, which it creates and
  * drops; the site itself is not touched.
  *
@@ -30,6 +30,7 @@ use IntraPress\Tests\Measure\Bench;
 use IntraPress\Tests\Measure\Rows;
 use IntraPress\Tests\Measure\Stock;
 use IntraPress\Visibility\Reader;
+use IntraPress\Visibility\Tree;
 
 foreach ( array( 'bench', 'stock', 'rows' ) as $intrapress_file ) {
 	require_once __DIR__ . "/class-$intrapress_file.php";
@@ -312,6 +313,110 @@ foreach ( array( 'bench', 'stock', 'rows' ) as $intrapress_file ) {
 		array()
 	);
 
+	// The documents stand below each other in groups of a hundred: five below each, and in every fifth group in chains of ten.
+	register_post_type(
+		'measure_document',
+		array(
+			'hierarchical'      => true,
+			'show_ui'           => true,
+			'taxonomies'        => Term_Store::names(),
+			'intrapress_module' => 'news',
+		)
+	);
+	$documents = array_values( array_filter( range( 1, $size ), static fn ( int $content ): bool => 'measure_document' === Stock::kind( $content )[0] ) );
+	$above     = array();
+	foreach ( $documents as $index => $document ) {
+		$place              = $index % 100;
+		$is_chain           = 0 === intdiv( $index, 100 ) % 5 && $place % 10 > 0;
+		$above[ $document ] = $is_chain ? $documents[ $index - 1 ] : ( 0 === $place ? 0 : $documents[ $index - $place + intdiv( $place - 1, 5 ) ] );
+	}
+	foreach ( array_chunk( $above, 1000, true ) as $part ) {
+		$wpdb->query( "UPDATE $wpdb->posts SET post_parent = CASE ID " . implode( ' ', array_map( static fn ( int $id, int $other ): string => "WHEN $id THEN $other", array_keys( $part ), $part ) ) . ' END WHERE ID IN ( ' . implode( ',', array_keys( $part ) ) . ' )' );
+	}
+	Bench::analyze();
+	$shown  = static function ( int $person, int $document ) use ( $above, $is_seen ): int {
+		do {
+			$document = $above[ $document ];
+		} while ( $document > 0 && ! $is_seen( $person, $document ) );
+		return $document;
+	};
+	$tree   = static fn ( int $person ): array => array_map( static fn ( int $document ): int => $shown( $person, $document ), array_combine( $seen( $person, 'measure_document' ), $seen( $person, 'measure_document' ) ) );
+	$titles = static function ( array $found ): array {
+		// WordPress sorts the titles as text.
+		uksort( $found, static fn ( int $one, int $other ): int => strcmp( "$one", "$other" ) );
+		return $found;
+	};
+	foreach ( array(
+		'an employee'               => $persons,
+		'an intranet administrator' => array( $administrator ),
+	) as $who => $people ) {
+		$places = array_map( static fn ( int $person ): array => $tree( $person ), array_slice( $people, 0, 5 ) );
+		// One with something below it for each of the first five, the others ask for those of all.
+		$asked = array_map( static fn ( array $found ): int => (int) max( $found ), $places );
+		$bench->compare(
+			"Documents below a document, counted: $who",
+			array( 'plugin' => static fn ( int $round ): array => $query( $people[ $round % count( $people ) ], array( 'post_type' => 'measure_document', 'post_parent' => $asked[ $round % count( $asked ) ] ) ) ), // phpcs:ignore WordPress.Arrays.ArrayDeclarationSpacing -- One question.
+			array_map( static fn ( int $index ): array => $page( array_keys( $places[ $index ], $asked[ $index ], true ) ), array_keys( $places ) )
+		);
+		$bench->compare(
+			"Documents at the top, counted: $who",
+			array( 'plugin' => static fn ( int $round ): array => $query( $people[ $round % count( $people ) ], array( 'post_type' => 'measure_document', 'post_parent' => 0 ) ) ), // phpcs:ignore WordPress.Arrays.ArrayDeclarationSpacing -- One question.
+			array_map( static fn ( array $found ): array => $page( array_keys( $found, 0, true ) ), $places )
+		);
+		$bench->compare(
+			"All documents with what is above them: $who",
+			array(
+				'plugin' => static function ( int $round ) use ( $people, $query ): array {
+					$found = $query( $people[ $round % count( $people ) ], array( 'post_type' => 'measure_document', 'posts_per_page' => -1, 'fields' => 'id=>parent', 'orderby' => 'title', 'order' => 'ASC' ) )[0]; // phpcs:ignore WordPress.Arrays.ArrayDeclarationSpacing -- One question.
+					return array_map( 'intval', array_column( $found, 'post_parent', 'ID' ) );
+				},
+			),
+			array_map( $titles, $places )
+		);
+	}
+	$deep = array_values( array_filter( $documents, static fn ( int $document ): bool => 'publish' === Stock::kind( $document )[1] && $is_seen( $administrator, $document ) && $above[ $document ] > 0 ) );
+	$way  = static function ( int $person, int $document ) use ( $shown ): array {
+		$found = array();
+		for ( $next = $shown( $person, $document ); $next > 0; $next = $shown( $person, $next ) ) {
+			$found[] = $next;
+		}
+		return $found;
+	};
+	$bench->compare( 'All that is above a document: an employee', array( 'plugin' => $as( static fn ( int $round ): array => Tree::all_above( get_post( $deep[ ( 9 + $round * 100 ) % count( $deep ) ] ) ) ) ), array_map( static fn ( int $index ): array => $way( $persons[ $index ], $deep[ ( 9 + $index * 100 ) % count( $deep ) ] ), range( 0, 4 ) ) );
+	require_once ABSPATH . 'wp-admin/includes/admin.php';
+	// The list writes the address of the screen into its links.
+	$_SERVER['HTTP_HOST'] = 'localhost';
+	// WP-CLI takes the query of the list for one of a page of a site that is not installed, and stops.
+	remove_all_filters( 'nocache_headers' );
+	$table = static function () use ( $administrator ): array {
+		Access::forget();
+		wp_set_current_user( $administrator );
+		$GLOBALS['hook_suffix'] = 'edit.php'; // phpcs:ignore WordPress.WP.GlobalVariablesOverride.Prohibited -- As on the screen.
+		$GLOBALS['typenow']     = 'measure_document'; // phpcs:ignore WordPress.WP.GlobalVariablesOverride.Prohibited -- As on the screen.
+		$_GET                   = array( 'post_type' => 'measure_document' );
+		$_REQUEST               = $_GET; // phpcs:ignore WordPress.Security.NonceVerification -- As in a request.
+		set_current_screen( 'edit-measure_document' );
+		$list = _get_list_table( 'WP_Posts_List_Table', array( 'screen' => 'edit-measure_document' ) );
+		$list->prepare_items();
+		ob_start();
+		$list->display();
+		preg_match_all( '/<tr id="post-(\d+)" class="[^"]*? level-(\d+)/', (string) ob_get_clean(), $lines, PREG_SET_ORDER );
+		return array_map( static fn ( array $line ): array => array( (int) $line[1], (int) $line[2] ), $lines );
+	};
+	$walk  = static function ( array $found, int $top, int $level ) use ( &$walk ): array {
+		$lines = array();
+		foreach ( array_keys( $found, $top, true ) as $document ) {
+			$lines = array( ...$lines, array( $document, $level ), ...$walk( $found, $document, $level + 1 ) );
+			// A page has 20 of them.
+			if ( count( $lines ) >= 20 ) {
+				break;
+			}
+		}
+		return array_slice( $lines, 0, 20 );
+	};
+	$all   = $seen( $administrator, 'measure_document', false );
+	$bench->compare( 'Admin list of documents, page 1: an intranet administrator', array( 'plugin' => $table ), array_fill( 0, 5, $walk( $titles( array_map( static fn ( int $document ): int => $shown( $administrator, $document ), array_combine( $all, $all ) ) ), 0, 0 ) ) );
+
 	// What WordPress needs by itself: without an audience the plugin does nothing.
 	foreach ( array( 'measure_news', 'measure_document' ) as $type ) {
 		unregister_taxonomy_for_object_type( Audiences::TAXONOMY, $type );
@@ -322,6 +427,14 @@ foreach ( array( 'bench', 'stock', 'rows' ) as $intrapress_file ) {
 		'Search in titles and texts, counted' => array( 's' => 'Title 4711' ),
 	) as $question => $arguments ) {
 		$bench->compare( "$question: WordPress without an audience", array( 'WordPress' => static fn ( int $round ): array => $query( $persons[ $round ], $arguments ) ), array() );
+	}
+	$bench->compare( 'Admin list of documents, page 1: WordPress without an audience', array( 'WordPress' => $table ), array() );
+	foreach ( array(
+		'Documents below a document, counted'   => array( 'post_parent' => $asked[0] ),
+		'Documents at the top, counted'         => array( 'post_parent' => 0 ),
+		'All documents with what is above them' => array( 'posts_per_page' => -1, 'fields' => 'id=>parent', 'orderby' => 'title' ), // phpcs:ignore WordPress.Arrays.ArrayDeclarationSpacing -- One question.
+	) as $question => $arguments ) {
+		$bench->compare( "$question: WordPress without an audience", array( 'WordPress' => static fn ( int $round ): int => count( $query( $persons[ $round ], $arguments + array( 'post_type' => 'measure_document' ) )[0] ) ), array() );
 	}
 	foreach ( array(
 		'Numbers by status'         => $count,

@@ -1,0 +1,406 @@
+<?php
+/**
+ * Saving what stands above a content.
+ *
+ * @package IntraPress
+ * @since 0.1.0
+ */
+
+namespace IntraPress\Visibility;
+
+use IntraPress\Database\DB;
+use IntraPress\Database\Lock;
+use WP_Error;
+use WP_Post;
+use WP_REST_Request;
+
+defined( 'ABSPATH' ) || exit;
+
+/**
+ * Lets nobody move a content by accident, and no content below itself.
+ *
+ * Whoever does not see the content above gets the next one that they see, or none, and a form or a program sends that back. So what was shown keeps what is stored. A hidden content and one that does not exist are the same
+ * here as well.
+ *
+ * WordPress writes back the parent the request has read before, whatever is saved. So a statement has a parent only if somebody moves the content, or a move of somebody else in the same moment would be undone.
+ *
+ * Two people could move two contents below each other in the same moment. WordPress looks for such a circle in its cache and makes one content of it the first of a tree. So who moves a content has the lock of the
+ * organization, and what stands above is read from the database.
+ *
+ * @since 0.1.0
+ */
+final class Tree_Changes {
+
+	/**
+	 * Contents that are being moved, by their key: the ID of the one above, how many times this request has taken the lock for it, and whether it is about to be written.
+	 *
+	 * @since 0.1.0
+	 *
+	 * @var array<string, array{above: int, locks: int, is_ready: bool}>
+	 */
+	private static array $moves = array();
+
+	/**
+	 * Parents of contents that are being saved and stay where they are, by the key of the content.
+	 *
+	 * @since 0.1.0
+	 *
+	 * @var array<string, int>
+	 */
+	private static array $kept = array();
+
+	/**
+	 * Contents this request has moved, by their key.
+	 *
+	 * @since 0.1.0
+	 *
+	 * @var array<string, true>
+	 */
+	private static array $moved = array();
+
+	/**
+	 * Adds the hooks.
+	 *
+	 * @since 0.1.0
+	 */
+	public static function register(): void {
+		// Before WordPress looks for a circle, with priority 10: it does not say what it did.
+		add_filter( 'wp_insert_post_parent', array( self::class, 'keep_parent' ), 9, 4 );
+		// Last, so that others find all values and can still move the content.
+		add_filter( 'wp_insert_post_data', array( self::class, 'leave_out_parent' ), PHP_INT_MAX, 2 );
+		// Nothing of WordPress comes between this and the statement.
+		add_action( 'pre_post_update', array( self::class, 'expect_statement' ), PHP_INT_MAX );
+		// The first of them comes right behind the statement, before anybody hears of the change. An import can switch it off.
+		add_action( 'clean_post_cache', array( self::class, 'unlock' ), PHP_INT_MIN );
+		add_action( 'post_updated', array( self::class, 'unlock' ), PHP_INT_MIN );
+		add_action( 'rest_api_init', array( self::class, 'watch_requests' ) );
+	}
+
+	/**
+	 * Watches the types whose contents can stand below others.
+	 *
+	 * @since 0.1.0
+	 */
+	public static function watch_requests(): void {
+		foreach ( Tree::types() as $type ) {
+			// Last, as another plugin can name another parent.
+			add_filter( "rest_pre_insert_$type", array( self::class, 'refuse_parent' ), PHP_INT_MAX, 2 );
+		}
+		add_filter( 'rest_request_after_callbacks', array( self::class, 'end_request' ), PHP_INT_MIN, 3 );
+	}
+
+	/**
+	 * Keeps what stands above a content if it is not to be moved, or cannot be.
+	 *
+	 * @since 0.1.0
+	 *
+	 * @param mixed $parent_id ID of the one above that is to be stored.
+	 * @param mixed $post_id   ID of the content, 0 for a new one.
+	 * @param mixed $values    What WordPress stores.
+	 * @param mixed $given     What it was given.
+	 * @return mixed
+	 */
+	public static function keep_parent( mixed $parent_id, mixed $post_id = 0, mixed $values = array(), mixed $given = array() ): mixed {
+		$post = is_numeric( $post_id ) && (int) $post_id > 0 ? get_post( (int) $post_id ) : null;
+		$type = is_array( $values ) && isset( $values['post_type'] ) ? $values['post_type'] : $post?->post_type;
+		if ( ! in_array( $type, Tree::types(), true ) ) {
+			return $parent_id;
+		}
+		$above = is_numeric( $parent_id ) ? (int) $parent_id : 0;
+		if ( ! $post instanceof WP_Post ) {
+			// An import adds contents of others as well, and whoever runs it does not see each of them.
+			return $above > 0 && is_user_logged_in() && ! defined( 'WP_IMPORTING' ) && Known_Ids::NONE === Known_Ids::post( $above ) ? 0 : $parent_id;
+		}
+		$key = self::key( $post->ID );
+		// The result of a query can be saved by somebody else than the one it was shown to. After a move in the same request it is too old to say that nothing is to be moved.
+		$shown    = is_array( $given ) && ! isset( self::$moved[ $key ] ) ? $given[ Tree_Queries::SHOWN ] ?? null : null;
+		$is_shown = is_numeric( $shown ) && (int) $shown === $above;
+		// WordPress saves a draft by itself while the form is open, and before it shows a preview. The form would not know of a move.
+		$is_open = doing_filter( 'heartbeat_received' ) || ( is_array( $given ) && 'dopreview' === ( $given['wp-preview'] ?? '' ) );
+		if ( ! $is_shown && ! $is_open && true === self::is_move( $post, $above ) && null === self::allow( $post, $above ) ) {
+			self::$moved[ $key ] = true;
+
+			return $parent_id;
+		}
+		if ( self::seems_circular( $post ) ) {
+			// WordPress looks for a circle next, and this one can be in the cache only: what was read before, together with what others have moved since.
+			self::way_up( $post->post_parent );
+			$post = get_post( $post->ID ) ?? $post;
+		}
+		self::$kept[ $key ] = $post->post_parent;
+
+		return $post->post_parent;
+	}
+
+	/**
+	 * Takes the parent of a content that stays where it is out of what WordPress writes.
+	 *
+	 * @since 0.1.0
+	 *
+	 * @param mixed $data  Values for the table.
+	 * @param mixed $given What WordPress was given, with the ID.
+	 * @return mixed
+	 */
+	public static function leave_out_parent( mixed $data, mixed $given = array() ): mixed {
+		$id   = is_array( $given ) ? $given['ID'] ?? 0 : 0;
+		$key  = self::key( is_numeric( $id ) ? (int) $id : 0 );
+		$kept = self::$kept[ $key ] ?? null;
+		unset( self::$kept[ $key ] );
+		// Not if WordPress takes the content out of a circle, or another plugin moves it.
+		if ( null !== $kept && is_array( $data ) && is_numeric( $data['post_parent'] ?? null ) && (int) $data['post_parent'] === $kept ) {
+			unset( $data['post_parent'] );
+		}
+
+		return $data;
+	}
+
+	/**
+	 * Remembers that a move is written next, so that the lock can go after that. Others can clean the cache before.
+	 *
+	 * @since 0.1.0
+	 *
+	 * @param mixed $post_id ID of the content.
+	 */
+	public static function expect_statement( mixed $post_id ): void {
+		$key = self::key( is_numeric( $post_id ) ? (int) $post_id : 0 );
+		if ( isset( self::$moves[ $key ] ) ) {
+			self::$moves[ $key ]['is_ready'] = true;
+		}
+	}
+
+	/**
+	 * Refuses in the REST API what would leave a content where it is without a word: to move it below itself, or while the database does not say what is above it.
+	 *
+	 * Not for an autosave: WordPress does not look whether it was refused, and would keep an empty text.
+	 *
+	 * @since 0.1.0
+	 *
+	 * @param mixed $prepared What WordPress is about to store, or an error.
+	 * @param mixed $request  Request.
+	 * @return mixed
+	 */
+	public static function refuse_parent( mixed $prepared, mixed $request = null ): mixed {
+		if ( $request instanceof WP_REST_Request && 1 === preg_match( '#/autosaves$#i', $request->get_route() ) ) {
+			return $prepared;
+		}
+		if ( ! is_object( $prepared ) || ! isset( $prepared->ID, $prepared->post_parent ) || ! is_numeric( $prepared->ID ) || ! is_numeric( $prepared->post_parent ) ) {
+			return $prepared;
+		}
+		$post    = get_post( (int) $prepared->ID );
+		$above   = (int) $prepared->post_parent;
+		$is_move = $post instanceof WP_Post ? self::is_move( $post, $above ) : false;
+		if ( null === $is_move ) {
+			return self::no_answer();
+		}
+
+		return $post instanceof WP_Post && $is_move ? self::allow( $post, $above ) ?? $prepared : $prepared;
+	}
+
+	/**
+	 * Lets others move something again if a request of the REST API was refused after this one took the lock.
+	 *
+	 * @since 0.1.0
+	 *
+	 * @param mixed $response Answer.
+	 * @param mixed $handler  Not used.
+	 * @param mixed $request  Request.
+	 * @return mixed
+	 */
+	public static function end_request( mixed $response, mixed $handler = array(), mixed $request = null ): mixed {
+		$id = $request instanceof WP_REST_Request ? $request->get_param( 'id' ) : 0;
+		self::release( is_numeric( $id ) ? (int) $id : 0 );
+
+		return $response;
+	}
+
+	/**
+	 * Tells whether a content is to be moved. Whoever names what is stored or what they were shown does not want that.
+	 *
+	 * @since 0.1.0
+	 *
+	 * @param WP_Post $post  Content.
+	 * @param int     $above ID of the one above, 0 for none.
+	 * @return bool|null Null if the database does not answer, as nobody knows then what they were shown.
+	 */
+	private static function is_move( WP_Post $post, int $above ): ?bool {
+		if ( $above === $post->post_parent ) {
+			return false;
+		}
+		// Without a person nobody was shown anything.
+		if ( ! is_user_logged_in() ) {
+			return true;
+		}
+		if ( $above > 0 && Known_Ids::NONE === Known_Ids::post( $above ) ) {
+			return false;
+		}
+		$shown = Tree::above( $post );
+
+		return null === $shown ? null : $shown !== $above;
+	}
+
+	/**
+	 * Returns the error for a database that does not answer.
+	 *
+	 * @since 0.1.0
+	 *
+	 * @return WP_Error
+	 */
+	private static function no_answer(): WP_Error {
+		return new WP_Error( 'intrapress_parent_unknown', __( 'The database did not answer, so nothing was changed. The log of the server says why.', 'intrapress' ), array( 'status' => 500 ) );
+	}
+
+	/**
+	 * Takes the lock for a move and tells why it cannot be.
+	 *
+	 * @since 0.1.0
+	 *
+	 * @param WP_Post $post  Content.
+	 * @param int     $above ID of the one above, 0 for none.
+	 * @return WP_Error|null Null if it can be moved. The lock is kept then until it is written.
+	 */
+	private static function allow( WP_Post $post, int $above ): ?WP_Error {
+		if ( 0 === $above ) {
+			// At the top nothing can go wrong.
+			return null;
+		}
+		if ( ! Lock::take() ) {
+			return Lock::refusal();
+		}
+		$key = self::key( $post->ID );
+		$way = self::way_up( $above );
+		// Below a circle nobody could say where it is.
+		if ( null !== $way && ! in_array( $post->ID, $way, true ) && array_unique( $way ) === $way ) {
+			self::$moves[ $key ] = array(
+				'above'    => $above,
+				'locks'    => 1 + ( self::$moves[ $key ]['locks'] ?? 0 ),
+				'is_ready' => false,
+			);
+
+			return null;
+		}
+		Lock::release();
+
+		return null === $way
+			? self::no_answer()
+			: new WP_Error( 'intrapress_below_itself', __( 'Nothing can stand below itself or below something that stands below it.', 'intrapress' ), array( 'status' => 400 ) );
+	}
+
+	/**
+	 * Lets others move something again after a content was written.
+	 *
+	 * @since 0.1.0
+	 *
+	 * @param mixed $post_id ID of the content.
+	 */
+	public static function unlock( mixed $post_id ): void {
+		$id = is_numeric( $post_id ) ? (int) $post_id : 0;
+		// On the way to the Trash WordPress changes the slug first, and cleans the cache after that as well.
+		if ( self::$moves[ self::key( $id ) ]['is_ready'] ?? false ) {
+			self::release( $id );
+		}
+	}
+
+	/**
+	 * Gives back the lock that was taken to move a content.
+	 *
+	 * @since 0.1.0
+	 *
+	 * @param int $id ID of the content.
+	 */
+	private static function release( int $id ): void {
+		$locks = self::$moves[ self::key( $id ) ]['locks'] ?? 0;
+		unset( self::$moves[ self::key( $id ) ] );
+		while ( $locks-- > 0 ) {
+			Lock::release();
+		}
+	}
+
+	/**
+	 * Returns the key of a content. Another site of a network can have the same ID.
+	 *
+	 * @since 0.1.0
+	 *
+	 * @param int $id ID.
+	 * @return string
+	 */
+	private static function key( int $id ): string {
+		return get_current_blog_id() . ':' . $id;
+	}
+
+	/**
+	 * Tells whether what this request knows of the contents above one ends in a circle, as WordPress looks for it.
+	 *
+	 * @since 0.1.0
+	 *
+	 * @param WP_Post $post Content.
+	 * @return bool
+	 */
+	private static function seems_circular( WP_Post $post ): bool {
+		$passed = array();
+		$id     = $post->post_parent;
+		while ( $id > 0 && ! isset( $passed[ $id ] ) ) {
+			$passed[ $id ] = true;
+			$id            = get_post( $id )->post_parent ?? 0;
+		}
+
+		return $id > 0;
+	}
+
+	/**
+	 * Returns a content and all above it, as the database has them now or this request is about to write them.
+	 *
+	 * @since 0.1.0
+	 *
+	 * @param int $id ID of the content, 0 for none.
+	 * @return list<int>|null IDs. If they stand in a circle, the last one is there twice. Null if the database does not answer.
+	 */
+	private static function way_up( int $id ): ?array {
+		$way   = array();
+		$first = $id;
+		$gone  = array();
+		while ( $id > 0 ) {
+			$is_circle = in_array( $id, $way, true );
+			$way[]     = $id;
+			if ( $is_circle ) {
+				break;
+			}
+			$above = self::stored( $id );
+			if ( null === $above ) {
+				return null;
+			}
+			if ( $above < 0 && ! in_array( $id, $gone, true ) ) {
+				// Perhaps somebody has deleted it right now, and what stood below it has moved up.
+				$gone[] = $id;
+				$way    = array();
+				$id     = $first;
+				continue;
+			}
+			$post = get_post( $id );
+			if ( $post instanceof WP_Post && $post->post_parent !== $above ) {
+				// Somebody has moved it since this request read it, and WordPress looks into the cache next.
+				clean_post_cache( $post );
+			}
+			$id = self::$moves[ self::key( $id ) ]['above'] ?? $above;
+		}
+
+		return $way;
+	}
+
+	/**
+	 * Returns what the database has above a content now.
+	 *
+	 * @since 0.1.0
+	 *
+	 * @param int $id ID of the content.
+	 * @return int|null ID, 0 for none, -1 if the content is not there, or null if the database does not answer.
+	 */
+	private static function stored( int $id ): ?int {
+		$wpdb = DB::wpdb();
+		$rows = DB::rows( (string) $wpdb->prepare( 'SELECT post_parent FROM %i WHERE ID = %d', $wpdb->posts, $id ) );
+		if ( null === $rows ) {
+			return null;
+		}
+
+		return is_numeric( $rows[0]['post_parent'] ?? null ) ? (int) $rows[0]['post_parent'] : -1;
+	}
+}

@@ -31,23 +31,25 @@ final class Notices {
 	 * Registers the type.
 	 *
 	 * @param bool $is_hierarchical Whether one can stand below another one, as pages do.
+	 * @param bool $is_numbered     Whether the address has the ID in place of the title.
 	 */
-	public static function register( bool $is_hierarchical = false ): void {
+	public static function register( bool $is_hierarchical = false, bool $is_numbered = false ): void {
 		register_post_type(
 			self::TYPE,
 			array(
-				'labels'            => array(
+				'labels'                        => array(
 					'name'          => 'Notices',
 					'singular_name' => 'Notice',
 				),
-				'public'            => true,
-				'hierarchical'      => $is_hierarchical,
-				'intrapress_module' => 'news',
-				'show_in_rest'      => true,
-				'show_in_abilities' => true,
-				'rest_base'         => 'notices',
-				'supports'          => array( 'title', 'editor', 'author', 'revisions', 'thumbnail', 'page-attributes' ),
-				'taxonomies'        => Term_Store::names(),
+				'public'                        => true,
+				'hierarchical'                  => $is_hierarchical,
+				'intrapress_module'             => 'news',
+				'intrapress_numbered_addresses' => $is_numbered,
+				'show_in_rest'                  => true,
+				'show_in_abilities'             => true,
+				'rest_base'                     => 'notices',
+				'supports'                      => array( 'title', 'editor', 'author', 'revisions', 'thumbnail', 'page-attributes' ),
+				'taxonomies'                    => Term_Store::names(),
 			)
 		);
 	}

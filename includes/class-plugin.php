@@ -49,6 +49,7 @@ final class Plugin {
 		Audience\Field::register();
 		Audience\Authors::register();
 		Audience\Publication::register();
+		Audience\Numbered_Addresses::register();
 		News\Post_Type::register();
 		News\Lists::register();
 		News\Sections::register();
@@ -59,6 +60,9 @@ final class Plugin {
 		Blocks\Theme_Details::register();
 		Blocks\Shortcode::register();
 		Visibility\Queries::register();
+		Visibility\Tree_Queries::register();
+		Visibility\Tree_Views::register();
+		Visibility\Tree_Changes::register();
 		Visibility\Single::register();
 		Visibility\REST_Requests::register();
 		Visibility\Requests::register();

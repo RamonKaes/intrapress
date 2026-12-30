@@ -22,6 +22,7 @@ final class Ways {
 	use REST_Ways;
 	use Admin_Ways;
 	use XMLRPC_Ways;
+	use Tree_Ways;
 
 	/**
 	 * Actions of `admin-ajax.php` that are left out: they change plugins, themes or sessions, ask another server, need another plugin, or end the process. None of them takes a post.
@@ -44,8 +45,9 @@ final class Ways {
 	 * @param Secret $secret  Content.
 	 * @param int    $visible ID of another content that everybody involved sees.
 	 * @param int    $page    ID of a page with blocks that name the content.
+	 * @param int[]  $places  If contents stand below each other, the ID of a visible one for each of the places `above`, `below_one`, `below_two`, `below_top` and `deeper`, see `Secret::stand_among()`.
 	 */
-	public function __construct( private readonly Secret $secret, private readonly int $visible, private readonly int $page ) {}
+	public function __construct( private readonly Secret $secret, private readonly int $visible, private readonly int $page, private readonly array $places = array() ) {}
 
 	/**
 	 * Asks on every way of a group.
@@ -95,7 +97,7 @@ final class Ways {
 		// WordPress itself asks for the right to read a post that is not there, such as for its gallery.
 		$listeners = $GLOBALS['wp_filter']['doing_it_wrong_run'] ?? null;
 		remove_all_actions( 'doing_it_wrong_run' );
-		$ways = $this->$group();
+		$ways = $this->$group() + ( array() === $this->places ? array() : $this->{"{$group}_in_a_tree"}() );
 		foreach ( array() === $only ? $ways : array_intersect_key( $ways, array_flip( $only ) ) as $way => $ask ) {
 			$level = ob_get_level();
 			// A feed says for the rest of the request that every page has comments.
@@ -191,8 +193,8 @@ final class Ways {
 		}
 
 		return (string) preg_replace(
-			array( '/\d\d:\d\d:\d\d/', '~(?:\b(?!2024)\d{4}/\d\d/\d\d|, (?!2024)\d{4}) (?:at|@) \d+:\d\d(?: [ap]m)?|\d+ [A-Z][a-z]{2} @ \d\d:\d\d~', '/created="[\d :-]+"/', '/(leak\w{10}leak)-2\b/', '/\b' . substr( (string) time(), 0, 6 ) . '\d{4}\b/', '/cb-select-all-\d+/', '/menu-item\[-\d+\]/', '/value="-\d+"/', '/aria-label=(\\\\?)" \d+\\\\?"/', '/id="_wpnonce" name="_wpnonce" value="\w+"/', '/(wp-[a-z-]+?|modal|block|embed|container|gallery|search__input|elements|query|navigation|tooltip|menu|unique|listbox)-(\d+)(?!\d)/', '/#\?secret=\w+|data-secret=\\\\?"\w+/', '/"(nonce|_wpnonce)":"\w+"/', '/_wpnonce=\w+/' ),
-			array( 'TIME', 'NOW', 'created', '$1', 'NOW', 'cb-select-all-N', 'menu-item[-N]', 'value="-N"', 'aria-label=N', 'NONCE', '$1-N', 'SECRET', 'NONCE', 'NONCE' ),
+			array( '/\d\d:\d\d:\d\d/', '/"year":"(?!2024)\d{4}"[^}]*/', '~(?:\b(?!2024)\d{4}/\d\d/\d\d|, (?!2024)\d{4}) (?:at|@) \d+:\d\d(?: [ap]m)?|\d+ [A-Z][a-z]{2} @ \d\d:\d\d~', '/created="[\d :-]+"/', '/(leak\w{10}leak)-2\b/', '/\b' . substr( (string) time(), 0, 6 ) . '\d{4}\b/', '/cb-select-all-\d+/', '/menu-item\[-\d+\]/', '/value="-\d+"/', '/aria-label=(\\\\?)" \d+\\\\?"/', '/id="_wpnonce" name="_wpnonce" value="\w+"/', '/(wp-[a-z-]+?|modal|block|embed|container|gallery|search__input|elements|query|navigation|tooltip|menu|unique|listbox)-(\d+)(?!\d)/', '/#\?secret=\w+|data-secret=\\\\?"\w+/', '/"(nonce|_wpnonce)":"\w+"/', '/_wpnonce=\w+/' ),
+			array( 'TIME', 'NOW', 'NOW', 'created', '$1', 'NOW', 'cb-select-all-N', 'menu-item[-N]', 'value="-N"', 'aria-label=N', 'NONCE', '$1-N', 'SECRET', 'NONCE', 'NONCE' ),
 			$text
 		);
 	}

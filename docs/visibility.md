@@ -66,6 +66,24 @@ closed, the content is not deleted. If WordPress attaches the file to the conten
 else, and then it follows that. `Visibility\Files` does this, with a custom field that counts from the moment the content is gone. A picture that is cropped or turned in the editor becomes a file of its own, and so does the cover of a sound or a
 video: they go to the content the first file is attached to.
 
+## Contents below others
+
+A content type can be hierarchical, as pages are. Each content has an audience of its own, so one that somebody sees can stand below one they do not see. **It then moves up to the next one above that they see, or to the top,** as it does for everybody if WordPress deletes the one
+above with `wp_delete_post()`. Nothing tells that there is a level in between. A parent that is gone counts as hidden, and a circle ends the way up. WordPress moves up only what has the same type, so a page below a hidden content goes to the top.
+
+`Visibility\Tree` is the one place that knows what somebody sees above a content. Everything else asks it:
+
+- **Queries** (`Tree_Queries`). Whoever asks for what stands below a content, `post_parent`, `post_parent__in` or `post_parent__not_in`, gets what is shown below it. Whoever asks for the parent, with `'fields' => 'id=>parent'` or in the posts of the result, gets the one that is shown. The order does not
+  tell either: sorted by parent, contents stand by their ID, since the database only knows the stored parents, and where two contents are equal in every other way the ID decides.
+- **What says where a content stands** (`Tree_Views`, `References`): the list in the admin with its levels, the choice of a parent, the classes of a list of pages, the REST API with its links, XML-RPC, the ability that lists posts, the breadcrumbs and an export.
+- **Saving** (`Tree_Changes`). A form or a program sends back what it was shown, and that is no move: the stored parent stays, also if it is hidden. The form of the classic editor and the result of a query say what that was, so an old form moves nothing, nor does somebody who saves a result that was made for somebody else. What WordPress saves by itself while that
+  form is open, and what it saves for **Preview**, moves nothing either: the choice counts when somebody saves. A new parent that is hidden counts as one that does not exist, except in an import. A statement of WordPress names the parent only if the content is moved, so whoever changes a title does not undo the move of a colleague.
+
+**Nothing stands below itself.** Whoever moves a content waits for the lock of the organization, as with [departments](departments.md), and what stands above is read from the database again. So two people cannot put two contents below each other in the same moment. To the top nobody has to wait. The REST API refuses it with 400 and
+says why, with 503 if somebody else keeps the lock too long, and with 500 if the database does not answer. Every other way has no place for a reason: there the content stays where it is. WordPress itself would put it at the top.
+
+**The REST API, XML-RPC and Quick Edit have no second value.** They cannot tell "leave it there" from "put it there". Whoever sends back the parent of an old answer after a colleague has published a content in between moves it, as in WordPress. Send only what has changed.
+
 ## The ways, and how each is closed
 
 | Way | How WordPress asks | What happens here |
@@ -86,9 +104,9 @@ video: they go to the content the first file is attached to.
 | Pictures and videos in a text | The ID in the block or in the class of the picture | WordPress adds neither the size nor the other sizes of a hidden file, and has no caption for it |
 | Revisions | Posts of their own below the content | They follow the content. If another plugin saves a content while somebody is logged in who does not see it, the revision goes to the content all the same |
 | Files WordPress attaches to nothing | A content that is deleted, a cropped picture, the cover of a sound or a video | They stay closed, see above |
-| A content above another one, or above a page | Its slug in the address, its ID in the REST API, in XML-RPC and in the ability that lists posts, its title in the breadcrumbs | The address is the plain one with the ID, as WordPress has it for drafts, and what stands below seems to stand below none. Nobody puts a post below a content they do not see, and saving does not take one away from there |
+| A content above another one, or above a page | Its slug in the address, its ID in queries, in the REST API, in XML-RPC and in the ability that lists posts, its title in the breadcrumbs, its level in the admin list | The next one above that somebody sees takes its place, see [above](#contents-below-others). A page moves to the top, since WordPress moves up only what has the same type. The address is the plain one with the ID, as WordPress has it for drafts, unless the type has [numbered addresses](#connecting-a-content-type) |
 | A picture above a post | `get_post_thumbnail_id()`, and the custom field `_thumbnail_id` in the media window, the box of the classic editor, XML-RPC and the export | None if the picture belongs to a hidden content (`Fields`). Whoever does not see it cannot take it away either, since a form sends back that there is none. A widget with such a file is left out, as for a file that was deleted |
-| Tools > Export | Statements of its own, without a hook but `query` | The condition is put into them while the export runs. If a hidden content comes along all the same, the export stops before a word of it is written. What stands below a hidden content is in the file as standing below none, and rules of an audience are never in it |
+| Tools > Export | Statements of its own, without a hook but `query` | The condition is put into them while the export runs. If a hidden content comes along all the same, the export stops before a word of it is written. What stands below a hidden content is in the file below the next one above that is in it, and rules of an audience are never in it |
 | Export and erasure of personal data | Comments of a person | All of them, also those on contents whoever runs the tool does not see, but without the title of these |
 | Pages in caches | – | `DONOTCACHEPAGE` after a login, next to the headers of WordPress against shared caching |
 
@@ -123,8 +141,10 @@ The type names the taxonomies, see [audiences.md](audiences.md#connecting-a-cont
 - `has_archive`, `exclude_from_search` and the rest are free. `publicly_queryable` with `false` is no protection and not needed for one.
 - A statement of your own needs the condition: `Reader::of( get_current_user_id() )->where( $wpdb->posts )`. In a statement others change as well it belongs into the joins, with `DB::limit()`. If it finds nothing but contents, name their types as the second argument: the condition is
   shorter then, and the database can stay in its index. It lets through nothing else in that case, so name only what the statement asks for.
-- `'hierarchical' => true` is possible. **A content below another one has an audience of its own:** it is not hidden because the one above it is. WordPress leaves out a page in its lists of pages if the one
-  above is not among them, as it does with drafts. A type in which both belong together has to look at that when somebody saves.
+- `'hierarchical' => true` is possible, see [above](#contents-below-others). **A content below another one has an audience of its own:** it is not hidden because the one above it is. A type in which both belong together has to look at that when somebody saves.
+- `'intrapress_numbered_addresses' => true` gives each content an address with its ID and nothing else, such as `/news/123/`, wherever it stands. Leave it out only if titles may be read by everybody: `-2` at the end of an address tells
+  that somebody else has written something with the same title, and the address of a content below others has the titles of those in it. `Audience\Numbered_Addresses` also stores the ID as slug, whatever is sent, and reads a path such as `?pagename=5/6/7`
+  as 7, so that nobody finds out what stands above it.
 - The number of a term must not be shown for contents, and `hide_empty` leaves out terms that have only contents: they count 0.
 - `LeakTest` asks for the type by itself as soon as it is registered, and is red as long as it does not know a route of the REST API.
 
@@ -157,8 +177,11 @@ A plugin cannot prevent the following. It is written down so that nobody relies 
 - **Numbers that are missing.** IDs are given in order. Whoever may write something learns from the next number how much was written since, but not what or by whom; so it is with drafts and revisions.
 - **An address that is taken.** Whoever writes a content with the address `/layoffs` gets `/layoffs-2` if there is one. WordPress asks the database for that without a hook that would help. The type decides what
   its addresses look like.
-- **A content below a hidden one.** In the admin list a dash stands before its title, the hidden data for **Quick Edit** have the ID of the one above, and so has `$post->post_parent` for a theme. Its address is a plain one. So whoever may edit it can tell that
-  something stands above it, but not what. Whoever knows the usual address of the lower one gets there with it, and so could try names for the upper one.
+- **A content below a hidden one, read without a query.** `get_post( $id )->post_parent`, `wp_get_post_parent_id()` and `get_post_ancestors()` have no hook, so a theme that uses them gets the ID of the hidden one, though neither its title nor its address. The posts of a query and `get_ancestors()` have the right one. Without numbered addresses the address is a
+  plain one, so whoever may edit the lower content can tell that something stands above it, but not what. Whoever knows the usual address of the lower one gets there with it, and so could try names for the upper one.
+- **Another plugin with a class of its own for the list in the admin,** through `wp_list_table_class_name`. Its list has the contents somebody sees, but the levels, the dashes and the rows above the first one of a page are those of the database.
+- **Two contents with the same slug,** if a type has no [numbered addresses](#connecting-a-content-type) and somebody saves a content while a colleague moves it to a place where its slug is taken. WordPress writes the slug it has read before, and the place stays the new one.
+- **Hidden contents that stand below each other in a circle,** which only another program can store. What stands below them is shown at the top, but a query for what is at the top does not find it.
 - **A page below a hidden content.** No screen of WordPress offers that, but a program can do it. `wp.getPageList` of XML-RPC gives the ID of the one above then, without a word of it.
 - **The names of categories, tags and other terms** are for everybody, also of those that only hidden contents have. WordPress gives them out in lists of their own, such as in the REST API. The number next to them does not
   tell that there is a content, but a tag named "Layoffs in May" does. So a type should have only terms whose names everybody may read.
@@ -185,7 +208,7 @@ A plugin cannot prevent the following. It is written down so that nobody relies 
 ## The leak test
 
 `LeakTest` sets up a site with a content that has a title, a text, comments, files, a revision, a draft and one in the Trash, and asks on more than a thousand ways: pages, functions of WordPress, every route of the REST
-API with each parameter that takes an ID, every action of `admin-ajax.php`, every method of XML-RPC, screens, blocks and widgets. **Then the content is removed from the database and everything is asked again. Both
+API with each parameter that takes an ID, every action of `admin-ajax.php`, every method of XML-RPC, screens, blocks and widgets. **Then the content is removed from the database, what stands below it moves up as WordPress does it, and everything is asked again. Both
 answers have to be the same.** So it finds not only words of the content but also a number, an error or an order that is another one. WordPress numbers the fields of a page, so the test also counts how many numbers each way used: what is rendered and thrown away uses some.
 
 - It asks as people who must not see it, from a visitor to an administrator of WordPress, the Intranet Administrator and a super admin for a content of a committee.
@@ -195,7 +218,7 @@ answers have to be the same.** So it finds not only words of the content but als
   worked out here cannot be another one than that of WordPress. Where it is another one on purpose, `OTHER_ON_PURPOSE` in the test says why: feeds, sitemaps, embeds, the calendar and trackbacks. The rules and the departments are taken out of an export before both are compared.
 - Routes and content types are taken from WordPress. One that is new and that the test does not know turns it red.
 - **In one round another plugin widens every query,** before and after this one, with a condition that is true for the hidden content, and counts all there is. An administrator of WordPress asks on every way then, and a visitor on pages and in the REST API.
-- Others name the content as well: a menu, a page with its address, sticky posts, a picture above a post that everybody sees, and in one round a content that everybody sees stands below it. Where the ID stands in an answer although nobody asked for it, that is red too.
+- Others name the content as well: a menu, a page with its address, sticky posts, a picture above a post that everybody sees, and in some rounds contents that everybody sees stand below it: directly, below two hidden ones in a row, below a hidden one at the top, and below each other. Where the ID stands in an answer although nobody asked for it, that is red too.
 
 It takes some minutes. Whoever may do the least asks on every way, an employee and a visitor, the latter without the admin, which needs a login, and so does whoever may do the most: an administrator of WordPress, and for a content of a committee the Intranet Administrator and its author. Those in between, an editor,
 the head of another department and somebody without an assignment, ask on pages, in blocks and in the admin only, and `INTRAPRESS_LEAK_TEST=all` has them ask on every way as well, `--exclude-group leak,ms-required` leaves it out while working, on a multisite `--exclude-group leak,ms-excluded`. The second group stands in the configuration of PHPUnit, which does not count any more once one is named here.
@@ -213,5 +236,7 @@ file that is no image.
 | `read_post` | `map_meta_cap()` for private posts |
 | Rights for contents of others | `edit_others_posts`, which leaves out nothing in the admin lists |
 | An ID that is hidden | 404 for a private page |
+| What stands below a hidden content moves up | `wp_delete_post()`, for posts of the same type |
+| Nothing stands below itself | `wp_check_post_hierarchy_for_loops()`, which reads the cache and puts the post at the top without a word |
 | Numbers above a list | `wp_count_posts( $type, 'readable' )` |
 | Nothing in feeds and sitemaps | Private posts |

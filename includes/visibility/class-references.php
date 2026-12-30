@@ -179,7 +179,7 @@ final class References {
 	/**
 	 * Lets nobody put a post below a content they do not see, and leaves it below one. A form shows them that it stands below none and sends that back.
 	 *
-	 * A revision always goes to its content. Something else can save that in the request of a person who does not see it, and on its own the revision would be open to everybody who has its ID.
+	 * What can stand below others of its type has rules of its own, see `Tree_Changes`. A revision always goes to its content. Something else can save that in the request of a person who does not see it, and on its own the revision would be open to everybody who has its ID.
 	 *
 	 * @since 0.1.0
 	 *
@@ -192,7 +192,8 @@ final class References {
 		$given = is_numeric( $parent_id ) ? (int) $parent_id : 0;
 		$post  = is_numeric( $post_id ) && (int) $post_id > 0 ? get_post( (int) $post_id ) : null;
 		$known = $post instanceof WP_Post ? $post->post_parent : 0;
-		if ( $given === $known || ! is_user_logged_in() || ( is_array( $values ) && 'revision' === ( $values['post_type'] ?? '' ) ) ) {
+		$type  = is_array( $values ) ? $values['post_type'] ?? '' : '';
+		if ( $given === $known || ! is_user_logged_in() || in_array( $type, array( 'revision', ...Tree::types() ), true ) ) {
 			return $parent_id;
 		}
 
@@ -216,16 +217,30 @@ final class References {
 	/**
 	 * Watches what the REST API says about posts. Anything can stand below a content, not only another one.
 	 *
+	 * An item of a menu is another matter: its `parent` is the item above it, not that of the post it leads to.
+	 *
 	 * @since 0.1.0
 	 */
 	public static function watch_answers(): void {
-		foreach ( get_post_types( array( 'show_in_rest' => true ) ) as $type ) {
+		foreach ( array_diff( get_post_types( array( 'show_in_rest' => true ) ), array( 'nav_menu_item' ) ) as $type ) {
 			add_filter( "rest_prepare_$type", array( self::class, 'limit_rest' ), PHP_INT_MAX, 2 );
 		}
 	}
 
 	/**
-	 * Leaves out in the REST API that something stands below a hidden content.
+	 * Returns what stands above a post, as whoever is logged in sees it.
+	 *
+	 * @since 0.1.0
+	 *
+	 * @param WP_Post $post Post.
+	 * @return int ID, or 0 for none. Only a content moves up if the one above is hidden, as only children of the same type do if WordPress deletes a post.
+	 */
+	private static function above( WP_Post $post ): int {
+		return Tree::has( $post ) ? (int) Tree::above( $post ) : self::seen( $post->post_parent );
+	}
+
+	/**
+	 * Has the REST API say of a post what stands above it as somebody sees it.
 	 *
 	 * @since 0.1.0
 	 *
@@ -234,20 +249,33 @@ final class References {
 	 * @return mixed
 	 */
 	public static function limit_rest( mixed $response, mixed $post = null ): mixed {
-		if ( ! $response instanceof WP_REST_Response || ! $post instanceof WP_Post || $post->post_parent < 1 || self::seen( $post->post_parent ) > 0 ) {
+		if ( ! $response instanceof WP_REST_Response || ! $post instanceof WP_Post || $post->post_parent < 1 ) {
+			return $response;
+		}
+		$above = self::above( $post );
+		if ( $above === $post->post_parent ) {
 			return $response;
 		}
 		$data = $response->get_data();
 		if ( is_array( $data ) && isset( $data['parent'] ) ) {
-			$response->set_data( array_merge( $data, array( 'parent' => 0 ) ) );
+			$response->set_data( array_merge( $data, array( 'parent' => $above ) ) );
 		}
-		$response->remove_link( 'up' );
+		// The links keep their order. One that has moved to the end would tell what happened.
+		foreach ( $response->get_links() as $name => $links ) {
+			$response->remove_link( $name );
+			if ( 'up' === $name ) {
+				$links = $above > 0 ? array( array( 'href' => rest_url( rest_get_route_for_post( $above ) ) ) + $links[0] ) : array();
+			}
+			foreach ( $links as $link ) {
+				$response->add_link( $name, $link['href'], $link['attributes'] );
+			}
+		}
 
 		return $response;
 	}
 
 	/**
-	 * Leaves out in XML-RPC that something stands below a hidden content.
+	 * Has XML-RPC say of a post what stands above it as somebody sees it.
 	 *
 	 * @since 0.1.0
 	 *
@@ -258,12 +286,19 @@ final class References {
 		if ( ! is_array( $answer ) ) {
 			return $answer;
 		}
-		// A post has a text there, a page a number.
+		$id   = $answer['post_id'] ?? $answer['page_id'] ?? 0;
+		$post = is_numeric( $id ) && (int) $id > 0 ? get_post( (int) $id ) : null;
+		// Without an ID somebody else asks this hook.
+		$above = $post instanceof WP_Post ? self::above( $post ) : self::seen( $answer['post_parent'] ?? $answer['wp_page_parent_id'] ?? 0 );
+		// A post has a text there, a page a number and the title.
 		if ( isset( $answer['post_parent'] ) ) {
-			$answer['post_parent'] = (string) self::seen( $answer['post_parent'] );
+			$answer['post_parent'] = (string) $above;
 		}
 		if ( isset( $answer['wp_page_parent_id'] ) ) {
-			$answer['wp_page_parent_id'] = self::seen( $answer['wp_page_parent_id'] );
+			$answer['wp_page_parent_id'] = $above;
+			if ( $above < 1 && isset( $answer['wp_page_parent_title'] ) ) {
+				$answer['wp_page_parent_title'] = '';
+			}
 		}
 
 		return $answer;
