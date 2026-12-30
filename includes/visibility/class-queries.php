@@ -36,14 +36,14 @@ final class Queries {
 	 *
 	 * @since 0.1.0
 	 */
-	private const LAST = array( PHP_INT_MAX - 1, PHP_INT_MAX );
+	public const LAST = array( PHP_INT_MAX - 1, PHP_INT_MAX );
 
 	/**
-	 * What is known of the queries for contents: the join with their condition, the statements WordPress wrote for them by the hook it hands them to, and how many contents the database counted.
+	 * What is known of the queries for contents: the join with their condition, the statements WordPress wrote for them by the hook it hands them to, how many contents the database counted, and the rows of a query for IDs with their parents.
 	 *
 	 * @since 0.1.0
 	 *
-	 * @var WeakMap<WP_Query, array{join: string, statements: array<string, string>, total: int|null}>|null
+	 * @var WeakMap<WP_Query, array{join: string, statements: array<string, string>, total: int|null, rows: list<object>|null}>|null
 	 */
 	private static ?WeakMap $known = null;
 
@@ -161,7 +161,7 @@ final class Queries {
 	 * @param WP_Query $query Query.
 	 * @return list<string> Empty if it names none.
 	 */
-	private static function types( WP_Query $query ): array {
+	public static function types( WP_Query $query ): array {
 		return array_values( array_filter( (array) $query->get( 'post_type' ), 'is_string' ) );
 	}
 
@@ -241,6 +241,7 @@ final class Queries {
 				'join'       => $join,
 				'statements' => array(),
 				'total'      => null,
+				'rows'       => null,
 			);
 		}
 
@@ -294,7 +295,7 @@ final class Queries {
 		if ( ! $query instanceof WP_Query || ! isset( self::$known[ $query ] ) ) {
 			return $statement;
 		}
-		$total                 = (int) DB::wpdb()->get_var( 'SELECT FOUND_ROWS()' ); // phpcs:ignore WordPress.DB.DirectDatabaseQuery -- The question of WordPress.
+		$total                 = self::$known[ $query ]['total'] ?? (int) DB::wpdb()->get_var( 'SELECT FOUND_ROWS()' ); // phpcs:ignore WordPress.DB.DirectDatabaseQuery -- The question of WordPress.
 		self::$known[ $query ] = array( 'total' => $total ) + self::$known[ $query ];
 
 		return "SELECT $total";
@@ -323,7 +324,35 @@ final class Queries {
 		}
 		$query->request = $statement;
 
-		return null;
+		if ( 'id=>parent' !== $query->get( 'fields' ) || ! Tree::concerns( self::types( $query ) ) ) {
+			return null;
+		}
+		// This runs twice.
+		$rows                  = $known['rows'] ?? self::rows( $query, $statement );
+		self::$known[ $query ] = array( 'rows' => $rows ) + self::$known[ $query ];
+
+		return $rows;
+	}
+
+	/**
+	 * Asks the database for IDs with their parents, in the place of WordPress. It has no hook between the answer and whoever asked, and the parents have to be those somebody sees.
+	 *
+	 * @since 0.1.0
+	 *
+	 * @param WP_Query $query     Query.
+	 * @param string   $statement Statement of WordPress.
+	 * @return list<object>
+	 */
+	private static function rows( WP_Query $query, string $statement ): array {
+		$types = self::types( $query );
+		$wpdb  = DB::wpdb();
+		$rows  = (array) $wpdb->get_results( $statement ); // phpcs:ignore WordPress.DB -- The question of WordPress.
+		if ( str_contains( $statement, 'SQL_CALC_FOUND_ROWS' ) && isset( self::$known[ $query ] ) ) {
+			// WordPress asks for it later. The database tells the number of the last statement only, and more follow here.
+			self::$known[ $query ] = array( 'total' => (int) $wpdb->get_var( 'SELECT FOUND_ROWS()' ) ) + self::$known[ $query ]; // phpcs:ignore WordPress.DB.DirectDatabaseQuery -- As in `count()`.
+		}
+
+		return Tree_Queries::show_rows( $rows, array() !== $types && array() === array_diff( $types, Tree::types() ) );
 	}
 
 	/**
