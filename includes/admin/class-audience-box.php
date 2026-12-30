@@ -141,8 +141,8 @@ final class Audience_Box {
 		$areas .= self::group( __( 'Departments', 'intrapress' ), self::options( $choices->departments, 'department-', $values[0] ) );
 		$areas .= self::group( __( 'All departments at a location', 'intrapress' ), self::options( $choices->locations, 'location-', $values[0] ) );
 		echo '<fieldset aria-describedby="intrapress-audience-sender-help"><legend class="screen-reader-text">' . esc_html__( 'Sender', 'intrapress' ) . '</legend>';
-		// Whoever saves an old form means what they have chosen in it, and not what it was opened with.
-		printf( '<input type="hidden" name="%1$s[sender_shown]" value="%2$s" />', esc_attr( self::FORM ), esc_attr( null === $sender ? '' : Senders::key( $sender ) ) );
+		// Whoever saves an old form means what they have chosen in it, and not what it was opened with. That can also be an area that is only suggested for a new item.
+		printf( '<input type="hidden" name="%1$s[sender_shown]" value="%2$s" />', esc_attr( self::FORM ), esc_attr( null === $chosen ? '' : Senders::key( $chosen ) ) );
 		self::show_list( 'sender', __( 'Written in the name of', 'intrapress' ), $areas );
 		if ( array() !== $choices->departments && array() !== $choices->places ) {
 			self::show_list( 'sender_place', __( 'Location of the department', 'intrapress' ), Choices::option( '', $choices->has_all_places || Scope_Type::Department === $chosen?->type ? __( 'All locations', 'intrapress' ) : __( '— Select —', 'intrapress' ), $values[1] ) . self::options( $choices->places, '', $values[1] ) );
@@ -273,7 +273,7 @@ final class Audience_Box {
 		$shown  = Senders::from_key( $text( 'sender_shown' ) );
 
 		return array(
-			'sender' => null !== $shown && true === $sender?->equals( $shown ) ? null : $sender,
+			'sender' => null !== $shown && true === $sender?->equals( $shown ) && null !== Senders::of( $post_id, true ) ? null : $sender,
 			'added'  => self::added( $sent ),
 			'gone'   => array_values( array_diff( self::texts( $sent['shown'] ?? array() ), self::texts( $sent['kept'] ?? array() ) ) ),
 		);

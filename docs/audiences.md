@@ -80,7 +80,8 @@ The hidden taxonomy `intrapress_audience`. A term is a whole rule, and its slug 
   `SourceGuardTest` holds that whoever calls it hands over the question for the right. It takes the [lock](assignments.md#one-change-at-a-time) of the organization, then reads everything again, checks, and records the
   change. So a role that ended while the request waited does not count.
 - The field of the REST API replaces all rules, so of two changes the later one wins, as for the categories of a post. The box of the classic editor sends what was changed in it, and
-  what somebody else has chosen or removed meanwhile stays that way, the sender as well as the rules: the form says which ones it showed.
+  what somebody else has chosen or removed meanwhile stays that way, the sender as well as the rules: the form says which ones it showed, also a sender that was only suggested for a new content.
+  For **Preview** WordPress stores the form of one's own draft, and the form stays open. A sender that is chosen there waits until somebody saves, together with the rules in the same form.
 - A content has 50 rules at most.
 - One after the other, sender and rules would be asked with what the other was before: a message of human resources to everybody could not become one of Sales to Sales. `address()` takes the rules away that go, then changes the sender, then adds
   the new rules, so that nobody gets more at any moment. `refusal()` says beforehand what it would refuse, and `withhold()` takes rules away before the new text of a published content is stored.
