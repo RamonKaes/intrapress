@@ -346,7 +346,7 @@ final class Queries {
 	private static function rows( WP_Query $query, string $statement ): array {
 		$types = self::types( $query );
 		$wpdb  = DB::wpdb();
-		$rows  = (array) $wpdb->get_results( $statement ); // phpcs:ignore WordPress.DB -- The question of WordPress.
+		$rows  = (array) $wpdb->get_results( $statement ); // phpcs:ignore WordPress.DB, PluginCheck.Security.DirectDB.UnescapedDBParameter -- The question of WordPress, which prepared it.
 		if ( str_contains( $statement, 'SQL_CALC_FOUND_ROWS' ) && isset( self::$known[ $query ] ) ) {
 			// WordPress asks for it later. The database tells the number of the last statement only, and more follow here.
 			self::$known[ $query ] = array( 'total' => (int) $wpdb->get_var( 'SELECT FOUND_ROWS()' ) ) + self::$known[ $query ]; // phpcs:ignore WordPress.DB.DirectDatabaseQuery -- As in `count()`.
