@@ -321,6 +321,28 @@ final class LeakTest extends WP_UnitTestCase {
 	}
 
 	/**
+	 * Holds that the ways take out the IDs of what they add and no others, also if a term of the site has the number the next post would get.
+	 */
+	public function test_an_answer_keeps_the_numbers_of_the_site(): void {
+		global $wpdb;
+		$this->prepare( 'rest_changes' );
+		$ways  = $this->site( Post_Type::NAME )[1];
+		$post  = self::factory()->post->create();
+		$topic = get_term_by( 'slug', 'common', self::TOPIC )->term_id;
+		foreach ( array( $wpdb->terms, $wpdb->term_taxonomy ) as $table ) {
+			$wpdb->update( $table, array( 'term_id' => $post + 1 ), array( 'term_id' => $topic ) ); // phpcs:ignore WordPress.Arrays.ArrayDeclarationSpacing -- A pair.
+		}
+		wp_cache_flush();
+		$add    = 'change: POST /wp/v2/posts ';
+		$change = 'change: POST /wp/v2/test_topic/' . ( $post + 1 ) . ' ';
+		$found  = $this->ask( $ways, 'administrator of the intranet', 'rest_changes', array( $add, $change ) );
+		$this->assertSame( array( $add, $change ), array_keys( $found ), 'The post is added first.' );
+		$this->assertStringContainsString( '"id":NEW,', $found[ $add ] );
+		$this->assertStringContainsString( '"id":' . ( $post + 1 ) . ',', $found[ $change ] );
+		$this->assertStringNotContainsString( 'NEW', $found[ $change ] );
+	}
+
+	/**
 	 * What differs would tell somebody that there is something, whether or not a word of it is in the answer.
 	 *
 	 * @dataProvider outsiders

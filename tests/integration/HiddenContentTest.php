@@ -835,8 +835,8 @@ final class HiddenContentTest extends WP_UnitTestCase {
 		$draft = $this->notice( array( 'post_status' => 'draft' ) );
 		$this->assertSame( 'Notice', $item( 'post_type', Notices::TYPE, $draft )->type_label, 'WordPress says "Draft" there.' );
 
-		// Another kind of thing with the same ID, one that neither a post nor a term has yet.
-		$id = 1 + max( (int) $wpdb->get_var( "SELECT MAX( ID ) FROM $wpdb->posts" ), (int) $wpdb->get_var( "SELECT MAX( term_id ) FROM $wpdb->terms" ) );
+		// Another kind of thing with the same ID. It is below the IDs of all terms, see bootstrap.php: otherwise new terms would get those of posts in the tests that follow.
+		$id = 99999;
 		$this->assertSame( $id, $this->notice( array( 'import_id' => $id ) ) );
 		$this->assertTrue( Single::is_hidden( $id ) );
 		$wpdb->insert( $wpdb->terms, array( 'term_id' => $id, 'name' => 'News', 'slug' => 'news' ) ); // phpcs:ignore WordPress.Arrays.ArrayDeclarationSpacing -- One line.

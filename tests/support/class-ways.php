@@ -29,6 +29,11 @@ final class Ways {
 	private const NO_CONTENT = '/plugin|theme|health|sessions|password|community|privacy|wporg|update-widget|crop-image|rest-nonce|press-this/';
 
 	/**
+	 * How many IDs a table has for itself before those of the next one begin, more than any test adds.
+	 */
+	private const RANGE = 10000;
+
+	/**
 	 * Login of whoever asks, for XML-RPC.
 	 */
 	public const PASSWORD = 'intrapress-test';
@@ -52,6 +57,7 @@ final class Ways {
 	public function ask( string $group, array $only = array() ): array {
 		global $wpdb;
 		$answers = array();
+		$highest = self::part_numbers();
 		$created = array();
 		$note    = static function ( int $id ) use ( &$created ): void {
 			$created[] = $id;
@@ -110,7 +116,7 @@ final class Ways {
 			}
 			$text = $printed . "\n" . ( is_string( $answer ) ? $answer : wp_json_encode( $answer, JSON_PARTIAL_OUTPUT_ON_ERROR | JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE ) );
 			// Something that was rendered and thrown away is not in the answer, but the next field on the page has another number.
-			$answers[ $way ]                        = self::steady( $text, $created ) . "\nNumbers: " . ( self::numbers() - $number );
+			$answers[ $way ]                        = self::steady( $text, array_filter( $created, static fn ( int $id ): bool => $id > $highest ) ) . "\nNumbers: " . ( self::numbers() - $number );
 			$GLOBALS['wp_filter']['comment_author'] = $avatars; // phpcs:ignore WordPress.WP.GlobalVariablesOverride.Prohibited -- As before.
 			// Some requests to read add something, such as a menu for the editor.
 			if ( str_starts_with( $way, 'change' ) || count( $created ) > $added ) {
@@ -133,6 +139,38 @@ final class Ways {
 		remove_filter( 'wp_redirect', $redirect );
 
 		return $answers;
+	}
+
+	/**
+	 * Has whatever is added from now on get a number that nothing on the site has, of whatever kind it is, with a range for each table.
+	 *
+	 * An answer does not say what a number belongs to. Each table counts by itself and goes on where the last test ended, so a new post could get the ID of a term, and `steady()` would take that out of the answers.
+	 * The counters stay there for the tests that follow, and some of those need terms and posts with different numbers, see bootstrap.php.
+	 *
+	 * @return int Highest number of the site. What is above it was added later.
+	 */
+	private static function part_numbers(): int {
+		global $wpdb;
+		$tables = array(
+			$wpdb->posts         => 'ID',
+			$wpdb->comments      => 'comment_ID',
+			$wpdb->terms         => 'term_id',
+			$wpdb->term_taxonomy => 'term_taxonomy_id',
+		);
+		$used   = array();
+		foreach ( $tables as $table => $column ) {
+			$used[] = (int) $wpdb->get_var( $wpdb->prepare( 'SELECT MAX( %i ) FROM %i', $column, $table ) );
+		}
+		$highest = max( $used );
+		$start   = $highest;
+		foreach ( $tables as $table => $column ) {
+			// The counter of a table stays when the row goes.
+			$wpdb->insert( $table, array( $column => $start + 1 ) );
+			$wpdb->delete( $table, array( $column => $start + 1 ) );
+			$start += self::RANGE;
+		}
+
+		return $highest;
 	}
 
 	/**
