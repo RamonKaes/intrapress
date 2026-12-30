@@ -78,9 +78,12 @@ final class InfoPagesTest extends WP_UnitTestCase {
 		$this->assertSame( array(), array_diff( $other, $expected, array( 'autosave_rest_controller', 'autosave_rest_controller_class', 'randomable', 'rest_controller', 'revisions_rest_controller', 'revisions_rest_controller_class' ) ), 'It has something else than a page.' );
 		$this->assertSame( array(), array_diff( $expected, $other ), 'It has the same as a page.' );
 		$this->assertTrue( $ours['hierarchical'] );
-		$supports = array_keys( get_all_post_type_supports( Post_Type::NAME ) );
-		$this->assertSame( array(), array_intersect( $supports, array( 'author', 'comments', 'trackbacks', 'page-attributes' ) ) );
-		$this->assertSame( array( 'excerpt' ), array_values( array_diff( $supports, array_keys( get_all_post_type_supports( 'page' ) ), array( 'autosave' ) ) ) );
+		// `autosave` came with version 6.6 for every type with an editor.
+		$supports = static fn ( string $type ): array => array_keys( get_all_post_type_supports( $type ) );
+		$less     = array_values( array_diff( $supports( 'page' ), $supports( Post_Type::NAME ) ) );
+		sort( $less );
+		$this->assertSame( array( 'author', 'comments', 'page-attributes' ), $less );
+		$this->assertSame( array( 'excerpt' ), array_values( array_diff( $supports( Post_Type::NAME ), $supports( 'page' ) ) ) );
 	}
 
 	public function test_the_switch_takes_away_what_leads_to_it_but_not_the_type(): void {
@@ -110,8 +113,12 @@ final class InfoPagesTest extends WP_UnitTestCase {
 			$this->assertTrue( is_singular( Post_Type::NAME ) );
 			$this->assertSame( $post_id, get_queried_object_id() );
 		}
-		$this->go_to( home_url( "/info/$above/$below/" ) );
-		$this->assertTrue( is_404(), 'A path would say what stands above.' );
+		$deeper = Info_Pages::add( post: array( 'post_parent' => $below ) );
+		foreach ( array( "$above/$below", "$above/$below/$deeper", "$below/$deeper", "$above/$deeper" ) as $path ) {
+			$this->go_to( home_url( "/info/$path/" ) );
+			$this->assertTrue( is_404(), 'A path would say what stands above.' );
+			$this->assertFalse( strpos( (string) redirect_canonical( null, false ), "/$deeper/" ), $path );
+		}
 		$this->go_to( home_url( '/info/' ) );
 		$this->assertTrue( is_post_type_archive( Post_Type::NAME ) );
 	}
@@ -318,7 +325,14 @@ final class InfoPagesTest extends WP_UnitTestCase {
 		$this->assertSame( array( 'closed', 'closed' ), array( get_post( $page )->comment_status, get_post( $page )->ping_status ) );
 		$this->assertSame( 'x', Post_Type::close_comments( 'x' ) );
 		require_once ABSPATH . 'wp-admin/includes/user.php';
-		is_multisite() ? wpmu_delete_user( $author ) : wp_delete_user( $author );
+		if ( is_multisite() ) {
+			// As the screen of the network does.
+			remove_user_from_blog( $author, get_current_blog_id() );
+			wpmu_delete_user( $author );
+		} else {
+			wp_delete_user( $author );
+		}
+		$this->assertFalse( get_userdata( $author ) );
 		$this->assertSame( 'publish', get_post( $page )->post_status );
 	}
 
@@ -354,5 +368,12 @@ final class InfoPagesTest extends WP_UnitTestCase {
 		$this->assertSame( 400, $send( array( 'status' => 'publish' ), "/{$draft['id']}" )[0], 'It has no area yet.' );
 		wp_update_post( array( 'ID' => $draft['id'], 'post_status' => 'publish' ) ); // phpcs:ignore WordPress.Arrays.ArrayDeclarationSpacing -- One page.
 		$this->assertSame( 'draft', get_post_status( $draft['id'] ), 'No other way leads past that.' );
+
+		// WordPress takes whatever another plugin makes of the answers in a list.
+		News::add();
+		foreach ( array( Post_Type::NAME => 'info-pages', News_Type::NAME => 'news' ) as $type => $route ) { // phpcs:ignore WordPress.Arrays.ArrayDeclarationSpacing -- Two routes.
+			add_filter( "rest_prepare_$type", static fn (): array => array( 'id' => 7 ) );
+			$this->assertSame( array( array( 'id' => 7 ) ), rest_do_request( new WP_REST_Request( 'GET', "/intrapress/v1/$route" ) )->get_data() );
+		}
 	}
 }

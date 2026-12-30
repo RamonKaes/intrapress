@@ -206,4 +206,4 @@ WordPress asks two kinds of questions, and `Capabilities` answers both.
 - **Having written it gives no right.** Whoever loses their role, or whose item somebody else has extended to another department, reads it still but does not change it: the changed text would reach people they may not write to.
 - **To change what is out needs the right to publish,** since the new text is out at once.
 - An item somebody does not see they cannot change either. A draft that is for nobody yet is seen by whoever wrote it and by those with a right for the whole organization.
-- An item belongs to its area. It stays if the account of whoever wrote it is deleted.
+- An item belongs to its area. It stays if the account of whoever wrote it is deleted, on a network with [one exception](visibility.md#what-remains).

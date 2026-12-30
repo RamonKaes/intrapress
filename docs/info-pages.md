@@ -22,8 +22,8 @@ It has nothing that ends or stands in front of others, and no channels. There ar
 
 ## The address
 
-`/info/` has the list, and a page is at `/info/123/`, wherever it stands. **The number is its ID.** WordPress would put the titles of all pages above it into the address, also of those somebody does not see, and the address would change when the page moves. A
-path such as `/info/122/123/` leads nowhere. The rest is as for [news](news.md#the-address): nobody can type another address, and there are no feeds.
+`/info/` has the list, and a page is at `/info/123/`, wherever it stands. **The number is its ID.** WordPress would put the titles of all pages above it into the address, also of those somebody does not see, and the address would change when the page moves. No
+path leads to a page: WordPress takes a second number for a part of the text of the first page, as with every type, and three numbers for nothing. The rest is as for [news](news.md#the-address): nobody can type another address, and there are no feeds.
 
 ## How a theme shows it
 
@@ -38,14 +38,16 @@ WordPress shows a page of any type but its own as an entry of a blog: with the d
 
 ## Counterparts in WordPress
 
-The model is the type `page`. `InfoPagesTest` compares both and is red for each difference that does not stand here.
+The model is the type `page`. `InfoPagesTest` compares the arguments of both and is red for each difference that was not decided.
 
 | Here | WordPress |
 | --- | --- |
 | Type `intrapress_page`, hierarchical, at the same place in the menu | `page` |
 | Capabilities of its own, for the sender and the audience of each page | `edit_pages` and the others, for the whole site |
-| Neither **Parent** nor **Order** in the form (`page-attributes`) | Both. The choice there names pages of every area. |
-| No author to choose. A page stays if the account of whoever wrote it is deleted. | Pages can be deleted with the account |
+| Neither **Parent** nor **Order** in the form (`page-attributes`). If the theme has templates to choose from for info pages, the classic editor shows both in the box for that; only pages somebody sees stand there. | Both. The choice there names pages of every area. |
+| No author to choose. A page stays if the account of whoever wrote it is deleted, on a network with the [exception for all contents](visibility.md#what-remains). | Pages can be deleted with the account |
+| Not offered to other programs by the abilities of WordPress 7.2 | Offered |
+| Its address can be written as `/?intrapress_page=123` as well | `/?page_id=123` |
 | An excerpt, for lists and the search | None |
 | An archive, `/info/` | None |
 | The ID in the address | The titles of all pages above |

@@ -202,6 +202,7 @@ A plugin cannot prevent the following. It is written down so that nobody relies 
 - **Numbers in the organization.** The settings say how many contents name a region, and a location, department or position that a content names cannot be deleted. The message says so, but not which content it is.
 - **While the plugin is switched off** nothing here is in force. The contents have no type then and no page, but their files and comments are for everybody, and whoever writes posts and knows an ID can show a content with the block Navigation. The same holds for a content type that is no longer registered. If a content is deleted in that time, its files stay open also later. That can happen by itself: WordPress empties the Trash
   after 30 days, and when a network administrator deletes an account, WordPress deletes its contents on every site with the plugins of the main site.
+- **Contents of an account that is deleted on a network.** They stay if the person is taken off the site first, as the screen of the network does. If a program calls `wpmu_delete_user()` alone, or if nobody else has an account on a site, WordPress deletes all they have written there, of whatever type. What stood below such a content moves up.
 - **A plugin that deletes contents with statements of its own** leaves their files behind without the mark, and they are open.
 - **Files** are protected as posts are: whoever does not see the content does not find them. Whoever has the address of the file itself gets it from the web server; that is what protected files are for (step 14).
 

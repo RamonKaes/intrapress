@@ -148,15 +148,17 @@ enum Module: string {
 	 * @return bool False as well if the stored value is no choice.
 	 */
 	public function is_on(): bool {
+		$default = $this->is_offered() ? '1' : '0';
+
 		return match ( $this ) {
-			self::News       => $this->is_on_with( get_option( Options::MODULE_NEWS, null ) ),
-			self::Info_Pages => $this->is_on_with( get_option( Options::MODULE_INFO_PAGES, null ) ),
+			self::News       => Options::is_chosen( get_option( Options::MODULE_NEWS, $default ) ),
+			self::Info_Pages => Options::is_chosen( get_option( Options::MODULE_INFO_PAGES, $default ) ),
 			default          => true,
 		};
 	}
 
 	/**
-	 * Tells whether the module is on with a stored value.
+	 * Tells whether the module was on with a value that is not the one of today, as the audit log has them.
 	 *
 	 * @since 0.1.0
 	 *

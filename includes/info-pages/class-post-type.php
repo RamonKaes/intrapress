@@ -25,7 +25,7 @@ defined( 'ABSPATH' ) || exit;
  * A page belongs to the area in whose name it is written, as a news item does, and one page can stand below another one. Who sees it is decided by `Visibility\Reader`, which page above it somebody sees by `Visibility\Tree`,
  * who may change it by `Audience\Content_Rights`, when it goes live by `Audience\Publication`, and what its address looks like by `Audience\Numbered_Addresses`. Nothing of that stands here.
  *
- * What differs from `page`: WordPress offers no page above and no order (`page-attributes`), since its choice names pages of every area. There are no authors, and a page stays when the account of whoever wrote it is deleted.
+ * What differs from `page`: there is neither a page above nor an order in the form (`page-attributes`), since the choice of WordPress names pages of every area. There are no authors, and a page stays when the account of whoever wrote it is deleted.
  *
  * @since 0.1.0
  */

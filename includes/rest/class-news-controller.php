@@ -195,7 +195,7 @@ final class News_Controller extends Contents_Controller {
 	 */
 	public function prepare_item_for_response( $item, $request ) {
 		$response = parent::prepare_item_for_response( $item, $request );
-		$data     = $response->get_data();
+		$data     = $response instanceof WP_REST_Response ? $response->get_data() : null;
 		if ( ! is_array( $data ) ) {
 			return $response;
 		}

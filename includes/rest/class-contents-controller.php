@@ -483,7 +483,8 @@ abstract class Contents_Controller extends Posts_Controller {
 		}
 
 		$response = parent::prepare_item_for_response( $item, $request );
-		$data     = $response->get_data();
+		// In a list WordPress takes whatever another plugin makes of an answer.
+		$data = $response instanceof WP_REST_Response ? $response->get_data() : null;
 		if ( is_array( $data ) && isset( $data['slug'] ) && Numbered_Addresses::has( $this->post_type ) ) {
 			// A content that was only opened has none yet, and the block editor would show one made from the title.
 			$data['slug'] = (string) $item->ID;

@@ -199,6 +199,22 @@ final class ModulesTest extends WP_UnitTestCase {
 	}
 
 	/**
+	 * Another plugin can hand over anything. To take it for a yes would open what somebody has closed.
+	 */
+	public function test_what_is_no_choice_counts_as_a_no(): void {
+		foreach ( self::modules() as $option => $module ) {
+			foreach ( array( '1', 1, true ) as $value ) {
+				add_filter( "pre_option_$option", static fn (): mixed => $value, 99 );
+				$this->assertTrue( $module->is_on() );
+			}
+			foreach ( array( null, '', '0', 0, 'yes', 2, array( '1' ) ) as $value ) {
+				add_filter( "pre_option_$option", static fn (): mixed => $value, 99 );
+				$this->assertFalse( $module->is_on(), $option . ' ' . wp_json_encode( $value ) );
+			}
+		}
+	}
+
+	/**
 	 * Forgets the setting. WordPress keeps it for the next test, and as often as it was registered.
 	 */
 	private function forget_settings(): void {

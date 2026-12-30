@@ -430,15 +430,15 @@ An entry that fits no row is a new row.
   - Core: the counterparts stand in the document: `wp_insert_post_data`, `save_post`, post states, the date panel of the block editor.
 - **Info pages:** the type, its rights and its addresses; the rules stand in [info-pages.md](info-pages.md). The module is not finished, off and not offered. Its routes, its screens and its fields are held by the guards of the REST API, of the menu and of the content types.
   - Audience: `LeakTest` asks for a hidden page on every way WordPress has, one with visible pages above and below it, also with the module off and with a plugin that widens the queries.
-  - Rights: `InfoPagesTest` compares who may read, edit, publish and delete a page with a news item of the same sender, audience and status, for nine people, holds that a right for news is none for info pages, and that a list with both types has what each of six people may read, with each of the two modules on and off. Examples, therefore `partly`.
+  - Rights: `InfoPagesTest` compares who may read, edit, publish and delete a page with a news item of the same sender, audience and status, for nine people, holds that a right for news is none for info pages, and that a list with both types has what each of seven people may read, with each of the two modules on and off. Examples, therefore `partly`.
   - Input: `RestGuardTest` tries every parameter. Examples, therefore `partly`.
   - At once: a page goes through the same classes as a news item, `Publication`, `Exchange` and `Contents_Controller`, and `NewsSavingTest` holds the order there. Missing: the same test for a page.
-  - Volume: a list was measured with 50,000 contents of two modules, see [data-model.md](data-model.md#who-sees-what). Missing: the list in the admin, whose columns for sender and audience are not there yet.
-  - State: published, drafts and in the Trash; an author whose account is deleted. Missing: planned and private pages by themselves.
-  - Failure: the REST API names what is missing before a page goes live, and any other way leaves it a draft. Missing: the forms, which come with the panels for sender and audience.
+  - Volume: a list was measured with 50,000 contents of two modules, see [data-model.md](data-model.md#who-sees-what). Missing: the time of the list in the admin with its columns for sender and audience.
+  - State: published, drafts and in the Trash; an author whose account is deleted, on a network after they were taken off the site. Missing: planned and private pages by themselves.
+  - Failure: the REST API names what is missing before a page goes live, and any other way leaves it a draft. Missing: the forms. The box and the panel for sender and audience are there, as for every type with an audience, but nobody has tried them with a page.
   - Display: `InfoPagesTest` holds that a theme shows it with its template for pages, for classic and block themes, and that there is no page before or after it. Missing: all that is seen by hand, since nothing leads to a page yet.
   - Multisite: the suite and the leak test run on a network. Missing: pages on two sites.
-  - Core: `InfoPagesTest` compares the type with `page` and is red for each difference that is not listed there.
+  - Core: `InfoPagesTest` compares the arguments and the features of the type with those of `page` and is red for each difference that was not decided. The counterparts stand in the document.
 - **Switches for modules:** what is closed while a module is off, and what stays, stands in [modules.md](modules.md). `ModulesTest` takes the modules with a switch from the plugin and registers a type of each.
   - Audience: contents, drafts, files, revisions, comments and the files of a deleted content are gone for a member, the author, a head, the intranet administrator, an administrator of WordPress and a super admin, and their
     number is 0. `LeakTest` asks on every way with the module off, as the author and as the intranet administrator, and `VisibilityTest` compares list and single content for random people.

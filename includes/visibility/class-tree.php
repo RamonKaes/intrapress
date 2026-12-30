@@ -88,7 +88,7 @@ final class Tree {
 	}
 
 	/**
-	 * Tells whether a query for posts of some types can find such contents.
+	 * Tells whether a query for posts of some types can find such contents. It finds none of a module that is off, so nothing has to be done for them.
 	 *
 	 * @since 0.1.0
 	 *
@@ -96,7 +96,7 @@ final class Tree {
 	 * @return bool
 	 */
 	public static function concerns( array $types ): bool {
-		$contents = self::types();
+		$contents = array_values( array_diff( self::types(), Audiences::switched_off() ) );
 
 		return array() !== $contents && ( array() === $types || array() !== array_intersect( $types, array( '', 'any', ...$contents ) ) );
 	}
