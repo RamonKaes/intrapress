@@ -13,6 +13,9 @@ use IntraPress\Admin\Content_Form;
 use IntraPress\Admin\Content_List;
 use IntraPress\Admin\News_Form;
 use IntraPress\Audience\Audiences;
+use IntraPress\Audience\Editor;
+use IntraPress\Audience\Rule;
+use IntraPress\Audience\Senders;
 use IntraPress\News\Details;
 use IntraPress\News\Field;
 use IntraPress\News\Post_Type;
@@ -525,6 +528,56 @@ final class NewsFormTest extends WP_UnitTestCase {
 	/**
 	 * WordPress would offer the accounts that may write posts, and those who write news need not be among them.
 	 */
+	/**
+	 * Returns the fields of the box for sender and audience as a browser sends them if nobody touches them.
+	 *
+	 * @param int $post_id ID of the item.
+	 * @return array<string, mixed>
+	 */
+	private function untouched( int $post_id ): array {
+		$html = $this->box( array( Audience_Box::class, 'show' ), $post_id );
+		$page = new \DOMDocument();
+		$page->loadHTML( '<?xml encoding="UTF-8">' . $html, LIBXML_NOERROR );
+		$pairs = array();
+		foreach ( ( new \DOMXPath( $page ) )->query( '//input[@type="hidden" or @checked] | //select//option[@selected] | //select[not(.//option[@selected])]//option[1]' ) as $field ) {
+			$list = $field;
+			while ( ! $list->hasAttribute( 'name' ) ) {
+				$list = $list->parentNode; // phpcs:ignore WordPress.NamingConventions.ValidVariableName -- A name of PHP.
+			}
+			$pairs[] = rawurlencode( $list->getAttribute( 'name' ) ) . '=' . rawurlencode( $field->getAttribute( 'value' ) );
+		}
+		parse_str( implode( '&', $pairs ), $fields );
+
+		return $fields['intrapress_audience'];
+	}
+
+	public function test_an_old_form_takes_nothing_back_that_a_colleague_has_changed(): void {
+		$this->log_in();
+		list( $sender, $rule ) = $this->keys();
+		list( $other )         = $this->keys( 1 );
+		$id                    = News::add( $sender, array( $rule ) );
+		$old                   = $this->untouched( $id );
+		$this->assertSame( array( $sender, array( $rule ), array( $rule ) ), array( $old['sender'], $old['shown'], $old['kept'] ) );
+
+		Editor::address( $id, Senders::from_key( $other ), array( Rule::organization() ) );
+		$this->assertSame( '', $this->send( $id, array( 'post_title' => 'Another title' ), $old ) );
+		$this->assertSame( array( 'publish', array( $other ), array( 'organization' ) ), News::stored( $id ) );
+		$this->assertSame( 'Another title', get_post( $id )->post_title );
+		// Whoever chooses another one means it.
+		$this->assertSame( '', $this->send( $id, array(), array( 'sender' => 'organization' ) + $old ) );
+		$this->assertSame( array( 'publish', array( 'organization' ), array( 'organization' ) ), News::stored( $id ) );
+		// A form without the field, such as one that was open while the plugin was updated, says only what is chosen in it.
+		$this->send( $id, array(), array_diff_key( $old, array( 'sender_shown' => true ) ) );
+		$this->assertSame( array( $sender ), News::stored( $id )[1] );
+	}
+
+	public function test_the_area_that_is_chosen_already_is_stored_with_a_new_item(): void {
+		$this->log_in( 'head_of_department' );
+		$id = $this->open();
+		$this->assertSame( '', $this->send( $id, array( 'post_status' => 'draft' ), $this->untouched( $id ) ) );
+		$this->assertSame( array( 'draft', array( $this->keys()[0] ), array() ), News::stored( $id ) );
+	}
+
 	public function test_nobody_is_offered_another_author(): void {
 		require_once ABSPATH . 'wp-admin/includes/meta-boxes.php';
 		$this->log_in();
