@@ -115,7 +115,7 @@ final class Content_List {
 	 * @param string $type    Post type.
 	 * @return mixed
 	 */
-	public static function columns( mixed $columns, string $type ): mixed {
+	public static function columns( mixed $columns, string $type = '' ): mixed {
 		if ( ! is_array( $columns ) || ! in_array( $type, Audiences::types(), true ) ) {
 			return $columns;
 		}
@@ -139,7 +139,7 @@ final class Content_List {
 	 * @param string $column  Column.
 	 * @param int    $post_id ID of the content.
 	 */
-	public static function show_column( string $column, int $post_id ): void {
+	public static function show_column( string $column = '', int $post_id = 0 ): void {
 		if ( ! in_array( $column, array( self::SENDER, self::AUDIENCE ), true ) ) {
 			return;
 		}

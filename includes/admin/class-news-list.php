@@ -84,7 +84,7 @@ final class News_List {
 	 * @param string $column  Column.
 	 * @param int    $post_id ID of the item.
 	 */
-	public static function show_column( string $column, int $post_id ): void {
+	public static function show_column( string $column = '', int $post_id = 0 ): void {
 		if ( self::COLUMN !== $column ) {
 			return;
 		}
@@ -106,7 +106,7 @@ final class News_List {
 	 * @param WP_Post|null $post   Post. Older versions of WordPress ask for menu items as well, also for one whose content is gone.
 	 * @return mixed
 	 */
-	public static function states( mixed $states, ?WP_Post $post ): mixed {
+	public static function states( mixed $states, ?WP_Post $post = null ): mixed {
 		if ( null === $post || Post_Type::NAME !== $post->post_type || ! is_array( $states ) ) {
 			return $states;
 		}
@@ -144,7 +144,7 @@ final class News_List {
 	 * @param string $type  Post type.
 	 * @param string $which `top` or `bottom`.
 	 */
-	public static function show_filter( string $type, string $which ): void {
+	public static function show_filter( string $type = '', string $which = 'top' ): void {
 		if ( Post_Type::NAME !== $type || 'top' !== $which ) {
 			return;
 		}

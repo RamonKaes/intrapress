@@ -7,7 +7,10 @@
 
 namespace IntraPress\Tests\Integration;
 
+use IntraPress\Audience\Audiences;
+use IntraPress\Audience\Editor;
 use IntraPress\Audience\Rule;
+use IntraPress\Info_Pages\More_Readers;
 use IntraPress\Info_Pages\New_Page;
 use IntraPress\Options;
 use IntraPress\Permissions\Scope;
@@ -15,6 +18,7 @@ use IntraPress\Tests\Support\Assignments;
 use IntraPress\Tests\Support\Departments;
 use IntraPress\Tests\Support\Grants;
 use IntraPress\Tests\Support\Info_Pages;
+use IntraPress\Tests\Support\Locations;
 use WP_REST_Request;
 use WP_UnitTestCase;
 
@@ -214,6 +218,77 @@ final class InfoPagesEditorTest extends WP_UnitTestCase {
 	}
 
 	/**
+	 * The sentences name rules. Otherwise they would tell which departments there are to somebody who may not list them.
+	 */
+	public function test_a_rule_somebody_may_not_write_to_is_not_named(): void {
+		$above = $this->page( 'Above' );
+		$page  = $this->page( 'Page', $above );
+		$lower = $this->page( 'Lower', $page );
+		$this->log_in();
+		$rule   = static fn ( int $id ): array => array( array( 'type' => 'place', 'department' => $id ) ); // phpcs:ignore WordPress.Arrays.ArrayDeclarationSpacing -- One rule.
+		$ask    = function ( array $audience, int $page_id ) use ( $above ): array {
+			$answer = $this->ask( 'audience', compact( 'audience' ) + array( 'page' => $page_id, 'parent' => $above, 'responsible' => get_current_user_id() ) ); // phpcs:ignore WordPress.Arrays.ArrayDeclarationSpacing -- One request.
+			return array( $answer[0], $answer[1]['more_readers'], array_column( $answer[1]['below'], 'id' ), $answer[1]['outsider'], array_column( $answer[1]['of_area'], 'label' ) );
+		};
+		$text   = 'This page reaches people who do not see the one above it: Support with sub-departments.';
+		$silent = array( 200, '', array(), '', array( 'Sales with sub-departments' ) );
+		$this->assertSame( $silent, $ask( $rule( $this->support ), $page ) );
+		$this->assertSame( $silent, $ask( $rule( 999999 ), $page ), 'The same for one that does not exist.' );
+		$this->assertSame( $silent, $ask( array( ...$rule( $this->sales ), ...$rule( $this->support ) ), 0 ) );
+		// Whoever may write to all of them may know them, and also those the page has: a location in the Trash cannot be chosen any more.
+		wp_set_current_user( Grants::administrator() );
+		$this->assertSame( array( $text, array( $lower ) ), array_slice( $ask( $rule( $this->support ), $page ), 1, 2 ) );
+		$hamburg = Locations::add( array(), array( 'post_title' => 'Hamburg' ) );
+		$place   = array( array( 'type' => 'place', 'location' => $hamburg ) ); // phpcs:ignore WordPress.Arrays.ArrayDeclarationSpacing -- One rule.
+		Editor::set( $page, Audiences::rules( array( "location-$hamburg" ) ) );
+		wp_trash_post( $hamburg );
+		$this->assertStringEndsWith( ': Hamburg.', $ask( $place, $page )[1] );
+		$this->assertSame( $silent, $ask( $place, $lower ), 'Not of another page.' );
+		$refuse = static fn ( array $caps, string $cap, int $user_id, array $about ): array => 'edit_post' === $cap && array( $page ) === $about ? array( 'do_not_allow' ) : $caps;
+		add_filter( 'map_meta_cap', $refuse, 10, 4 );
+		$this->assertSame( $silent, $ask( $place, $page ) );
+	}
+
+	/**
+	 * An administrator of one site does not know who has an account on the others.
+	 */
+	public function test_an_account_of_another_site_is_not_named(): void {
+		if ( ! is_multisite() ) {
+			$this->markTestSkipped( 'Only on a network.' );
+		}
+		$person = Grants::person( '', null, array( 'display_name' => 'Kim Stranger' ) );
+		$values = array(
+			'responsible' => $person,
+			'audience'    => array( array( 'type' => 'place', 'department' => $this->sales ) ), // phpcs:ignore WordPress.Arrays.ArrayDeclarationSpacing -- One rule.
+		);
+		wp_set_current_user( Grants::administrator() );
+		$this->assertStringStartsWith( 'Kim Stranger does not belong to the audience.', $this->ask( 'audience', $values )[1]['outsider'] );
+		remove_user_from_blog( $person, get_current_blog_id() );
+		$this->assertSame( '', $this->ask( 'audience', $values )[1]['outsider'] );
+	}
+
+	/**
+	 * Nobody reads a page in the Trash, and nobody can choose it.
+	 */
+	public function test_a_page_above_in_the_trash_counts_as_none(): void {
+		Departments::add( 'Field Sales', $this->sales );
+		$above = $this->page( 'Above', 0, array( "department-$this->sales" ) );
+		$page  = $this->page( 'Page', $above );
+		$this->log_in();
+		$this->assertCount( 1, More_Readers::of_page( get_post( $page ) ) );
+		wp_trash_post( $above );
+		$this->assertSame( array( array( 'Sales with sub-departments' ), null, true ), $this->audiences( array( 'parent' => $above ) ) );
+		$this->assertSame( array(), More_Readers::of_page( get_post( $page ) ) );
+		$this->assertSame( $above, get_post( $page )->post_parent, 'It comes back with the page.' );
+	}
+
+	public function test_the_state_of_a_page_is_said_once(): void {
+		$this->page( 'Own', 0, null, array( 'post_status' => 'private' ) );
+		wp_set_current_user( Grants::administrator() );
+		$this->assertSame( 'Own (Private)', $this->ask( 'places' )[1][0]['title'] );
+	}
+
+	/**
 	 * Returns IDs, the highest first.
 	 *
 	 * @param int[] $ids IDs.
@@ -260,7 +335,8 @@ final class InfoPagesEditorTest extends WP_UnitTestCase {
 		);
 		$head   = $this->log_in();
 		$this->assertSame( '', $this->ask( 'audience', $values )[1]['outsider'], 'A head sees the assignments in their department only.' );
-		$this->assertStringStartsWith( 'Robin Head does not belong to the audience.', $this->ask( 'audience', array( 'responsible' => $head ) + $values )[1]['outsider'] );
+		$leads = array( array( 'department' => $this->sales, 'position' => Departments::add_position( 'Lead' ) ) + $rule ); // phpcs:ignore WordPress.Arrays.ArrayDeclarationSpacing -- One rule.
+		$this->assertStringStartsWith( 'Robin Head does not belong to the audience.', $this->ask( 'audience', array( 'responsible' => $head, 'audience' => $leads ) )[1]['outsider'] ); // phpcs:ignore WordPress.Arrays.ArrayDeclarationSpacing -- A pair.
 		$this->assertSame( '', $this->ask( 'audience', array( 'responsible' => $head, 'audience' => array() ) )[1]['outsider'], 'Nobody has been chosen yet.' ); // phpcs:ignore WordPress.Arrays.ArrayDeclarationSpacing -- A pair.
 		wp_set_current_user( Grants::administrator() );
 		$this->assertStringStartsWith( 'Kim Colleague does not belong to the audience.', $this->ask( 'audience', $values )[1]['outsider'] );

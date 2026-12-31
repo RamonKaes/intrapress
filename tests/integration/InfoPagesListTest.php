@@ -259,11 +259,29 @@ final class InfoPagesListTest extends WP_UnitTestCase {
 			$html = $this->show( array( 'intrapress_area' => $area ) );
 			$this->assertSame( array(), self::rows( $html, '~(x)~' ) );
 			$this->assertStringNotContainsString( 'Support', $html );
+			$this->assertSame( 'An area without info pages for you', self::areas( $html )[1], 'The list is filtered, so it does not say "All areas".' );
 		}
 		$this->assertCount( 5, $filtered( 'nothing' ) );
 		wp_set_current_user( Grants::administrator() );
 		$this->assertSame( array( 'Hidden' ), $filtered( "department-$this->support" ) );
 		$this->assertContains( 'Support', self::areas( $this->show() )[0] );
+	}
+
+	/**
+	 * The Trash is a list of its own, and so are the areas in it.
+	 */
+	public function test_the_filter_of_the_trash_has_the_areas_of_the_pages_there(): void {
+		$trash = array( 'post_status' => 'trash' );
+		$this->page( 'Here' );
+		$this->page( 'Gone', 0, array( "department-$this->sales" ), $trash );
+		$this->page( 'Gone as well', 0, array( "department-$this->sales" ), $trash, 'organization' );
+		$this->page( 'Of others', 0, array( "department-$this->support" ), $trash, "department-$this->support" );
+		$this->log_in_head();
+		$this->assertNull( self::areas( $this->show() ) );
+		wp_set_current_user( Grants::administrator() );
+		$this->assertNull( self::areas( $this->show() ) );
+		$this->assertSame( array( 'All areas', 'Organization', 'Sales', 'Support' ), self::areas( $this->show( $trash ) )[0] );
+		$this->assertSame( array( 'Gone as well' ), array_keys( self::rows( $this->show( $trash + array( 'intrapress_area' => 'organization' ) ), '~(x)~' ) ) );
 	}
 
 	/**

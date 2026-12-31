@@ -86,12 +86,13 @@ final class Content_Form {
 	 * - `data`: what WordPress is about to store
 	 * - `is_begun`: whether it stores it now, or has
 	 * - `is_stored`: whether sender and audience had their turn after that
+	 * - `is_held`: whether it stays a draft because fields of its own were refused
 	 * - `exchange`: change of the audience
 	 * - `level`: level of the hooks in which WordPress saves it, see `Exchange::level()`
 	 *
 	 * @since 0.1.0
 	 *
-	 * @var array<int, array{sender: Scope|null, added: list<Rule>, gone: list<string>, is_given: bool, is_taken: bool, order?: int, error: WP_Error|null, is_stopped: bool, is_incomplete: bool, may_edit: bool, was: string, status: string|null, is_out: bool, data: mixed[], is_begun: bool, is_stored: bool, exchange: Exchange, level: int}>
+	 * @var array<int, array{sender: Scope|null, added: list<Rule>, gone: list<string>, is_given: bool, is_taken: bool, order?: int, error: WP_Error|null, is_stopped: bool, is_incomplete: bool, may_edit: bool, was: string, status: string|null, is_out: bool, data: mixed[], is_begun: bool, is_stored: bool, is_held: bool, exchange: Exchange, level: int}>
 	 */
 	private static array $sent = array();
 
@@ -224,6 +225,7 @@ final class Content_Form {
 			'data'          => array(),
 			'is_begun'      => false,
 			'is_stored'     => false,
+			'is_held'       => false,
 			'exchange'      => $exchange,
 			'level'         => Exchange::level(),
 		);
@@ -387,7 +389,7 @@ final class Content_Form {
 			}
 		}
 		$own                                     = self::fields( (string) get_post_type( $post_id ) );
-		self::$sent[ $post_id ]['is_incomplete'] = null !== $own && ! ( $sent['may_edit'] && $own::save( $post_id ) );
+		self::$sent[ $post_id ]['is_incomplete'] = null !== $own && ! ( $sent['may_edit'] && $own::save( $post_id, Publication::is_out( $sent['was'] ) ) );
 	}
 
 	/**
@@ -421,9 +423,15 @@ final class Content_Form {
 		self::$sent[ $post_id ]['is_incomplete'] = $sent['is_incomplete'] || ( ! $sent['is_stored'] && ! $sent['is_stopped'] );
 		// If WordPress could not store the text at all, the audience is that of before again.
 		$sent['exchange']->end( $sent['is_stored'] || $is_lost );
-		if ( null !== $sent['status'] && null === $sent['error'] && $sent['is_stored'] && ! $sent['is_incomplete'] ) {
-			Publication::finish( $post_id, $sent['status'], $sent['was'] );
+		if ( null === $sent['status'] || null !== $sent['error'] || ! $sent['is_stored'] ) {
+			return;
 		}
+		if ( $sent['is_incomplete'] && ! Publication::is_out( $sent['was'] ) ) {
+			self::$sent[ $post_id ]['is_held'] = true;
+			return;
+		}
+		// One that was out still has what it needs. A refused field is no reason to take it offline.
+		Publication::finish( $post_id, $sent['status'], $sent['was'] );
 	}
 
 	/**
@@ -448,9 +456,10 @@ final class Content_Form {
 		}
 		if ( null !== ( $sent['error'] ?? null ) ) {
 			// Of the rules that go only these can be refused, or that none is left.
-			$closed   = Audiences::rules( array_filter( $sent['gone'], array( Rule::class, 'is_closed' ) ) );
-			$tokens   = array_map( static fn ( Rule $rule ): string => $rule->key(), array( ...$closed, ...$sent['added'] ) );
-			$tokens[] = null === $sent['sender'] ? '' : self::SENDER . Senders::key( $sent['sender'] );
+			$closed = Audiences::rules( array_filter( $sent['gone'], array( Rule::class, 'is_closed' ) ) );
+			$tokens = array_map( static fn ( Rule $rule ): string => $rule->key(), array( ...$closed, ...$sent['added'] ) );
+			// In front, since only some of them are read again.
+			array_unshift( $tokens, null === $sent['sender'] ? '' : self::SENDER . Senders::key( $sent['sender'] ) );
 			$location = add_query_arg( self::AUDIENCE, implode( ',', array( '0', ...array_filter( $tokens ) ) ), $location );
 		}
 		$own     = null === $sent || null === $post || ! $sent['is_stored'] ? null : self::fields( $post->post_type );
@@ -473,7 +482,7 @@ final class Content_Form {
 			$location = remove_query_arg( 'message', $location );
 		}
 
-		$refused = array( ...$refused, ...$other );
+		$refused = array( ...$refused, ...$other, ...array() !== $other && $sent['is_held'] ? array( 'held' ) : array() );
 
 		return array() === $refused ? $location : add_query_arg( self::REFUSED, implode( ',', $refused ), $location );
 	}
@@ -505,7 +514,7 @@ final class Content_Form {
 			return;
 		}
 		$own   = self::fields( $post->post_type );
-		$texts = is_string( $keys ) ? array( self::audience_text( $post, array_slice( explode( ',', $keys ), 0, 5 ) ) ) : array();
+		$texts = is_string( $keys ) ? array( self::audience_text( $post, array_slice( explode( ',', $keys ), 0, Audiences::LIMIT + 2 ) ) ) : array();
 		foreach ( array_unique( explode( ',', is_string( $names ) ? $names : '' ) ) as $name ) {
 			$texts[] = match ( $name ) {
 				'text'    => __( 'It is published, so nothing else was changed either: the new text would have reached the wrong people. What you have written is kept as an autosave.', 'intrapress' ),
@@ -513,6 +522,7 @@ final class Content_Form {
 				'title'   => __( 'What is published needs a title. The old one was kept.', 'intrapress' ),
 				'fields'  => Publication::is_out( $post->post_status ) ? __( 'Not everything could be stored. Please look at what is here now.', 'intrapress' ) : __( 'Not everything could be stored. Please look at what is here now before you publish it.', 'intrapress' ),
 				'type'    => __( 'The type was not changed, and nothing else was either: an audience belongs to the type, and without one everybody could read the text. What you have written is kept as an autosave.', 'intrapress' ),
+				'held'    => Publication::is_out( $post->post_status ) ? '' : __( 'It was not published.', 'intrapress' ),
 				'draft'   => __( 'It is a draft now. Nobody it is meant for sees it until you publish it again.', 'intrapress' ),
 				default   => null === $own ? '' : $own::explain( $name ),
 			};

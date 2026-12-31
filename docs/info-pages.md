@@ -91,7 +91,7 @@ A page below another one can be meant for more people than that one. This is all
 
 People change every day, and a hint that comes and goes with them would help nobody. So it is no protection either: somebody in Sales who works at all locations sees a page for Sales at Hamburg, and none for everybody at Hamburg.
 
-- The page is compared with the one that whoever edits it sees above it, and only if they may edit that one. Otherwise they do not know its whole audience, and the editor says that it cannot be compared. Nothing is ever said about a page they do not see.
+- The page is compared with the one that whoever edits it sees above it, and only if they may edit that one. Otherwise they do not know its whole audience, and the editor says that it cannot be compared. Nothing is ever said about a page they do not see. One in the Trash counts as none, since nobody reads it.
 - If a page gets fewer readers, the pages directly below it can have more than the page. They are named with a link, those they may edit.
 - `Info_Pages\More_Readers` does the comparison, for both editors.
 
@@ -115,10 +115,14 @@ The boxes have the same names and fields.
   named nowhere.
 - **There is no script, so that choice cannot follow the area.** It has the pages of the area the page has, or of the only one somebody has. Whoever chooses another area can choose a page above after saving. The form says before that the page goes to the top there, and names the pages below it that stay and move up.
 - **A new page** shows what it gets: whoever writes is responsible, the first review is in a year, and the mark **As the area gives it** stands for the audience. What is added beside the mark comes on top, and without it the page is for nobody. An empty order is the last place. The mark is gone as soon as the page has an area.
-- **The responsible person** is whoever is there now, or oneself. Everybody else is found by username or email address, as in the other forms of the plugin. The refusal is the same whether there is no account or one that somebody may not choose. Then the page does not go live either.
+- **The responsible person** is whoever is there now, or oneself. Everybody else is found by username or email address, as in the other forms of the plugin. The refusal is the same whether there is no account, one that somebody may not choose, or the one that is responsible already and may not be chosen: nobody learns from it whose address that is. Then a draft does not go live either, and the form
+  says so. A page that is out stays out with the person and the day it had, also if its status changes with the same form.
 - **If the responsible person does not belong to the audience,** the form says so to those who see all assignments of this person. To others it says nothing, as it would tell of assignments.
-- **More readers** than the page above, and pages below with more than this one, are said after each saving. In the box for the audience the one of the page above can be taken over with a checkbox. It puts it in the place of the old one; a rule that is added in the same form comes on top.
-- **An old form takes nothing back:** what a colleague has changed in the meantime stays, unless somebody has changed the same field. A page above that was not taken is told on the next page.
+- **More readers** than the page above, and pages below with more than this one, are said after each saving. In the box for the audience the one of the page above can be taken over with a checkbox, also if the page has none yet. It puts it in the place of the old one; a rule that is added in the same form comes on top. It is the audience of the page that
+  stands above after saving: a page that was chosen there and is refused gives none.
+- **An old form does not take back** what a colleague has changed in the meantime of the area, the audience, the page above, the responsible person and the review date, unless somebody has changed the same field. Title, text and order are those of the form that was saved last, as in WordPress. A page above that was not taken is told on
+  the next page.
+- **A preview stores none of these five.** WordPress saves the form of one's own draft for it, and the form stays open. They count when somebody saves.
 - If the theme has templates for info pages, WordPress shows a choice of the parent beside them. It is left out: it would name pages of every area.
 
 ## The list in the admin
@@ -131,7 +135,7 @@ It is the list WordPress has for pages, with each page at the level where somebo
 | **Review date** | Those who may edit the page. For others there is a dash that says so. |
 | **Due for review**, behind the title | Those who may edit the page, from the review date on |
 | **More readers than above**, behind the title | Those who may edit the page and the one above it, see [above](#more-readers-than-the-page-above) |
-| A filter by area | It has the areas of the pages somebody sees, as soon as there are two. An area that has hidden pages only is not named, and whoever types its key gets an empty list, as for an area that does not exist. |
+| A filter by area | It has the areas of the pages somebody sees, as soon as there are two. An area that has hidden pages only is not named, and whoever types its key gets an empty list, as for an area that does not exist. The filter says the same for all of them: an area without info pages for you. In the Trash it has the areas of the pages there. |
 
 **A page in the Trash takes nothing along.** As in WordPress the pages below it stay and move up. The link says before how many there are: "Trash (3 pages below stay)". It counts those directly below that somebody sees, so it tells of no hidden page. The bulk action has no number.
 
@@ -171,9 +175,11 @@ those below it are left out.
 | `of_area` | The audience the area gives, `null` if whoever asks may not write to it |
 | `of_above` | That of the page above. `null` if there is none, and for whoever may not edit it or not write to its audience. |
 | `is_above_known` | Whether they may know the audience of the page above. A page that is hidden, or cannot stand there, counts as none. |
-| `more_readers` | A sentence if the page has [more readers](#more-readers-than-the-page-above) than the one above it. Empty also for whoever may not know it. |
+| `more_readers` | A sentence if the page has [more readers](#more-readers-than-the-page-above) than the one above it. It names the rules. Empty also for whoever may not edit that one. |
 | `below` | The pages directly below that have more readers than this one would have, with `id`, `title` and `link` to the editor. Only those they may edit, and none if `area` is another one than the page has: they stay behind then. |
 | `outsider` | A sentence if the responsible person does not belong to the audience. Empty also for whoever may not know it. |
+
+**The last three say nothing about an `audience` somebody may not write to** in the name of `area`, just as for a department that does not exist: their answer would tell which ones there are. What the page has already is excepted for whoever may edit it.
 
 A new page gets `of_above`, or `of_area` if that is `null`.
 

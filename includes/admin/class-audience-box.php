@@ -185,6 +185,7 @@ final class Audience_Box {
 		}
 		if ( array() === $rules ) {
 			echo '<p>' . esc_html__( 'Nobody yet. A content reaches only those you choose here.', 'intrapress' ) . '</p>';
+			self::show_offer( $post );
 			return;
 		}
 		echo '<fieldset><legend>' . esc_html__( 'Chosen audience', 'intrapress' ) . '</legend>';
@@ -201,6 +202,18 @@ final class Audience_Box {
 		if ( $reach instanceof Reach ) {
 			echo '<p>' . esc_html( $reach->text() ) . '</p>';
 		}
+		self::show_offer( $post );
+	}
+
+	/**
+	 * Shows the choice of another audience the content can take over, if there is one.
+	 *
+	 * @since 0.1.0
+	 *
+	 * @param WP_Post $post Content.
+	 */
+	private static function show_offer( WP_Post $post ): void {
+		$own   = Content_Form::fields( $post->post_type );
 		$offer = null === $own ? null : $own::offered_audience( $post->ID );
 		if ( null !== $offer ) {
 			// It is another value than for a new content, so that an old form does not take over anything.

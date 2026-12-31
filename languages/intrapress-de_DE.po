@@ -6,7 +6,7 @@ msgstr ""
 "Language-Team: German\n"
 "Last-Translator: Ramon Kaes\n"
 "MIME-Version: 1.0\n"
-"PO-Revision-Date: 2026-12-31T09:15:44+00:00\n"
+"PO-Revision-Date: 2026-12-31T09:36:38+00:00\n"
 "POT-Creation-Date: 2026-12-22T18:59:36+00:00\n"
 "Plural-Forms: nplurals=2; plural=(n != 1);\n"
 "Project-Id-Version: IntraPress 0.1.0\n"
@@ -659,6 +659,9 @@ msgstr "Nicht alles konnte gespeichert werden. Bitte sieh nach, was jetzt hier s
 msgid "The type was not changed, and nothing else was either: an audience belongs to the type, and without one everybody could read the text. What you have written is kept as an autosave."
 msgstr "Der Inhaltstyp wurde nicht geändert, und auch sonst nichts: Eine Zielgruppe gehört zum Inhaltstyp, und ohne sie könnten alle den Text lesen. Was du geschrieben hast, ist als automatische Speicherung erhalten."
 
+msgid "It was not published."
+msgstr "Es wurde nicht veröffentlicht."
+
 msgid "It is a draft now. Nobody it is meant for sees it until you publish it again."
 msgstr "Es ist jetzt ein Entwurf. Niemand, für den es bestimmt ist, sieht es, bis du es wieder veröffentlichst."
 
@@ -965,8 +968,11 @@ msgstr "Das Prüfdatum wurde nicht geändert. Eine veröffentlichte Seite brauch
 msgid "No audience was taken over: there is no page above, or you may not write to all its readers."
 msgstr "Es wurde keine Zielgruppe übernommen: Darüber steht keine Seite, oder du darfst nicht an alle schreiben, die sie lesen."
 
-msgid "The page does not stand below the one you chose: that one belongs to another area, or stands below this page itself. Please look at where it stands now."
-msgstr "Die Seite steht nicht unter der gewählten: Diese gehört zu einem anderen Bereich oder steht selbst unter dieser Seite. Bitte sieh nach, wo sie jetzt steht."
+msgid "The page does not stand below the one you chose. That one may belong to another area by now, or stand below this page itself. Please look at where it stands now."
+msgstr "Die Seite steht nicht unter der, die du gewählt hast. Jene gehört vielleicht inzwischen zu einem anderen Bereich oder steht selbst unter dieser Seite. Bitte sieh nach, wo die Seite jetzt steht."
+
+msgid "The responsible person and the review date could not be stored. Please try again."
+msgstr "Die verantwortliche Person und der Prüftermin konnten nicht gespeichert werden. Bitte versuch es noch einmal."
 
 msgid "View info page"
 msgstr "Infoseite ansehen"
@@ -1054,6 +1060,9 @@ msgstr "Seite „%s“:"
 
 msgid "All areas"
 msgstr "Alle Bereiche"
+
+msgid "An area without info pages for you"
+msgstr "Ein Bereich ohne Infoseiten für dich"
 
 msgid "Filter by area"
 msgstr "Nach Bereich filtern"
@@ -3628,11 +3637,11 @@ msgstr "Die Zielgruppe der Seite darüber. Null, wenn es keine gibt oder wenn du
 msgid "Whether you may know the audience of the page above. Also true if there is no page above."
 msgstr "Ob du die Zielgruppe der Seite darüber kennen darfst. Auch wahr, wenn es keine Seite darüber gibt."
 
-msgid "A sentence that says so if the page reaches people who do not see the one above it. Empty otherwise, and if you may not know it."
-msgstr "Ein Satz, der es sagt, wenn die Seite Personen erreicht, die die Seite darüber nicht sehen. Sonst leer, auch wenn du es nicht wissen darfst."
+msgid "A sentence that says so if the page reaches people who do not see the one above it. Empty otherwise, and if you may not edit that one or write to this audience."
+msgstr "Ein Satz, der darauf hinweist, wenn die Seite Leute erreicht, die die Seite darüber nicht sehen. Sonst leer, und auch, wenn du jene nicht bearbeiten oder dieser Zielgruppe nicht schreiben darfst."
 
-msgid "The pages directly below it that reach people who do not see this one, as far as you may edit them: ID, title and address of the editor."
-msgstr "Die Seiten direkt darunter, die Personen erreichen, die diese nicht sehen, soweit du sie bearbeiten darfst: ID, Titel und Adresse des Editors."
+msgid "The pages directly below it that reach people who do not see this one, as far as you may edit them: ID, title and address of the editor. None if you may not write to this audience."
+msgstr "Die Seiten direkt darunter, die Leute erreichen, die diese nicht sehen, soweit du sie bearbeiten darfst: ID, Titel und Adresse des Editors. Keine, wenn du dieser Zielgruppe nicht schreiben darfst."
 
 msgid "A sentence that says so if the responsible person does not belong to the audience. Empty otherwise, and if you may not know it."
 msgstr "Ein Satz, falls die verantwortliche Person nicht zur Zielgruppe gehört. Sonst leer, auch wenn du es nicht wissen darfst."

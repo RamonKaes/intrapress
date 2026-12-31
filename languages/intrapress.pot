@@ -8,7 +8,7 @@ msgstr ""
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "MIME-Version: 1.0\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
-"POT-Creation-Date: 2026-12-31T09:15:43+00:00\n"
+"POT-Creation-Date: 2026-12-31T09:36:37+00:00\n"
 "Project-Id-Version: IntraPress 0.1.0\n"
 "Report-Msgid-Bugs-To: https://wordpress.org/support/plugin/intrapress\n"
 "X-Domain: intrapress\n"
@@ -659,6 +659,9 @@ msgstr ""
 msgid "The type was not changed, and nothing else was either: an audience belongs to the type, and without one everybody could read the text. What you have written is kept as an autosave."
 msgstr ""
 
+msgid "It was not published."
+msgstr ""
+
 msgid "It is a draft now. Nobody it is meant for sees it until you publish it again."
 msgstr ""
 
@@ -965,7 +968,10 @@ msgstr ""
 msgid "No audience was taken over: there is no page above, or you may not write to all its readers."
 msgstr ""
 
-msgid "The page does not stand below the one you chose: that one belongs to another area, or stands below this page itself. Please look at where it stands now."
+msgid "The page does not stand below the one you chose. That one may belong to another area by now, or stand below this page itself. Please look at where it stands now."
+msgstr ""
+
+msgid "The responsible person and the review date could not be stored. Please try again."
 msgstr ""
 
 msgid "View info page"
@@ -1053,6 +1059,9 @@ msgid "Page “%s”:"
 msgstr ""
 
 msgid "All areas"
+msgstr ""
+
+msgid "An area without info pages for you"
 msgstr ""
 
 msgid "Filter by area"
@@ -3628,10 +3637,10 @@ msgstr ""
 msgid "Whether you may know the audience of the page above. Also true if there is no page above."
 msgstr ""
 
-msgid "A sentence that says so if the page reaches people who do not see the one above it. Empty otherwise, and if you may not know it."
+msgid "A sentence that says so if the page reaches people who do not see the one above it. Empty otherwise, and if you may not edit that one or write to this audience."
 msgstr ""
 
-msgid "The pages directly below it that reach people who do not see this one, as far as you may edit them: ID, title and address of the editor."
+msgid "The pages directly below it that reach people who do not see this one, as far as you may edit them: ID, title and address of the editor. None if you may not write to this audience."
 msgstr ""
 
 msgid "A sentence that says so if the responsible person does not belong to the audience. Empty otherwise, and if you may not know it."

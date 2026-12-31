@@ -49,7 +49,7 @@ final class New_Page {
 	}
 
 	/**
-	 * Returns what will stand above a page that gets an area: what was chosen, if it can stand there.
+	 * Returns what will stand above a page that gets an area: what was chosen, if it can stand there. One in the Trash gives nothing, see `Places::above()`.
 	 *
 	 * @since 0.1.0
 	 *
@@ -58,7 +58,7 @@ final class New_Page {
 	 * @return int ID, or 0 if the page goes to the top.
 	 */
 	public static function above( Scope $area, int $chosen ): int {
-		$is_possible = $chosen > 0 && Known_Ids::NONE !== Known_Ids::post( $chosen ) && null === Place::refusal( array( Senders::key( $area ) ), $chosen );
+		$is_possible = $chosen > 0 && 'trash' !== get_post_status( $chosen ) && Known_Ids::NONE !== Known_Ids::post( $chosen ) && null === Place::refusal( array( Senders::key( $area ) ), $chosen );
 
 		return $is_possible ? $chosen : 0;
 	}

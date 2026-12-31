@@ -63,10 +63,11 @@ interface Own_Fields {
 	 *
 	 * @since 0.1.0
 	 *
-	 * @param int $post_id ID of the content.
-	 * @return bool Whether all of it is stored. If not, the content does not go live.
+	 * @param int  $post_id ID of the content.
+	 * @param bool $was_out Whether it was published or scheduled before the form was sent. While it is stored, it can be a draft.
+	 * @return bool Whether all of it is stored. If not, a content that was not out does not go live.
 	 */
-	public static function save( int $post_id ): bool;
+	public static function save( int $post_id, bool $was_out ): bool;
 
 	/**
 	 * Says what was not done as the form wanted it, after everything is stored.

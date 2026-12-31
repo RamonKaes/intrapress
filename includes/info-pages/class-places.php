@@ -10,6 +10,7 @@ namespace IntraPress\Info_Pages;
 
 use IntraPress\Audience\Senders;
 use IntraPress\Permissions\Scope;
+use IntraPress\Visibility\Tree;
 use WP_Post;
 use WP_Query;
 
@@ -96,6 +97,20 @@ final class Places {
 		}
 
 		return $places;
+	}
+
+	/**
+	 * Returns the page above one, as whoever is logged in sees it. One in the Trash is none: nobody reads it, and nobody can choose it.
+	 *
+	 * @since 0.1.0
+	 *
+	 * @param WP_Post $page Page.
+	 * @return int|null ID, 0 if the page stands at the top for them, or null if the database does not answer.
+	 */
+	public static function above( WP_Post $page ): ?int {
+		$above = Tree::above( $page );
+
+		return null !== $above && $above > 0 && 'trash' === get_post_status( $above ) ? 0 : $above;
 	}
 
 	/**
@@ -198,7 +213,7 @@ final class Places {
 	}
 
 	/**
-	 * Returns the title of a page.
+	 * Returns the title of a page. Outside of the admin `get_the_title()` puts "Private:" in front of it, and the state is said elsewhere.
 	 *
 	 * @since 0.1.0
 	 *
@@ -206,7 +221,9 @@ final class Places {
 	 * @return string HTML.
 	 */
 	public static function title( WP_Post $page ): string {
-		$title = trim( wp_strip_all_tags( get_the_title( $page ) ) );
+		/** This filter is documented in wp-includes/post-template.php */
+		$title = apply_filters( 'the_title', $page->post_title, $page->ID ); // phpcs:ignore WordPress.NamingConventions.PrefixAllGlobals -- A hook of WordPress.
+		$title = is_string( $title ) ? trim( wp_strip_all_tags( $title ) ) : '';
 
 		return '' === $title ? esc_html__( '(no title)', 'intrapress' ) : $title;
 	}

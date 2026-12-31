@@ -215,10 +215,11 @@ final class News_Form implements Own_Fields {
 	 *
 	 * @since 0.1.0
 	 *
-	 * @param int $post_id ID of the item.
+	 * @param int  $post_id ID of the item.
+	 * @param bool $was_out Not used: none of the fields is needed for it.
 	 * @return bool False if it could not be stored as it was sent.
 	 */
-	public static function save( int $post_id ): bool {
+	public static function save( int $post_id, bool $was_out ): bool {
 		$nonce = sanitize_key( wp_unslash( $_POST[ self::FORM . '_nonce' ] ?? '' ) );
 		if ( $post_id < 1 || false === wp_verify_nonce( $nonce, self::FORM . '_' . $post_id ) ) {
 			return true;
@@ -291,8 +292,10 @@ final class News_Form implements Own_Fields {
 	 * @param array<string, int> $counts   Numbers of items.
 	 * @return mixed
 	 */
-	public static function add_bulk_messages( mixed $messages, array $counts ): mixed {
+	public static function add_bulk_messages( mixed $messages, array $counts = array() ): mixed {
 		if ( is_array( $messages ) ) {
+			$counts += array_fill_keys( array( 'updated', 'locked', 'deleted', 'trashed', 'untrashed' ), 0 );
+
 			$messages[ Post_Type::NAME ] = array(
 				/* translators: %s: number of news items. */
 				'updated'   => _n( '%s news item updated.', '%s news items updated.', $counts['updated'], 'intrapress' ),

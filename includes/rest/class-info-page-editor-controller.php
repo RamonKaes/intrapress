@@ -9,13 +9,17 @@
 namespace IntraPress\REST;
 
 use IntraPress\Admin\Info_Page_Form;
+use IntraPress\Audience\Audiences;
 use IntraPress\Audience\Field;
 use IntraPress\Audience\Rule;
+use IntraPress\Audience\Rules;
 use IntraPress\Audience\Senders;
+use IntraPress\Capabilities;
 use IntraPress\Info_Pages\More_Readers;
 use IntraPress\Info_Pages\New_Page;
 use IntraPress\Info_Pages\Places;
 use IntraPress\Info_Pages\Responsible;
+use IntraPress\Permissions\Module;
 use IntraPress\Permissions\Scope;
 use WP_Error;
 use WP_Post;
@@ -184,11 +188,13 @@ final class Info_Page_Editor_Controller extends WP_REST_Controller {
 			}
 			$given[ $name ] = null === $audience ? null : array_map( static fn ( Rule $rule ): array => Field::values( $rule ), $audience );
 		}
-		$user_id = self::id( $request, 'responsible' );
-		$page_id = self::id( $request, 'page' );
-		$stored  = $page_id > 0 ? Senders::of( $page_id ) : null;
+		$user_id  = self::id( $request, 'responsible' );
+		$page_id  = self::id( $request, 'page' );
+		$stored   = $page_id > 0 ? Senders::of( $page_id ) : null;
+		$is_known = self::is_known( $rules, $area, $page_id );
+		$rules    = $is_known ? $rules : array();
 		// With another area nothing stands below it any more: the pages there stay in the old one.
-		$below = $stored instanceof Scope && $stored->equals( $area ) ? More_Readers::below( $page_id, $rules ) : array();
+		$below = $is_known && $stored instanceof Scope && $stored->equals( $area ) ? More_Readers::below( $page_id, $rules ) : array();
 		$name  = array() !== $rules && false === Responsible::belongs_to( $user_id, $rules ) ? get_userdata( $user_id ) : false;
 
 		return new WP_REST_Response(
@@ -206,6 +212,25 @@ final class Info_Page_Editor_Controller extends WP_REST_Controller {
 				'outsider'       => false === $name ? '' : Info_Page_Form::outsider( $name->display_name ),
 			)
 		);
+	}
+
+	/**
+	 * Tells whether something can be said about rules: whoever asks may write to all they reach in the name of the area, or the page has them already and they may edit it. Otherwise the names in the answer would tell which departments and locations there are.
+	 *
+	 * @since 0.1.0
+	 *
+	 * @param Rule[] $rules   Rules.
+	 * @param Scope  $area    Area of the page.
+	 * @param int    $page_id ID of the page, 0 for one that is not stored yet.
+	 * @return bool False also for what does not exist.
+	 *
+	 * @phpstan-param list<Rule> $rules
+	 */
+	private static function is_known( array $rules, Scope $area, int $page_id ): bool {
+		$stored = $page_id > 0 && current_user_can( 'edit_post', $page_id ) ? Audiences::keys( $page_id ) : array();
+		$keys   = array_map( static fn ( Rule $rule ): string => $rule->key(), $rules );
+
+		return ! $stored instanceof WP_Error && null === Rules::check( $rules, array_values( array_intersect( $stored, $keys ) ), Capabilities::may_address( Module::Info_Pages, $area ) );
 	}
 
 	/**
@@ -272,8 +297,8 @@ final class Info_Page_Editor_Controller extends WP_REST_Controller {
 				'of_area'        => array( __( 'The audience the area gives, or null if you may not write to it.', 'intrapress' ), $rules ),
 				'of_above'       => array( __( 'The audience of the page above. Null if there is none, or if you may not edit it or write to its audience.', 'intrapress' ), $rules ),
 				'is_above_known' => array( __( 'Whether you may know the audience of the page above. Also true if there is no page above.', 'intrapress' ), 'boolean' ),
-				'more_readers'   => array( __( 'A sentence that says so if the page reaches people who do not see the one above it. Empty otherwise, and if you may not know it.', 'intrapress' ), 'string' ),
-				'below'          => array( __( 'The pages directly below it that reach people who do not see this one, as far as you may edit them: ID, title and address of the editor.', 'intrapress' ), 'array' ),
+				'more_readers'   => array( __( 'A sentence that says so if the page reaches people who do not see the one above it. Empty otherwise, and if you may not edit that one or write to this audience.', 'intrapress' ), 'string' ),
+				'below'          => array( __( 'The pages directly below it that reach people who do not see this one, as far as you may edit them: ID, title and address of the editor. None if you may not write to this audience.', 'intrapress' ), 'array' ),
 				'outsider'       => array( __( 'A sentence that says so if the responsible person does not belong to the audience. Empty otherwise, and if you may not know it.', 'intrapress' ), 'string' ),
 			)
 		);

@@ -113,7 +113,7 @@ final class Info_Page_List {
 	 * @param string $column  Column.
 	 * @param int    $post_id ID of the page.
 	 */
-	public static function show_column( string $column, int $post_id ): void {
+	public static function show_column( string $column = '', int $post_id = 0 ): void {
 		$field = str_starts_with( $column, self::COLUMN ) ? Field::tryFrom( substr( $column, strlen( self::COLUMN ) ) ) : null;
 		if ( null === $field ) {
 			return;
@@ -141,7 +141,7 @@ final class Info_Page_List {
 	 * @param WP_Post|null $post   Post. Older versions of WordPress ask for menu items as well, also for one whose content is gone.
 	 * @return mixed
 	 */
-	public static function states( mixed $states, ?WP_Post $post ): mixed {
+	public static function states( mixed $states, ?WP_Post $post = null ): mixed {
 		if ( null === $post || Post_Type::NAME !== $post->post_type || ! is_array( $states ) || ! current_user_can( 'edit_post', $post->ID ) ) {
 			return $states;
 		}
@@ -209,7 +209,7 @@ final class Info_Page_List {
 	 * @param string $type  Post type.
 	 * @param string $which `top` or `bottom`.
 	 */
-	public static function show_filter( string $type, string $which = 'top' ): void {
+	public static function show_filter( string $type = '', string $which = 'top' ): void {
 		if ( Post_Type::NAME !== $type || 'top' !== $which ) {
 			return;
 		}
@@ -222,6 +222,10 @@ final class Info_Page_List {
 		$options = Choices::option( '', __( 'All areas', 'intrapress' ), $chosen );
 		foreach ( $areas as $key => $name ) {
 			$options .= Choices::option( $key, $name, $chosen );
+		}
+		if ( '' !== $chosen && ! isset( $areas[ $chosen ] ) ) {
+			// The same for one with hidden pages only, for one without any and for one that does not exist.
+			$options .= Choices::option( $chosen, __( 'An area without info pages for you', 'intrapress' ), $chosen );
 		}
 		// phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- `Choices::option()` escapes the options.
 		printf( '<label for="intrapress-area" class="screen-reader-text">%1$s</label><select name="%2$s" id="intrapress-area">%3$s</select>', esc_html__( 'Filter by area', 'intrapress' ), esc_attr( self::FILTER ), $options );
@@ -238,7 +242,8 @@ final class Info_Page_List {
 		$pages = new WP_Query(
 			array(
 				'post_type'      => Post_Type::NAME,
-				'post_status'    => 'any',
+				// The Trash is a list of its own.
+				'post_status'    => 'trash' === ( $_GET['post_status'] ?? '' ) ? 'trash' : 'any', // phpcs:ignore WordPress.Security.NonceVerification.Recommended, WordPress.Security.ValidatedSanitizedInput -- Nothing is changed, and it is only compared.
 				'posts_per_page' => -1,
 				'fields'         => 'ids',
 				'orderby'        => 'none',

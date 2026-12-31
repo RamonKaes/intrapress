@@ -364,6 +364,73 @@ final class InfoPagesFormTest extends WP_UnitTestCase {
 		$this->assertSame( array( $all ), $this->stored( $page )[1] );
 	}
 
+	/**
+	 * A page can have an area and no audience, such as one of an import.
+	 */
+	public function test_a_page_for_nobody_is_offered_the_audience_of_the_page_above(): void {
+		$this->log_in();
+		$team  = "department-$this->sales";
+		$above = $this->page( $this->sales );
+		$page  = $this->page( $this->sales, $above, array( 'post_status' => 'draft' ), array() );
+		$take  = array( 'intrapress_audience' => array( 'given' => 'offered' ) );
+		$this->assertStringEndsWith( 'It is: Sales without sub-departments.', $this->offer( $page ) );
+		$this->assertSame( '', $this->send( $page, $this->untouched( $page ), $take ) );
+		$this->assertSame( array( $team ), $this->stored( $page )[1] );
+
+		// A draft can be for nobody again. A page that is out cannot, so it is not offered there.
+		wp_update_post( array( 'ID' => $above, 'post_status' => 'draft' ) ); // phpcs:ignore WordPress.Arrays.ArrayDeclarationSpacing -- One post.
+		$this->with( $above, array() );
+		$this->assertStringContainsString( 'It is: Nobody.', $this->offer( $page ) );
+		wp_publish_post( $page );
+		$this->assertSame( 'publish', get_post_status( $page ) );
+		$this->assertSame( '', $this->offer( $page ) );
+	}
+
+	/**
+	 * What is taken over is the audience of the page that stands above after the form was stored.
+	 */
+	public function test_the_audience_comes_from_the_page_that_really_stands_above(): void {
+		$this->log_in();
+		$team  = "department-$this->sales";
+		$all   = "departments-$this->sales";
+		$first = $this->page( $this->sales, 0, array(), array( "department-$this->it" ) );
+		$other = $this->page( $this->sales, 0, array(), array( $team ) );
+		$page  = $this->page( $this->sales, $first, array(), array( $all ) );
+		$below = $this->page( $this->sales, $page, array(), array( 'organization' ) );
+		$take  = array( 'intrapress_audience' => array( 'given' => 'offered' ) );
+		$old   = $this->untouched( $page );
+		// Below one of its own it cannot stand.
+		$this->assertStringContainsString( 'No audience was taken over', $this->send( $page, $old, $take + array( 'parent_id' => $below ) ) );
+		$this->assertSame( array( array( $all ), $first ), array_slice( $this->stored( $page ), 1, 2 ) );
+		// Somebody else moves it, in a request of their own. The old form does not move it back.
+		$GLOBALS['wpdb']->update( $GLOBALS['wpdb']->posts, array( 'post_parent' => $other ), array( 'ID' => $page ) );
+		clean_post_cache( $page );
+		$this->assertSame( '', $this->send( $page, $old, $take ) );
+		$this->assertSame( array( array( $team ), $other ), array_slice( $this->stored( $page ), 1, 2 ) );
+		// One in the Trash gives nothing.
+		$this->with( $page, array( $all ) );
+		$this->assertNotSame( '', $this->offer( $page ) );
+		wp_trash_post( $other );
+		$this->assertSame( '', $this->offer( $page ) );
+		$this->assertStringContainsString( 'No audience was taken over', $this->send( $page, $this->untouched( $page ), $take ) );
+		$this->assertSame( array( $all ), $this->stored( $page )[1] );
+	}
+
+	/**
+	 * The first of the rules is allowed, and the last one is not.
+	 */
+	public function test_the_reason_is_also_told_with_many_rules(): void {
+		$this->log_in( 'head_of_department' );
+		$page            = $this->page( $this->sales );
+		$rules           = array_map( fn ( int $number ): string => "department-$this->sales-position-" . Departments::add_position( "Position $number" ), range( 1, 5 ) );
+		$_GET            = array( 'intrapress_audience_refused' => implode( ',', array( '0', ...$rules, "department-$this->it" ) ) );
+		$GLOBALS['post'] = get_post( $page ); // phpcs:ignore WordPress.WP.GlobalVariablesOverride.Prohibited -- As in the editor.
+		set_current_screen( Post_Type::NAME );
+		ob_start();
+		Content_Form::show_refused();
+		$this->assertStringContainsString( 'You are not allowed to write to everybody this rule reaches.', (string) ob_get_clean() );
+	}
+
 	public function test_more_readers_are_told_after_saving(): void {
 		$this->log_in( 'head_of_department' );
 		Departments::add( 'Field Sales', $this->sales );
@@ -484,6 +551,46 @@ final class InfoPagesFormTest extends WP_UnitTestCase {
 		$this->assertSame( $user_id, $this->stored( $page )[4] );
 	}
 
+	/**
+	 * For a preview WordPress stores the form of one's own draft, and the form stays open. What it shows would be older than what is stored then.
+	 */
+	public function test_person_and_day_chosen_for_a_preview_wait_until_somebody_saves(): void {
+		$user_id = $this->log_in();
+		$other   = Grants::person();
+		$page    = $this->page( $this->sales, 0, array( 'post_status' => 'draft', 'post_author' => $user_id ) ); // phpcs:ignore WordPress.Arrays.ArrayDeclarationSpacing -- One page.
+		( new Details( $other, '2030-01-01' ) )->store( $page );
+		$old = $this->untouched( $page );
+		$new = array(
+			'intrapress_info_page' => array(
+				'responsible' => (string) $user_id,
+				'review'      => '2031-01-01',
+			),
+		);
+		$this->assertSame( '', $this->send( $page, $old, $new + array( 'wp-preview' => 'dopreview', 'post_title' => 'For a preview' ) ) ); // phpcs:ignore WordPress.Arrays.ArrayDeclarationSpacing -- One form.
+		$this->assertSame( array( 'For a preview', $other, '2030-01-01' ), array( get_post( $page )->post_title, ...array_slice( $this->stored( $page ), 4 ) ) );
+		// Taken back in the same form, and chosen in it again.
+		$this->assertSame( '', $this->send( $page, $old ) );
+		$this->assertSame( array( $other, '2030-01-01' ), array_slice( $this->stored( $page ), 4 ) );
+		$this->assertSame( '', $this->send( $page, $old, $new ) );
+		$this->assertSame( array( $user_id, '2031-01-01' ), array_slice( $this->stored( $page ), 4 ) );
+	}
+
+	/**
+	 * Whoever sees the name of the responsible person does not know their username or address.
+	 */
+	public function test_a_typed_name_does_not_confirm_who_is_responsible(): void {
+		$this->log_in( 'head_of_department' );
+		$stranger = Grants::person( '', null, array( 'user_login' => 'berta' ) );
+		Assignments::add( $stranger, array( 'department' => $this->it ) );
+		$page = $this->page( $this->sales );
+		( new Details( $stranger, '2030-01-01' ) )->store( $page );
+		$type = fn ( string $person ): string => $this->send( $page, $this->untouched( $page ), array( 'intrapress_info_page' => array( 'person' => $person ) ) );
+		$this->assertStringStartsWith( 'The responsible person was not changed.', $type( 'nobody' ) );
+		$this->assertSame( $type( 'nobody' ), $type( 'berta' ) );
+		$this->assertSame( '', $this->send( $page, $this->untouched( $page ) ) );
+		$this->assertSame( $stranger, $this->stored( $page )[4] );
+	}
+
 	public function test_only_people_whose_assignments_somebody_sees_become_responsible(): void {
 		$own      = $this->log_in( 'head_of_department' );
 		$known    = Grants::person( '', null, array( 'user_login' => 'anna', 'user_email' => 'anna@example.org', 'display_name' => 'Anna Beck' ) ); // phpcs:ignore WordPress.Arrays.ArrayDeclarationSpacing -- One account.
@@ -495,6 +602,7 @@ final class InfoPagesFormTest extends WP_UnitTestCase {
 		( new Details( $own, '2030-01-01' ) )->store( $page );
 		$refusals = array( $choose( 'berta' ), $choose( 'nobody' ), $choose( 'nobody@example.org' ) );
 		$this->assertStringStartsWith( 'The responsible person was not changed.', $refusals[0] );
+		$this->assertStringEndsWith( ' It was not published.', $refusals[0] );
 		$this->assertCount( 1, array_unique( $refusals ), 'It does not say whether there is an account.' );
 		$this->assertSame( array( 'draft', 'By nobody@example.org', $own ), array( get_post_status( $page ), get_post( $page )->post_title, $this->stored( $page )[4] ) );
 		$this->send( $page, $this->untouched( $page ), array( 'intrapress_info_page' => array( 'responsible' => (string) $stranger ) ) );
@@ -549,6 +657,10 @@ final class InfoPagesFormTest extends WP_UnitTestCase {
 		}
 		$this->assertSame( '', $this->send( $page, $this->untouched( $page ), array( 'intrapress_info_page' => array( 'review' => Assignments::day( 0 ) ) ) ) );
 		$this->assertStringContainsString( 'Due for review', $this->box( $page ) );
+
+		// WordPress stores it as a draft for a moment if the status changes. It does not go offline for a day that was refused.
+		$this->assertSame( 'The review date was not changed. A page that is published needs one.', $this->send( $page, $this->untouched( $page ), array( 'visibility' => 'private', 'intrapress_info_page' => array( 'review' => '' ) ) ) ); // phpcs:ignore WordPress.Arrays.ArrayDeclarationSpacing -- One form.
+		$this->assertSame( array( 'private', Assignments::day( 0 ) ), array( get_post_status( $page ), $this->stored( $page )[5] ) );
 
 		// A draft can lose it, and does not go live without one.
 		$draft = $this->page( $this->sales, 0, array( 'post_status' => 'draft' ) );

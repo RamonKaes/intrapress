@@ -11,7 +11,6 @@ namespace IntraPress\Info_Pages;
 use IntraPress\Audience\Audiences;
 use IntraPress\Audience\Rule;
 use IntraPress\Audience\Rule_Type;
-use IntraPress\Visibility\Tree;
 use WP_Error;
 use WP_Post;
 
@@ -60,7 +59,7 @@ final class More_Readers {
 		if ( ! current_user_can( 'edit_post', $page->ID ) ) {
 			return null;
 		}
-		$above = Tree::above( $page );
+		$above = Places::above( $page );
 		$rules = Audiences::of( $page->ID );
 
 		return null === $above || $rules instanceof WP_Error ? null : self::rules( $rules, $above );

@@ -204,7 +204,7 @@ final class Info_Page_Form implements Own_Fields {
 			$area    = $choices instanceof WP_Error ? $choices : Senders::from_key( $choices->only );
 		}
 		if ( $area instanceof Scope ) {
-			$above   = (int) Tree::above( $post );
+			$above   = (int) Places::above( $post );
 			$places  = Places::of( $area, $post->ID );
 			$shown   = in_array( $above, array_column( $places, 'id' ), true ) ? $above : 0;
 			$options = Choices::option( 0, __( 'None, it stands at the top', 'intrapress' ), $shown );
@@ -330,7 +330,7 @@ final class Info_Page_Form implements Own_Fields {
 	}
 
 	/**
-	 * Offers the audience of the page above, if the page has another one.
+	 * Offers the audience of the page above, if the page has another one. For nobody only if it is not published: one that is needs an audience.
 	 *
 	 * @since 0.1.0
 	 *
@@ -340,10 +340,10 @@ final class Info_Page_Form implements Own_Fields {
 	public static function offered_audience( int $post_id ): ?array {
 		$post  = get_post( $post_id );
 		$area  = null === $post ? null : Senders::of( $post_id );
-		$above = $area instanceof Scope && null !== $post ? New_Page::above( $area, (int) Tree::above( $post ) ) : 0;
+		$above = $area instanceof Scope && null !== $post ? New_Page::above( $area, (int) Places::above( $post ) ) : 0;
 		$rules = $area instanceof Scope ? New_Page::audience_of_above( $area, $above ) : null;
 		$own   = Audiences::of( $post_id );
-		if ( null === $post || ! is_array( $rules ) || ! is_array( $own ) || self::keys( $rules ) === self::keys( $own ) ) {
+		if ( null === $post || ! is_array( $rules ) || ! is_array( $own ) || self::keys( $rules ) === self::keys( $own ) || ( array() === $rules && Publication::is_out( $post->post_status ) ) ) {
 			return null;
 		}
 		$labels = array_map( static fn ( Rule $rule ): string => $rule->label(), $rules );
@@ -395,7 +395,7 @@ final class Info_Page_Form implements Own_Fields {
 	 */
 	private static function take_over( int $post_id, array $sent, array $postarr ): array|WP_Error {
 		$area   = $sent['sender'] ?? Senders::of( $post_id, true );
-		$rules  = $area instanceof Scope ? New_Page::audience_of_above( $area, self::chosen_above( $area, $postarr ) ) : null;
+		$rules  = $area instanceof Scope ? New_Page::audience_of_above( $area, self::chosen_above( $post_id, $area, $postarr ) ) : null;
 		$before = Audiences::of( $post_id );
 		if ( $rules instanceof WP_Error || $before instanceof WP_Error ) {
 			return $rules instanceof WP_Error ? $rules : $before;
@@ -412,16 +412,27 @@ final class Info_Page_Form implements Own_Fields {
 	}
 
 	/**
-	 * Returns the page above that was chosen in the form, if the page can stand there.
+	 * Returns the page above that the page has after the form is stored.
 	 *
 	 * @since 0.1.0
 	 *
+	 * @param int     $post_id ID of the page.
 	 * @param Scope   $area    Area the page has then.
 	 * @param mixed[] $postarr Slashed data as it was handed to WordPress.
 	 * @return int ID, or 0 for none.
 	 */
-	private static function chosen_above( Scope $area, array $postarr ): int {
-		return New_Page::above( $area, is_numeric( $postarr['post_parent'] ?? null ) ? (int) $postarr['post_parent'] : 0 );
+	private static function chosen_above( int $post_id, Scope $area, array $postarr ): int {
+		$page   = get_post( $post_id );
+		$chosen = is_numeric( $postarr['post_parent'] ?? null ) ? (int) $postarr['post_parent'] : 0;
+		$shown  = $postarr[ Tree_Queries::SHOWN ] ?? null;
+		if ( null !== $page && is_numeric( $shown ) && (int) $shown === $chosen ) {
+			// An old form moves nothing, see `Tree_Changes`.
+			$chosen = (int) Places::above( $page );
+		}
+		$above = $chosen > 0 ? get_post( $chosen ) : null;
+
+		// It cannot stand below one of its own.
+		return null === $above || in_array( $post_id, array( $chosen, ...Tree::all_above( $above ) ), true ) ? 0 : New_Page::above( $area, $chosen );
 	}
 
 	/**
@@ -446,7 +457,7 @@ final class Info_Page_Form implements Own_Fields {
 			return $sent;
 		}
 		self::$new[ $post_id ] = true;
-		$above                 = self::chosen_above( $area, $postarr );
+		$above                 = self::chosen_above( $post_id, $area, $postarr );
 		if ( $sent['is_given'] && array() === Audiences::keys( $post_id ) ) {
 			$rules = New_Page::audience( $area, $above );
 			if ( $rules instanceof WP_Error ) {
@@ -469,11 +480,14 @@ final class Info_Page_Form implements Own_Fields {
 	 *
 	 * @since 0.1.0
 	 *
-	 * @param int $post_id ID of the page.
+	 * @param int  $post_id ID of the page.
+	 * @param bool $was_out Whether it was out before. Then it keeps a review date, whatever its status is just now.
 	 * @return bool False if it could not be stored as it was sent.
 	 */
-	public static function save( int $post_id ): bool {
-		if ( $post_id < 1 ) {
+	public static function save( int $post_id, bool $was_out ): bool {
+		// phpcs:ignore WordPress.Security.NonceVerification.Missing, WordPress.Security.ValidatedSanitizedInput -- WordPress has checked its nonce, and it is only compared.
+		if ( $post_id < 1 || 'dopreview' === ( $_POST['wp-preview'] ?? '' ) ) {
+			// The form stays open after a preview. Whoever takes a choice back in it would seem to have changed nothing.
 			return true;
 		}
 		$stored = Details::of( $post_id );
@@ -483,7 +497,7 @@ final class Info_Page_Form implements Own_Fields {
 		$sent    = false === wp_verify_nonce( $nonce, self::FORM . '_' . $post_id ) ? array() : wp_unslash( $_POST[ self::FORM ] ?? array() );
 		$sent    = is_array( $sent ) ? $sent : array();
 		$person  = self::sent_person( $before, $sent );
-		$review  = self::sent_review( $before, $sent, Publication::is_out( (string) get_post_status( $post_id ) ) );
+		$review  = self::sent_review( $before, $sent, $was_out );
 		$refused = array_keys(
 			array_filter(
 				array(
@@ -493,12 +507,13 @@ final class Info_Page_Form implements Own_Fields {
 			)
 		);
 
+		$details   = new Details( $person ?? $before->responsible, $review ?? $before->review_date );
+		$is_stored = ( $details->responsible === $stored->responsible && $details->review_date === $stored->review_date ) || $details->store( $post_id );
+		$refused   = $is_stored ? $refused : array( 'care' );
+
 		self::$refused[ $post_id ] = $refused;
 
-		$details   = new Details( $person ?? $before->responsible, $review ?? $before->review_date );
-		$is_stored = $details->responsible === $stored->responsible && $details->review_date === $stored->review_date;
-
-		return ( $is_stored || $details->store( $post_id ) ) && array() === $refused;
+		return array() === $refused;
 	}
 
 	/**
@@ -518,8 +533,10 @@ final class Info_Page_Form implements Own_Fields {
 			return $before->responsible;
 		}
 		$user_id = '' === $name ? (int) $value : Responsible::named( $name );
+		// A name that was typed gets the same answer whoever it belongs to. Otherwise it would say what the username or the address of the responsible person is.
+		$is_kept = '' === $name && $user_id > 0 && $before->responsible === $user_id;
 
-		return ( $user_id > 0 && $before->responsible === $user_id ) || Responsible::can_be_chosen( $user_id ) ? $user_id : null;
+		return $is_kept || Responsible::can_be_chosen( $user_id ) ? $user_id : null;
 	}
 
 	/**
@@ -575,7 +592,8 @@ final class Info_Page_Form implements Own_Fields {
 			'person' => __( 'The responsible person was not changed. You can choose yourself, or somebody whose assignments you see.', 'intrapress' ),
 			'review' => __( 'The review date was not changed. A page that is published needs one.', 'intrapress' ),
 			'taken'  => __( 'No audience was taken over: there is no page above, or you may not write to all its readers.', 'intrapress' ),
-			'above'  => __( 'The page does not stand below the one you chose: that one belongs to another area, or stands below this page itself. Please look at where it stands now.', 'intrapress' ),
+			'above'  => __( 'The page does not stand below the one you chose. That one may belong to another area by now, or stand below this page itself. Please look at where it stands now.', 'intrapress' ),
+			'care'   => __( 'The responsible person and the review date could not be stored. Please try again.', 'intrapress' ),
 			default  => '',
 		};
 	}
@@ -656,10 +674,12 @@ final class Info_Page_Form implements Own_Fields {
 	 * @param int[] $counts   Numbers of pages by what was done.
 	 * @return mixed
 	 *
-	 * @phpstan-param array{updated: int, locked: int, deleted: int, trashed: int, untrashed: int} $counts
+	 * @phpstan-param array{updated?: int, locked?: int, deleted?: int, trashed?: int, untrashed?: int} $counts
 	 */
-	public static function add_bulk_messages( mixed $messages, array $counts ): mixed {
+	public static function add_bulk_messages( mixed $messages, array $counts = array() ): mixed {
 		if ( is_array( $messages ) ) {
+			$counts += array_fill_keys( array( 'updated', 'locked', 'deleted', 'trashed', 'untrashed' ), 0 );
+
 			$messages[ Post_Type::NAME ] = array(
 				/* translators: %s: number of info pages. */
 				'updated'   => _n( '%s info page updated.', '%s info pages updated.', $counts['updated'], 'intrapress' ),

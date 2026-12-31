@@ -82,12 +82,12 @@ final class Responsible {
 	 *
 	 * @param int    $user_id ID of the account.
 	 * @param Rule[] $rules   Rules.
-	 * @return bool|null Null if whoever asks may not see all assignments of this person, or if they cannot be read: the answer would tell of others.
+	 * @return bool|null Null if whoever asks may not see all assignments of this person, or if they cannot be read: the answer would tell of others. The same for an account of another site of the network.
 	 *
 	 * @phpstan-param list<Rule> $rules
 	 */
 	public static function belongs_to( int $user_id, array $rules ): ?bool {
-		$reasons = current_user_can( Capabilities::READ_ASSIGNMENTS, $user_id ) ? Membership::reasons( $user_id, $rules ) : null;
+		$reasons = is_user_member_of_blog( $user_id ) && current_user_can( Capabilities::READ_ASSIGNMENTS, $user_id ) ? Membership::reasons( $user_id, $rules ) : null;
 
 		return is_array( $reasons ) ? array() !== $reasons : null;
 	}
