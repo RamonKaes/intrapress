@@ -683,7 +683,8 @@ final class NewsSavingTest extends WP_UnitTestCase {
 		$this->assertSame( '', $this->save( 'rest', $id, 'publish' ) );
 		$this->assert_new( $id, 'publish' );
 		$this->assert_old( $other );
-		$this->assertSame( array( 200, 200 ), array_map( static fn ( WP_REST_Response $answer ): int => $answer->get_status(), $answers ), (string) wp_json_encode( $answers ) );
+		// An item that is out keeps its audience, and the first one is told so.
+		$this->assertSame( array( 400, 200 ), array_map( static fn ( WP_REST_Response $answer ): int => $answer->get_status(), $answers ), (string) wp_json_encode( $answers ) );
 		$this->assertSame( 'Autosave', get_post( $draft )->post_content );
 	}
 

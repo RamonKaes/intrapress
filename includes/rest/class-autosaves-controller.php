@@ -8,12 +8,16 @@
 
 namespace IntraPress\REST;
 
+use WP_Error;
 use WP_REST_Autosaves_Controller;
+use WP_REST_Controller;
+use WP_REST_Request;
+use WP_REST_Response;
 
 defined( 'ABSPATH' ) || exit;
 
 /**
- * The controller of WordPress, without telling visitors which posts exist. A single autosave is asked for at `Revisions_Controller`.
+ * The controller of WordPress, without telling visitors which posts exist, and with a word if something was not stored. A single autosave is asked for at `Revisions_Controller`.
  *
  * @since 0.1.0
  */
@@ -65,5 +69,20 @@ class Autosaves_Controller extends WP_REST_Autosaves_Controller {
 		$right = get_post_type_object( $this->type )?->cap->read;
 
 		return is_string( $right ) ? $right : 'do_not_allow';
+	}
+
+	/**
+	 * Stores an autosave, if the controller of the posts takes what was sent. WordPress does not look at a refusal: it would store nothing of it and answer with the text as it was.
+	 *
+	 * @since 0.1.0
+	 *
+	 * @param WP_REST_Request $request Request.
+	 * @return WP_REST_Response|WP_Error
+	 */
+	public function create_item( $request ) {
+		$posts   = get_post_type_object( $this->type )?->get_rest_controller();
+		$refusal = $posts instanceof WP_REST_Controller ? $posts->prepare_item_for_database( $request ) : null;
+
+		return $refusal instanceof WP_Error ? $refusal : parent::create_item( $request );
 	}
 }

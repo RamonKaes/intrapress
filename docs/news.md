@@ -160,6 +160,7 @@ Two functions of WordPress write into the database without that filter: `wp_publ
 - If it gets another status, such as private instead of published, or another date while it is scheduled, it is a draft until everything is stored. A request that dies in between leaves a draft.
 - Sender, audience and place in the lists are stored right after the text, before anybody asks whether this person may edit the item: with its old audience gone and the new one not there yet, a colleague of the author could not.
   With the REST API, what other plugins add comes after them. If WordPress refuses one of their fields then, the item has its new text and its new audience, and only that field is missing.
+- An autosave of the block editor that is refused, such as one with a title that is too long, says so. WordPress would answer as if it was stored.
 - If sender or audience are refused, nothing is stored. In the classic editor the text becomes an autosave, which WordPress offers on the next page. Only the custom fields are stored all the same if somebody has switched on their box,
   since WordPress does that before it asks anybody.
 - It cannot lose its title or its last rule. To take it back there are the draft and the Trash, for whoever may edit or delete it. Making it a draft and taking its audience away can be one step.

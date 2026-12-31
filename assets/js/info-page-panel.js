@@ -140,12 +140,13 @@
 	 * @param {Object}   props            Properties.
 	 * @param {string}   props.area       Key of the area, or empty.
 	 * @param {boolean}  props.isAnother  Whether the page has another area so far.
+	 * @param {string}   props.staying    What becomes of the pages below it then.
 	 * @param {number}   props.id         ID of the page.
 	 * @param {number}   props.parent     ID of the page above.
 	 * @param {Function} props.choose     Gets the ID of another one.
 	 * @return {Object} Element.
 	 */
-	function Above( { area, isAnother, id, parent, choose } ) {
+	function Above( { area, isAnother, staying, id, parent, choose } ) {
 		const { places, error } = usePlaces( area, id );
 		if ( ! area ) {
 			return el( 'p', { style: { margin: 0 } }, __( 'Choose an area first. Then you can choose a page of it that stands above.', 'intrapress' ) );
@@ -175,7 +176,7 @@
 			isAnother && el(
 				Notice,
 				{ status: 'warning', isDismissible: false },
-				[ __( 'With another area the page goes to the top there, unless you choose a page above.', 'intrapress' ), settings.staying ].filter( Boolean ).join( ' ' )
+				[ __( 'With another area the page goes to the top there, unless you choose a page above.', 'intrapress' ), staying ].filter( Boolean ).join( ' ' )
 			)
 		);
 	}
@@ -321,6 +322,7 @@
 		const answer = useAudiences( { area, page: page.id, parent: page.parent, audience, responsible } );
 
 		// A page of the old area cannot stay above it, and that of the stored one comes back with the area.
+		const opened = useRef( page.storedArea );
 		const areaBefore = useRef( area );
 		useEffect( () => {
 			if ( areaBefore.current !== area ) {
@@ -371,6 +373,8 @@
 				el( Above, {
 					area,
 					isAnother: ! isNew && area !== page.storedArea,
+					// Once another area is stored, nothing stands below the page any more.
+					staying: opened.current === page.storedArea ? settings.staying : '',
 					id: page.id,
 					parent: page.parent,
 					choose: ( parent ) => editPost( { parent } ),

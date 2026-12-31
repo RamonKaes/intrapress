@@ -288,6 +288,12 @@ test( 'with another area a page leaves the one above, and gets it back with the 
 	assert.match( page.text(), /goes to the top there.*Prices stays/ );
 	await page.edit( { sender: SALES } );
 	assert.deepEqual( page.edits, {} );
+	// Once it is stored, the pages below have moved up already.
+	await page.edit( { sender: SUPPORT } );
+	await page.store();
+	await page.edit( { sender: SALES } );
+	assert.match( page.text(), /goes to the top there/ );
+	assert.doesNotMatch( page.text(), /Prices stays/ );
 } );
 
 test( 'what somebody types about a new page is sent, also if it is nothing', async () => {
