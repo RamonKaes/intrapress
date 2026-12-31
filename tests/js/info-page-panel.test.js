@@ -62,7 +62,9 @@ async function open( stored, answers, more = {} ) {
 		isCleanNewPost: () => 'auto-draft' === post.status && ! Object.keys( edits ).length,
 	};
 	const steps = [];
+	const calls = [];
 	const editPost = ( values, { undoIgnore = false } = {} ) => {
+		calls.push( values );
 		if ( ! undoIgnore ) {
 			steps.push( Object.keys( values ).join( ' ' ) );
 		}
@@ -204,6 +206,7 @@ async function open( stored, answers, more = {} ) {
 	return {
 		edits,
 		steps,
+		calls,
 		requests,
 		spoken,
 		focused,
@@ -250,14 +253,15 @@ async function open( stored, answers, more = {} ) {
 		/**
 		 * Saves as the editor does, alone or together with others: with the changes, and with what becomes of them on their way.
 		 *
-		 * @param {string} route  What stands behind the address of the page.
-		 * @param {Object} values What is sent, or null for the changes.
+		 * @param {string} route   What stands behind the address of the page.
+		 * @param {Object} values  What is sent, or null for the changes.
+		 * @param {string} address Address, that of the page that is open if it is left out.
 		 * @return {Object} What the server gets.
 		 */
-		sent: ( route = '', values = null ) => JSON.parse( JSON.stringify( middlewares.reduce(
+		sent: ( route = '', values = null, address = `/intrapress/v1/info-pages/${ post.id }` ) => JSON.parse( JSON.stringify( middlewares.reduce(
 			( next, middleware ) => ( options ) => middleware( options, next ),
 			( { data } ) => data
-		)( { path: `/intrapress/v1/info-pages/${ post.id }${ route }`, method: 'PUT', data: values || { id: post.id, ...edits } } ) ) ),
+		)( { path: address + route, method: 'PUT', data: values || { id: post.id, ...edits } } ) ) ),
 		async store( values = {} ) {
 			Object.assign( post, edits, { status: 'auto-draft' === post.status ? 'draft' : post.status }, values );
 			Object.keys( edits ).forEach( ( name ) => delete edits[ name ] );
@@ -280,6 +284,7 @@ test( 'a page nobody has touched stays as it is', async () => {
 	assert.equal( page.field( 'Responsible person' ).props.value, '5' );
 	assert.equal( page.field( 'Review date' ).props.value, '2027-12-31' );
 	assert.deepEqual( page.sent(), { id: 7 } );
+	assert.deepEqual( page.calls, [] );
 } );
 
 test( 'the audience of a new page follows its area and the page above', async () => {
@@ -398,6 +403,40 @@ test( 'what a page got by itself from two places in a row follows as well', asyn
 	assert.deepEqual( page.sent().audience, [ rule( 6 ) ] );
 } );
 
+test( 'what was emptied is also sent if the page is saved from a pattern or from another page', async () => {
+	const page = await open( {}, ANSWERS );
+	await page.edit( { sender: SALES } );
+	await page.edit( { audience: [] } );
+	await page.change( 'Order', '0' );
+	await page.change( 'Review date', '' );
+	const address = '/intrapress/v1/info-pages/7';
+	const expected = { id: 7, sender: SALES, audience: [], menu_order: 0, review_date: '' };
+	assert.deepEqual( page.sent(), expected );
+	await page.go( 'wp_block', 30 );
+	assert.deepEqual( page.sent( '', { id: 7, sender: SALES }, address ), expected );
+	await page.go( 'intrapress_page', 7 );
+	await page.leave( 8 );
+	await page.edit( { sender: SUPPORT } );
+	assert.deepEqual( page.sent( '', { id: 7, sender: SALES }, address ), expected );
+	assert.deepEqual( page.sent(), { id: 8, sender: SUPPORT, audience: [ rule( 6 ) ] } );
+	// Once it is stored, nothing is said for it any more: a colleague can have changed it since.
+	await page.leave( 7 );
+	await page.store();
+	await page.edit( { sender: SUPPORT } );
+	assert.deepEqual( page.sent(), { id: 7, sender: SUPPORT } );
+} );
+
+test( 'what was taken over with the button is chosen, also if the place gave it before', async () => {
+	const page = await open( {}, { ...ANSWERS, [ `${ SALES } 20` ]: { of_area: [ rule( 4 ) ], of_above: [ rule( 4, false ) ], more_readers: 'More.' } } );
+	await page.edit( { sender: SALES } );
+	await page.edit( { parent: 20 } );
+	await page.edit( { audience: [ rule( 9 ) ] } );
+	await page.answer( ABOVE, TAKE );
+	assert.deepEqual( page.sent().audience, [ rule( 4, false ) ] );
+	await page.edit( { parent: 0 } );
+	assert.deepEqual( page.sent().audience, [ rule( 4, false ) ] );
+} );
+
 test( 'a page that has its area by now keeps what somebody chooses, also if it once got the same', async () => {
 	const page = await open( {}, ANSWERS );
 	await page.edit( { sender: SALES } );
@@ -496,6 +535,8 @@ test( 'an audience somebody has emptied is sent as empty', async () => {
 	// Nor does anything else that is sent about the page say so.
 	assert.deepEqual( page.sent( '', { id: 7, meta: { color: 'red' } } ), { id: 7, meta: { color: 'red' } } );
 	assert.deepEqual( page.sent( '?_locale=user' ), { id: 7, sender: SALES, audience: [] } );
+	assert.deepEqual( page.sent( '', { sender: SALES }, '/intrapress/v1/news/7' ), { sender: SALES } );
+	assert.deepEqual( page.sent( '', { sender: SALES }, '/intrapress/v1/info-pages/17' ), { sender: SALES } );
 	// What another plugin says itself stays.
 	assert.deepEqual( page.sent( '', { sender: SALES, audience: [ rule( 9 ) ] } ), { sender: SALES, audience: [ rule( 9 ) ] } );
 	// As long as the server has not answered, it has not been shown either.

@@ -26,13 +26,6 @@
 	const LINKED = 5;
 
 	/**
-	 * What somebody has said about a new page although it is what is stored: nobody, no day, the number 0. The editor would not send it, and the server would take it for nothing said.
-	 *
-	 * @type {{id: number, values: Object}|null}
-	 */
-	let said = null;
-
-	/**
 	 * What the panel has to know of the page that is open. The panel itself goes and comes back if somebody edits a pattern, a template or another page in between.
 	 *
 	 * - `opened`: area it had when the editor was opened
@@ -42,6 +35,7 @@
 	 * - `gave`: rules it got by itself, by such a place
 	 * - `own`: rules somebody has chosen, as a text, with which it came to its place
 	 * - `had`: whether it has rules or has had some since it came to its place
+	 * - `said`: what somebody has said about a new page although it is what is stored: nobody, no day, the number 0. The editor would not send it, and the server would take it for nothing said
 	 * - `typed`: order and review date as they were typed
 	 * - `people`: people who were chosen
 	 * - `left`: what somebody has left, by the ID of the message
@@ -57,11 +51,12 @@
 	 */
 	const pages = {};
 
-	// On its way to the server, since the editor has no filter if it saves the page together with something else, such as a pattern. An autosave has another address.
+	// On its way to the server, since the editor has no filter if it saves the page together with something else, such as a pattern that is open instead. An autosave has another address.
 	wp.apiFetch.use( ( options, next ) => {
-		const isSaved = said && options.data && options.data.sender && String( options.path ).split( '?' )[ 0 ].endsWith( `/info-pages/${ said.id }` );
+		const [ , id ] = /\/info-pages\/(\d+)(?:\?|$)/.exec( options.path ) || [];
+		const isSaved = pages[ id ] && options.data && options.data.sender;
 
-		return next( isSaved ? { ...options, data: { ...said.values, ...options.data } } : options );
+		return next( isSaved ? { ...options, data: { ...pages[ id ].said, ...options.data } } : options );
 	} );
 
 	/**
@@ -508,7 +503,7 @@
 		const isNew = '' === page.storedArea;
 		// The panel for the audience stores the only area somebody has with the first change.
 		const area = page.area || ( page.isUnsaved ? settings.only : '' );
-		pages[ page.id ] = pages[ page.id ] || { opened: page.storedArea, area, stored: page.storedArea, above: {}, place: '', gave: {}, own: null, had: false, typed: {}, people: [], left: {} };
+		pages[ page.id ] = pages[ page.id ] || { opened: page.storedArea, area, stored: page.storedArea, above: {}, place: '', gave: {}, own: null, had: false, said: {}, typed: {}, people: [], left: {} };
 		known = pages[ page.id ];
 		// What was typed, as long as it is not stored: an empty field is not the same as one nobody has touched. After an undo it is not what the page has.
 		const [ typed, setTyped ] = useState( known.typed );
@@ -578,21 +573,16 @@
 		}, [ isNew, page.isUntouched, given && key( given ) ] );
 
 		useEffect( () => {
-			said = ! isNew || ! area ? null : {
-				id: page.id,
-				values: {
-					...( ( known.had || ( given && ! given.length ) ) && ! audience.length && { audience: [] } ),
-					...( order && ! page.order && { menu_order: 0 } ),
-					...( '' === day && { review_date: '' } ),
-				},
-			};
-
-			return () => {
-				said = null;
+			known.said = isNew && {
+				...( ( known.had || ( given && ! given.length ) ) && ! audience.length && { audience: [] } ),
+				...( order && ! page.order && { menu_order: 0 } ),
+				...( '' === day && { review_date: '' } ),
 			};
 		} );
 
 		const take = ( rules ) => {
+			// It is a choice, also if this place has given the same before.
+			known.own = key( rules );
 			editPost( { audience: rules } );
 			speak( __( 'The audience was taken over. It is stored when you save.', 'intrapress' ) );
 		};
