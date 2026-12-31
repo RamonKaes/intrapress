@@ -40,6 +40,7 @@
 	 * - `above`: pages above that were chosen, by the area
 	 * - `place`: area and page above it has now
 	 * - `gave`: rules it got by itself, by such a place
+	 * - `own`: rules somebody has chosen, as a text, with which it came to its place
 	 * - `had`: whether it has rules or has had some since it came to its place
 	 * - `typed`: order and review date as they were typed
 	 * - `people`: people who were chosen
@@ -56,9 +57,12 @@
 	 */
 	const pages = {};
 
-	wp.hooks.addFilter( 'editor.preSavePost', 'intrapress/info-page', ( edits, options ) =>
-		said && edits && edits.id === said.id && ! ( options && options.isAutosave ) ? { ...said.values, ...edits } : edits
-	);
+	// On its way to the server, since the editor has no filter if it saves the page together with something else, such as a pattern. An autosave has another address.
+	wp.apiFetch.use( ( options, next ) => {
+		const isSaved = said && options.data && options.data.sender && String( options.path ).split( '?' )[ 0 ].endsWith( `/info-pages/${ said.id }` );
+
+		return next( isSaved ? { ...options, data: { ...said.values, ...options.data } } : options );
+	} );
 
 	/**
 	 * Returns what makes an audience another one, without its texts and its order.
@@ -504,7 +508,7 @@
 		const isNew = '' === page.storedArea;
 		// The panel for the audience stores the only area somebody has with the first change.
 		const area = page.area || ( page.isUnsaved ? settings.only : '' );
-		pages[ page.id ] = pages[ page.id ] || { opened: page.storedArea, area, stored: page.storedArea, above: {}, place: '', gave: {}, had: false, typed: {}, people: [], left: {} };
+		pages[ page.id ] = pages[ page.id ] || { opened: page.storedArea, area, stored: page.storedArea, above: {}, place: '', gave: {}, own: null, had: false, typed: {}, people: [], left: {} };
 		known = pages[ page.id ];
 		// What was typed, as long as it is not stored: an empty field is not the same as one nobody has touched. After an undo it is not what the page has.
 		const [ typed, setTyped ] = useState( known.typed );
@@ -538,13 +542,24 @@
 
 		// What a new page got by itself goes with the place it got it for. Whoever saves before the answer for the next one leaves it to the server.
 		const place = `${ area } ${ page.parent }`;
-		useEffect( () => {
+		// Whoever has emptied one means nobody.
+		const isGiven = () => {
 			const gave = known.gave[ known.place ];
-			if ( isNew && gave && known.place !== place && key( audience ) === key( gave ) ) {
-				known.had = false;
+
+			return ! known.had || ( !! gave && key( gave ) === key( audience ) && known.own !== key( audience ) );
+		};
+		useEffect( () => {
+			if ( known.place === place ) {
+				return;
+			}
+			const isLeft = isNew && isGiven();
+			known.place = place;
+			// What somebody has chosen is still their choice if this place gives the same.
+			known.own = isLeft ? null : key( audience );
+			if ( isLeft && audience.length ) {
 				editPost( { audience: page.storedAudience }, { undoIgnore: true } );
 			}
-			known.place = place;
+			known.had = known.had && ! isLeft;
 		}, [ place ] );
 
 		// The audience of a new page follows area and page above until somebody chooses another one. One nobody has touched stays as it is.
@@ -553,11 +568,11 @@
 			if ( ! isNew || page.isUntouched || ! given ) {
 				return;
 			}
-			const gave = known.gave[ place ];
-			// Whoever has emptied one means nobody.
-			const isOwn = known.had && ! ( gave && key( audience ) === key( gave ) );
+			if ( ! isGiven() ) {
+				return;
+			}
 			known.gave[ place ] = given;
-			if ( ! isOwn && key( audience ) !== key( given ) ) {
+			if ( key( audience ) !== key( given ) ) {
 				editPost( { audience: given }, { undoIgnore: true } );
 			}
 		}, [ isNew, page.isUntouched, given && key( given ) ] );
@@ -566,7 +581,7 @@
 			said = ! isNew || ! area ? null : {
 				id: page.id,
 				values: {
-					...( ( known.had || ( given && ! given.length && ! page.isUntouched ) ) && ! audience.length && { audience: [] } ),
+					...( ( known.had || ( given && ! given.length ) ) && ! audience.length && { audience: [] } ),
 					...( order && ! page.order && { menu_order: 0 } ),
 					...( '' === day && { review_date: '' } ),
 				},

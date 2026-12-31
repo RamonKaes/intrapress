@@ -42,7 +42,7 @@ async function open( stored, answers, more = {} ) {
 	const edits = {};
 	const first = { ...post };
 	const away = {};
-	const filters = [];
+	const middlewares = [];
 	const spoken = [];
 	const focused = [];
 	const messages = new Map();
@@ -113,7 +113,6 @@ async function open( stored, answers, more = {} ) {
 		htmlEntities: { decodeEntities: ( text ) => text.replace( /&amp;/g, '&' ) },
 		components: Object.fromEntries( [ 'Button', 'ComboboxControl', 'ExternalLink', 'Flex', 'Notice', 'Spinner', 'TextControl' ].map( ( name ) => [ name, name ] ) ),
 		editor: { PluginDocumentSettingPanel: 'PluginDocumentSettingPanel', PluginPrePublishPanel: 'PluginPrePublishPanel' },
-		hooks: { addFilter: ( name, by, filter ) => filters.push( [ name, filter ] ) },
 		plugins: { registerPlugin: ( name, { render } ) => {
 			Panel = render;
 		} },
@@ -139,6 +138,7 @@ async function open( stored, answers, more = {} ) {
 			return answer ? new Promise( ( resolve ) => resolve( { of_area: null, of_above: null, is_above_known: true, more_readers: '', below: [], outsider: '', ...( 'function' === typeof answer ? answer( data ) : answer ) } ) ) : Promise.reject( new Error( 'No.' ) );
 		},
 	};
+	wp.apiFetch.use = ( middleware ) => middlewares.push( middleware );
 	const settings = { type: 'intrapress_page', id: 7, separator: ', ', only: '', me: { id: 5, name: 'Robin' }, canSearch: true, staying: '', firstReview: '2027-12-31', today: '2026-12-31', first: '1000-01-01', last: '9999-12-31', ...more };
 	const setTimeout = ( run ) => timers.push( { run } );
 	const clearTimeout = ( id ) => {
@@ -248,12 +248,16 @@ async function open( stored, answers, more = {} ) {
 			await settle();
 		},
 		/**
-		 * Saves as the editor does: with the changes, and with what the filters make of them.
+		 * Saves as the editor does, alone or together with others: with the changes, and with what becomes of them on their way.
 		 *
-		 * @param {Object} options Options.
-		 * @return {Object} What is sent.
+		 * @param {string} route  What stands behind the address of the page.
+		 * @param {Object} values What is sent, or null for the changes.
+		 * @return {Object} What the server gets.
 		 */
-		sent: ( options = {} ) => JSON.parse( JSON.stringify( filters.filter( ( [ name ] ) => 'editor.preSavePost' === name ).reduce( ( values, [ , filter ] ) => filter( values, options ), { id: post.id, ...edits } ) ) ),
+		sent: ( route = '', values = null ) => JSON.parse( JSON.stringify( middlewares.reduce(
+			( next, middleware ) => ( options ) => middleware( options, next ),
+			( { data } ) => data
+		)( { path: `/intrapress/v1/info-pages/${ post.id }${ route }`, method: 'PUT', data: values || { id: post.id, ...edits } } ) ) ),
 		async store( values = {} ) {
 			Object.assign( post, edits, { status: 'auto-draft' === post.status ? 'draft' : post.status }, values );
 			Object.keys( edits ).forEach( ( name ) => delete edits[ name ] );
@@ -337,8 +341,9 @@ test( 'what a page got follows if the place gives something else by now', async 
 	assert.deepEqual( other.sent(), { id: 7 } );
 } );
 
-test( 'what somebody has chosen stays, also if another place gave the same', async () => {
-	const page = await open( {}, { ...ANSWERS, [ `${ SUPPORT } 20` ]: { of_area: [ rule( 6 ) ], of_above: [ rule( 7 ) ] } } );
+test( 'what somebody has chosen stays, also if a place gives the same', async () => {
+	const answers = { ...ANSWERS, [ `${ SUPPORT } 20` ]: { of_area: [ rule( 6 ) ], of_above: [ rule( 7 ) ] } };
+	const page = await open( {}, answers );
 	await page.edit( { sender: SALES } );
 	await page.edit( { audience: [ rule( 4 ), rule( 9 ) ] } );
 	await page.edit( { sender: SUPPORT } );
@@ -348,10 +353,98 @@ test( 'what somebody has chosen stays, also if another place gave the same', asy
 	assert.deepEqual( page.sent().audience, [ rule( 4 ) ] );
 	await page.change( 'Parent', '20' );
 	assert.deepEqual( page.sent().audience, [ rule( 4 ) ] );
-	// After an undo it is the one the place gave, and goes with it.
+	// Whoever takes over that of the page above has chosen it as well.
 	await page.edit( { audience: [ rule( 7 ) ] } );
 	await page.change( 'Parent', '0' );
+	assert.deepEqual( page.sent().audience, [ rule( 7 ) ] );
+
+	// Each of these goes over a place that gives the same as was chosen, and back.
+	for ( const [ from, chosen, over, back ] of [
+		[ { sender: SALES }, [ rule( 4, false ) ], { parent: 20 }, { parent: 0 } ],
+		[ { sender: SALES }, [], { parent: 21 }, { parent: 0 } ],
+		[ { sender: SUPPORT }, [ rule( 4 ) ], { sender: SALES }, { sender: SUPPORT } ],
+	] ) {
+		const other = await open( {}, answers );
+		await other.edit( from );
+		await other.edit( { audience: chosen } );
+		await other.edit( over );
+		assert.deepEqual( other.sent().audience, chosen );
+		await other.edit( back );
+		assert.deepEqual( other.sent().audience, chosen );
+	}
+
+	// The place it goes over has given it before.
+	const known = await open( {}, answers );
+	await known.edit( { sender: SALES } );
+	await known.edit( { sender: SUPPORT } );
+	await known.edit( { audience: [ rule( 4 ) ] } );
+	await known.edit( { sender: SALES } );
+	await known.edit( { sender: SUPPORT } );
+	assert.deepEqual( known.sent().audience, [ rule( 4 ) ] );
+	// If somebody takes their steps back, it is the one the place gave, and goes with it.
+	await known.edit( { audience: [ rule( 6 ) ] } );
+	await known.edit( { sender: SALES } );
+	assert.deepEqual( known.sent().audience, [ rule( 4 ) ] );
+	await known.edit( { sender: SUPPORT } );
+	assert.deepEqual( known.sent().audience, [ rule( 6 ) ] );
+} );
+
+test( 'what a page got by itself from two places in a row follows as well', async () => {
+	const page = await open( {}, { ...ANSWERS, [ `${ SALES } 20` ]: { of_area: [ rule( 4 ) ], of_above: [ rule( 4 ) ] } } );
+	await page.edit( { sender: SALES } );
+	await page.edit( { parent: 20 } );
+	assert.deepEqual( page.sent().audience, [ rule( 4 ) ] );
+	await page.edit( { sender: SUPPORT } );
 	assert.deepEqual( page.sent().audience, [ rule( 6 ) ] );
+} );
+
+test( 'a page that has its area by now keeps what somebody chooses, also if it once got the same', async () => {
+	const page = await open( {}, ANSWERS );
+	await page.edit( { sender: SALES } );
+	await page.store();
+	await page.edit( { audience: [ rule( 9 ) ] } );
+	await page.store();
+	await page.edit( { audience: [ rule( 4 ) ] } );
+	await page.change( 'Parent', '20' );
+	assert.deepEqual( page.sent().audience, [ rule( 4 ) ] );
+} );
+
+test( 'what a page got stays while a pattern is edited, also if the server is gone by then', async () => {
+	const answers = { ...ANSWERS };
+	const page = await open( {}, answers );
+	await page.edit( { sender: SALES } );
+	delete answers[ `${ SALES } 0` ];
+	await page.go( 'wp_block', 30 );
+	await page.go( 'intrapress_page', 7 );
+	assert.deepEqual( page.sent().audience, [ rule( 4 ) ] );
+} );
+
+test( 'what was emptied stays empty if the server has nothing for a while', async () => {
+	let rules = [ rule( 4 ) ];
+	const page = await open( {}, { ...ANSWERS, [ `${ SALES } 0` ]: () => ( { of_area: rules } ) } );
+	await page.edit( { sender: SALES } );
+	await page.edit( { audience: [] } );
+	rules = null;
+	await page.edit( { responsible: 3 } );
+	rules = [ rule( 4 ) ];
+	await page.edit( { responsible: 5 } );
+	assert.deepEqual( page.sent().audience, [] );
+	// The same over an area nobody may write to.
+	rules = null;
+	await page.edit( { sender: SUPPORT } );
+	await page.edit( { sender: SALES } );
+	rules = [ rule( 4 ) ];
+	await page.edit( { responsible: 3 } );
+	assert.deepEqual( page.sent().audience, [] );
+} );
+
+test( 'an audience a draft without an area has already does not come back after another one was chosen', async () => {
+	const page = await open( { status: 'draft', audience: [ rule( 9 ) ] }, ANSWERS );
+	await page.edit( { sender: SALES } );
+	assert.equal( page.sent().audience, undefined );
+	await page.edit( { audience: [ rule( 4 ) ] } );
+	await page.edit( { sender: SUPPORT } );
+	assert.deepEqual( page.sent().audience, [ rule( 4 ) ] );
 } );
 
 test( 'a page is as it was after another one was edited in the same editor', async () => {
@@ -399,7 +492,12 @@ test( 'an audience somebody has emptied is sent as empty', async () => {
 	await page.edit( { audience: [] } );
 	assert.deepEqual( page.edits, { sender: SALES } );
 	assert.deepEqual( page.sent(), { id: 7, sender: SALES, audience: [] } );
-	assert.deepEqual( page.sent( { isAutosave: true } ), { id: 7, sender: SALES } );
+	assert.deepEqual( page.sent( '/autosaves' ), { id: 7, sender: SALES } );
+	// Nor does anything else that is sent about the page say so.
+	assert.deepEqual( page.sent( '', { id: 7, meta: { color: 'red' } } ), { id: 7, meta: { color: 'red' } } );
+	assert.deepEqual( page.sent( '?_locale=user' ), { id: 7, sender: SALES, audience: [] } );
+	// What another plugin says itself stays.
+	assert.deepEqual( page.sent( '', { sender: SALES, audience: [ rule( 9 ) ] } ), { sender: SALES, audience: [ rule( 9 ) ] } );
 	// As long as the server has not answered, it has not been shown either.
 	const silent = await open( {}, {} );
 	await silent.edit( { sender: SALES } );

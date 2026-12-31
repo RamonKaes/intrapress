@@ -117,7 +117,7 @@ final class Info_Page_Form implements Own_Fields {
 		wp_enqueue_script(
 			self::SCRIPT,
 			plugins_url( 'assets/js/info-page-panel.js', \IntraPress\PLUGIN_FILE ),
-			array( 'wp-a11y', 'wp-api-fetch', 'wp-components', 'wp-data', 'wp-editor', 'wp-element', 'wp-hooks', 'wp-html-entities', 'wp-i18n', 'wp-notices', 'wp-plugins' ),
+			array( 'wp-a11y', 'wp-api-fetch', 'wp-components', 'wp-data', 'wp-editor', 'wp-element', 'wp-html-entities', 'wp-i18n', 'wp-notices', 'wp-plugins' ),
 			\IntraPress\VERSION,
 			array( 'in_footer' => true )
 		);
