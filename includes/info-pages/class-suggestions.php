@@ -19,7 +19,7 @@ use WP_Query;
 defined( 'ABSPATH' ) || exit;
 
 /**
- * Suggests info pages for each kind of area, as block patterns. So WordPress offers them for every new info page, and **Info Pages > Create Pages** makes several of them at once.
+ * Suggests info pages for each kind of area, as block patterns. So WordPress offers them for every new info page, and **Info Pages > Suggested Info Pages** makes several of them at once.
  *
  * Their texts are headings, and questions that only the editor shows (`placeholder`): whoever publishes a page without an answer publishes no text of ours.
  *

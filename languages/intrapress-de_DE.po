@@ -6,7 +6,7 @@ msgstr ""
 "Language-Team: German\n"
 "Last-Translator: Ramon Kaes\n"
 "MIME-Version: 1.0\n"
-"PO-Revision-Date: 2026-12-31T18:12:11+00:00\n"
+"PO-Revision-Date: 2026-12-31T18:49:53+00:00\n"
 "POT-Creation-Date: 2026-12-22T18:59:36+00:00\n"
 "Plural-Forms: nplurals=2; plural=(n != 1);\n"
 "Project-Id-Version: IntraPress 0.1.0\n"
@@ -701,99 +701,6 @@ msgid_plural "%s were not changed, since their type would have changed: an audie
 msgstr[0] "%s wurde nicht geändert, weil sich der Inhaltstyp geändert hätte: Eine Zielgruppe gehört zum Inhaltstyp, und ohne sie könnten alle den Text lesen."
 msgstr[1] "%s wurden nicht geändert, weil sich ihr Inhaltstyp geändert hätte: Eine Zielgruppe gehört zum Inhaltstyp, und ohne sie könnten alle den Text lesen."
 
-#. translators: %s: name of a department or location.
-#, php-format
-msgid "Create info pages for “%s”"
-msgstr "Infoseiten für „%s“ anlegen"
-
-msgid "Create Info Pages"
-msgstr "Infoseiten anlegen"
-
-msgid "Create Pages"
-msgstr "Seiten anlegen"
-
-msgid "You are not allowed to create info pages for this area."
-msgstr "Du darfst für diesen Bereich keine Infoseiten anlegen."
-
-msgid "Choose a location of the department as well. You are not allowed to create info pages for all of them."
-msgstr "Wähle auch einen Standort der Abteilung. Du darfst nicht für alle ihre Standorte Infoseiten anlegen."
-
-msgid "Select at least one page."
-msgstr "Wähle mindestens eine Seite aus."
-
-msgid "Choose an area, select the pages it needs, and create them as drafts. Each page contains headings and questions for you to answer."
-msgstr "Wähle einen Bereich und die Seiten, die er braucht, und lege sie als Entwürfe an. Jede Seite enthält Überschriften und Fragen, die du beantwortest."
-
-#. translators: 1: number of pages, 2: area, such as "Sales", 3: titles of the pages, such as "Overview, Tasks".
-#, php-format
-msgid "%1$s draft created for “%2$s”: %3$s. Answer the questions in it, and publish it."
-msgid_plural "%1$s drafts created for “%2$s”: %3$s. Answer the questions in them, and publish them."
-msgstr[0] "%1$s Entwurf für „%2$s“ angelegt: %3$s. Beantworte die Fragen darin und veröffentliche ihn."
-msgstr[1] "%1$s Entwürfe für „%2$s“ angelegt: %3$s. Beantworte die Fragen darin und veröffentliche sie."
-
-#. translators: 1: number of pages, 2: area, such as "Sales", 3: titles of the pages, such as "Overview, Tasks".
-#, php-format
-msgid "%1$s page was not created for “%2$s”, because it already exists: %3$s. Select it again if you want another one."
-msgid_plural "%1$s pages were not created for “%2$s”, because they already exist: %3$s. Select them again if you want another one of each."
-msgstr[0] "%1$s Seite wurde für „%2$s“ nicht angelegt, weil es sie schon gibt: %3$s. Wähle sie noch einmal aus, wenn du eine weitere möchtest."
-msgstr[1] "%1$s Seiten wurden für „%2$s“ nicht angelegt, weil es sie schon gibt: %3$s. Wähle sie noch einmal aus, wenn du von jeder eine weitere möchtest."
-
-msgid "Area"
-msgstr "Bereich"
-
-msgid "Show Suggestions"
-msgstr "Vorschläge anzeigen"
-
-#. translators: %s: name of an area, such as "Sales, Hamburg".
-#, php-format
-msgid "Suggestions for “%s”"
-msgstr "Vorschläge für „%s“"
-
-#. translators: 1: audience, such as "Sales with sub-departments", 2: date.
-#, php-format
-msgid "Each page gets the audience “%1$s” and the review date %2$s. It has no responsible person, since you do not belong to this site. You can change all of this before you publish."
-msgstr "Jede Seite bekommt die Zielgruppe „%1$s“ und das Prüfdatum %2$s. Sie hat keine verantwortliche Person, weil du nicht zu dieser Website gehörst. Das alles kannst du ändern, bevor du die Seite veröffentlichst."
-
-#, php-format
-msgid "Each page gets the audience “%1$s”, you as the responsible person, and the review date %2$s. You can change all of this before you publish."
-msgstr "Jede Seite bekommt die Zielgruppe „%1$s“, dich als verantwortliche Person und das Prüfdatum %2$s. Das alles kannst du ändern, bevor du die Seite veröffentlichst."
-
-msgid "Each page you select is created as a draft at the top level of this area. Until you publish it, only you and others who may edit pages of this area see it."
-msgstr "Jede Seite, die du auswählst, wird als Entwurf auf der obersten Ebene dieses Bereichs angelegt. Bis du sie veröffentlichst, ist sie nur für dich und andere sichtbar, die Seiten dieses Bereichs bearbeiten dürfen."
-
-msgid "Create Drafts"
-msgstr "Entwürfe anlegen"
-
-msgid "Here you create the first pages of an area. Choose the area, select the pages you need, and create them. Only you and those who may edit pages of this area see the drafts."
-msgstr "Hier legst du die ersten Seiten eines Bereichs an. Wähle den Bereich und die Seiten, die du brauchst, und lege sie an. Die Entwürfe sehen nur du und alle, die Seiten dieses Bereichs bearbeiten dürfen."
-
-msgid "The questions are placeholders for your answers. Readers do not see them, even if you publish a page without answering them."
-msgstr "Die Fragen sind Platzhalter für deine Antworten. Leser sehen sie nicht, auch wenn du die Seite veröffentlichst, ohne die Fragen zu beantworten."
-
-msgid "All pages are created at the top level of the area. You can put one below another one when you edit it."
-msgstr "Alle Seiten werden auf der obersten Ebene des Bereichs angelegt. Beim Bearbeiten kannst du eine unter eine andere stellen."
-
-msgid "Already There"
-msgstr "Schon vorhanden"
-
-msgid "Below each suggestion are the pages of the area that were created from it or have the same title, if you may see them. You can still create another one."
-msgstr "Unter jedem Vorschlag stehen die Seiten des Bereichs, die daraus angelegt wurden oder genauso heißen, wenn du sie sehen darfst. Du kannst trotzdem eine weitere anlegen."
-
-msgid "Own Suggestions"
-msgstr "Eigene Vorschläge"
-
-msgid "Create a pattern under Appearance > Patterns and give it one of the categories “Info Pages of the Organization”, “Info Pages of a Location” or “Info Pages of a Department”. Its name becomes the title of the page."
-msgstr "Lege unter Design > Vorlagen eine Vorlage an und gib ihr eine der Kategorien „Infoseiten der Organisation“, „Infoseiten eines Standorts“ oder „Infoseiten einer Abteilung“. Ihr Name wird der Titel der Seite."
-
-msgid "Only patterns of accounts that may edit the posts of others are suggested. A page gets a copy of the text, so later changes of the pattern do not change the page."
-msgstr "Vorgeschlagen werden nur Vorlagen von Konten, die die Beiträge anderer bearbeiten dürfen. Eine Seite bekommt eine Kopie des Textes, spätere Änderungen der Vorlage ändern sie also nicht."
-
-msgid "Documentation on info pages"
-msgstr "Dokumentation zu Infoseiten"
-
-msgid "Suggested pages"
-msgstr "Vorgeschlagene Seiten"
-
 msgid "Departments"
 msgstr "Abteilungen"
 
@@ -928,6 +835,9 @@ msgstr "Die Person verliert die Rechte dieser Rolle sofort. Soll sie sie noch ei
 
 msgid "Role"
 msgstr "Rolle"
+
+msgid "Area"
+msgstr "Bereich"
 
 #. translators: %s: day.
 #, php-format
@@ -1804,6 +1714,93 @@ msgstr "Jemand muss ohne letzten Tag Intranet-Administrator sein. Nur Intranet-A
 
 msgid "Open the settings of IntraPress"
 msgstr "Einstellungen von IntraPress öffnen"
+
+#. translators: %s: name of a department or location.
+#, php-format
+msgid "Suggested info pages for “%s”"
+msgstr "Vorgeschlagene Infoseiten für „%s“"
+
+msgid "Suggested Info Pages"
+msgstr "Vorgeschlagene Infoseiten"
+
+msgid "You are not allowed to create info pages for this area."
+msgstr "Du darfst für diesen Bereich keine Infoseiten anlegen."
+
+msgid "Choose a location of the department as well. You are not allowed to create info pages for all of them."
+msgstr "Wähle auch einen Standort der Abteilung. Du darfst nicht für alle ihre Standorte Infoseiten anlegen."
+
+msgid "Select at least one page."
+msgstr "Wähle mindestens eine Seite aus."
+
+msgid "Choose an area, select the pages it needs, and create them as drafts. Each page contains headings and questions for you to answer."
+msgstr "Wähle einen Bereich und die Seiten, die er braucht, und lege sie als Entwürfe an. Jede Seite enthält Überschriften und Fragen, die du beantwortest."
+
+#. translators: 1: number of pages, 2: area, such as "Sales", 3: titles of the pages, such as "Overview, Tasks".
+#, php-format
+msgid "%1$s draft created for “%2$s”: %3$s. Answer the questions in it, and publish it."
+msgid_plural "%1$s drafts created for “%2$s”: %3$s. Answer the questions in them, and publish them."
+msgstr[0] "%1$s Entwurf für „%2$s“ angelegt: %3$s. Beantworte die Fragen darin und veröffentliche ihn."
+msgstr[1] "%1$s Entwürfe für „%2$s“ angelegt: %3$s. Beantworte die Fragen darin und veröffentliche sie."
+
+#. translators: 1: number of pages, 2: area, such as "Sales", 3: titles of the pages, such as "Overview, Tasks".
+#, php-format
+msgid "%1$s page was not created for “%2$s”, because it already exists: %3$s. Select it again if you want another one."
+msgid_plural "%1$s pages were not created for “%2$s”, because they already exist: %3$s. Select them again if you want another one of each."
+msgstr[0] "%1$s Seite wurde für „%2$s“ nicht angelegt, weil es sie schon gibt: %3$s. Wähle sie noch einmal aus, wenn du eine weitere möchtest."
+msgstr[1] "%1$s Seiten wurden für „%2$s“ nicht angelegt, weil es sie schon gibt: %3$s. Wähle sie noch einmal aus, wenn du von jeder eine weitere möchtest."
+
+msgid "Show Suggestions"
+msgstr "Vorschläge anzeigen"
+
+#. translators: %s: name of an area, such as "Sales, Hamburg".
+#, php-format
+msgid "Suggestions for “%s”"
+msgstr "Vorschläge für „%s“"
+
+#. translators: 1: audience, such as "Sales with sub-departments", 2: date.
+#, php-format
+msgid "Each page gets the audience “%1$s” and the review date %2$s. It has no responsible person, since you do not belong to this site. You can change all of this before you publish."
+msgstr "Jede Seite bekommt die Zielgruppe „%1$s“ und das Prüfdatum %2$s. Sie hat keine verantwortliche Person, weil du nicht zu dieser Website gehörst. Das alles kannst du ändern, bevor du die Seite veröffentlichst."
+
+#, php-format
+msgid "Each page gets the audience “%1$s”, you as the responsible person, and the review date %2$s. You can change all of this before you publish."
+msgstr "Jede Seite bekommt die Zielgruppe „%1$s“, dich als verantwortliche Person und das Prüfdatum %2$s. Das alles kannst du ändern, bevor du die Seite veröffentlichst."
+
+msgid "Each page you select is created as a draft at the top level of this area. Until you publish it, only you and others who may edit pages of this area see it."
+msgstr "Jede Seite, die du auswählst, wird als Entwurf auf der obersten Ebene dieses Bereichs angelegt. Bis du sie veröffentlichst, ist sie nur für dich und andere sichtbar, die Seiten dieses Bereichs bearbeiten dürfen."
+
+msgid "Create Drafts"
+msgstr "Entwürfe anlegen"
+
+msgid "Here you create the first pages of an area. Choose the area, select the pages you need, and create them. Only you and those who may edit pages of this area see the drafts."
+msgstr "Hier legst du die ersten Seiten eines Bereichs an. Wähle den Bereich und die Seiten, die du brauchst, und lege sie an. Die Entwürfe sehen nur du und alle, die Seiten dieses Bereichs bearbeiten dürfen."
+
+msgid "The questions are placeholders for your answers. Readers do not see them, even if you publish a page without answering them."
+msgstr "Die Fragen sind Platzhalter für deine Antworten. Leser sehen sie nicht, auch wenn du die Seite veröffentlichst, ohne die Fragen zu beantworten."
+
+msgid "All pages are created at the top level of the area. You can put one below another one when you edit it."
+msgstr "Alle Seiten werden auf der obersten Ebene des Bereichs angelegt. Beim Bearbeiten kannst du eine unter eine andere stellen."
+
+msgid "Already There"
+msgstr "Schon vorhanden"
+
+msgid "Below each suggestion are the pages of the area that were created from it or have the same title, if you may see them. You can still create another one."
+msgstr "Unter jedem Vorschlag stehen die Seiten des Bereichs, die daraus angelegt wurden oder genauso heißen, wenn du sie sehen darfst. Du kannst trotzdem eine weitere anlegen."
+
+msgid "Own Suggestions"
+msgstr "Eigene Vorschläge"
+
+msgid "Create a pattern under Appearance > Patterns and give it one of the categories “Info Pages of the Organization”, “Info Pages of a Location” or “Info Pages of a Department”. Its name becomes the title of the page."
+msgstr "Lege unter Design > Vorlagen eine Vorlage an und gib ihr eine der Kategorien „Infoseiten der Organisation“, „Infoseiten eines Standorts“ oder „Infoseiten einer Abteilung“. Ihr Name wird der Titel der Seite."
+
+msgid "Only patterns of accounts that may edit the posts of others are suggested. A page gets a copy of the text, so later changes of the pattern do not change the page."
+msgstr "Vorgeschlagen werden nur Vorlagen von Konten, die die Beiträge anderer bearbeiten dürfen. Eine Seite bekommt eine Kopie des Textes, spätere Änderungen der Vorlage ändern sie also nicht."
+
+msgid "Documentation on info pages"
+msgstr "Dokumentation zu Infoseiten"
+
+msgid "Suggested info pages list"
+msgstr "Liste der vorgeschlagenen Infoseiten"
 
 msgid "Page"
 msgstr "Seite"

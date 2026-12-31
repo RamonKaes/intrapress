@@ -9,8 +9,8 @@ namespace IntraPress\Tests\Support;
 
 use Closure;
 use IntraPress\Admin\Audience_Panel;
-use IntraPress\Admin\Create_Pages_Screen;
 use IntraPress\Admin\Info_Page_Form;
+use IntraPress\Admin\Suggested_Info_Pages_Screen;
 use IntraPress\Audience\Senders;
 use IntraPress\Info_Pages\Post_Type as Info_Pages;
 use IntraPress\Info_Pages\Suggestions;
@@ -185,8 +185,8 @@ trait Tree_Ways {
 		}
 		if ( Info_Pages::NAME === $type ) {
 			foreach ( array( 'title', 'mark' ) as $sign ) {
-				$ways[ "change: tree, Create Pages, by the $sign" ]              = fn (): string => $this->create_pages( $sign );
-				$ways[ "change: tree, Create Pages, by the $sign, one of them" ] = fn (): string => $this->create_pages( $sign, true );
+				$ways[ "change: tree, Suggested Info Pages, by the $sign" ]              = fn (): string => $this->suggested_pages( $sign );
+				$ways[ "change: tree, Suggested Info Pages, by the $sign, one of them" ] = fn (): string => $this->suggested_pages( $sign, true );
 			}
 		}
 
@@ -200,7 +200,7 @@ trait Tree_Ways {
 	 * @param bool   $is_sent Whether the form is sent.
 	 * @return string
 	 */
-	private function create_pages( string $sign, bool $is_sent = false ): string {
+	private function suggested_pages( string $sign, bool $is_sent = false ): string {
 		$key = 'intrapress/page-tasks';
 		foreach ( array_filter( Secret::posts(), 'get_post' ) as $content ) {
 			Notices::send_as( $content, $this->sender );
@@ -212,17 +212,17 @@ trait Tree_Ways {
 			}
 		}
 		$kept  = array( $_GET, $_POST, $_REQUEST, $GLOBALS['current_screen'] ?? null, $GLOBALS['title'] ?? null ); // phpcs:ignore WordPress.Security.NonceVerification -- As it was.
-		$_GET  = array( 'post_type' => $this->secret->type, 'page' => Create_Pages_Screen::PAGE, 'area' => $this->sender ); // phpcs:ignore WordPress.Arrays.ArrayDeclarationSpacing -- One address.
-		$_POST = $is_sent ? array( 'intrapress_create_pages' => array( 'chosen' => array( $key ) ) ) : array();
+		$_GET  = array( 'post_type' => $this->secret->type, 'page' => Suggested_Info_Pages_Screen::PAGE, 'area' => $this->sender ); // phpcs:ignore WordPress.Arrays.ArrayDeclarationSpacing -- One address.
+		$_POST = $is_sent ? array( 'intrapress_suggested_info_pages' => array( 'chosen' => array( $key ) ) ) : array();
 
-		$_REQUEST         = $_GET + $_POST + array( '_wpnonce' => wp_create_nonce( Create_Pages_Screen::PAGE . "-$this->sender" ) ); // phpcs:ignore WordPress.Security.NonceVerification -- As WordPress does.
-		$GLOBALS['title'] = 'Create Pages'; // phpcs:ignore WordPress.WP.GlobalVariablesOverride.Prohibited -- As wp-admin/admin.php sets it.
-		set_current_screen( $this->secret->type . '_page_' . Create_Pages_Screen::PAGE );
+		$_REQUEST         = $_GET + $_POST + array( '_wpnonce' => wp_create_nonce( Suggested_Info_Pages_Screen::PAGE . "-$this->sender" ) ); // phpcs:ignore WordPress.Security.NonceVerification -- As WordPress does.
+		$GLOBALS['title'] = 'Suggested Info Pages'; // phpcs:ignore WordPress.WP.GlobalVariablesOverride.Prohibited -- As wp-admin/admin.php sets it.
+		set_current_screen( $this->secret->type . '_page_' . Suggested_Info_Pages_Screen::PAGE );
 		try {
-			Create_Pages_Screen::load();
+			Suggested_Info_Pages_Screen::load();
 
 			// WordPress numbers the boxes that choose all rows through the whole request.
-			return (string) preg_replace( '/cb-select-all-\d+/', '', self::printed( array( Create_Pages_Screen::class, 'render' ) ) );
+			return (string) preg_replace( '/cb-select-all-\d+/', '', self::printed( array( Suggested_Info_Pages_Screen::class, 'render' ) ) );
 		} finally {
 			list( $_GET, $_POST, $_REQUEST, $GLOBALS['current_screen'], $GLOBALS['title'] ) = $kept; // phpcs:ignore WordPress.WP.GlobalVariablesOverride.Prohibited -- As before.
 		}

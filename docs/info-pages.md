@@ -160,9 +160,9 @@ The two overviews have the [news of the area](news.md#sections) of the page, as 
 
 They are block patterns, one category for each kind of area. So WordPress offers them whenever somebody adds an info page in the block editor. As with every pattern, their texts are in the language of whoever creates the page. `Info_Pages\Suggestions` has them.
 
-### Create Pages
+### Suggested Info Pages
 
-**Info Pages > Create Pages** makes several of them at once: choose the area, select pages, create. A department and a location have a link to it in their lists. The choice has the areas in whose name somebody may write, and who has none does not see the screen.
+**Info Pages > Suggested Info Pages** makes several of them at once: choose the area, select pages, create. A department and a location have a link to it in their lists. The choice has the areas in whose name somebody may write, and who has none does not see the screen.
 
 - **Each page is a draft at the top level of the area,** with what [a new page](#what-a-new-page-begins-with) gets there. The screen says who sees them until then, for whom they are meant and when they are due for review. No page is put below another one, or publishing one would depend on the other.
 - **Pages that are there already are named,** with a link for whoever may edit or read them: those that were made from the same suggestion, whatever they are called now, and those with its title. It names only pages that whoever looks sees, and none in the Trash. Such a suggestion can be selected all the same, but only by itself: the box that selects all of them is absent as soon as there is one.

@@ -8,7 +8,7 @@ msgstr ""
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "MIME-Version: 1.0\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
-"POT-Creation-Date: 2026-12-31T18:12:08+00:00\n"
+"POT-Creation-Date: 2026-12-31T18:49:51+00:00\n"
 "Project-Id-Version: IntraPress 0.1.0\n"
 "Report-Msgid-Bugs-To: https://wordpress.org/support/plugin/intrapress\n"
 "X-Domain: intrapress\n"
@@ -701,99 +701,6 @@ msgid_plural "%s were not changed, since their type would have changed: an audie
 msgstr[0] ""
 msgstr[1] ""
 
-#. translators: %s: name of a department or location.
-#, php-format
-msgid "Create info pages for “%s”"
-msgstr ""
-
-msgid "Create Info Pages"
-msgstr ""
-
-msgid "Create Pages"
-msgstr ""
-
-msgid "You are not allowed to create info pages for this area."
-msgstr ""
-
-msgid "Choose a location of the department as well. You are not allowed to create info pages for all of them."
-msgstr ""
-
-msgid "Select at least one page."
-msgstr ""
-
-msgid "Choose an area, select the pages it needs, and create them as drafts. Each page contains headings and questions for you to answer."
-msgstr ""
-
-#. translators: 1: number of pages, 2: area, such as "Sales", 3: titles of the pages, such as "Overview, Tasks".
-#, php-format
-msgid "%1$s draft created for “%2$s”: %3$s. Answer the questions in it, and publish it."
-msgid_plural "%1$s drafts created for “%2$s”: %3$s. Answer the questions in them, and publish them."
-msgstr[0] ""
-msgstr[1] ""
-
-#. translators: 1: number of pages, 2: area, such as "Sales", 3: titles of the pages, such as "Overview, Tasks".
-#, php-format
-msgid "%1$s page was not created for “%2$s”, because it already exists: %3$s. Select it again if you want another one."
-msgid_plural "%1$s pages were not created for “%2$s”, because they already exist: %3$s. Select them again if you want another one of each."
-msgstr[0] ""
-msgstr[1] ""
-
-msgid "Area"
-msgstr ""
-
-msgid "Show Suggestions"
-msgstr ""
-
-#. translators: %s: name of an area, such as "Sales, Hamburg".
-#, php-format
-msgid "Suggestions for “%s”"
-msgstr ""
-
-#. translators: 1: audience, such as "Sales with sub-departments", 2: date.
-#, php-format
-msgid "Each page gets the audience “%1$s” and the review date %2$s. It has no responsible person, since you do not belong to this site. You can change all of this before you publish."
-msgstr ""
-
-#, php-format
-msgid "Each page gets the audience “%1$s”, you as the responsible person, and the review date %2$s. You can change all of this before you publish."
-msgstr ""
-
-msgid "Each page you select is created as a draft at the top level of this area. Until you publish it, only you and others who may edit pages of this area see it."
-msgstr ""
-
-msgid "Create Drafts"
-msgstr ""
-
-msgid "Here you create the first pages of an area. Choose the area, select the pages you need, and create them. Only you and those who may edit pages of this area see the drafts."
-msgstr ""
-
-msgid "The questions are placeholders for your answers. Readers do not see them, even if you publish a page without answering them."
-msgstr ""
-
-msgid "All pages are created at the top level of the area. You can put one below another one when you edit it."
-msgstr ""
-
-msgid "Already There"
-msgstr ""
-
-msgid "Below each suggestion are the pages of the area that were created from it or have the same title, if you may see them. You can still create another one."
-msgstr ""
-
-msgid "Own Suggestions"
-msgstr ""
-
-msgid "Create a pattern under Appearance > Patterns and give it one of the categories “Info Pages of the Organization”, “Info Pages of a Location” or “Info Pages of a Department”. Its name becomes the title of the page."
-msgstr ""
-
-msgid "Only patterns of accounts that may edit the posts of others are suggested. A page gets a copy of the text, so later changes of the pattern do not change the page."
-msgstr ""
-
-msgid "Documentation on info pages"
-msgstr ""
-
-msgid "Suggested pages"
-msgstr ""
-
 msgid "Departments"
 msgstr ""
 
@@ -927,6 +834,9 @@ msgid "The person loses the rights of this role at once. If they should have it 
 msgstr ""
 
 msgid "Role"
+msgstr ""
+
+msgid "Area"
 msgstr ""
 
 #. translators: %s: day.
@@ -1803,6 +1713,93 @@ msgid "Somebody has to be intranet administrator without a last day. Only they c
 msgstr ""
 
 msgid "Open the settings of IntraPress"
+msgstr ""
+
+#. translators: %s: name of a department or location.
+#, php-format
+msgid "Suggested info pages for “%s”"
+msgstr ""
+
+msgid "Suggested Info Pages"
+msgstr ""
+
+msgid "You are not allowed to create info pages for this area."
+msgstr ""
+
+msgid "Choose a location of the department as well. You are not allowed to create info pages for all of them."
+msgstr ""
+
+msgid "Select at least one page."
+msgstr ""
+
+msgid "Choose an area, select the pages it needs, and create them as drafts. Each page contains headings and questions for you to answer."
+msgstr ""
+
+#. translators: 1: number of pages, 2: area, such as "Sales", 3: titles of the pages, such as "Overview, Tasks".
+#, php-format
+msgid "%1$s draft created for “%2$s”: %3$s. Answer the questions in it, and publish it."
+msgid_plural "%1$s drafts created for “%2$s”: %3$s. Answer the questions in them, and publish them."
+msgstr[0] ""
+msgstr[1] ""
+
+#. translators: 1: number of pages, 2: area, such as "Sales", 3: titles of the pages, such as "Overview, Tasks".
+#, php-format
+msgid "%1$s page was not created for “%2$s”, because it already exists: %3$s. Select it again if you want another one."
+msgid_plural "%1$s pages were not created for “%2$s”, because they already exist: %3$s. Select them again if you want another one of each."
+msgstr[0] ""
+msgstr[1] ""
+
+msgid "Show Suggestions"
+msgstr ""
+
+#. translators: %s: name of an area, such as "Sales, Hamburg".
+#, php-format
+msgid "Suggestions for “%s”"
+msgstr ""
+
+#. translators: 1: audience, such as "Sales with sub-departments", 2: date.
+#, php-format
+msgid "Each page gets the audience “%1$s” and the review date %2$s. It has no responsible person, since you do not belong to this site. You can change all of this before you publish."
+msgstr ""
+
+#, php-format
+msgid "Each page gets the audience “%1$s”, you as the responsible person, and the review date %2$s. You can change all of this before you publish."
+msgstr ""
+
+msgid "Each page you select is created as a draft at the top level of this area. Until you publish it, only you and others who may edit pages of this area see it."
+msgstr ""
+
+msgid "Create Drafts"
+msgstr ""
+
+msgid "Here you create the first pages of an area. Choose the area, select the pages you need, and create them. Only you and those who may edit pages of this area see the drafts."
+msgstr ""
+
+msgid "The questions are placeholders for your answers. Readers do not see them, even if you publish a page without answering them."
+msgstr ""
+
+msgid "All pages are created at the top level of the area. You can put one below another one when you edit it."
+msgstr ""
+
+msgid "Already There"
+msgstr ""
+
+msgid "Below each suggestion are the pages of the area that were created from it or have the same title, if you may see them. You can still create another one."
+msgstr ""
+
+msgid "Own Suggestions"
+msgstr ""
+
+msgid "Create a pattern under Appearance > Patterns and give it one of the categories “Info Pages of the Organization”, “Info Pages of a Location” or “Info Pages of a Department”. Its name becomes the title of the page."
+msgstr ""
+
+msgid "Only patterns of accounts that may edit the posts of others are suggested. A page gets a copy of the text, so later changes of the pattern do not change the page."
+msgstr ""
+
+msgid "Documentation on info pages"
+msgstr ""
+
+msgid "Suggested info pages list"
 msgstr ""
 
 msgid "Page"

@@ -506,7 +506,7 @@ final class Departments_Screen {
 		if ( null !== $obstacle && is_array( $actions ) ) {
 			$actions['intrapress_kept'] = esc_html( $obstacle->label() );
 		}
-		$link = is_array( $actions ) && Departments::NAME === $term->taxonomy && ! Archive::has( $term->term_id ) ? Create_Pages_Screen::link( Scope::department( $term->term_id ), $term->name ) : '';
+		$link = is_array( $actions ) && Departments::NAME === $term->taxonomy && ! Archive::has( $term->term_id ) ? Suggested_Info_Pages_Screen::link( Scope::department( $term->term_id ), $term->name ) : '';
 		if ( '' !== $link && is_array( $actions ) ) {
 			$actions['intrapress_pages'] = $link;
 		}

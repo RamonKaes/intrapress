@@ -21,7 +21,7 @@ use WP_Post;
 defined( 'ABSPATH' ) || exit;
 
 /**
- * Makes pages of an area from suggestions, for **Info Pages > Create Pages**.
+ * Makes pages of an area from suggestions, for **Info Pages > Suggested Info Pages**.
  *
  * Each one is a draft at the top level of the area and has what every new page gets, see `New_Page`. None is put below another one, or publishing one would depend on another.
  *

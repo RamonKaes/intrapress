@@ -334,7 +334,7 @@ final class Locations_Screen {
 		if ( is_array( $actions ) && isset( $actions['delete'] ) && Post_Type::NAME === $post->post_type && false !== Deletion::is_used( $post->ID ) ) {
 			unset( $actions['delete'] );
 		}
-		$link = is_array( $actions ) && Post_Type::NAME === $post->post_type && 'publish' === $post->post_status ? Create_Pages_Screen::link( Scope::location( $post->ID ), $post->post_title ) : '';
+		$link = is_array( $actions ) && Post_Type::NAME === $post->post_type && 'publish' === $post->post_status ? Suggested_Info_Pages_Screen::link( Scope::location( $post->ID ), $post->post_title ) : '';
 		if ( '' !== $link && is_array( $actions ) ) {
 			$actions['intrapress_pages'] = $link;
 		}

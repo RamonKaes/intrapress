@@ -27,13 +27,13 @@ use WP_Screen;
 defined( 'ABSPATH' ) || exit;
 
 /**
- * Shows **Info Pages > Create Pages**: a choice of the area, the pages it can begin with, and a button that makes drafts of those that are marked.
+ * Shows **Info Pages > Suggested Info Pages**: a choice of the area, the pages it can begin with, and a button that makes drafts of those that are marked.
  *
  * The choice of the area is part of the address, so a department and a location can link to it. It works without a script.
  *
  * @since 0.1.0
  */
-final class Create_Pages_Screen {
+final class Suggested_Info_Pages_Screen {
 
 	/**
 	 * Name of the page in the address.
@@ -42,7 +42,7 @@ final class Create_Pages_Screen {
 	 *
 	 * @var string
 	 */
-	public const PAGE = 'intrapress-create-pages';
+	public const PAGE = 'intrapress-suggested-info-pages';
 
 	/**
 	 * Name of the fields.
@@ -51,7 +51,7 @@ final class Create_Pages_Screen {
 	 *
 	 * @var string
 	 */
-	private const NAME = 'intrapress_create_pages';
+	private const NAME = 'intrapress_suggested_info_pages';
 
 	/**
 	 * Parameters that say what came of it.
@@ -157,8 +157,8 @@ final class Create_Pages_Screen {
 			'<a href="%1$s" aria-label="%2$s">%3$s</a>',
 			esc_url( self::url( $area ) ),
 			/* translators: %s: name of a department or location. */
-			esc_attr( sprintf( __( 'Create info pages for “%s”', 'intrapress' ), $name ) ),
-			esc_html__( 'Create Info Pages', 'intrapress' )
+			esc_attr( sprintf( __( 'Suggested info pages for “%s”', 'intrapress' ), $name ) ),
+			esc_html__( 'Suggested Info Pages', 'intrapress' )
 		);
 	}
 
@@ -180,7 +180,7 @@ final class Create_Pages_Screen {
 	 * @since 0.1.0
 	 */
 	public static function add_page(): void {
-		$title = __( 'Create Pages', 'intrapress' );
+		$title = __( 'Suggested Info Pages', 'intrapress' );
 		$hook  = add_submenu_page( 'edit.php?post_type=' . Post_Type::NAME, $title, $title, Capabilities::PUBLISH_SOME_INFO_PAGES, self::PAGE, array( self::class, 'render' ) );
 		if ( false !== $hook ) {
 			add_action( "load-$hook", array( self::class, 'load' ) );
@@ -467,6 +467,6 @@ final class Create_Pages_Screen {
 			'<p><strong>' . esc_html__( 'For more information:', 'intrapress' ) . '</strong></p>'
 			. '<p><a href="' . esc_url( 'https://github.com/RamonKaes/intrapress/blob/main/docs/info-pages.md' ) . '">' . esc_html__( 'Documentation on info pages', 'intrapress' ) . '</a></p>'
 		);
-		$screen->set_screen_reader_content( array( 'heading_list' => __( 'Suggested pages', 'intrapress' ) ) );
+		$screen->set_screen_reader_content( array( 'heading_list' => __( 'Suggested info pages list', 'intrapress' ) ) );
 	}
 }

@@ -1,15 +1,15 @@
 <?php
 /**
- * Screen Info Pages > Create Pages.
+ * Screen Info Pages > Suggested Info Pages.
  *
  * @package IntraPress
  */
 
 namespace IntraPress\Tests\Integration;
 
-use IntraPress\Admin\Create_Pages_Screen;
 use IntraPress\Admin\Departments_Screen;
 use IntraPress\Admin\Locations_Screen;
+use IntraPress\Admin\Suggested_Info_Pages_Screen;
 use IntraPress\Assignments\Days;
 use IntraPress\Audience\Audiences;
 use IntraPress\Audience\Senders;
@@ -46,7 +46,7 @@ use WPDieException;
 /**
  * Holds that an area begins with what was chosen for it, that only those create pages who may write for the area, that nothing is made twice by mistake, and that nobody hears of a page they do not see.
  *
- * @covers \IntraPress\Admin\Create_Pages_Screen
+ * @covers \IntraPress\Admin\Suggested_Info_Pages_Screen
  * @covers \IntraPress\Admin\Suggestions_List_Table
  * @covers \IntraPress\Info_Pages\Creation
  */
@@ -126,11 +126,11 @@ final class InfoPagesCreateTest extends WP_UnitTestCase {
 	 */
 	private function open( array $query = array(), ?array $form = null, ?string $nonce = null ): string {
 		$sent = null === $form ? array() : array(
-			'intrapress_create_pages' => $form + array( 'sent' => '1' ),
-			'_wpnonce'                => wp_create_nonce( Create_Pages_Screen::PAGE . '-' . ( $nonce ?? $query['area'] ?? "department-$this->sales" ) ),
+			'intrapress_suggested_info_pages' => $form + array( 'sent' => '1' ),
+			'_wpnonce'                        => wp_create_nonce( Suggested_Info_Pages_Screen::PAGE . '-' . ( $nonce ?? $query['area'] ?? "department-$this->sales" ) ),
 		);
 
-		return $this->request( array( 'post_type' => Post_Type::NAME, 'page' => Create_Pages_Screen::PAGE ) + $query, $sent ); // phpcs:ignore WordPress.Arrays.ArrayDeclarationSpacing -- One line.
+		return $this->request( array( 'post_type' => Post_Type::NAME, 'page' => Suggested_Info_Pages_Screen::PAGE ) + $query, $sent ); // phpcs:ignore WordPress.Arrays.ArrayDeclarationSpacing -- One line.
 	}
 
 	/**
@@ -167,12 +167,12 @@ final class InfoPagesCreateTest extends WP_UnitTestCase {
 	 * @return string See `open()`.
 	 */
 	private function request( array $query, array $sent ): string {
-		$screen                 = 'intrapress_page_page_intrapress-create-pages';
+		$screen                 = 'intrapress_page_page_intrapress-suggested-info-pages';
 		$_GET                   = wp_slash( $query );
 		$_POST                  = wp_slash( $sent );
 		$_REQUEST               = $_POST + $_GET; // phpcs:ignore WordPress.Security.NonceVerification -- As WordPress does.
 		$GLOBALS['hook_suffix'] = $screen; // phpcs:ignore WordPress.WP.GlobalVariablesOverride.Prohibited -- As wp-admin/admin.php sets it.
-		$GLOBALS['title']       = 'Create Pages'; // phpcs:ignore WordPress.WP.GlobalVariablesOverride.Prohibited -- As wp-admin/admin.php sets it.
+		$GLOBALS['title']       = 'Suggested Info Pages'; // phpcs:ignore WordPress.WP.GlobalVariablesOverride.Prohibited -- As wp-admin/admin.php sets it.
 		set_current_screen( $screen );
 		$go = static function ( string $address ): string {
 			throw new Stopped( $address ); // phpcs:ignore WordPress.Security.EscapeOutput -- Read below.
@@ -180,9 +180,9 @@ final class InfoPagesCreateTest extends WP_UnitTestCase {
 		add_filter( 'wp_redirect', $go );
 		$level = ob_get_level();
 		try {
-			Create_Pages_Screen::load();
+			Suggested_Info_Pages_Screen::load();
 			ob_start();
-			Create_Pages_Screen::render();
+			Suggested_Info_Pages_Screen::render();
 
 			return (string) ob_get_clean();
 		} catch ( Stopped $redirect ) {
@@ -205,7 +205,7 @@ final class InfoPagesCreateTest extends WP_UnitTestCase {
 	 * @return array{chosen: string[], known: string[]}
 	 */
 	private static function fields( string $html, array $chosen ): array {
-		preg_match_all( '/name="intrapress_create_pages\[known\]\[\]" value="([^"]+)"/', $html, $known );
+		preg_match_all( '/name="intrapress_suggested_info_pages\[known\]\[\]" value="([^"]+)"/', $html, $known );
 		foreach ( $chosen as $key ) {
 			self::assertStringContainsString( 'value="' . esc_attr( $key ) . '"', $html );
 		}
@@ -223,7 +223,7 @@ final class InfoPagesCreateTest extends WP_UnitTestCase {
 	 * @return string[]
 	 */
 	private static function marked( string $html ): array {
-		preg_match_all( '/<input type="checkbox" name="intrapress_create_pages\[chosen\]\[\]"[^>]*? value="([^"]+)" checked=/', $html, $found );
+		preg_match_all( '/<input type="checkbox" name="intrapress_suggested_info_pages\[chosen\]\[\]"[^>]*? value="([^"]+)" checked=/', $html, $found );
 
 		return $found[1];
 	}
@@ -311,7 +311,7 @@ final class InfoPagesCreateTest extends WP_UnitTestCase {
 		$suggestions = array_column( Suggestions::of( Page_Set::Department ), null, 'key' );
 		$pages       = array_slice( self::pages(), 1 );
 		$ids         = implode( ',', array_column( $pages, 'ID' ) );
-		$this->assertSame( Create_Pages_Screen::url( Scope::department( $this->sales ), array( 'created' => $ids ) ), $address );
+		$this->assertSame( Suggested_Info_Pages_Screen::url( Scope::department( $this->sales ), array( 'created' => $ids ) ), $address );
 		foreach ( array( self::OVERVIEW, self::TASKS ) as $number => $key ) {
 			$page = $pages[ $number ];
 			$this->assertSame( array( $suggestions[ $key ]->title, $suggestions[ $key ]->content, 'draft', $this->head, 0, 5 + $number ), array( $page->post_title, $page->post_content, $page->post_status, (int) $page->post_author, $page->post_parent, $page->menu_order ) );
@@ -358,7 +358,7 @@ final class InfoPagesCreateTest extends WP_UnitTestCase {
 			$this->assertStringContainsString( "<option value=\"{$query['area']}\" selected='selected'>", $html );
 		}
 		$address = $this->send( $html, array( self::TASKS ) );
-		$this->assertSame( Create_Pages_Screen::url( Scope::team( $this->it, $this->hamburg ), array( 'created' => (string) self::pages()[0]->ID ) ), $address );
+		$this->assertSame( Suggested_Info_Pages_Screen::url( Scope::team( $this->it, $this->hamburg ), array( 'created' => (string) self::pages()[0]->ID ) ), $address );
 		$this->assertSame( "department-$this->it-location-$this->hamburg", Senders::key( Senders::of( self::pages()[0]->ID ) ) );
 	}
 
@@ -408,7 +408,7 @@ final class InfoPagesCreateTest extends WP_UnitTestCase {
 		$has = static function (): bool {
 			$GLOBALS['submenu']            = array(); // phpcs:ignore WordPress.WP.GlobalVariablesOverride.Prohibited -- A fresh menu.
 			$GLOBALS['_wp_submenu_nopriv'] = array(); // phpcs:ignore WordPress.WP.GlobalVariablesOverride.Prohibited -- See above.
-			Create_Pages_Screen::add_page();
+			Suggested_Info_Pages_Screen::add_page();
 
 			return array() !== $GLOBALS['submenu'];
 		};
@@ -416,7 +416,7 @@ final class InfoPagesCreateTest extends WP_UnitTestCase {
 		update_option( Options::MODULE_INFO_PAGES, '0' );
 		$this->assertFalse( $has() );
 		$this->assertStringNotContainsString( 'Create Drafts', $this->open() );
-		$this->assertSame( '', Create_Pages_Screen::link( Scope::department( $this->sales ), 'Sales' ) );
+		$this->assertSame( '', Suggested_Info_Pages_Screen::link( Scope::department( $this->sales ), 'Sales' ) );
 		delete_option( Options::MODULE_INFO_PAGES );
 		wp_set_current_user( Grants::person() );
 		$this->assertFalse( $has() );
@@ -439,7 +439,7 @@ final class InfoPagesCreateTest extends WP_UnitTestCase {
 		$html      = $this->open();
 		$this->assertSame( array( 'Overview' => '', 'Tasks' => 'Already there: What We Do', 'Instructions' => 'Already there: INSTRUCTIONS (Draft)' ), self::existing( $html ) ); // phpcs:ignore WordPress.Arrays.ArrayDeclarationSpacing -- One line.
 		$this->assertStringNotContainsString( 'checked', $html );
-		$this->assertSame( 2, preg_match_all( '/aria-describedby="(intrapress_create_pages-\w+-existing)"/', $html, $described ) );
+		$this->assertSame( 2, preg_match_all( '/aria-describedby="(intrapress_suggested_info_pages-\w+-existing)"/', $html, $described ) );
 		foreach ( $described[1] as $id ) {
 			$this->assertStringContainsString( "<p id=\"$id\">", $html );
 		}
@@ -511,7 +511,7 @@ final class InfoPagesCreateTest extends WP_UnitTestCase {
 	 * @return string HTML.
 	 */
 	private function form_without( int $id ): string {
-		return (string) preg_replace( '/<input type="hidden" name="intrapress_create_pages\[known\]\[\]" value="' . $id . ' [^"]*" \/>/', '', $this->open() );
+		return (string) preg_replace( '/<input type="hidden" name="intrapress_suggested_info_pages\[known\]\[\]" value="' . $id . ' [^"]*" \/>/', '', $this->open() );
 	}
 
 	/**
@@ -874,7 +874,7 @@ final class InfoPagesCreateTest extends WP_UnitTestCase {
 		$this->assertSame( array( 'sales' => true, 'it' => true, 'old' => false, 'position' => false ), $rows() ); // phpcs:ignore WordPress.Arrays.ArrayDeclarationSpacing -- One line.
 		$this->assertTrue( $place() );
 		$this->assertArrayNotHasKey( 'intrapress_pages', Locations_Screen::row_actions( array(), self::factory()->post->create_and_get() ) );
-		$this->assertStringContainsString( 'aria-label="Create info pages for “Sales”"', Create_Pages_Screen::link( Scope::department( $this->sales ), 'Sales' ) );
+		$this->assertStringContainsString( 'aria-label="Suggested info pages for “Sales”"', Suggested_Info_Pages_Screen::link( Scope::department( $this->sales ), 'Sales' ) );
 		wp_trash_post( $this->hamburg );
 		$this->assertFalse( $place(), 'In the Trash.' );
 		wp_untrash_post( $this->hamburg );
@@ -912,10 +912,10 @@ final class InfoPagesCreateTest extends WP_UnitTestCase {
 			$terms = get_terms( array( 'taxonomy' => \IntraPress\Organization\Departments::NAME, 'hide_empty' => false ) ); // phpcs:ignore WordPress.Arrays.ArrayDeclarationSpacing -- One line.
 			$posts = get_posts( array( 'post_type' => Location_Type::NAME, 'numberposts' => -1 ) ); // phpcs:ignore WordPress.Arrays.ArrayDeclarationSpacing -- One line.
 			foreach ( $terms as $term ) {
-				Create_Pages_Screen::link( Scope::department( $term->term_id ), $term->name );
+				Suggested_Info_Pages_Screen::link( Scope::department( $term->term_id ), $term->name );
 			}
 			foreach ( $posts as $post ) {
-				Create_Pages_Screen::link( Scope::location( $post->ID ), $post->post_title );
+				Suggested_Info_Pages_Screen::link( Scope::location( $post->ID ), $post->post_title );
 			}
 			return array( count( $terms ), count( $posts ) );
 		};
