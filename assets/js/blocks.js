@@ -359,24 +359,20 @@
 	}
 
 	/**
-	 * Tells whether a block is shown to choose from, as in a list of designs.
+	 * Tells whether a block stands in one of the designs of a list, for somebody to choose from.
 	 *
-	 * WordPress says so of more than that: also of the whole content in the Site Editor before somebody clicks into it, of its revisions, and of all pages in a list of pages but one. The blocks of these are in the store of the editor. Those of a design are only in a store of their own.
+	 * That a block is in preview mode says nothing: the content of a page is in that mode as well, before somebody clicks into the Site Editor, in its revisions, and in a list of pages. This value is given to designs only. Query Loop gets it with the filter below.
 	 *
-	 * @param {string} clientId ID of the block.
-	 * @return {boolean} Whether it is.
+	 * @param {Object} context What the block gets from those around it.
+	 * @return {boolean} Whether it does.
 	 */
-	function useIsDesign( clientId ) {
-		return useSelect(
-			( select ) => {
-				const settings = select( 'core/block-editor' ).getSettings();
+	const isDesign = ( context ) => Boolean( context && context.previewPostType );
 
-				// The name before WordPress 6.8. Asking for the old one where there is a new one makes WordPress warn.
-				return Boolean( 'isPreviewMode' in settings ? settings.isPreviewMode : settings.__unstableIsPreviewMode ) && ! wp.data.select( 'core/block-editor' ).getBlockName( clientId );
-			},
-			[ clientId ]
-		);
-	}
+	wp.hooks.addFilter(
+		'blocks.registerBlockType',
+		'intrapress/news-design',
+		( settings, name ) => ( 'core/query' === name ? { ...settings, usesContext: [ ...( settings.usesContext || [] ), 'previewPostType' ] } : settings )
+	);
 
 	/**
 	 * Shows what a list without a channel looks like, with the news for everybody. It is for the choice of a design, where the form would look the same for each of them.
@@ -414,8 +410,7 @@
 		const change = useChannel( block );
 		const chosen = chosenChannel( block.attributes.query );
 		const { selectBlock } = useDispatch( 'core/block-editor' );
-		const isDesign = useIsDesign( block.clientId );
-		if ( ! chosen && isDesign ) {
+		if ( ! chosen && isDesign( block.context ) ) {
 			return el( DesignPreview, { clientId: block.clientId } );
 		}
 		if ( ! chosen || isOpen ) {
@@ -471,7 +466,7 @@
 	/**
 	 * Shows the items of a list with the news of the area of the page. The editor knows the area before it is saved, so it gets into the request here, and never into the list itself.
 	 *
-	 * Where no area is known, it says so. Where a design is chosen it shows the news for everybody instead, as a list without a channel does. In a template or a pattern there is no page, so it shows them as examples: without items the block of WordPress would have no settings there.
+	 * Where no area is known, it says so. Where a design is chosen it shows the news for everybody instead, as a list without a channel does. In a template or a pattern there is no page, so it shows them as examples below the sentence: without items the block of WordPress would have no settings there.
 	 *
 	 * @param {Object}   props           Properties.
 	 * @param {Function} props.BlockEdit What shows the block.
@@ -488,15 +483,14 @@
 			},
 			[ postId, postType ]
 		);
-		const isDesign = useIsDesign( block.clientId );
 		const context = useMemo( () => ( { ...block.context, query: { ...block.context.query, ...( area ? { area } : { section: 'organization' } ) } } ), [ block.context, area ] );
 
 		const items = el( BlockEdit, { ...block, context } );
-		if ( area || isDesign ) {
+		if ( area || isDesign( block.context ) ) {
 			return items;
 		}
 		if ( ! postId ) {
-			return el( Fragment, null, el( 'p', null, __( 'On a page that belongs to an area, the news of that area appears in this place. The items below are examples.', 'intrapress' ) ), items );
+			return el( Fragment, null, el( 'p', null, __( 'On a page that belongs to an area, the news of that area appears in this place. Any items below are examples.', 'intrapress' ) ), items );
 		}
 
 		return el( NoItems, {

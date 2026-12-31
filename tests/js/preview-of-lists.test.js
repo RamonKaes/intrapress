@@ -200,27 +200,24 @@ test( 'every other request stays as it is', async () => {
  *
  * @param {Object}      context   What the block gets from those around it.
  * @param {Object|null} page      Page in the editor with what is not saved yet, or null if there is none.
- * @param {string}      where     Empty in the editor, `canvas` for its content in preview mode, `design` for a preview to choose from.
- * @param {boolean}     isOld     Whether the name of that mode is the one before WordPress 6.8.
  * @return {{text: string, query: Object}} Text in the place of the items or above them, and what the block of WordPress is asked for, if it is shown.
  */
-function showArea( context, page, where = '', isOld = false ) {
+function showArea( context, page ) {
 	const asked = [];
 	const { filters } = load( {
 		i18n: { __: ( text ) => text, sprintf: ( text ) => text },
 		element: { createElement: ( type, props, ...children ) => ( { type, props, children } ), Fragment: 'fragment', useMemo: ( make ) => make() },
 		compose: { createHigherOrderComponent: ( wrap ) => wrap },
-		blockEditor: { useBlockProps: () => ( {} ) },
+		blockEditor: { useBlockProps: () => ( { isBlock: true } ) },
 		data: {
 			useSelect: ( select ) => select( () => ( {
 				getEditedEntityRecord: ( ...record ) => {
 					asked.push( record );
 					return page;
 				},
-				getSettings: () => ( isOld ? { __unstableIsPreviewMode: '' !== where } : { isPreviewMode: '' !== where } ),
+				// The content of a page is in this mode as well, for example in a list of pages.
+				getSettings: () => ( { isPreviewMode: true } ),
 			} ) ),
-			// The store of the editor itself, whatever store the block is in.
-			select: () => ( { getBlockName: ( clientId ) => ( 'a' === clientId && 'design' !== where ? 'core/post-template' : null ) } ),
 		},
 	} );
 	const BlockEdit = () => {};
@@ -231,6 +228,10 @@ function showArea( context, page, where = '', isOld = false ) {
 	const parts = 'fragment' === shown.type ? shown.children : [ shown ];
 	const items = parts.find( ( { type } ) => BlockEdit === type );
 	const text = parts.filter( ( { type } ) => 'p' === type ).map( ( { children } ) => children.join( '' ) ).join( '' );
+	if ( text ) {
+		assert.equal( parts[ 0 ].type, 'p', 'It stands above the items.' );
+		assert.equal( Boolean( parts[ 0 ].props?.isBlock ), ! items, 'Without items it is the block somebody can select.' );
+	}
 	assert.deepEqual( asked.filter( ( [ , type, id ] ) => ! type || ! id ), [], 'Nobody asks for a content without an ID.' );
 
 	return { text, query: items && items.props.context.query, clientId: items && items.props.clientId };
@@ -246,44 +247,65 @@ test( 'the news of an area are those of the area the page has in the editor', ()
 	assert.deepEqual( query, { postType: 'intrapress_news', section: 'area', perPage: 5 }, 'The list itself never has it.' );
 	assert.equal( showArea( { ...context, query: { ...query, area: 'location-4' } }, { sender: 'location-3' } ).query.area, 'location-3', 'Not even if somebody has typed one.' );
 
-	for ( const where of [ '', 'canvas', 'design' ] ) {
-		assert.equal( showArea( context, { sender: 'location-3' }, where ).query.area, 'location-3' );
-		assert.equal( JSON.stringify( showArea( context, { sender: '' }, where, true ) ), JSON.stringify( showArea( context, { sender: '' }, where ) ), 'The name before WordPress 6.8.' );
+	for ( const design of [ {}, { previewPostType: 'intrapress_news' } ] ) {
+		const isDesign = 'previewPostType' in design;
+		assert.equal( showArea( { ...context, ...design }, { sender: 'location-3' } ).query.area, 'location-3' );
 
 		// Without an area the server would be asked for nothing, and an empty list says nothing. In a design there is no room for words: two of them would look the same.
 		const nowhere = [ [ context, { sender: '' }, /^No area is chosen here yet/ ], [ context, { title: 'A page of WordPress' }, /^On a page that belongs to an area/ ], [ context, null, /^On a page that belongs to an area/ ] ];
 		for ( const [ place, page, text ] of nowhere ) {
-			const { text: said, query: asked } = showArea( place, page, where );
-			assert.match( said, 'design' === where ? /^$/ : text );
-			assert.deepEqual( asked && { ...asked }, 'design' === where ? { ...query, section: 'organization' } : undefined, 'News for everybody are wrong on a page.' );
+			const { text: said, query: asked } = showArea( { ...place, ...design }, page );
+			assert.match( said, isDesign ? /^$/ : text );
+			assert.deepEqual( asked && { ...asked }, isDesign ? { ...query, section: 'organization' } : undefined, 'News for everybody are wrong on a page.' );
 		}
 
 		// A template and a pattern belong to no page. Without items nobody could change how they look.
 		for ( const place of [ { query }, { query, postType: 'wp_template' } ] ) {
-			const { text: said, query: asked, clientId } = showArea( place, null, where );
-			assert.match( said, 'design' === where ? /^$/ : /^On a page that belongs to an area, .* examples\.$/ );
+			const { text: said, query: asked, clientId } = showArea( { ...place, ...design }, null );
+			assert.match( said, isDesign ? /^$/ : /^On a page that belongs to an area, .* examples\.$/ );
 			assert.deepEqual( [ { ...asked }, clientId ], [ { ...query, section: 'organization' }, 'a' ] );
 		}
 	}
 } );
 
 test( 'a list without a channel shows the news for everybody only in a design', () => {
-	const settings = ( isPreviewMode ) => ( { getSettings: () => ( { isPreviewMode } ), getEntityRecords: () => [] } );
-	for ( const [ isPreviewMode, name, expected ] of [ [ false, 'core/query', 'ChannelForm' ], [ true, 'core/query', 'ChannelForm' ], [ true, null, 'DesignPreview' ] ] ) {
+	const query = { postType: 'intrapress_news', section: 'channel' };
+	const block = { name: 'core/query', clientId: 'a', attributes: { query } };
+	const shown = ( { type, props } ) => ( 'string' === typeof type || ! type.name ? type : type( props ) );
+	for ( const [ context, more, expected ] of [
+		[ {}, {}, 'ChannelForm' ],
+		[ undefined, {}, 'ChannelForm' ],
+		[ { previewPostType: 'intrapress_news' }, {}, 'DesignPreview' ],
+		// One that has a channel is no example.
+		[ { previewPostType: 'intrapress_news' }, { channels: { terms: [ 12 ] } }, 'fragment' ],
+	] ) {
 		const { filters } = load( {
 			i18n: { __: ( text ) => text },
-			element: { createElement: ( type, props ) => ( { type, props } ), useState: ( value ) => [ value, () => {} ] },
+			element: { createElement: ( type, props, ...children ) => ( { type, props, children } ), Fragment: 'fragment', useMemo: ( make ) => make(), useState: ( value ) => [ value, () => {} ] },
 			compose: { createHigherOrderComponent: ( wrap ) => wrap },
+			blockEditor: { useBlockProps: () => ( {} ), BlockList: 'list', store: {} },
 			data: {
 				useDispatch: () => ( {} ),
 				useRegistry: () => ( {} ),
-				useSelect: ( select ) => select( () => settings( isPreviewMode ) ),
-				select: () => ( { getBlockName: () => name } ),
+				useSelect: ( select ) => select( () => ( { getSettings: () => ( { isPreviewMode: true } ), getBlock: () => block, getEntityRecords: () => [] } ) ),
 			},
 		} );
-		const list = filters[ 'intrapress/news-channel' ]( () => {} )( { name: 'core/query', clientId: 'a', attributes: { query: { postType: 'intrapress_news', section: 'channel' } } } );
-		assert.equal( list.type( list.props ).type.name, expected );
+		const list = shown( filters[ 'intrapress/news-channel' ]( () => {} )( { ...block, context, attributes: { query: { ...query, ...more } } } ) );
+		assert.equal( list.type.name ?? list.type, expected );
+		if ( 'DesignPreview' === expected ) {
+			const { value } = list.type( list.props ).children[ 0 ].props;
+			assert.deepEqual( { ...value[ 0 ].attributes.query }, { ...query, section: 'organization' } );
+			assert.equal( block.attributes.query.section, 'channel', 'The list itself keeps what it is.' );
+		}
 	}
+} );
+
+test( 'only Query Loop gets to know that it stands in a design', () => {
+	const add = load().filters[ 'intrapress/news-design' ];
+	assert.deepEqual( [ ...add( { usesContext: [ 'postType' ] }, 'core/query' ).usesContext ], [ 'postType', 'previewPostType' ] );
+	assert.deepEqual( [ ...add( {}, 'core/query' ).usesContext ], [ 'previewPostType' ] );
+	const other = { usesContext: [ 'postType' ] };
+	assert.equal( add( other, 'core/group' ), other );
 } );
 
 test( 'every other list stays as it is', () => {
