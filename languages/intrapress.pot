@@ -8,7 +8,7 @@ msgstr ""
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "MIME-Version: 1.0\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
-"POT-Creation-Date: 2026-12-31T17:21:20+00:00\n"
+"POT-Creation-Date: 2026-12-31T17:25:09+00:00\n"
 "Project-Id-Version: IntraPress 0.1.0\n"
 "Report-Msgid-Bugs-To: https://wordpress.org/support/plugin/intrapress\n"
 "X-Domain: intrapress\n"
@@ -4257,10 +4257,13 @@ msgstr ""
 msgid "Change channel"
 msgstr ""
 
-msgid "No area is chosen here yet. As soon as there is one, its news appears in this place."
+msgid "On a page that belongs to an area, the news of that area appears in this place. The items below are examples."
 msgstr ""
 
 msgid "On a page that belongs to an area, the news of that area appears in this place."
+msgstr ""
+
+msgid "No area is chosen here yet. As soon as there is one, its news appears in this place."
 msgstr ""
 
 msgid "Choose an area first. Then you can choose a page of it that stands above."

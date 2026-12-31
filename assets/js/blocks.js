@@ -359,16 +359,23 @@
 	}
 
 	/**
-	 * Tells whether blocks are shown to choose from, as in a list of designs.
+	 * Tells whether a block is shown to choose from, as in a list of designs.
 	 *
-	 * @param {Function} select Selects a store.
-	 * @return {boolean|undefined} Whether they are.
+	 * WordPress says so of more than that: also of the whole content in the Site Editor before somebody clicks into it, of its revisions, and of all pages in a list of pages but one. The blocks of these are in the store of the editor. Those of a design are only in a store of their own.
+	 *
+	 * @param {string} clientId ID of the block.
+	 * @return {boolean} Whether it is.
 	 */
-	function isInPreview( select ) {
-		const settings = select( 'core/block-editor' ).getSettings();
+	function useIsDesign( clientId ) {
+		return useSelect(
+			( select ) => {
+				const settings = select( 'core/block-editor' ).getSettings();
 
-		// The name before WordPress 6.8. Asking for the old one where there is a new one makes WordPress warn.
-		return 'isPreviewMode' in settings ? settings.isPreviewMode : settings.__unstableIsPreviewMode;
+				// The name before WordPress 6.8. Asking for the old one where there is a new one makes WordPress warn.
+				return Boolean( 'isPreviewMode' in settings ? settings.isPreviewMode : settings.__unstableIsPreviewMode ) && ! wp.data.select( 'core/block-editor' ).getBlockName( clientId );
+			},
+			[ clientId ]
+		);
 	}
 
 	/**
@@ -407,8 +414,8 @@
 		const change = useChannel( block );
 		const chosen = chosenChannel( block.attributes.query );
 		const { selectBlock } = useDispatch( 'core/block-editor' );
-		const isPreview = useSelect( isInPreview, [] );
-		if ( ! chosen && isPreview ) {
+		const isDesign = useIsDesign( block.clientId );
+		if ( ! chosen && isDesign ) {
 			return el( DesignPreview, { clientId: block.clientId } );
 		}
 		if ( ! chosen || isOpen ) {
@@ -451,26 +458,20 @@
 	);
 
 	/**
-	 * Says in the place of the items why there are none, where no area is known.
+	 * Says in the place of the items why there are none.
 	 *
-	 * @param {Object}  props       Properties.
-	 * @param {boolean} props.canBe Whether the content has a place for one.
+	 * @param {Object} props      Properties.
+	 * @param {string} props.text What it says.
 	 * @return {Object} Element.
 	 */
-	function NoArea( { canBe } ) {
-		return el(
-			'p',
-			useBlockProps(),
-			canBe
-				? __( 'No area is chosen here yet. As soon as there is one, its news appears in this place.', 'intrapress' )
-				: __( 'On a page that belongs to an area, the news of that area appears in this place.', 'intrapress' )
-		);
+	function NoItems( { text } ) {
+		return el( 'p', useBlockProps(), text );
 	}
 
 	/**
 	 * Shows the items of a list with the news of the area of the page. The editor knows the area before it is saved, so it gets into the request here, and never into the list itself.
 	 *
-	 * Where a design is chosen and no area is known, it shows the news for everybody, as a list without a channel does. WordPress shows the pages in a list of pages in the same way, except for one of them, but these are other pages than the one in the editor.
+	 * Where no area is known, it says so. Where a design is chosen it shows the news for everybody instead, as a list without a channel does. In a template or a pattern there is no page, so it shows them as examples: without items the block of WordPress would have no settings there.
 	 *
 	 * @param {Object}   props           Properties.
 	 * @param {Function} props.BlockEdit What shows the block.
@@ -487,17 +488,22 @@
 			},
 			[ postId, postType ]
 		);
-		const isDesign = useSelect(
-			( select ) => {
-				const editor = select( 'core/editor' );
-
-				return Boolean( isInPreview( select ) ) && ( ! postId || ( editor && editor.getCurrentPostId() === postId ) );
-			},
-			[ postId ]
-		);
+		const isDesign = useIsDesign( block.clientId );
 		const context = useMemo( () => ( { ...block.context, query: { ...block.context.query, ...( area ? { area } : { section: 'organization' } ) } } ), [ block.context, area ] );
 
-		return area || isDesign ? el( BlockEdit, { ...block, context } ) : el( NoArea, { canBe: undefined !== area } );
+		const items = el( BlockEdit, { ...block, context } );
+		if ( area || isDesign ) {
+			return items;
+		}
+		if ( ! postId ) {
+			return el( Fragment, null, el( 'p', null, __( 'On a page that belongs to an area, the news of that area appears in this place. The items below are examples.', 'intrapress' ) ), items );
+		}
+
+		return el( NoItems, {
+			text: undefined === area
+				? __( 'On a page that belongs to an area, the news of that area appears in this place.', 'intrapress' )
+				: __( 'No area is chosen here yet. As soon as there is one, its news appears in this place.', 'intrapress' ),
+		} );
 	}
 
 	wp.hooks.addFilter(
