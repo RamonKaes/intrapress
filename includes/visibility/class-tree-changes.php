@@ -10,6 +10,7 @@ namespace IntraPress\Visibility;
 
 use IntraPress\Database\DB;
 use IntraPress\Database\Lock;
+use Throwable;
 use WP_Error;
 use WP_Post;
 use WP_REST_Request;
@@ -30,6 +31,16 @@ defined( 'ABSPATH' ) || exit;
  * @since 0.1.0
  */
 final class Tree_Changes {
+
+	/**
+	 * Argument of a content type: a function `( int $post_id, int $above ): ?WP_Error` that says why a content cannot stand below another one. It is asked under the lock when a content is moved and when it gets an area, and with the ID 0 while a new one is stored.
+	 * An error with another status than 400 says that the answer is not known.
+	 *
+	 * @since 0.1.0
+	 *
+	 * @var string
+	 */
+	public const ARGUMENT = 'intrapress_parent';
 
 	/**
 	 * Contents that are being moved, by their key: the ID of the one above, how many times this request has taken the lock for it, and whether it is about to be written.
@@ -57,6 +68,15 @@ final class Tree_Changes {
 	 * @var array<string, true>
 	 */
 	private static array $moved = array();
+
+	/**
+	 * Contents that get another area while they are saved, by their key, with the ID of what was chosen to stand above them, or null if nothing was.
+	 *
+	 * @since 0.1.0
+	 *
+	 * @var array<string, int|null>
+	 */
+	private static array $changing = array();
 
 	/**
 	 * Adds the hooks.
@@ -109,7 +129,8 @@ final class Tree_Changes {
 		$above = is_numeric( $parent_id ) ? (int) $parent_id : 0;
 		if ( ! $post instanceof WP_Post ) {
 			// An import adds contents of others as well, and whoever runs it does not see each of them.
-			return $above > 0 && is_user_logged_in() && ! defined( 'WP_IMPORTING' ) && Known_Ids::NONE === Known_Ids::post( $above ) ? 0 : $parent_id;
+			$is_hidden = $above > 0 && is_user_logged_in() && ! defined( 'WP_IMPORTING' ) && Known_Ids::NONE === Known_Ids::post( $above );
+			return $is_hidden || ( $above > 0 && null !== self::refusal( $type, 0, $above ) ) ? 0 : $parent_id;
 		}
 		$key = self::key( $post->ID );
 		// The result of a query can be saved by somebody else than the one it was shown to. After a move in the same request it is too old to say that nothing is to be moved.
@@ -117,10 +138,15 @@ final class Tree_Changes {
 		$is_shown = is_numeric( $shown ) && (int) $shown === $above;
 		// WordPress saves a draft by itself while the form is open, and before it shows a preview. The form would not know of a move.
 		$is_open = doing_filter( 'heartbeat_received' ) || ( is_array( $given ) && 'dopreview' === ( $given['wp-preview'] ?? '' ) );
-		if ( ! $is_shown && ! $is_open && true === self::is_move( $post, $above ) && null === self::allow( $post, $above ) ) {
-			self::$moved[ $key ] = true;
+		if ( ! $is_shown && ! $is_open && true === self::is_move( $post, $above ) ) {
+			if ( array_key_exists( $key, self::$changing ) ) {
+				// Not before the area is stored, see `settle()`.
+				self::$changing[ $key ] = $above;
+			} elseif ( null === self::allow( $post, $above ) ) {
+				self::$moved[ $key ] = true;
 
-			return $parent_id;
+				return $parent_id;
+			}
 		}
 		if ( self::seems_circular( $post ) ) {
 			// WordPress looks for a circle next, and this one can be in the cache only: what was read before, together with what others have moved since.
@@ -257,6 +283,8 @@ final class Tree_Changes {
 	 * @param WP_Post $post  Content.
 	 * @param int     $above ID of the one above, 0 for none.
 	 * @return WP_Error|null Null if it can be moved. The lock is kept then until it is written.
+	 *
+	 * @throws Throwable What the function of the type throws.
 	 */
 	private static function allow( WP_Post $post, int $above ): ?WP_Error {
 		if ( 0 === $above ) {
@@ -268,21 +296,190 @@ final class Tree_Changes {
 		}
 		$key = self::key( $post->ID );
 		$way = self::way_up( $above );
-		// Below a circle nobody could say where it is.
-		if ( null !== $way && ! in_array( $post->ID, $way, true ) && array_unique( $way ) === $way ) {
-			self::$moves[ $key ] = array(
-				'above'    => $above,
-				'locks'    => 1 + ( self::$moves[ $key ]['locks'] ?? 0 ),
-				'is_ready' => false,
-			);
-
-			return null;
+		// If it gets another area, whoever stores that has asked, and it is moved later.
+		$is_later = array_key_exists( $key, self::$changing );
+		try {
+			$refusal = match ( true ) {
+				null === $way                      => self::no_answer(),
+				self::is_circle( $post->ID, $way ) => new WP_Error( 'intrapress_below_itself', __( 'Nothing can stand below itself or below something that stands below it.', 'intrapress' ), array( 'status' => 400 ) ),
+				default                            => $is_later ? null : self::refusal( $post->post_type, $post->ID, $above ),
+			};
+		} catch ( Throwable $exception ) {
+			// Thrown by the function of the type. Whoever catches it goes on without the lock.
+			Lock::release();
+			throw $exception;
 		}
-		Lock::release();
+		if ( null !== $refusal ) {
+			Lock::release();
 
-		return null === $way
-			? self::no_answer()
-			: new WP_Error( 'intrapress_below_itself', __( 'Nothing can stand below itself or below something that stands below it.', 'intrapress' ), array( 'status' => 400 ) );
+			return $refusal;
+		}
+		self::$moves[ $key ] = array(
+			'above'    => $above,
+			'locks'    => 1 + ( self::$moves[ $key ]['locks'] ?? 0 ),
+			'is_ready' => false,
+		);
+
+		return null;
+	}
+
+	/**
+	 * Tells whether a content would stand below itself, or below a circle, where nobody could say where it is.
+	 *
+	 * @since 0.1.0
+	 *
+	 * @param int   $post_id ID of the content.
+	 * @param int[] $way     IDs of what it is to stand below, the next one first.
+	 * @return bool
+	 */
+	private static function is_circle( int $post_id, array $way ): bool {
+		return in_array( $post_id, $way, true ) || array_unique( $way ) !== $way;
+	}
+
+	/**
+	 * Says that a content gets another area while it is saved. What stands above it is then stored after that, by `settle()`: if the area or the audience is refused, the content keeps its place.
+	 *
+	 * @since 0.1.0
+	 *
+	 * @param int $post_id ID of the content.
+	 */
+	public static function await_area( int $post_id ): void {
+		self::$changing[ self::key( $post_id ) ] = null;
+	}
+
+	/**
+	 * Tells whether a content is about to get another area.
+	 *
+	 * @since 0.1.0
+	 *
+	 * @param int $post_id ID of the content.
+	 * @return bool
+	 */
+	public static function is_awaited( int $post_id ): bool {
+		return array_key_exists( self::key( $post_id ), self::$changing );
+	}
+
+	/**
+	 * Ends that, whether another area was stored or not.
+	 *
+	 * @since 0.1.0
+	 *
+	 * @param int $post_id ID of the content.
+	 */
+	public static function forget_area( int $post_id ): void {
+		unset( self::$changing[ self::key( $post_id ) ] );
+	}
+
+	/**
+	 * Puts a content where it can stand after its area was stored, by the function its type has for that. What stands below it and does not fit moves up, as if the content had been deleted. The content itself goes to the top, unless something that fits was chosen above it.
+	 *
+	 * It goes by what is stored, so it moves nothing if everything fits, and whatever a request has left behind is put right by the next one. The content itself comes last: until then it says where the others have to go.
+	 * The caller has the lock.
+	 *
+	 * @since 0.1.0
+	 *
+	 * @param int $post_id ID of the content.
+	 */
+	public static function settle( int $post_id ): void {
+		$chosen = self::$changing[ self::key( $post_id ) ] ?? null;
+		self::forget_area( $post_id );
+		$type  = (string) get_post_type( $post_id );
+		$above = in_array( $type, Tree::types(), true ) ? self::stored( $post_id ) : null;
+		if ( null === $above || $above < 0 ) {
+			return;
+		}
+		$wpdb = DB::wpdb();
+		// Those in the Trash as well, or one would come out of it below a content of another area.
+		$rows = DB::rows( (string) $wpdb->prepare( 'SELECT ID FROM %i WHERE post_parent = %d AND post_type = %s', $wpdb->posts, $post_id, $type ) );
+		if ( null === $rows ) {
+			return;
+		}
+		$places = array();
+		// The one above can be gone, or still to come with an import.
+		$is_there = false !== get_post_type( $above );
+		foreach ( array_map( 'intval', array_filter( array_column( $rows, 'ID' ), 'is_numeric' ) ) as $id ) {
+			if ( ! self::fits( $type, $id, $post_id ) ) {
+				$places[ $is_there && self::fits( $type, $id, $above ) ? $above : 0 ][] = $id;
+			}
+		}
+		foreach ( $places as $place => $ids ) {
+			if ( ! self::put( $ids, $place ) ) {
+				return;
+			}
+		}
+		$is_possible = null !== $chosen && ( 0 === $chosen || ( null === self::refusal( $type, $post_id, $chosen ) && ! self::is_circle( $post_id, self::way_up( $chosen ) ?? array( $post_id ) ) ) );
+		$place       = match ( true ) {
+			$is_possible                          => $chosen,
+			self::fits( $type, $post_id, $above ) => $above,
+			default                               => 0,
+		};
+		if ( $place !== $above ) {
+			self::put( array( $post_id ), $place );
+		}
+	}
+
+	/**
+	 * Does the same for a content that was saved, unless it is about to get another area or somebody else has the lock.
+	 *
+	 * @since 0.1.0
+	 *
+	 * @param int $post_id ID of the content.
+	 */
+	public static function repair( int $post_id ): void {
+		if ( ! self::is_awaited( $post_id ) && Lock::take() ) {
+			self::settle( $post_id );
+			Lock::release();
+		}
+	}
+
+	/**
+	 * Tells whether a content can stay below another one. Without an answer it can, so that nothing is moved by mistake.
+	 *
+	 * @since 0.1.0
+	 *
+	 * @param string $type    Name of the type.
+	 * @param int    $post_id ID of the content.
+	 * @param int    $above   ID of the one above, 0 for none.
+	 * @return bool
+	 */
+	private static function fits( string $type, int $post_id, int $above ): bool {
+		$data = $above > 0 ? self::refusal( $type, $post_id, $above )?->get_error_data() : null;
+
+		return ! is_array( $data ) || 400 !== ( $data['status'] ?? 0 );
+	}
+
+	/**
+	 * Puts contents below another one, as WordPress does with those below a page that is deleted: nobody has changed them, so their date stays.
+	 *
+	 * @since 0.1.0
+	 *
+	 * @param int[] $ids   IDs of the contents.
+	 * @param int   $above ID of the one above, 0 for none.
+	 * @return bool Whether it is stored.
+	 */
+	private static function put( array $ids, int $above ): bool {
+		$wpdb    = DB::wpdb();
+		$is_done = false !== $wpdb->query( $wpdb->prepare( 'UPDATE %i SET post_parent = %d', $wpdb->posts, $above ) . ' WHERE ID IN ( ' . DB::numbers( $ids ) . ' )' ); // phpcs:ignore WordPress.DB.DirectDatabaseQuery, WordPress.DB.PreparedSQL, PluginCheck.Security.DirectDB.UnescapedDBParameter -- WordPress has no function for it, the cache is cleaned below, and the IDs are numbers.
+		array_map( 'clean_post_cache', $ids );
+
+		return $is_done;
+	}
+
+	/**
+	 * Asks the content type why a content cannot stand below another one.
+	 *
+	 * @since 0.1.0
+	 *
+	 * @param string $type    Name of the type.
+	 * @param int    $post_id ID of the content, 0 for a new one.
+	 * @param int    $above   ID of the one above.
+	 * @return WP_Error|null
+	 */
+	private static function refusal( string $type, int $post_id, int $above ): ?WP_Error {
+		$check  = get_object_vars( get_post_type_object( $type ) ?? new \stdClass() )[ self::ARGUMENT ] ?? null;
+		$answer = is_callable( $check ) ? $check( $post_id, $above ) : null;
+
+		return $answer instanceof WP_Error ? $answer : null;
 	}
 
 	/**

@@ -6,7 +6,7 @@ msgstr ""
 "Language-Team: German\n"
 "Last-Translator: Ramon Kaes\n"
 "MIME-Version: 1.0\n"
-"PO-Revision-Date: 2026-12-30T17:52:35+00:00\n"
+"PO-Revision-Date: 2026-12-30T20:49:15+00:00\n"
 "POT-Creation-Date: 2026-12-22T18:59:36+00:00\n"
 "Plural-Forms: nplurals=2; plural=(n != 1);\n"
 "Project-Id-Version: IntraPress 0.1.0\n"
@@ -2343,6 +2343,18 @@ msgstr "In diesem Kanal gibt es im Moment nichts Neues für dich."
 msgid "Somebody else is changing the organization right now, so nothing was changed. Please try again."
 msgstr "Jemand anderes ändert gerade die Organisation, deshalb wurde nichts geändert. Bitte versuche es noch einmal."
 
+msgid "Choose who is responsible for the page before you publish. Readers tell them about mistakes."
+msgstr "Wähle, wer für die Seite verantwortlich ist, bevor du veröffentlichst. Wer die Seite liest, kann dieser Person Fehler melden."
+
+msgid "Choose a day for the next review of the page before you publish."
+msgstr "Wähle einen Tag für die nächste Prüfung der Seite, bevor du veröffentlichst."
+
+msgid "An info page can only stand below another info page."
+msgstr "Eine Infoseite kann nur unter einer anderen Infoseite stehen."
+
+msgid "The page above belongs to another area. Choose one of the same area, or none."
+msgstr "Die übergeordnete Seite gehört zu einem anderen Bereich. Wähle eine aus demselben Bereich oder keine."
+
 msgid "Lasting information from the organization, its locations and departments, and human resources. Everybody sees what is meant for them."
 msgstr "Dauerhafte Informationen der Organisation, ihrer Standorte und Abteilungen und der Personalabteilung. Alle sehen, was für sie bestimmt ist."
 
@@ -2435,6 +2447,39 @@ msgstr "Link zu einer Infoseite"
 msgctxt "navigation link block description"
 msgid "A link to an info page."
 msgstr "Ein Link zu einer Infoseite."
+
+msgid "IntraPress info pages"
+msgstr "IntraPress-Infoseiten"
+
+msgid "The info pages could not be read. Please try again."
+msgstr "Die Infoseiten konnten nicht gelesen werden. Bitte versuche es noch einmal."
+
+msgid "Title"
+msgstr "Titel"
+
+msgid "A page that whoever has made this export does not see"
+msgstr "Eine Seite, die für die Person, die diesen Export erstellt hat, nicht sichtbar ist"
+
+msgid "Info pages"
+msgstr "Infoseiten"
+
+msgid "Pages the person is responsible for."
+msgstr "Seiten, für die die Person verantwortlich ist."
+
+msgid "IntraPress stores who is responsible for an info page. Everybody who can read the page sees the name."
+msgstr "IntraPress speichert, wer für eine Infoseite verantwortlich ist. Alle, die die Seite lesen können, sehen den Namen."
+
+msgid "If you are responsible for a page in the intranet, your name stands on it for everybody who can read the page, so that they know whom to tell about a mistake. It is removed together with your account."
+msgstr "Wenn du für eine Seite im Intranet verantwortlich bist, steht dein Name dort für alle, die die Seite lesen können. So wissen sie, wem sie einen Fehler melden können. Er wird zusammen mit deinem Konto entfernt."
+
+msgid "IntraPress: Info pages"
+msgstr "IntraPress: Infoseiten"
+
+msgid "Responsible person"
+msgstr "Verantwortliche Person"
+
+msgid "Review date"
+msgstr "Prüfdatum"
 
 msgid "A location cannot be deleted while people are or were assigned to it, somebody has or had a role for it, a department exists there, or a content is meant for it or written in its name. It can stay in the Trash."
 msgstr "Ein Standort lässt sich nicht löschen, solange ihm Personen zugeordnet sind oder waren, jemand eine Rolle für ihn hat oder hatte, es dort eine Abteilung gibt oder ein Inhalt für ihn bestimmt oder in seinem Namen geschrieben ist. Er kann im Papierkorb bleiben."
@@ -3341,6 +3386,27 @@ msgstr "Für Rollen gibt es keinen Papierkorb. Setze zum Entziehen „%s“ oder
 
 msgid "Limit results to roles that hold now, later or no longer."
 msgstr "Ergebnisse auf Rollen beschränken, die jetzt, später oder nicht mehr gelten."
+
+msgid "The place of the page among those beside it. The smallest number stands first."
+msgstr "Der Platz der Seite unter denen neben ihr. Die kleinste Zahl steht zuerst."
+
+msgid "The ID of the account of whoever is responsible for the page, 0 for nobody. You can choose yourself and people whose assignments you see."
+msgstr "Die ID des Kontos der verantwortlichen Person, 0 für niemanden. Du kannst dich selbst wählen und Personen, deren Zuordnungen du siehst."
+
+msgid "The name of whoever is responsible for the page, empty for nobody."
+msgstr "Der Name der verantwortlichen Person, leer für niemanden."
+
+msgid "The day from which the page is due for review, as 2027-12-31. Empty for none."
+msgstr "Der Tag, ab dem die Seite geprüft werden soll, in der Form 2027-12-31. Leer für keinen."
+
+msgid "This person cannot be chosen. Choose yourself, or somebody whose assignments you see."
+msgstr "Diese Person kann nicht gewählt werden. Wähle dich selbst oder jemanden, dessen Zuordnungen du siehst."
+
+msgid "The review date is no day."
+msgstr "Das Prüfdatum ist kein Tag."
+
+msgid "Not everything about the info page could be stored. Please look at what it has now."
+msgstr "Nicht alles zur Infoseite konnte gespeichert werden. Bitte sieh nach, was sie jetzt hat."
 
 msgid "A location needs a name."
 msgstr "Ein Standort braucht einen Namen."

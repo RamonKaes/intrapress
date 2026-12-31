@@ -10,7 +10,9 @@ Hooks for other plugins. Their names start with `intrapress_`.
 
 ## Filters
 
-None yet.
+| Hook | What it changes | Values | Since |
+| --- | --- | --- | --- |
+| `intrapress_review_months` | After how many months a new info page is due for its first review, see [info-pages.md](info-pages.md#responsible-person-and-review-date) | `int $months`, 12 at first. Return a number from 1 to 1200. A larger one counts as 1200, anything else as 12. | 0.1.0 |
 
 ## Hooks of WordPress that IntraPress answers last
 
@@ -49,3 +51,4 @@ A query for posts without an audience, such as blog posts, finds none of the con
 | The type has an audience, see [audiences.md](audiences.md#connecting-a-content-type) | `taxonomies` with `intrapress_audience` | 0.1.0 |
 | Whose rights open its contents, see [visibility.md](visibility.md#connecting-a-content-type), and with which switch they go, see [modules.md](modules.md) | `intrapress_module` | 0.1.0 |
 | What a content needs to go live besides a title, a sender and an audience, see [news.md](news.md#going-live) | `intrapress_publication`, a function `( int $post_id, ?int $start ): ?WP_Error`. `$start` is the moment at which it goes live as Unix time, or null if it is out already | 0.1.0 |
+| For a hierarchical type with an audience: below which contents another one cannot stand, see [info-pages.md](info-pages.md#the-same-area-as-the-page-above) | `intrapress_parent`, a function `( int $post_id, int $above ): ?WP_Error`. It is asked under the lock when a content is moved and when it gets an area. A new content has no ID yet when its parent is stored, so it is asked with 0 then, and again with the area. An error with another status than 400 says that the answer is not known, and nothing is moved because of it | 0.1.0 |

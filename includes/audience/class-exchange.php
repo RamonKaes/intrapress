@@ -11,6 +11,7 @@ namespace IntraPress\Audience;
 use IntraPress\Capabilities;
 use IntraPress\Database\Lock;
 use IntraPress\Permissions\Scope;
+use IntraPress\Visibility\Tree_Changes;
 use WP_Error;
 
 defined( 'ABSPATH' ) || exit;
@@ -43,6 +44,24 @@ final class Exchange {
 	private ?Scope $sender = null;
 
 	/**
+	 * Whether the content had no sender before, and it is not only unknown.
+	 *
+	 * @since 0.1.0
+	 *
+	 * @var bool
+	 */
+	private bool $is_without_sender = false;
+
+	/**
+	 * Whether somebody else had said before that the content gets another sender, who takes that back as well.
+	 *
+	 * @since 0.1.0
+	 *
+	 * @var bool
+	 */
+	private bool $is_awaited;
+
+	/**
 	 * Texts the content had before, by their columns.
 	 *
 	 * @since 0.1.0
@@ -68,7 +87,8 @@ final class Exchange {
 	 * @param int $post_id ID of the content, or 0 for a new one.
 	 */
 	public function __construct( private readonly int $post_id ) {
-		$this->texts = $this->texts();
+		$this->texts      = $this->texts();
+		$this->is_awaited = Tree_Changes::is_awaited( $post_id );
 	}
 
 	/**
@@ -121,12 +141,13 @@ final class Exchange {
 		if ( ! $this->is_locked && ! Lock::take() ) {
 			return Lock::refusal();
 		}
-		$this->is_locked = true;
-		$before          = Audiences::keys( $this->post_id );
-		$this->before    = $before instanceof WP_Error ? null : $before;
-		$sender          = Senders::of( $this->post_id, true );
-		$this->sender    = $sender instanceof Scope ? $sender : null;
-		$this->texts     = $this->texts();
+		$this->is_locked         = true;
+		$before                  = Audiences::keys( $this->post_id );
+		$this->before            = $before instanceof WP_Error ? null : $before;
+		$sender                  = Senders::of( $this->post_id, true );
+		$this->sender            = $sender instanceof Scope ? $sender : null;
+		$this->is_without_sender = null === $sender;
+		$this->texts             = $this->texts();
 		// Before the lock is released there. Another plugin can stop the request with `wp_die()`.
 		add_action( 'shutdown', array( $this, 'stop' ), 0 );
 
@@ -152,6 +173,9 @@ final class Exchange {
 	 */
 	public function release(): void {
 		$this->before = null;
+		if ( ! $this->is_awaited ) {
+			Tree_Changes::forget_area( $this->post_id );
+		}
 		remove_action( 'shutdown', array( $this, 'stop' ), 0 );
 		if ( $this->is_locked ) {
 			$this->is_locked = false;
@@ -160,7 +184,7 @@ final class Exchange {
 	}
 
 	/**
-	 * Ends the change, and gives the content back the sender and the rules it has lost if the new ones are not stored. It does nothing the second time.
+	 * Ends the change, and gives the content back the sender and the rules it has lost if the new ones are not stored. If it had no sender, it has none again. It does nothing the second time.
 	 *
 	 * Nobody is asked for a right, since both were there before. If the new text is out and cannot be taken back, they stay away.
 	 *
@@ -171,11 +195,20 @@ final class Exchange {
 	public function end( bool $is_written ): void {
 		$rules     = null === $this->before ? null : Audiences::keys( $this->post_id );
 		$lost      = is_array( $rules ) ? array_diff( $this->before ?? array(), $rules ) : array();
-		$sender    = null === $this->before ? null : $this->sender;
-		$now       = null === $sender ? null : Senders::of( $this->post_id, true );
-		$is_theirs = null === $sender || $now instanceof WP_Error || true === $now?->equals( $sender );
-		if ( ( array() !== $lost || ! $is_theirs ) && ( ! $is_written || $this->is_withdrawn() ) ) {
-			Editor::address( $this->post_id, $is_theirs ? null : $sender, array() === $lost ? null : Audiences::chosen( Audiences::rules( $lost ), array() ) );
+		$new       = is_array( $rules ) ? array_diff( $rules, $this->before ?? array() ) : array();
+		$is_known  = null !== $this->before && ( null !== $this->sender || $this->is_without_sender );
+		$now       = $is_known ? Senders::of( $this->post_id, true ) : null;
+		$is_first  = $this->is_without_sender && $now instanceof Scope;
+		$is_theirs = ! $is_known || null === $this->sender || $now instanceof WP_Error || true === $now?->equals( $this->sender );
+		if ( array() !== $lost || ! $is_theirs || $is_first ) {
+			// With the old sender it stays where it is, whatever was chosen for the new one.
+			Tree_Changes::await_area( $this->post_id );
+			if ( ! $is_written || $this->is_withdrawn() ) {
+				Editor::address( $this->post_id, $is_theirs ? null : $this->sender, array() === $lost && array() === $new ? null : Audiences::chosen( Audiences::rules( $lost ), $new ) );
+				if ( $is_first ) {
+					Editor::forget_sender( $this->post_id );
+				}
+			}
 		}
 		$this->release();
 	}

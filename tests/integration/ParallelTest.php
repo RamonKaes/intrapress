@@ -11,6 +11,7 @@ use IntraPress\Assignments\Editor;
 use IntraPress\Audience\Senders;
 use IntraPress\Audience\Term_Store;
 use IntraPress\Database\Schema;
+use IntraPress\Info_Pages\Post_Type as Info_Type;
 use IntraPress\Locations\Post_Type;
 use IntraPress\Options;
 use IntraPress\Organization\Departments as Type;
@@ -24,6 +25,7 @@ use IntraPress\Permissions\Scope;
 use IntraPress\Tests\Support\Assignments;
 use IntraPress\Tests\Support\Departments;
 use IntraPress\Tests\Support\Grants;
+use IntraPress\Tests\Support\Info_Pages;
 use IntraPress\Tests\Support\Locations;
 use IntraPress\Tests\Support\Notices;
 use IntraPress\Tests\Support\Parallel;
@@ -90,7 +92,7 @@ final class ParallelTest extends WP_UnitTestCase {
 			$wpdb->delete( Schema::table( 'grants' ), array( 'id' => $id ) );
 		}
 		// Nobody is logged in here, so a query of WordPress finds no contents.
-		foreach ( $wpdb->get_col( $wpdb->prepare( 'SELECT ID FROM %i WHERE post_type IN ( %s, %s )', $wpdb->posts, Notices::TYPE, Post_Type::NAME ) ) as $id ) {
+		foreach ( $wpdb->get_col( $wpdb->prepare( 'SELECT ID FROM %i WHERE post_type IN ( %s, %s, %s )', $wpdb->posts, Notices::TYPE, Post_Type::NAME, Info_Type::NAME ) ) as $id ) {
 			wp_delete_post( (int) $id, true );
 		}
 		delete_option( Options::AUDIENCE_REGIONS );
@@ -450,6 +452,31 @@ final class ParallelTest extends WP_UnitTestCase {
 			$this->assertContains( $parents, array( array( $two, 0 ), array( 0, $one ) ), 'One of both is still at the top.' );
 			$said = array( $answers[ 2 * $i ], $answers[ 2 * $i + 1 ] );
 			$this->assertSame( $i < 2 ? array( 0 === $parents[0] ? 'intrapress_below_itself' : 'ok', 0 === $parents[1] ? 'intrapress_below_itself' : 'ok' ) : array( 'ok', 'ok' ), $said, 'The REST API says which of them was refused.' );
+		}
+	}
+
+	/**
+	 * Whoever comes first: if the page is put there first, it goes up again when the one above gets its other area.
+	 */
+	public function test_no_page_is_put_below_one_that_gets_another_area_in_that_moment(): void {
+		$sales = Departments::add( 'Sales' );
+		$it    = Departments::add( 'IT' );
+		$calls = array();
+		$pairs = array();
+		for ( $i = 0; $i < 6; $i++ ) {
+			$above   = Info_Pages::add( "department-$sales" );
+			$page    = Info_Pages::add( "department-$sales" );
+			$pairs[] = array( $page, $above );
+			array_push(
+				$calls,
+				0 === $i % 2 ? array( array( Parallel::class, 'request' ), array( 'POST', "/intrapress/v1/info-pages/$page", array( 'parent' => $above ) ) ) : array( 'wp_update_post', array( array( 'ID' => $page, 'post_parent' => $above ) ) ), // phpcs:ignore WordPress.Arrays.ArrayDeclarationSpacing -- One page.
+				array( array( Parallel::class, 'choose_sender' ), array( $above, "department-$it" ) )
+			);
+		}
+		$this->run_at_once( $calls );
+
+		foreach ( $pairs as list( $page, $above ) ) {
+			$this->assertSame( array( 0, "department-$it" ), array( get_post( $page )->post_parent, Senders::key( Senders::of( $above ) ) ) );
 		}
 	}
 

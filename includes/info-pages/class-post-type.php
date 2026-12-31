@@ -16,6 +16,7 @@ use IntraPress\Permissions\Module;
 use IntraPress\REST\Autosaves_Controller;
 use IntraPress\REST\Info_Pages_Controller;
 use IntraPress\REST\Revisions_Controller;
+use IntraPress\Visibility\Tree_Changes;
 
 defined( 'ABSPATH' ) || exit;
 
@@ -100,11 +101,12 @@ final class Post_Type {
 				// It belongs to its area, not to whoever wrote it.
 				'delete_with_user'                => false,
 				'intrapress_module'               => Module::Info_Pages->value,
-				// It needs nothing but a title, a sender and an audience.
-				Publication::ARGUMENT             => '__return_null',
+				Publication::ARGUMENT             => array( Details::class, 'check' ),
 				Numbered_Addresses::ARGUMENT      => true,
+				Tree_Changes::ARGUMENT            => array( Place::class, 'check' ),
 			)
 		);
+		Field::register_all();
 	}
 
 	/**

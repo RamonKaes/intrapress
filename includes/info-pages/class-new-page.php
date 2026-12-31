@@ -1,0 +1,127 @@
+<?php
+/**
+ * What a new info page begins with.
+ *
+ * @package IntraPress
+ * @since 0.1.0
+ */
+
+namespace IntraPress\Info_Pages;
+
+use IntraPress\Audience\Areas;
+use IntraPress\Audience\Audiences;
+use IntraPress\Audience\Rule;
+use IntraPress\Audience\Rules;
+use IntraPress\Audience\Senders;
+use IntraPress\Capabilities;
+use IntraPress\Permissions\Module;
+use IntraPress\Permissions\Scope;
+use IntraPress\Permissions\Scope_Type;
+use WP_Error;
+use WP_Post;
+use WP_Query;
+
+defined( 'ABSPATH' ) || exit;
+
+/**
+ * Says for whom a new page is meant and where it stands if nobody has said so.
+ *
+ * A page is new as long as it has no area. The status does not tell: the block editor saves by itself after a minute, and the page is a draft then. Once it has an area, nothing comes by itself any more, or the audience would change without a word.
+ *
+ * Whoever saves a page puts this into what they save, before anything is checked. `Audience\Editor` knows nothing of it, since a program says what it wants.
+ *
+ * @since 0.1.0
+ */
+final class New_Page {
+
+	/**
+	 * Returns the audience a page gets: below another page the one of that, otherwise the one its area gives.
+	 *
+	 * @since 0.1.0
+	 *
+	 * @param Scope $area  Area of the page.
+	 * @param int   $above ID of the page above, 0 for none.
+	 * @return list<Rule>|WP_Error|null Null if whoever is logged in may not write to anybody in the name of the area.
+	 */
+	public static function audience( Scope $area, int $above ): array|WP_Error|null {
+		$may     = Capabilities::may_address( Module::Info_Pages, $area );
+		$choices = self::given( $area );
+		// Who may not edit the page above is told only what applies to themselves.
+		if ( $above > 0 && current_user_can( 'edit_post', $above ) ) {
+			$keys = Audiences::keys( $above );
+			if ( $keys instanceof WP_Error ) {
+				return $keys;
+			}
+			$rules = Audiences::rules( $keys );
+			// A rule for something that is archived by now stays where it is, but nobody could choose it again.
+			$possible = array_values( array_filter( $rules, static fn ( Rule $rule ): bool => null === Rules::check( array( $rule ), array(), null ) ) );
+			if ( array() === $rules || array() !== $possible ) {
+				array_unshift( $choices, $possible );
+			}
+		}
+		foreach ( $choices as $rules ) {
+			$reached = Areas::of( $rules );
+			if ( $reached instanceof WP_Error ) {
+				return $reached;
+			}
+			if ( array() === $rules || $may( $reached ) ) {
+				return $rules;
+			}
+		}
+
+		return null;
+	}
+
+	/**
+	 * Returns the audiences an area gives, the first one that is allowed counts.
+	 *
+	 * @since 0.1.0
+	 *
+	 * @param Scope $area Area.
+	 * @return list<list<Rule>>
+	 */
+	private static function given( Scope $area ): array {
+		$rules = match ( $area->type ) {
+			Scope_Type::Organization, Scope_Type::Human_Resources => array( Rule::organization() ),
+			Scope_Type::Location                                  => array( Rule::place( 0, $area->location_id ) ),
+			// A right does not reach a sub-department that inherits none.
+			Scope_Type::Department, Scope_Type::Team              => array( Rule::place( $area->id, $area->location_id ), Rule::place( $area->id, $area->location_id, with_sub_departments: false ) ),
+			default                                               => array(),
+		};
+
+		return array_map( static fn ( Rule $rule ): array => array( $rule ), array_values( array_filter( $rules ) ) );
+	}
+
+	/**
+	 * Returns the number with which a page stands last among those that whoever is logged in sees beside it. That of a hidden page would tell that there is one.
+	 *
+	 * @since 0.1.0
+	 *
+	 * @param Scope $area  Area of the page.
+	 * @param int   $above ID of the page above, 0 for none.
+	 * @return int
+	 */
+	public static function order( Scope $area, int $above ): int {
+		$query = new WP_Query(
+			array(
+				'post_type'      => Post_Type::NAME,
+				'post_status'    => 'any',
+				'post_parent'    => $above,
+				'posts_per_page' => 1,
+				'orderby'        => 'menu_order',
+				'order'          => 'DESC',
+				'no_found_rows'  => true,
+				'tax_query'      => array( // phpcs:ignore WordPress.DB.SlowDBQuery -- One page of one area, and only when a page is new.
+					array(
+						'taxonomy' => Senders::TAXONOMY,
+						'field'    => 'slug',
+						'terms'    => Senders::key( $area ),
+					),
+				),
+			)
+		);
+		$last  = $query->posts[0] ?? null;
+
+		return 1 + ( $last instanceof WP_Post ? max( 0, $last->menu_order ) : 0 );
+	}
+}

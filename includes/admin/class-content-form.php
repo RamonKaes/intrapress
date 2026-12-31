@@ -17,6 +17,7 @@ use IntraPress\Audience\Rule;
 use IntraPress\Audience\Senders;
 use IntraPress\Capabilities;
 use IntraPress\Permissions\Scope;
+use IntraPress\Visibility\Tree_Changes;
 use WP_Error;
 use WP_Post;
 
@@ -154,19 +155,24 @@ final class Content_Form {
 		// WordPress tries it once more without the characters the database did not take.
 		( $open['exchange'] ?? null )?->end( $open['is_stored'] ?? false );
 		unset( self::$sent[ $id ] );
-		$sent = (bool) $is_empty ? null : Audience_Box::sent( $id, $post->post_type );
+		$sent    = (bool) $is_empty ? null : Audience_Box::sent( $id, $post->post_type );
+		$nothing = array(
+			'sender' => null,
+			'added'  => array(),
+			'gone'   => array(),
+		);
 		// The block editor stores the content with the REST API first, and sends the boxes of other plugins after it in a form that says nothing about the content.
 		$is_whole = 'editpost' === ( $postarr['action'] ?? '' ) && ! isset( $_GET['meta-box-loader'] ); // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- WordPress has checked the nonce of the form.
 		if ( null === $sent && ! (bool) $is_empty && $is_whole && in_array( $post->post_type, Audiences::types(), true ) ) {
 			// Another plugin has taken the box away. The rest of the form is stored in the same order.
-			$sent = array(
-				'sender' => null,
-				'added'  => array(),
-				'gone'   => array(),
-			);
+			$sent = $nothing;
 		}
 		if ( null === $sent ) {
 			return $is_empty;
+		}
+		if ( null !== $sent['sender'] && 'dopreview' === ( $postarr['wp-preview'] ?? '' ) ) {
+			// For a preview WordPress saves the whole form of one's own draft, and the form stays open. An area waits until somebody saves: a page would move, and whoever chooses the old one again would seem to have changed nothing.
+			$sent = $nothing;
 		}
 		$exchange   = new Exchange( $id );
 		$changes    = null !== $sent['sender'] || null !== self::rules( $sent );
@@ -175,6 +181,9 @@ final class Content_Form {
 		$is_stopped = null !== $error && Publication::is_out( $post->post_status ) && Publication::is_out( $status );
 		if ( null !== $error ) {
 			$exchange->release();
+		}
+		if ( null !== $sent['sender'] ) {
+			Tree_Changes::await_area( $id );
 		}
 		self::$sent[ $id ] = $sent + array(
 			'error'         => $error,

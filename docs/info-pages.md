@@ -3,7 +3,7 @@
 An info page holds what stays right for a long time: how to book a holiday, what the canteen offers, who to call when the heating fails. Like a news item it is written in the name of an area and meant for certain people, and one page can
 stand below another one.
 
-**This part is being built.** The module is off and has no switch yet, see [modules.md](modules.md). What stands here is there already: the type, its rights and its addresses.
+**This part is being built.** The module is off and has no switch yet, see [modules.md](modules.md). What stands here is there already: the type, its rights, its addresses, and saving with the REST API.
 
 What info pages share with news is described once: sender and audience in [audiences.md](audiences.md), who sees a page in [visibility.md](visibility.md), who may publish it in [permissions.md](permissions.md#sender-and-audience), how it goes live in
 [news.md](news.md#going-live), and who may change which one in [news.md](news.md#who-may-do-what).
@@ -14,11 +14,67 @@ What info pages share with news is described once: sender and audience in [audie
 | --- | --- |
 | Title | Required to publish |
 | Text, excerpt, featured image | As for pages and posts |
-| Sender | Required to publish: the area in whose name it is written |
+| Sender | Required to publish: the area in whose name it is written. The page belongs to it. |
 | Audience | Required to publish. Only those who may edit the page see all of it. |
-| Page above it | Another info page, or none. Each page has an audience of its own, see [visibility.md](visibility.md#contents-below-others). |
+| Page above it | Another info page of [the same area](#the-same-area-as-the-page-above), or none. Each page has an audience of its own, see [visibility.md](visibility.md#contents-below-others). |
+| Order | A number, the smallest one stands first. Only those who may edit the page learn it. A gap between two numbers says no more than that something is or was in between: a deleted page leaves one as well. |
+| Responsible person | Required to publish, see [below](#responsible-person-and-review-date) |
+| Review date | Required to publish: the day from which the page is due for review |
 
 It has nothing that ends or stands in front of others, and no channels. There are no comments, as on news.
+
+## The same area as the page above
+
+Readers go through the pages area by area, so a page and the one above it belong to the same one. `Info_Pages\Place` says so, and is asked whenever a page is moved, on every way: the REST API refuses it with 400 and says why, every other way leaves the page where it is and
+stores the rest. The page above is asked for under the lock, see [visibility.md](visibility.md#contents-below-others). Nothing but an info page can stand above one. Whoever gives a page an area, the first one or another one, asks it once more, see [below](#another-area).
+
+**A page without an area is no page of another area.** An import brings the pages and no areas, and the tree has to stay until somebody has given each of them one. For the same reason a page can get its place first and its area later.
+
+### Another area
+
+If a page gets another area, the pages below it stay in the old one. They and the page itself then go where they belong, on every way:
+
+- **The pages below it move up,** as if the page had been deleted: below the one above it if that has their area or none, otherwise to the top. Those in the Trash as well, or one could come out of it below a page of another area. Their date stays, since nobody has changed them.
+- **The page itself goes to the top,** or below a page of the new area if one is chosen in the same step. The REST API refuses a page above that does not fit; the form puts the page at the top then. The parent that was shown and is sent back is no choice.
+- **A page that fits already stays,** and so does one below it. That is so if the page had no area before.
+
+Nothing is moved before area and audience are both stored. **If one of them is refused, the page keeps its place,** and so do those below it. A page that had no area has none again then. If a request dies in between, the next one that saves the page puts the rest right. If it dies while the area itself is stored, the page can have both: nobody can save it then, and a program has to give it one of them with `Audience\Editor::send_as()`. That a page above cannot be seen is no reason to refuse anything, or the answer would tell of it.
+
+## What a new page begins with
+
+A page is new as long as it has no area, whatever its status is: the block editor saves by itself after a minute, before anybody has chosen anything. With its first area it gets what the request does not name and the page does not have:
+
+| Field | What it gets |
+| --- | --- |
+| Sender | The area of the page above, if the request names one |
+| Audience | Below another page the audience of that one, also if that is nobody. A rule that nobody could choose any more, for example for an archived department, is left out. If none is left, the page gets the audience of the area. Who may not edit the page above is not told for whom else it is meant, and gets the audience of the area. |
+| Audience of an area | Organization and human resources: the whole organization. A location: everybody there. A department, also at one location: with its sub-departments, or without them if whoever writes may not write to them. |
+| Order | The last place among the pages they see beside it |
+| Responsible person | Whoever gives the page its area. Nobody if that is an administrator of the network who does not belong to the site. |
+| Review date | The day in a year |
+
+It counts as if it had been sent, so the same rights are asked for, and the answer has it. It is read under the lock, so a colleague who gives the page an area in the same moment is not overruled. An empty audience that is sent is meant: nobody. **Once a page has an area, nothing comes by itself any more:** neither another page above nor another area changes its audience. A program that calls
+`Audience\Editor` or `wp_insert_post()` gets nothing by itself.
+
+## Responsible person and review date
+
+Readers have to know whom to tell about a mistake, and somebody has to look at a page from time to time. `Info_Pages\Details` has both.
+
+- **A page goes live only with both.** What is out keeps them: the REST API refuses to take them away. A draft can lose them.
+- **Being responsible gives no right.** Rights come from roles only. It is no author either, whom WordPress gives rights.
+- **You can choose yourself, and people of whom you see an assignment.** Anybody else is refused in the same words as an account that does not exist, or everybody who writes pages could find out who has an account. Who sees the assignments of everybody can choose every account, also one without any. Whoever is stored already can stay.
+- **Everybody who sees the page learns the name.** The ID of the account and the review date are for those who may edit the page.
+- **A page does not end.** After the review date it stays as it is.
+- The first review is due after 12 months. Another plugin can change that with [`intrapress_review_months`](hooks.md#filters). There is no setting, since the day can be changed at each page.
+
+| What happens | Effect |
+| --- | --- |
+| The account is deleted, or on a network the person leaves the site | Nobody is responsible. The page stays out, or goes out at the time that was chosen, and can be saved. If it becomes a draft or gets another time, it goes live only with somebody else. |
+| An ID without an account is left, for example by a restored backup | The same |
+| WordPress exports the contents, or imports them | The responsible person is left out: on another site the ID belongs to somebody else. The review date goes along. |
+| Export Personal Data | Adds the pages the person is responsible for. A page that whoever runs the export does not see stands there without its title, after all others. |
+| Erase Personal Data | Takes the person from all pages |
+| Privacy policy guide | Suggests a text |
 
 ## The address
 
@@ -36,6 +92,10 @@ WordPress shows a page of any type but its own as an entry of a blog: with the d
 
 `/intrapress/v1/info-pages` works as `/intrapress/v1/news`, without what only news have. `parent` is the ID of the page above. It names the one somebody sees, and one they do not see is refused like one that does not exist.
 
+`menu_order` is the place in the order, in the context `edit` only. Everybody can ask for the list in that order with `orderby=menu_order`, but not for the pages with one number.
+
+`responsible` is the ID of an account, 0 for nobody, and `review_date` a day such as `2027-12-31`, both in the context `edit` only. `responsible_name` is for everybody and cannot be written.
+
 ## Counterparts in WordPress
 
 The model is the type `page`. `InfoPagesTest` compares the arguments of both and is red for each difference that was not decided.
@@ -45,6 +105,7 @@ The model is the type `page`. `InfoPagesTest` compares the arguments of both and
 | Type `intrapress_page`, hierarchical, at the same place in the menu | `page` |
 | Capabilities of its own, for the sender and the audience of each page | `edit_pages` and the others, for the whole site |
 | Neither **Parent** nor **Order** in the form (`page-attributes`). If the theme has templates to choose from for info pages, the classic editor shows **Parent** in the box for that, with the pages somebody sees. | Both. The choice there names pages of every area. |
+| A responsible person, who gets no right by it | The author, who may edit the page |
 | No author to choose. A page stays if the account of whoever wrote it is deleted, on a network with the [exception for all contents](visibility.md#what-remains). | Pages can be deleted with the account |
 | Not offered to other programs by the abilities of WordPress 7.2 | Offered |
 | Its address can be written as `/?intrapress_page=123` as well | `/?page_id=123` |

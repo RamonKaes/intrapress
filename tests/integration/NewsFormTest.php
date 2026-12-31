@@ -13,6 +13,9 @@ use IntraPress\Admin\Content_Form;
 use IntraPress\Admin\Content_List;
 use IntraPress\Admin\News_Form;
 use IntraPress\Audience\Audiences;
+use IntraPress\Audience\Editor;
+use IntraPress\Audience\Rule;
+use IntraPress\Audience\Senders;
 use IntraPress\News\Details;
 use IntraPress\News\Field;
 use IntraPress\News\Post_Type;
@@ -525,6 +528,95 @@ final class NewsFormTest extends WP_UnitTestCase {
 	/**
 	 * WordPress would offer the accounts that may write posts, and those who write news need not be among them.
 	 */
+	/**
+	 * Returns the fields of the box for sender and audience as a browser sends them if nobody touches them.
+	 *
+	 * @param int $post_id ID of the item.
+	 * @return array<string, mixed>
+	 */
+	private function untouched( int $post_id ): array {
+		$html = $this->box( array( Audience_Box::class, 'show' ), $post_id );
+		$page = new \DOMDocument();
+		$page->loadHTML( '<?xml encoding="UTF-8">' . $html, LIBXML_NOERROR );
+		$pairs = array();
+		foreach ( ( new \DOMXPath( $page ) )->query( '//input[@type="hidden" or @checked] | //select//option[@selected] | //select[not(.//option[@selected])]//option[1]' ) as $field ) {
+			$list = $field;
+			while ( ! $list->hasAttribute( 'name' ) ) {
+				$list = $list->parentNode; // phpcs:ignore WordPress.NamingConventions.ValidVariableName -- A name of PHP.
+			}
+			$pairs[] = rawurlencode( $list->getAttribute( 'name' ) ) . '=' . rawurlencode( $field->getAttribute( 'value' ) );
+		}
+		parse_str( implode( '&', $pairs ), $fields );
+
+		return $fields['intrapress_audience'];
+	}
+
+	public function test_an_old_form_takes_nothing_back_that_a_colleague_has_changed(): void {
+		$this->log_in();
+		list( $sender, $rule ) = $this->keys();
+		list( $other )         = $this->keys( 1 );
+		$id                    = News::add( $sender, array( $rule ) );
+		$old                   = $this->untouched( $id );
+		$this->assertSame( array( $sender, array( $rule ), array( $rule ) ), array( $old['sender'], $old['shown'], $old['kept'] ) );
+
+		Editor::address( $id, Senders::from_key( $other ), array( Rule::organization() ) );
+		$this->assertSame( '', $this->send( $id, array( 'post_title' => 'Another title' ), $old ) );
+		$this->assertSame( array( 'publish', array( $other ), array( 'organization' ) ), News::stored( $id ) );
+		$this->assertSame( 'Another title', get_post( $id )->post_title );
+		// Whoever chooses another one means it.
+		$this->assertSame( '', $this->send( $id, array(), array( 'sender' => 'organization' ) + $old ) );
+		$this->assertSame( array( 'publish', array( 'organization' ), array( 'organization' ) ), News::stored( $id ) );
+		// A form without the field, such as one that was open while the plugin was updated, says only what is chosen in it.
+		$this->send( $id, array(), array_diff_key( $old, array( 'sender_shown' => true ) ) );
+		$this->assertSame( array( $sender ), News::stored( $id )[1] );
+	}
+
+	/**
+	 * For a preview WordPress stores the form of one's own draft, and the form stays open. What is chosen after that still counts, also if it is what the form was opened with.
+	 */
+	public function test_an_area_chosen_for_a_preview_waits_until_somebody_saves(): void {
+		$user_id        = $this->log_in();
+		list( $sender ) = $this->keys();
+		list( $other )  = $this->keys( 1 );
+		$id             = News::add( $sender, array(), array( 'post_status' => 'draft', 'post_author' => $user_id ) ); // phpcs:ignore WordPress.Arrays.ArrayDeclarationSpacing -- One item.
+		$old            = $this->untouched( $id );
+		$this->send( $id, array( 'wp-preview' => 'dopreview', 'post_title' => 'Preview' ), array( 'sender' => $other ) + $old ); // phpcs:ignore WordPress.Arrays.ArrayDeclarationSpacing -- One form.
+		$this->assertSame( array( 'Preview', array( $sender ) ), array( get_post( $id )->post_title, News::stored( $id )[1] ) );
+		foreach ( array( $sender, $other ) as $chosen ) {
+			$this->send( $id, array( 'post_title' => $chosen ), array( 'sender' => $chosen ) + $old );
+			$this->assertSame( array( $chosen, array( $chosen ) ), array( get_post( $id )->post_title, News::stored( $id )[1] ) );
+		}
+	}
+
+	/**
+	 * The box of a new item shows the only area somebody has. That says no more than any other area shown there.
+	 */
+	public function test_an_area_that_was_only_suggested_takes_nothing_back(): void {
+		$this->log_in( 'head_of_department' );
+		list( $sender, $rule ) = $this->keys();
+		$below                 = 'department-' . Departments::add( 'Below', $this->departments[0] );
+		foreach ( array( 'colleague', 'preview' ) as $between ) {
+			$id  = $this->open();
+			$old = $this->untouched( $id );
+			$this->assertSame( $sender, $old['sender'] );
+			if ( 'preview' === $between ) {
+				$this->send( $id, array( 'post_status' => 'draft', 'wp-preview' => 'dopreview' ), array( 'sender' => $below ) + $old ); // phpcs:ignore WordPress.Arrays.ArrayDeclarationSpacing -- One form.
+			} else {
+				wp_update_post( array( 'ID' => $id, 'post_status' => 'draft', 'post_title' => 'By itself' ) ); // phpcs:ignore WordPress.Arrays.ArrayDeclarationSpacing -- One item.
+				Editor::address( $id, Senders::from_key( $below ), array( Rule::from_key( $rule ) ) );
+			}
+			$this->assertSame( '', $this->send( $id, array( 'post_status' => 'draft' ), $old ) );
+			$this->assertSame( array( 'draft', array( 'preview' === $between ? $sender : $below ), 'preview' === $between ? array() : array( $rule ) ), News::stored( $id ), $between );
+		}
+	}
+
+	public function test_the_area_that_is_chosen_already_is_stored_with_a_new_item(): void {
+		$this->log_in( 'head_of_department' );
+		$id = $this->open();
+		$this->assertSame( '', $this->send( $id, array( 'post_status' => 'draft' ), $this->untouched( $id ) ) );
+		$this->assertSame( array( 'draft', array( $this->keys()[0] ), array() ), News::stored( $id ) );
+	}
+
 	public function test_nobody_is_offered_another_author(): void {
 		require_once ABSPATH . 'wp-admin/includes/meta-boxes.php';
 		$this->log_in();

@@ -10,11 +10,12 @@ namespace IntraPress\Tests\Unit;
 use IntraPress\Audience\Audiences;
 use IntraPress\Audience\Senders;
 use IntraPress\Database\Schema;
+use IntraPress\Info_Pages\Field as Page_Field;
 use IntraPress\Info_Pages\Post_Type as Info_Pages;
 use IntraPress\Locations\Field;
 use IntraPress\Locations\Post_Type;
-use IntraPress\News\Field as News_Field;
 use IntraPress\News\Channels;
+use IntraPress\News\Field as News_Field;
 use IntraPress\News\Post_Type as News;
 use IntraPress\Options;
 use IntraPress\Organization\Archive;
@@ -74,7 +75,7 @@ final class DataModelGuardTest extends TestCase {
 	public function test_every_table_and_option_is_documented(): void {
 		$document = (string) file_get_contents( dirname( __DIR__, 2 ) . '/docs/data-model.md' );
 
-		$this->assertSame( array(), $this->differences( $document, Schema::definitions( '', '' ), array_merge( Options::names(), array( Options::SITE_PREFIX, Archive::KEY, Position_Role::KEY, Files::MARK ), User_Options::names(), array( Post_Type::NAME, News::NAME, Info_Pages::NAME, Post_Type::REGION, Departments::NAME, Positions::NAME, Channels::NAME, Audiences::TAXONOMY, Senders::TAXONOMY ), array_map( static fn ( Field|Department_Field|News_Field $field ): string => $field->key(), array( ...Field::cases(), ...Department_Field::cases(), ...News_Field::cases() ) ) ) ) );
+		$this->assertSame( array(), $this->differences( $document, Schema::definitions( '', '' ), array_merge( Options::names(), array( Options::SITE_PREFIX, Archive::KEY, Position_Role::KEY, Files::MARK ), User_Options::names(), array( Post_Type::NAME, News::NAME, Info_Pages::NAME, Post_Type::REGION, Departments::NAME, Positions::NAME, Channels::NAME, Audiences::TAXONOMY, Senders::TAXONOMY ), array_map( static fn ( Field|Department_Field|News_Field|Page_Field $field ): string => $field->key(), array( ...Field::cases(), ...Department_Field::cases(), ...News_Field::cases(), ...Page_Field::cases() ) ) ) ) );
 	}
 
 	public function test_the_guard_sees_what_the_document_lacks(): void {

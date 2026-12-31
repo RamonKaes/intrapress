@@ -1217,7 +1217,7 @@ final class HiddenContentTest extends WP_UnitTestCase {
 			Export::start();
 			$left = apply_filters( 'get_terms', $terms, array(), array(), new \WP_Term_Query() );
 			Export::stop();
-			$this->assertFalse( has_filter( 'wxr_export_skip_postmeta' ), 'Whoever exports and goes on has the rest as before.' );
+			$this->assertFalse( has_filter( 'wxr_export_skip_postmeta', array( Fields::class, 'limit_export' ) ), 'Whoever exports and goes on has the rest as before.' );
 			$this->assertSame( $may, $type->can_export );
 			$type->can_export = true;
 			do_action( 'load-export.php' ); // phpcs:ignore WordPress.NamingConventions.ValidHookName -- A hook of WordPress.
