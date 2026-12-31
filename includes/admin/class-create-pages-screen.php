@@ -242,7 +242,7 @@ final class Create_Pages_Screen {
 	}
 
 	/**
-	 * Makes the pages if the form was sent. If all of them could be made, it goes to the address of the list, so that nobody sends the form again when they load it once more.
+	 * Makes the pages if the form was sent. If nothing went wrong, it goes to the address of the list, so that nobody sends the form again when they load it once more.
 	 *
 	 * @since 0.1.0
 	 *
@@ -316,12 +316,12 @@ final class Create_Pages_Screen {
 	}
 
 	/**
-	 * Says what came of it. The IDs come from the address, so only pages of this area count that whoever is logged in sees.
+	 * Says what came of it. The IDs come from the address, so only pages count that whoever is logged in sees, of an area they may make pages for.
 	 *
 	 * @since 0.1.0
 	 */
 	private static function show_result(): void {
-		$pages = null === self::$area || array() === array_filter( self::$result ) ? array() : array_column( Places::pages( self::$area ), null, 'ID' );
+		$pages = null === self::$area || null === self::$table || array() === array_filter( self::$result ) ? array() : array_column( Places::pages( self::$area ), null, 'ID' );
 		$links = array_map(
 			static fn ( array $ids ): array => array_map(
 				static fn ( WP_Post $page ): string => Suggestions_List_Table::page( $page, Places::title( $page ) ),
@@ -444,7 +444,7 @@ final class Create_Pages_Screen {
 				'id'      => 'overview',
 				'title'   => __( 'Overview', 'intrapress' ),
 				'content' => '<p>' . esc_html__( 'Here you create the first pages of an area. Choose the area, select the pages you need, and create them. Only you and those who may edit pages of this area see the drafts.', 'intrapress' ) . '</p>'
-					. '<p>' . esc_html__( 'The questions in a page are for you. Readers do not see them, even if you publish a page without answering them.', 'intrapress' ) . '</p>'
+					. '<p>' . esc_html__( 'The questions are placeholders for your answers. Readers do not see them, even if you publish a page without answering them.', 'intrapress' ) . '</p>'
 					. '<p>' . esc_html__( 'All pages are created at the top level of the area. You can put one below another one when you edit it.', 'intrapress' ) . '</p>',
 			)
 		);

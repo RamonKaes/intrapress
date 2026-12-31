@@ -167,7 +167,7 @@ final class Suggestions_List_Table extends WP_List_Table {
 	}
 
 	/**
-	 * Returns the title of a page, with a link for whoever may edit or read it.
+	 * Returns the title of a page somebody sees, with a link to where they can edit or read it. For what is not published there is no address to read it.
 	 *
 	 * @since 0.1.0
 	 *
@@ -176,7 +176,7 @@ final class Suggestions_List_Table extends WP_List_Table {
 	 * @return string HTML.
 	 */
 	public static function page( WP_Post $page, string $title ): string {
-		$address = get_edit_post_link( $page->ID, 'raw' ) ?? ( 'publish' === $page->post_status ? get_permalink( $page ) : null );
+		$address = get_edit_post_link( $page->ID, 'raw' ) ?? ( in_array( $page->post_status, array( 'publish', 'private' ), true ) ? get_permalink( $page ) : null );
 
 		return is_string( $address ) ? sprintf( '<a href="%1$s">%2$s</a>', esc_url( $address ), $title ) : $title;
 	}

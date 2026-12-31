@@ -46,7 +46,7 @@ final class Suggestion {
 			return $this->content;
 		}
 		/**
-		 * WordPress says of what it returns only that it is a list of arrays. It has the form of what it is given.
+		 * PHPStan does not know that it returns what it was given in the same form.
 		 *
 		 * @var list<array{blockName: string|null, attrs: array<mixed>, innerBlocks: list<array<mixed>>, innerHTML: string, innerContent: list<string|null>}> $blocks
 		 */

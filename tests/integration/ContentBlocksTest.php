@@ -381,6 +381,15 @@ final class ContentBlocksTest extends WP_UnitTestCase {
 	/**
 	 * The script needs the packages it takes from `wp`, or it works only where another one has loaded them.
 	 */
+	/**
+	 * `blocks.js` knows by this value that a list stands in a design, and `preview-of-lists.test.js` holds that. If WordPress gave it another name, each design would show a sentence in place of items.
+	 */
+	public function test_wordpress_still_tells_its_designs_by_the_value_the_script_reads(): void {
+		$name = 'previewPostType';
+		$this->assertContains( $name, WP_Block_Type_Registry::get_instance()->get_registered( 'core/post-template' )->uses_context );
+		$this->assertStringContainsString( $name, (string) file_get_contents( ABSPATH . WPINC . '/js/dist/block-library.min.js' ) );
+	}
+
 	public function test_the_script_names_every_package_it_uses(): void {
 		$script = (string) file_get_contents( \IntraPress\PLUGIN_DIR . '/assets/js/blocks.js' );
 		preg_match_all( '/\bwp\.([a-zA-Z0-9]+)/', $script, $used );

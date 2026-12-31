@@ -20,11 +20,12 @@ const LIST = '/intrapress/v1/news?context=edit&per_page=3&section=own_area';
  * Loads the script with stand-ins for the packages of WordPress.
  *
  * @param {Object} packages Packages that do something here, by their names.
- * @return {{added: Function[], filters: Object}} What it adds to `wp.apiFetch`, and its filters by their names.
+ * @return {{added: Function[], filters: Object, hooks: Object}} What it adds to `wp.apiFetch`, its filters by their names, and what each of them filters.
  */
 function load( packages = {} ) {
 	const added = [];
 	const filters = {};
+	const hooks = {};
 	const anything = () => new Proxy( () => {}, { get: ( target, name ) => ( 'symbol' === typeof name ? undefined : () => {} ), apply: () => undefined } );
 	const wp = new Proxy(
 		{
@@ -36,7 +37,10 @@ function load( packages = {} ) {
 				},
 				getQueryArgs: ( path ) => Object.fromEntries( new URLSearchParams( path.split( '?' )[ 1 ] ) ),
 			},
-			hooks: { addFilter: ( hook, name, filter ) => ( filters[ name ] = filter ) },
+			hooks: { addFilter: ( hook, name, filter ) => {
+				filters[ name ] = filter;
+				hooks[ name ] = hook;
+			} },
 			...packages,
 		},
 		{ get: ( target, name ) => target[ name ] ?? anything() }
@@ -45,7 +49,7 @@ function load( packages = {} ) {
 	vm.runInNewContext( readFileSync( join( __dirname, '../../assets/js/blocks.js' ), 'utf8' ), { window, wp, Response, URLSearchParams, console } );
 	assert.equal( added.length, 1 );
 
-	return { added, filters };
+	return { added, filters, hooks };
 }
 
 /**
@@ -301,7 +305,10 @@ test( 'a list without a channel shows the news for everybody only in a design', 
 } );
 
 test( 'only Query Loop gets to know that it stands in a design', () => {
-	const add = load().filters[ 'intrapress/news-design' ];
+	const { filters, hooks } = load();
+	const add = filters[ 'intrapress/news-design' ];
+	assert.equal( hooks[ 'intrapress/news-design' ], 'blocks.registerBlockType' );
+	assert.equal( add( { title: 'Query Loop' }, 'core/query' ).title, 'Query Loop', 'It keeps everything else, or there would be no such block.' );
 	assert.deepEqual( [ ...add( { usesContext: [ 'postType' ] }, 'core/query' ).usesContext ], [ 'postType', 'previewPostType' ] );
 	assert.deepEqual( [ ...add( {}, 'core/query' ).usesContext ], [ 'previewPostType' ] );
 	const other = { usesContext: [ 'postType' ] };

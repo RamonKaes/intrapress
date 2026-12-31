@@ -573,6 +573,15 @@ final class InfoPagesCreateTest extends WP_UnitTestCase {
 		$html = $this->open( array(), $fields );
 		delete_option( Options::ORGANIZATION_LOCK );
 		$this->assertSame( array( self::OVERVIEW ), self::marked( $html ) );
+		// Whoever wants a second one knows of the first and keeps the mark. The others that are there get none.
+		Info_Pages::add( "department-$this->sales", array( "department-$this->sales" ), array( 'post_title' => 'Overview' ) );
+		$fields = self::fields( $this->open(), array( self::TASKS ) );
+		update_option( Options::ORGANIZATION_LOCK, ( time() + 60 ) . ' somebody else' );
+		$html = $this->open( array(), $fields );
+		delete_option( Options::ORGANIZATION_LOCK );
+		$this->assertSame( array( self::TASKS ), self::marked( $html ) );
+		wp_delete_post( self::pages()[1]->ID, true );
+		$fields['known'] = array();
 		// The same if another one is not suggested any more.
 		$fields['chosen'] = array( self::TASKS, 'intrapress/page-canteen' );
 		$this->assertSame( array(), self::marked( $this->open( array(), $fields ) ) );
@@ -611,10 +620,21 @@ final class InfoPagesCreateTest extends WP_UnitTestCase {
 				$this->assertSame( array( self::TASKS, 'intrapress/page-instructions' ), self::marked( $answer ), 'What is still to be made.' );
 				$html = $answer;
 			} else {
+				// Nobody deletes anything by its ID then: another plugin can have switched to another site of the network. A draft without an area does no harm.
 				$this->assertSame( 'The request ends here.', $answer );
-				$this->assertSame( array( 'Overview', 'Overview' ), self::titles() );
+				$this->assertSame( array( 'Overview', 'Overview', 'Tasks' ), self::titles() );
+				$left = self::pages()[2];
+				$this->assertSame( array( 'draft', array() ), array( $left->post_status, wp_get_object_terms( $left->ID, Senders::TAXONOMY ) ) );
+				$this->assertTrue( current_user_can( 'edit_post', $left->ID ), 'They find it in the list.' );
+				wp_delete_post( $left->ID, true );
 			}
 		}
+		add_filter( 'wp_insert_post_empty_content', '__return_true' );
+		$answer = $this->open( array(), self::fields( $html, array( self::TASKS ) ) );
+		remove_filter( 'wp_insert_post_empty_content', '__return_true' );
+		$this->assertSame( array( 'error' ), array_keys( self::messages( $answer ) ), 'WordPress itself refuses it.' );
+		$this->assertSame( array( self::TASKS ), self::marked( $answer ) );
+		$this->assertSame( array( 'Overview', 'Overview' ), self::titles() );
 		$this->assertSame( '0', $GLOBALS['wpdb']->get_var( $GLOBALS['wpdb']->prepare( 'SELECT option_value FROM %i WHERE option_name = %s', $GLOBALS['wpdb']->options, Options::ORGANIZATION_LOCK ) ), 'Also if the request ends in the middle, the lock is free again.' );
 	}
 
@@ -673,6 +693,14 @@ final class InfoPagesCreateTest extends WP_UnitTestCase {
 	}
 
 	/**
+	 * WordPress writes a list in place of an empty object if it writes blocks anew. So that is done only where it has to be.
+	 */
+	public function test_a_pattern_without_others_stays_as_it_is(): void {
+		$text = '<!-- wp:paragraph {"style":{}} --><p>Text</p><!-- /wp:paragraph -->';
+		$this->assertSame( $text, ( new Suggestion( 'theme/plain', 'Plain', '', $text ) )->blocks() );
+	}
+
+	/**
 	 * Registers a pattern of a theme until the end of the test.
 	 *
 	 * @param string               $name         Name.
@@ -709,7 +737,15 @@ final class InfoPagesCreateTest extends WP_UnitTestCase {
 		$this->assertSame( array( 'error' => 'You are not allowed to create info pages for this area.' ), self::messages( $this->open( array( 'area' => "department-$this->it" ) ) ), 'One of others.' );
 		$this->assertStringContainsString( 'Create Drafts', $this->open( array( 'area' => "department-$this->sales", 'place' => (string) $berlin ) ) ); // phpcs:ignore WordPress.Arrays.ArrayDeclarationSpacing -- One address.
 
-		// A site without a location has nothing to choose there.
+		// Both lists have what somebody chose, but not together. A location is chosen already.
+		$refused = array( 'error' => 'You are not allowed to create info pages for this area.' );
+		wp_set_current_user( Grants::person( 'editor', Scope::team( $this->sales, $this->hamburg ) ) );
+		Grants::add( get_current_user_id(), 'editor', Scope::team( $this->it, $berlin ) );
+		$html = $this->open( array( 'area' => "department-$this->sales", 'place' => (string) $berlin ) ); // phpcs:ignore WordPress.Arrays.ArrayDeclarationSpacing -- One address.
+		$this->assertStringContainsString( '>Berlin</option>', $html );
+		$this->assertSame( $refused, self::messages( $html ) );
+
+		// Without a location there is nothing to choose there, and nobody is asked to.
 		wp_set_current_user( $this->head );
 		$this->assertStringContainsString( 'name="place"', $this->open() );
 		$GLOBALS['wpdb']->update( $GLOBALS['wpdb']->posts, array( 'post_status' => 'draft' ), array( 'post_type' => Location_Type::NAME ) );
@@ -717,22 +753,29 @@ final class InfoPagesCreateTest extends WP_UnitTestCase {
 		$html = $this->open();
 		$this->assertStringContainsString( 'Create Drafts', $html );
 		$this->assertStringNotContainsString( 'name="place"', $html );
+		wp_set_current_user( Grants::person( 'editor', Scope::team( $this->sales, $this->hamburg ) ) );
+		$html = $this->open( array( 'area' => "department-$this->sales" ) );
+		$this->assertStringNotContainsString( 'name="place"', $html );
+		$this->assertSame( $refused, self::messages( $html ) );
 	}
 
 	/**
-	 * Whoever writes for the area need not be allowed to edit what others write. They get the page itself, or only its title while nobody can read it at an address.
+	 * Whoever writes for the area need not be allowed to edit what others write. They get the page itself, or only its title as long as it has no address to be read at.
 	 */
 	public function test_a_page_somebody_may_not_edit_leads_to_the_page_itself(): void {
 		$area    = "department-$this->sales";
 		$page    = Info_Pages::add( $area, array( $area ), array( 'post_title' => 'Overview' ) );
 		$private = Info_Pages::add( $area, array( $area ), array( 'post_title' => 'Tasks', 'post_status' => 'private' ) ); // phpcs:ignore WordPress.Arrays.ArrayDeclarationSpacing -- One line.
-		$refuse  = static fn ( array $caps, string $cap ): array => 'edit_post' === $cap ? array( 'do_not_allow' ) : $caps;
+
+		Info_Pages::add( $area, array( $area ), array( 'post_title' => 'Instructions', 'post_status' => 'pending' ) ); // phpcs:ignore WordPress.Arrays.ArrayDeclarationSpacing -- One line.
+		$refuse = static fn ( array $caps, string $cap ): array => 'edit_post' === $cap ? array( 'do_not_allow' ) : $caps;
 		add_filter( 'map_meta_cap', $refuse, 10, 2 );
-		$html    = $this->open();
+		$html   = $this->open();
 		remove_filter( 'map_meta_cap', $refuse, 10 );
-		$this->assertStringContainsString( sprintf( 'Already there: <a href="%s">Overview</a>', esc_url( get_permalink( $page ) ) ), $html );
-		$this->assertTrue( current_user_can( 'read_post', $private ) );
-		$this->assertStringContainsString( 'Already there: Tasks (Private)</p>', $html );
+		foreach ( array( 'Overview' => $page, 'Tasks (Private)' => $private ) as $title => $id ) { // phpcs:ignore WordPress.Arrays.ArrayDeclarationSpacing -- A pair.
+			$this->assertStringContainsString( sprintf( 'Already there: <a href="%1$s">%2$s</a>', esc_url( get_permalink( $id ) ), $title ), $html );
+		}
+		$this->assertStringContainsString( 'Already there: Instructions (Pending)</p>', $html );
 	}
 
 	/**
@@ -759,6 +802,30 @@ final class InfoPagesCreateTest extends WP_UnitTestCase {
 		$this->assertSame( array(), array_diff( array( 'created', 'skipped' ), wp_removable_query_args() ) );
 		$_GET['page'] = 'another-screen';
 		$this->assertNotContains( 'created', wp_removable_query_args(), 'Other plugins may use the name for something else.' );
+	}
+
+	/**
+	 * What stands in the address can have been written by anybody, and the name of an area by somebody else.
+	 */
+	public function test_a_message_is_only_what_it_says(): void {
+		$berlin = Locations::add( array(), array( 'post_title' => 'Berlin' ) );
+		$GLOBALS['wpdb']->update( $GLOBALS['wpdb']->posts, array( 'post_title' => 'Berlin <a href="https://example.org">here</a>' ), array( 'ID' => $berlin ) ); // phpcs:ignore WordPress.Arrays.ArrayDeclarationSpacing -- One row.
+		clean_post_cache( $berlin );
+		$page = Info_Pages::add( "location-$berlin", array( 'organization' ), array( 'post_title' => 'Overview' ) );
+		wp_set_current_user( Grants::administrator() );
+		$asked = array( 'area' => "location-$berlin", 'created' => (string) $page, 'skipped' => (string) $page ); // phpcs:ignore WordPress.Arrays.ArrayDeclarationSpacing -- One address.
+		$html  = $this->open( $asked );
+		$this->assertSame( array( 'success', 'warning' ), array_keys( self::messages( $html ) ) );
+		$this->assertSame( 2, substr_count( $html, 'is-dismissible' ) );
+		$this->assertStringNotContainsString( '<a href="https://example.org">', $html );
+		$this->assertStringNotContainsString( '&action=edit', $html, 'Each address in a link is escaped.' );
+
+		// Without the right for the area nothing was made there, whatever the address says.
+		wp_set_current_user( $this->head );
+		$this->assertTrue( current_user_can( 'read_post', $page ) );
+		$html = $this->open( $asked );
+		$this->assertSame( array( 'error' => 'You are not allowed to create info pages for this area.' ), self::messages( $html ) );
+		$this->assertStringNotContainsString( 'is-dismissible', $html );
 	}
 
 	public function test_nothing_chosen_or_something_else_sent_is_said(): void {

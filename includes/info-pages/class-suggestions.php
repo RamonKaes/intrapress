@@ -68,7 +68,7 @@ final class Suggestions {
 	}
 
 	/**
-	 * Registers the mark. It is only written by `Creation`: whoever could change it could have a page taken for another one.
+	 * Registers the mark. It is only written by `Creation` and an import: whoever could change it could have a page taken for another one.
 	 *
 	 * @since 0.1.0
 	 */

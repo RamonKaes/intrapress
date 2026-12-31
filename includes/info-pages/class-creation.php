@@ -15,7 +15,6 @@ use IntraPress\Database\Lock;
 use IntraPress\Permissions\Access;
 use IntraPress\Permissions\Module;
 use IntraPress\Permissions\Scope;
-use Throwable;
 use WP_Error;
 use WP_Post;
 
@@ -175,7 +174,9 @@ final class Creation {
 	}
 
 	/**
-	 * Makes a page. If it cannot have everything, nothing of it is left, also if another plugin ends the request: nobody could find it without an area.
+	 * Makes a page. If its area, its audience, the responsible person or the review date cannot be stored, it is deleted again.
+	 *
+	 * An exception of another plugin ends the request as everywhere in WordPress, and the draft stays. Nobody knows then which site of a network is the current one, so deleting by ID could hit a content of another site.
 	 *
 	 * @since 0.1.0
 	 *
@@ -184,7 +185,6 @@ final class Creation {
 	 * @param Rule[]|null $rules      Audience, or null for none.
 	 * @param int         $order      Order.
 	 * @return int|WP_Error ID.
-	 * @throws Throwable What another plugin throws.
 	 *
 	 * @phpstan-param list<Rule>|null $rules
 	 */
@@ -207,15 +207,9 @@ final class Creation {
 		if ( $id instanceof WP_Error ) {
 			return $id;
 		}
-		try {
-			$error = Editor::address( $id, $area, $rules, Capabilities::may_send_as( $id ) );
-			if ( null === $error && ! ( $id > 0 && Details::of( $id )->filled()->store( $id ) ) ) {
-				$error = new WP_Error( 'intrapress_not_stored', __( 'The responsible person and the review date could not be stored. Please try again.', 'intrapress' ), array( 'status' => 500 ) );
-			}
-		} catch ( Throwable $exception ) {
-			wp_delete_post( $id, true );
-
-			throw $exception;
+		$error = Editor::address( $id, $area, $rules, Capabilities::may_send_as( $id ) );
+		if ( null === $error && ! ( $id > 0 && Details::of( $id )->filled()->store( $id ) ) ) {
+			$error = new WP_Error( 'intrapress_not_stored', __( 'The responsible person and the review date could not be stored. Please try again.', 'intrapress' ), array( 'status' => 500 ) );
 		}
 		if ( null !== $error ) {
 			wp_delete_post( $id, true );
