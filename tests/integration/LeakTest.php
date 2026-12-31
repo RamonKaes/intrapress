@@ -46,6 +46,11 @@ final class LeakTest extends WP_UnitTestCase {
 	private const TOPIC = 'test_topic';
 
 	/**
+	 * ID of the first content that everybody sees. The others follow. None of them begins like that of the hidden one.
+	 */
+	private const VISIBLE = 617263001;
+
+	/**
 	 * Content types by the name they have in the data sets.
 	 */
 	private const TYPES = array(
@@ -205,6 +210,8 @@ final class LeakTest extends WP_UnitTestCase {
 		foreach ( array( '2024-02-01', '2024-03-02', '2024-04-01', ...( $this->is_tree ? array( '2024-05-01', '2024-05-02' ) : array() ) ) as $day ) {
 			$visible[] = wp_insert_post(
 				array(
+					// The address of a news item is its ID, and WordPress guesses one from its beginning. The next free ID can begin like that of the hidden one.
+					'import_id'      => self::VISIBLE + count( $visible ),
 					'post_type'      => $type,
 					'post_status'    => 'publish',
 					'post_title'     => "Visible $day",

@@ -23,6 +23,7 @@ use WP_Rewrite;
  * - `WP_Rewrite` collects the rules for addresses. Those of a content type that stood below none before come first, and an address with two parts leads nowhere then.
  * - The lists of scripts and styles are filled once, when WordPress starts. A test that begins with an empty one leaves none of ours for the next.
  * - The address in `$_SERVER` stays, and the list of a screen looks for a page with that name if there are permalinks.
+ * - The server of the REST API stays, and what the plugin registers when one is made goes with the hooks of the test. The next test would get answers no filter of the plugin has seen.
  * - WordPress notes which sidebar it renders and never takes the note back. A group of widgets reads it, and where there was no sidebar yet, PHP 8.5 reports a fault of WordPress.
  *   So each test begins as in a sidebar, which is where these groups stand.
  */
@@ -86,7 +87,8 @@ final class Clean_State implements AfterTestHook, BeforeFirstTestHook {
 		if ( class_exists( \WP_Abilities_Registry::class, false ) ) {
 			( new \ReflectionProperty( \WP_Abilities_Registry::class, 'instance' ) )->setValue( null, null );
 		}
-		$GLOBALS['wp_rewrite'] = clone $this->rewrite; // phpcs:ignore WordPress.WP.GlobalVariablesOverride.Prohibited -- As before.
+		$GLOBALS['wp_rest_server'] = null; // phpcs:ignore WordPress.WP.GlobalVariablesOverride.Prohibited -- WordPress makes a new one.
+		$GLOBALS['wp_rewrite']     = clone $this->rewrite; // phpcs:ignore WordPress.WP.GlobalVariablesOverride.Prohibited -- As before.
 		foreach ( $this->files as $name => $files ) {
 			$GLOBALS[ $name ] = self::copy( $files );
 		}
