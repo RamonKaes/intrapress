@@ -8,6 +8,9 @@
 namespace IntraPress\Tests\Support;
 
 use Closure;
+use IntraPress\Admin\Audience_Panel;
+use IntraPress\Admin\Info_Page_Form;
+use IntraPress\Audience\Senders;
 use WP_Query;
 
 /**
@@ -174,6 +177,8 @@ trait Tree_Ways {
 				return self::printed( static fn () => page_attributes_meta_box( get_post( $id ) ) );
 			};
 			$ways[ "change: tree, form of $place" ] = fn (): string => $this->form( $id );
+			// It names the page above in a sentence then, as the panel of the block editor does.
+			$ways[ "change: tree, form of $place without a sender" ] = fn (): string => $this->form( $id, false ) . $this->settings( $id );
 		}
 
 		return $ways;
@@ -182,14 +187,18 @@ trait Tree_Ways {
 	/**
 	 * Returns the boxes of the classic form of a visible content, those of WordPress and of the plugin.
 	 *
-	 * @param int $id ID.
+	 * @param int  $id         ID.
+	 * @param bool $has_sender Whether this one has a sender. All others have one.
 	 * @return string
 	 */
-	private function form( int $id ): string {
+	private function form( int $id, bool $has_sender = true ): string {
 		require_once ABSPATH . 'wp-admin/includes/meta-boxes.php';
 		// The hidden ones as well, so that nothing but their audience keeps them out of the choice.
 		foreach ( array( ...$this->places, ...array_filter( Secret::posts(), 'get_post' ) ) as $content ) {
 			Notices::send_as( $content, $this->sender );
+		}
+		if ( ! $has_sender ) {
+			wp_set_object_terms( $id, array(), Senders::TAXONOMY );
 		}
 		$kept                     = array( $GLOBALS['wp_meta_boxes'] ?? null, $GLOBALS['current_screen'] ?? null );
 		$GLOBALS['wp_meta_boxes'] = array(); // phpcs:ignore WordPress.WP.GlobalVariablesOverride.Prohibited -- As at the beginning of a request.
@@ -209,6 +218,31 @@ trait Tree_Ways {
 		list( $GLOBALS['wp_meta_boxes'], $GLOBALS['current_screen'] ) = $kept; // phpcs:ignore WordPress.WP.GlobalVariablesOverride.Prohibited -- As before.
 
 		return $html;
+	}
+
+	/**
+	 * Returns what the panels of the plugin know when the block editor opens a content.
+	 *
+	 * @param int $id ID.
+	 * @return string
+	 */
+	private function settings( int $id ): string {
+		$kept                  = array( $GLOBALS['wp_scripts'] ?? null, $GLOBALS['current_screen'] ?? null );
+		$GLOBALS['wp_scripts'] = null; // phpcs:ignore WordPress.WP.GlobalVariablesOverride.Prohibited -- A fresh list.
+		$GLOBALS['post']       = get_post( $id ); // phpcs:ignore WordPress.WP.GlobalVariablesOverride.Prohibited -- As in the editor.
+		set_current_screen( $this->secret->type );
+		$code = array();
+		foreach ( array( Audience_Panel::class, Info_Page_Form::class ) as $class ) {
+			$class::enqueue();
+		}
+		foreach ( wp_scripts()->registered as $handle => $script ) {
+			if ( str_starts_with( $handle, 'intrapress-' ) ) {
+				$code[ $handle ] = implode( '', array_filter( (array) ( $script->extra['before'] ?? array() ) ) );
+			}
+		}
+		list( $GLOBALS['wp_scripts'], $GLOBALS['current_screen'] ) = $kept; // phpcs:ignore WordPress.WP.GlobalVariablesOverride.Prohibited -- As before.
+
+		return (string) wp_json_encode( $code, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES );
 	}
 
 	/**

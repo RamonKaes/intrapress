@@ -204,6 +204,31 @@ final class Places {
 	}
 
 	/**
+	 * Says below which page a page without an area stands, and what another area does to that. The choice of the page above has only pages of one area, so it would not show there.
+	 *
+	 * @since 0.1.0
+	 *
+	 * @param WP_Post $page Page.
+	 * @return string Sentences, or an empty text if it has an area, or if whoever is logged in sees no page above it. It is no HTML.
+	 */
+	public static function standing( WP_Post $page ): string {
+		$above_id = New_Page::is_new( $page->ID ) ? (int) self::above( $page ) : 0;
+		$above    = $above_id > 0 ? get_post( $above_id ) : null;
+		if ( ! $above instanceof WP_Post ) {
+			return '';
+		}
+		$title = html_entity_decode( self::title( $above ), ENT_QUOTES, 'UTF-8' );
+		$area  = Senders::of( $above->ID );
+		if ( ! $area instanceof Scope ) {
+			/* translators: %s: title of a page. */
+			return sprintf( __( 'It stands below “%s”.', 'intrapress' ), $title );
+		}
+
+		/* translators: 1: title of a page, 2: name of its area, such as "Sales, Hamburg". */
+		return sprintf( __( 'It stands below “%1$s” (area: %2$s).', 'intrapress' ), $title, Senders::name( $area ) ) . ' ' . __( 'With another area it goes to the top there.', 'intrapress' );
+	}
+
+	/**
 	 * Finds pages that whoever is logged in sees, in the order of the tree.
 	 *
 	 * @since 0.1.0

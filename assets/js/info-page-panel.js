@@ -189,16 +189,17 @@
 	 * @param {Object}   props            Properties.
 	 * @param {string}   props.area       Key of the area, or empty.
 	 * @param {boolean}  props.isAnother  Whether the page has another area so far.
+	 * @param {string}   props.standing   Below which page it stands as long as it has no area, and what another area does to that.
 	 * @param {string}   props.staying    What becomes of the pages below it then.
 	 * @param {number}   props.id         ID of the page.
 	 * @param {number}   props.parent     ID of the page above.
 	 * @param {Function} props.choose     Gets the ID of another one.
 	 * @return {Object} Element.
 	 */
-	function Above( { area, isAnother, staying, id, parent, choose } ) {
+	function Above( { area, isAnother, standing, staying, id, parent, choose } ) {
 		const { places, error } = usePlaces( area, id );
 		if ( ! area ) {
-			return el( 'p', { style: { margin: 0 } }, __( 'Choose an area first. Then you can choose a page of it that stands above.', 'intrapress' ) );
+			return el( 'p', { style: { margin: 0 } }, [ standing, __( 'Choose an area first. Then you can choose a page of it that stands above.', 'intrapress' ) ].filter( Boolean ).join( ' ' ) );
 		}
 		if ( ! places ) {
 			return el( 'div', null, el( Spinner ) );
@@ -225,6 +226,8 @@
 				__next40pxDefaultSize: true,
 				__nextHasNoMarginBottom: true,
 			} ),
+			// The page above belongs to another area, so it is not among the pages to choose from.
+			standing && ! isThere && el( Notice, { status: 'warning', isDismissible: false }, standing ),
 			isAnother && el(
 				Notice,
 				{ status: 'warning', isDismissible: false },
@@ -649,6 +652,7 @@
 				el( Above, {
 					area,
 					isAnother: ! isNew && area !== page.storedArea,
+					standing: settings.id === page.id && isNew && page.parent === page.storedParent ? settings.standing : '',
 					// Once another area is stored, nothing stands below the page any more.
 					staying: settings.id === page.id && known.opened === page.storedArea ? settings.staying : '',
 					id: page.id,

@@ -8,7 +8,7 @@ msgstr ""
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "MIME-Version: 1.0\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
-"POT-Creation-Date: 2026-12-31T11:40:53+00:00\n"
+"POT-Creation-Date: 2026-12-31T15:54:56+00:00\n"
 "Project-Id-Version: IntraPress 0.1.0\n"
 "Report-Msgid-Bugs-To: https://wordpress.org/support/plugin/intrapress\n"
 "X-Domain: intrapress\n"
@@ -2564,6 +2564,16 @@ msgstr[1] ""
 #. translators: %s: titles of pages.
 #, php-format
 msgid "The pages below it stay in the old area and move up one level: %s."
+msgstr ""
+
+#. translators: %s: title of a page.
+#, php-format
+msgid "It stands below “%s”."
+msgstr ""
+
+#. translators: 1: title of a page, 2: name of its area, such as "Sales, Hamburg".
+#, php-format
+msgid "It stands below “%1$s” (area: %2$s)."
 msgstr ""
 
 msgid "Lasting information from the organization, its locations and departments, and human resources. Everybody sees what is meant for them."

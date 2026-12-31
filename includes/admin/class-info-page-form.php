@@ -137,6 +137,7 @@ final class Info_Page_Form implements Own_Fields {
 		$choices = Sender_Choices::of( get_current_user_id(), Module::Info_Pages );
 		$own     = wp_get_current_user();
 		$may     = Responsible::can_be_chosen( $own->ID );
+		$page    = $post_id > 0 ? get_post( $post_id ) : null;
 
 		return array(
 			'type'        => Post_Type::NAME,
@@ -148,6 +149,7 @@ final class Info_Page_Form implements Own_Fields {
 				'name' => $may ? $own->display_name : '',
 			),
 			'canSearch'   => current_user_can( Capabilities::READ_SOME_ASSIGNMENTS ),
+			'standing'    => $page instanceof WP_Post ? Places::standing( $page ) : '',
 			'staying'     => Places::staying( $post_id ),
 			'firstReview' => Details::first_review(),
 			'today'       => current_datetime()->format( 'Y-m-d' ),
@@ -219,15 +221,21 @@ final class Info_Page_Form implements Own_Fields {
 			printf( '<select name="parent_id" id="parent_id" class="widefat" aria-describedby="%1$s-above-help">%2$s</select>', esc_attr( self::FORM ), $options );
 			// Whoever saves an old form means what they have chosen in it, see `Tree_Changes`.
 			printf( '<input type="hidden" name="%1$s" value="%2$d" />', esc_attr( Tree_Queries::SHOWN ), (int) $shown );
-			$help = array(
+			// The choice does not have the page above if that belongs to another area than the only one somebody has.
+			$standing = 0 === $shown ? Places::standing( $post ) : '';
+			$help     = array(
 				__( 'The pages of its area.', 'intrapress' ),
-				// Below a page without an area it can stay.
-				$shown > 0 && New_Page::is_new( $shown ) ? '' : __( 'With another area it goes to the top there.', 'intrapress' ),
+				match ( true ) {
+					'' !== $standing                           => $standing,
+					// Below a page without an area it can stay.
+					$shown > 0 && New_Page::is_new( $shown )   => '',
+					default                                    => __( 'With another area it goes to the top there.', 'intrapress' ),
+				},
 				Places::staying( $post->ID ),
 				$shown > 0 && ! $is_new && ! current_user_can( 'edit_post', $shown ) ? More_Readers::unknown() : '',
 			);
 		} else {
-			$help = array( __( 'Choose an area and save. Then the pages it can stand below are here.', 'intrapress' ) );
+			$help = array( Places::standing( $post ), __( 'Choose an area and save. Then the pages it can stand below are here.', 'intrapress' ) );
 		}
 		printf( '<p class="description" id="%1$s-above-help">%2$s</p>', esc_attr( self::FORM ), esc_html( implode( ' ', array_filter( $help ) ) ) );
 		Content_Form::show_label( 'menu_order', __( 'Order', 'intrapress' ) );

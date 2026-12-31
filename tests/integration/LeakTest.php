@@ -419,7 +419,7 @@ final class LeakTest extends WP_UnitTestCase {
 	 * @return array<string, array{string, string, string, array<string, string[]>}>
 	 */
 	public function insiders(): array {
-		$list = array( 'tree, list, 2 on a page, page 1' => array( 'title', 'draft_title' ), 'change: tree, form of below_one' => array( 'title' ) ); // phpcs:ignore WordPress.Arrays.ArrayDeclarationSpacing -- A pair.
+		$list = array( 'tree, list, 2 on a page, page 1' => array( 'title', 'draft_title' ), 'change: tree, form of below_one' => array( 'title' ), 'change: tree, form of below_one without a sender' => array( 'title' ) ); // phpcs:ignore WordPress.Arrays.ArrayDeclarationSpacing -- A pair.
 		$rest = array( 'tree, parent, the one above' => array( 'title' ), 'tree, parent, the top' => array( 'top_title' ), 'tree, parent_exclude, the top' => array( 'title' ) ); // phpcs:ignore WordPress.Arrays.ArrayDeclarationSpacing -- One line.
 		$all  = array(
 			'info pages in a tree, parts: member' => array( Info_Pages::NAME, 'member', 'parts', array_fill_keys( array( 'tree, all', 'tree, under the one above', 'tree, query below the one above', 'tree, children of the one above', 'tree, block below the one above', ...( is_wp_version_compatible( '7.0' ) ? array( 'tree, breadcrumbs of below_one' ) : array() ) ), array( 'title' ) ) ),
