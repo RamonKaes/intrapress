@@ -49,7 +49,7 @@ final class More_Readers {
 	}
 
 	/**
-	 * Returns the same for a page as it is stored, below the one that whoever is logged in sees above it.
+	 * Returns the same for a page as it is stored, below the one that whoever is logged in sees above it. Whoever may not edit the page itself does not know its audience.
 	 *
 	 * @since 0.1.0
 	 *
@@ -57,6 +57,9 @@ final class More_Readers {
 	 * @return list<Rule>|null Null if it cannot be said.
 	 */
 	public static function of_page( WP_Post $page ): ?array {
+		if ( ! current_user_can( 'edit_post', $page->ID ) ) {
+			return null;
+		}
 		$above = Tree::above( $page );
 		$rules = Audiences::of( $page->ID );
 

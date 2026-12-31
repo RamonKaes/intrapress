@@ -111,6 +111,42 @@ final class Places {
 	}
 
 	/**
+	 * Counts the pages directly below some others, as whoever is logged in sees them. The database is asked once.
+	 *
+	 * @since 0.1.0
+	 *
+	 * @param int[] $ids IDs of the pages.
+	 * @return array<int, int> Number for each ID.
+	 */
+	public static function count_below( array $ids ): array {
+		$counts = array_fill_keys( $ids, 0 );
+		if ( array() === $ids ) {
+			return $counts;
+		}
+		$query = new WP_Query(
+			array(
+				'post_type'       => Post_Type::NAME,
+				'post_status'     => 'any',
+				'post_parent__in' => $ids,
+				'posts_per_page'  => -1,
+				// It has the parent that is shown.
+				'fields'          => 'id=>parent',
+				'orderby'         => 'none',
+				'no_found_rows'   => true,
+			)
+		);
+		foreach ( (array) $query->posts as $page ) {
+			$above = is_object( $page ) ? get_object_vars( $page )['post_parent'] ?? 0 : 0;
+			$above = is_numeric( $above ) ? (int) $above : 0;
+			if ( isset( $counts[ $above ] ) ) {
+				++$counts[ $above ];
+			}
+		}
+
+		return $counts;
+	}
+
+	/**
 	 * Says which pages stand directly below a page. They stay in the old area if it gets another one, and move up.
 	 *
 	 * @since 0.1.0

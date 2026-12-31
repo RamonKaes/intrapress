@@ -9,6 +9,7 @@
 namespace IntraPress\Admin;
 
 use ArrayObject;
+use IntraPress\Info_Pages\Post_Type;
 use IntraPress\Visibility\Single;
 use IntraPress\Visibility\Tree;
 use WP_Post;
@@ -75,8 +76,14 @@ final class Contents_List_Table extends WP_Posts_List_Table {
 		$above      = Tree::all_above_each( array_map( static fn ( array $row ): int => $row[0]->ID, $rows->getArrayCopy() ) );
 		// The title of each one above is shown, and WordPress asks for its audience.
 		_prime_post_caches( array_values( array_unique( array_merge( ...array_values( $above ) ) ) ), true, false );
-		$first = isset( $rows[0] ) ? $rows[0][0]->ID : 0;
-		foreach ( in_array( $first, $placed, true ) ? array_reverse( $above[ $first ], true ) : array() as $index => $id ) {
+		$first   = isset( $rows[0] ) ? $rows[0][0]->ID : 0;
+		$leading = in_array( $first, $placed, true ) ? array_reverse( $above[ $first ], true ) : array();
+		$ids     = array_values( array_unique( array( ...array_keys( $above ), ...$leading ) ) );
+		Content_List::expect( $ids );
+		if ( Post_Type::NAME === $this->screen->post_type ) {
+			Info_Page_List::load( $ids );
+		}
+		foreach ( $leading as $index => $id ) {
 			$post = get_post( $id );
 			if ( $post instanceof WP_Post ) {
 				echo "\t";

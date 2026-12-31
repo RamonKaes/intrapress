@@ -8,7 +8,7 @@ msgstr ""
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "MIME-Version: 1.0\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
-"POT-Creation-Date: 2026-12-31T08:58:11+00:00\n"
+"POT-Creation-Date: 2026-12-31T09:15:43+00:00\n"
 "Project-Id-Version: IntraPress 0.1.0\n"
 "Report-Msgid-Bugs-To: https://wordpress.org/support/plugin/intrapress\n"
 "X-Domain: intrapress\n"
@@ -1031,6 +1031,32 @@ msgid "%s info page restored from the Trash."
 msgid_plural "%s info pages restored from the Trash."
 msgstr[0] ""
 msgstr[1] ""
+
+msgid "More readers than above"
+msgstr ""
+
+#, php-format
+msgid "Trash (%s page below stays)"
+msgid_plural "Trash (%s pages below stay)"
+msgstr[0] ""
+msgstr[1] ""
+
+#, php-format
+msgid "Delete permanently (%s page below stays)"
+msgid_plural "Delete permanently (%s pages below stay)"
+msgstr[0] ""
+msgstr[1] ""
+
+#. translators: %s: title of a page.
+#, php-format
+msgid "Page “%s”:"
+msgstr ""
+
+msgid "All areas"
+msgstr ""
+
+msgid "Filter by area"
+msgstr ""
 
 msgid "Save"
 msgstr ""

@@ -2,7 +2,7 @@
 
 An info page holds what stays right for a long time: how to book a holiday, what the canteen offers, who to call when the heating fails. Like a news item it is meant for certain people. It belongs to an area, and one page can stand below another one.
 
-**This part is being built.** The module is off and has no switch yet, see [modules.md](modules.md). What stands here is there already: the type, its rights, its addresses, saving with the REST API, and the forms of both editors.
+**This part is being built.** The module is off and has no switch yet, see [modules.md](modules.md). What stands here is there already: the type, its rights, its addresses, saving with the REST API, and the forms of both editors, and the list in the admin.
 
 What info pages share with news is described once: sender and audience in [audiences.md](audiences.md), who sees a page in [visibility.md](visibility.md), who may publish it in [permissions.md](permissions.md#sender-and-audience), how it goes live in
 [news.md](news.md#going-live), and who may change which one in [news.md](news.md#who-may-do-what).
@@ -120,6 +120,22 @@ The boxes have the same names and fields.
 - **More readers** than the page above, and pages below with more than this one, are said after each saving. In the box for the audience the one of the page above can be taken over with a checkbox. It puts it in the place of the old one; a rule that is added in the same form comes on top.
 - **An old form takes nothing back:** what a colleague has changed in the meantime stays, unless somebody has changed the same field. A page above that was not taken is told on the next page.
 - If the theme has templates for info pages, WordPress shows a choice of the parent beside them. It is left out: it would name pages of every area.
+
+## The list in the admin
+
+It is the list WordPress has for pages, with each page at the level where somebody sees it. Area and audience stand there as for news. It adds:
+
+| What | Who sees it |
+| --- | --- |
+| **Responsible person** | Everybody who sees the page |
+| **Review date** | Those who may edit the page. For others there is a dash that says so. |
+| **Due for review**, behind the title | Those who may edit the page, from the review date on |
+| **More readers than above**, behind the title | Those who may edit the page and the one above it, see [above](#more-readers-than-the-page-above) |
+| A filter by area | It has the areas of the pages somebody sees, as soon as there are two. An area that has hidden pages only is not named, and whoever types its key gets an empty list, as for an area that does not exist. |
+
+**A page in the Trash takes nothing along.** As in WordPress the pages below it stay and move up. The link says before how many there are: "Trash (3 pages below stay)". It counts those directly below that somebody sees, so it tells of no hidden page. The bulk action has no number.
+
+The rows are loaded at once: a longer list needs no more queries. `Admin\Info_Page_List` has the columns.
 
 ## The address
 

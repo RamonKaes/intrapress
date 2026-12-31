@@ -193,7 +193,7 @@ final class InfoPagesReadersTest extends WP_UnitTestCase {
 		$above = $this->page( 'departments-sales departments-support' );
 		$this->page( 'departments-sales', $above, 'Own' );
 		$narrow = $this->page( 'department-sales' );
-		$this->page( 'departments-sales departments-support', $narrow, 'Of others as well' );
+		$others = $this->page( 'departments-sales departments-support', $narrow, 'Of others as well' );
 		$this->page( 'departments-sales', $narrow, 'Own too' );
 		$this->log_in_head();
 		$this->assertTrue( current_user_can( 'read_post', $above ) );
@@ -203,6 +203,7 @@ final class InfoPagesReadersTest extends WP_UnitTestCase {
 		}
 		$this->assertSame( array(), $this->below( $above, 'department-field' ) );
 		$this->assertSame( array( 'Own too' ), $this->below( $narrow ) );
+		$this->assertNull( More_Readers::of_page( get_post( $others ) ) );
 		wp_set_current_user( Grants::administrator() );
 		$this->assertSame( array( 'Of others as well', 'Own too' ), $this->below( $narrow ) );
 	}

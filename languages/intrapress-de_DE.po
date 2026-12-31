@@ -6,7 +6,7 @@ msgstr ""
 "Language-Team: German\n"
 "Last-Translator: Ramon Kaes\n"
 "MIME-Version: 1.0\n"
-"PO-Revision-Date: 2026-12-31T08:58:12+00:00\n"
+"PO-Revision-Date: 2026-12-31T09:15:44+00:00\n"
 "POT-Creation-Date: 2026-12-22T18:59:36+00:00\n"
 "Plural-Forms: nplurals=2; plural=(n != 1);\n"
 "Project-Id-Version: IntraPress 0.1.0\n"
@@ -1031,6 +1031,32 @@ msgid "%s info page restored from the Trash."
 msgid_plural "%s info pages restored from the Trash."
 msgstr[0] "%s Infoseite aus dem Papierkorb wiederhergestellt."
 msgstr[1] "%s Infoseiten aus dem Papierkorb wiederhergestellt."
+
+msgid "More readers than above"
+msgstr "Mehr Personen als darüber"
+
+#, php-format
+msgid "Trash (%s page below stays)"
+msgid_plural "Trash (%s pages below stay)"
+msgstr[0] "Papierkorb (%s Seite darunter bleibt)"
+msgstr[1] "Papierkorb (%s Seiten darunter bleiben)"
+
+#, php-format
+msgid "Delete permanently (%s page below stays)"
+msgid_plural "Delete permanently (%s pages below stay)"
+msgstr[0] "Endgültig löschen (%s Seite darunter bleibt)"
+msgstr[1] "Endgültig löschen (%s Seiten darunter bleiben)"
+
+#. translators: %s: title of a page.
+#, php-format
+msgid "Page “%s”:"
+msgstr "Seite „%s“:"
+
+msgid "All areas"
+msgstr "Alle Bereiche"
+
+msgid "Filter by area"
+msgstr "Nach Bereich filtern"
 
 msgid "Save"
 msgstr "Speichern"
