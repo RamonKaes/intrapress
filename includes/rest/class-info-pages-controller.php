@@ -182,12 +182,12 @@ final class Info_Pages_Controller extends Contents_Controller {
 			$values[ self::ORDER ] = New_Page::order( $area, $above );
 		}
 		$details = Details::of( $before->ID ?? 0 );
-		$user_id = get_current_user_id();
-		if ( ! isset( $request['responsible'] ) && null === $details->person() && Responsible::can_be_chosen( $user_id ) ) {
-			$values['responsible'] = $user_id;
+		$filled  = $details->filled();
+		if ( ! isset( $request['responsible'] ) && $filled->responsible !== $details->responsible ) {
+			$values['responsible'] = $filled->responsible;
 		}
-		if ( ! isset( $request['review_date'] ) && '' === $details->review_date ) {
-			$values['review_date'] = Details::first_review();
+		if ( ! isset( $request['review_date'] ) && $filled->review_date !== $details->review_date ) {
+			$values['review_date'] = $filled->review_date;
 		}
 
 		return $values;

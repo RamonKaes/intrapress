@@ -6,7 +6,7 @@ msgstr ""
 "Language-Team: German\n"
 "Last-Translator: Ramon Kaes\n"
 "MIME-Version: 1.0\n"
-"PO-Revision-Date: 2026-12-31T08:22:25+00:00\n"
+"PO-Revision-Date: 2026-12-31T08:32:51+00:00\n"
 "POT-Creation-Date: 2026-12-22T18:59:36+00:00\n"
 "Plural-Forms: nplurals=2; plural=(n != 1);\n"
 "Project-Id-Version: IntraPress 0.1.0\n"
@@ -389,6 +389,12 @@ msgstr "Alle Abteilungen an einem Standort"
 
 msgid "Location of the department"
 msgstr "Standort der Abteilung"
+
+msgid "As the area gives it"
+msgstr "Wie der Bereich sie vorgibt"
+
+msgid "Below another page it is the audience of that one, if you may edit it. What you add here comes on top."
+msgstr "Unter einer anderen Seite ist es deren Zielgruppe, wenn du sie bearbeiten darfst. Was du hier hinzufügst, kommt dazu."
 
 msgid "Nobody yet. A content reaches only those you choose here."
 msgstr "Noch niemand. Ein Inhalt erreicht nur, wen du hier auswählst."
@@ -897,6 +903,123 @@ msgstr "Navigation der Rollenliste"
 
 msgid "Roles list"
 msgstr "Rollenliste"
+
+msgid "Place and responsibility"
+msgstr "Platz und Zuständigkeit"
+
+msgid "None, it stands at the top"
+msgstr "Keine, sie steht ganz oben"
+
+msgid "Page above"
+msgstr "Seite darüber"
+
+msgid "The pages of its area. With another area it goes to the top there."
+msgstr "Die Seiten ihres Bereichs. Mit einem anderen Bereich steht sie dort ganz oben."
+
+msgid "Choose an area and save. Then the pages it can stand below are here."
+msgstr "Wähle einen Bereich und speichere. Dann stehen hier die Seiten, unter denen sie stehen kann."
+
+msgid "Order"
+msgstr "Reihenfolge"
+
+msgid "The smallest number stands first. Without one the page comes behind the others."
+msgstr "Die kleinste Zahl steht vorn. Ohne Zahl kommt die Seite hinter die anderen."
+
+msgid "The smallest number stands first."
+msgstr "Die kleinste Zahl steht vorn."
+
+msgid "Readers see the name and tell them about mistakes. It gives no right."
+msgstr "Alle, die die Seite lesen, sehen den Namen und melden dort Fehler. Ein Recht gibt das nicht."
+
+msgid "Another responsible person"
+msgstr "Eine andere verantwortliche Person"
+
+msgid "Username or email address."
+msgstr "Benutzername oder E-Mail-Adresse."
+
+msgid "Due for review"
+msgstr "Prüfung fällig"
+
+#. translators: %s: name of a person.
+#, php-format
+msgid "%s does not belong to the audience. Being responsible does not let anybody see the page."
+msgstr "%s gehört nicht zur Zielgruppe. Verantwortlich zu sein heißt nicht, die Seite zu sehen."
+
+msgid "From this day on the page is marked as due for review. Readers see no difference."
+msgstr "Ab diesem Tag ist die Seite zur Prüfung fällig. Wer sie liest, merkt davon nichts."
+
+msgid "The responsible person was not changed. You can choose yourself, or somebody whose assignments you see."
+msgstr "Die verantwortliche Person wurde nicht geändert. Du kannst dich selbst wählen oder jemanden, dessen Zuordnungen du siehst."
+
+msgid "The review date was not changed. A page that is published needs one."
+msgstr "Das Prüfdatum wurde nicht geändert. Eine veröffentlichte Seite braucht eines."
+
+msgid "The page does not stand below the one you chose: that one belongs to another area, or stands below this page itself. Please look at where it stands now."
+msgstr "Die Seite steht nicht unter der gewählten: Diese gehört zu einem anderen Bereich oder steht selbst unter dieser Seite. Bitte sieh nach, wo sie jetzt steht."
+
+msgid "View info page"
+msgstr "Infoseite ansehen"
+
+msgid "Preview info page"
+msgstr "Vorschau der Infoseite"
+
+#. translators: 1: date, 2: time.
+#, php-format
+msgid "Info page scheduled for %1$s, %2$s."
+msgstr "Infoseite geplant für %1$s, %2$s."
+
+msgid "Info page updated."
+msgstr "Infoseite aktualisiert."
+
+msgid "Info page restored to an earlier revision."
+msgstr "Infoseite auf eine frühere Revision zurückgesetzt."
+
+msgid "Info page published."
+msgstr "Infoseite veröffentlicht."
+
+msgid "Info page saved."
+msgstr "Infoseite gespeichert."
+
+msgid "Info page submitted for review."
+msgstr "Infoseite zur Prüfung eingereicht."
+
+msgid "Info page saved as a draft."
+msgstr "Infoseite als Entwurf gespeichert."
+
+#. translators: %s: number of info pages.
+#, php-format
+msgid "%s info page updated."
+msgid_plural "%s info pages updated."
+msgstr[0] "%s Infoseite aktualisiert."
+msgstr[1] "%s Infoseiten aktualisiert."
+
+#. translators: %s: number of info pages.
+#, php-format
+msgid "%s info page not updated, somebody is editing it."
+msgid_plural "%s info pages not updated, somebody is editing them."
+msgstr[0] "%s Infoseite nicht aktualisiert, weil sie gerade jemand bearbeitet."
+msgstr[1] "%s Infoseiten nicht aktualisiert, weil sie gerade jemand bearbeitet."
+
+#. translators: %s: number of info pages.
+#, php-format
+msgid "%s info page permanently deleted."
+msgid_plural "%s info pages permanently deleted."
+msgstr[0] "%s Infoseite endgültig gelöscht."
+msgstr[1] "%s Infoseiten endgültig gelöscht."
+
+#. translators: %s: number of info pages.
+#, php-format
+msgid "%s info page moved to the Trash."
+msgid_plural "%s info pages moved to the Trash."
+msgstr[0] "%s Infoseite in den Papierkorb verschoben."
+msgstr[1] "%s Infoseiten in den Papierkorb verschoben."
+
+#. translators: %s: number of info pages.
+#, php-format
+msgid "%s info page restored from the Trash."
+msgid_plural "%s info pages restored from the Trash."
+msgstr[0] "%s Infoseite aus dem Papierkorb wiederhergestellt."
+msgstr[1] "%s Infoseiten aus dem Papierkorb wiederhergestellt."
 
 msgid "Save"
 msgstr "Speichern"
@@ -1589,9 +1712,6 @@ msgstr "Auf dieser Website gibt es niemanden mit diesem Benutzernamen oder diese
 msgid "Cancel"
 msgstr "Abbrechen"
 
-msgid "Username or email address."
-msgstr "Benutzername oder E-Mail-Adresse."
-
 msgid "(required)"
 msgstr "(erforderlich)"
 
@@ -1646,6 +1766,7 @@ msgid "Deleted department (ID %d)"
 msgstr "Gelöschte Abteilung (ID %d)"
 
 #. translators: 1: name of a sub-department, 2: name of the department it belongs to.
+#. translators: 1: title of a page, 2: its state, such as "Draft".
 #, php-format
 msgid "%1$s (%2$s)"
 msgstr "%1$s (%2$s)"
@@ -2356,6 +2477,22 @@ msgstr "Eine Infoseite kann nur unter einer anderen Infoseite stehen."
 msgid "The page above belongs to another area. Choose one of the same area, or none."
 msgstr "Die übergeordnete Seite gehört zu einem anderen Bereich. Wähle eine aus demselben Bereich oder keine."
 
+#. translators: Separator between the titles of a page and the one below it.
+msgid " › "
+msgstr " › "
+
+#. translators: %s: number of pages.
+#, php-format
+msgid "%s more"
+msgid_plural "%s more"
+msgstr[0] "%s weitere"
+msgstr[1] "%s weitere"
+
+#. translators: %s: titles of pages.
+#, php-format
+msgid "The pages below it stay in the old area and move up one level: %s."
+msgstr "Die Seiten darunter bleiben im alten Bereich und rücken eine Ebene auf: %s."
+
 msgid "Lasting information from the organization, its locations and departments, and human resources. Everybody sees what is meant for them."
 msgstr "Dauerhafte Informationen der Organisation, ihrer Standorte und Abteilungen und der Personalabteilung. Alle sehen, was für sie bestimmt ist."
 
@@ -2423,9 +2560,6 @@ msgstr "Navigation der Infoseiten-Liste"
 msgid "Info pages list"
 msgstr "Liste der Infoseiten"
 
-msgid "Info page published."
-msgstr "Infoseite veröffentlicht."
-
 msgid "Info page published privately."
 msgstr "Infoseite privat veröffentlicht."
 
@@ -2437,9 +2571,6 @@ msgstr "Infoseite in den Papierkorb verschoben."
 
 msgid "Info page scheduled."
 msgstr "Infoseite geplant."
-
-msgid "Info page updated."
-msgstr "Infoseite aktualisiert."
 
 msgctxt "navigation link block title"
 msgid "Info Page Link"

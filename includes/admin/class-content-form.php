@@ -64,11 +64,11 @@ final class Content_Form {
 	private const SENDER = 'sender.';
 
 	/**
-	 * What stores the fields a type has of its own, by the type. See `add_fields()`.
+	 * Boxes with the fields a type has of its own, by the type.
 	 *
 	 * @since 0.1.0
 	 *
-	 * @var array<string, callable(int): bool>
+	 * @var array<string, class-string<Own_Fields>>
 	 */
 	private static array $fields = array();
 
@@ -76,6 +76,7 @@ final class Content_Form {
 	 * What was sent for the contents of this request, by their ID:
 	 *
 	 * - `sender`, `added`, `gone`: sender, and rules that come and go
+	 * - `is_given`, `order`: whether the audience comes by itself, and the place a new content gets, see `Own_Fields::fill()`
 	 * - `error`: why they were refused
 	 * - `is_stopped`: whether nothing at all is stored because of that
 	 * - `is_incomplete`: whether something else of the form could not be stored
@@ -90,7 +91,7 @@ final class Content_Form {
 	 *
 	 * @since 0.1.0
 	 *
-	 * @var array<int, array{sender: Scope|null, added: list<Rule>, gone: list<string>, error: WP_Error|null, is_stopped: bool, is_incomplete: bool, may_edit: bool, was: string, status: string|null, is_out: bool, data: mixed[], is_begun: bool, is_stored: bool, exchange: Exchange, level: int}>
+	 * @var array<int, array{sender: Scope|null, added: list<Rule>, gone: list<string>, is_given: bool, order?: int, error: WP_Error|null, is_stopped: bool, is_incomplete: bool, may_edit: bool, was: string, status: string|null, is_out: bool, data: mixed[], is_begun: bool, is_stored: bool, exchange: Exchange, level: int}>
 	 */
 	private static array $sent = array();
 
@@ -117,11 +118,25 @@ final class Content_Form {
 	 *
 	 * @since 0.1.0
 	 *
-	 * @param string              $type  Post type.
-	 * @param callable(int): bool $store Gets the ID of a content, stores what the form has sent, and tells whether it is stored. It is asked only for somebody who might edit the content before it was changed.
+	 * @param string $type   Post type.
+	 * @param string $fields Class of the box.
+	 *
+	 * @phpstan-param class-string<Own_Fields> $fields
 	 */
-	public static function add_fields( string $type, callable $store ): void {
-		self::$fields[ $type ] = $store;
+	public static function add_fields( string $type, string $fields ): void {
+		self::$fields[ $type ] = $fields;
+	}
+
+	/**
+	 * Returns the box with the fields a type has of its own.
+	 *
+	 * @since 0.1.0
+	 *
+	 * @param string $type Post type.
+	 * @return class-string<Own_Fields>|null
+	 */
+	public static function fields( string $type ): ?string {
+		return self::$fields[ $type ] ?? null;
 	}
 
 	/**
@@ -157,9 +172,10 @@ final class Content_Form {
 		unset( self::$sent[ $id ] );
 		$sent    = (bool) $is_empty ? null : Audience_Box::sent( $id, $post->post_type );
 		$nothing = array(
-			'sender' => null,
-			'added'  => array(),
-			'gone'   => array(),
+			'sender'   => null,
+			'added'    => array(),
+			'gone'     => array(),
+			'is_given' => false,
 		);
 		// The block editor stores the content with the REST API first, and sends the boxes of other plugins after it in a form that says nothing about the content.
 		$is_whole = 'editpost' === ( $postarr['action'] ?? '' ) && ! isset( $_GET['meta-box-loader'] ); // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- WordPress has checked the nonce of the form.
@@ -174,10 +190,16 @@ final class Content_Form {
 			// For a preview WordPress saves the whole form of one's own draft, and the form stays open. Sender and audience wait until somebody saves: a page would move, and whoever takes a choice back in that form would seem to have changed nothing.
 			$sent = $nothing;
 		}
-		$exchange   = new Exchange( $id );
-		$changes    = null !== $sent['sender'] || null !== self::rules( $sent );
-		$status     = is_string( $postarr['post_status'] ?? null ) ? $postarr['post_status'] : 'draft';
-		$error      = $changes ? $exchange->begin() ?? self::refusal( $id, $sent, $status ) : null;
+		$exchange = new Exchange( $id );
+		$changes  = null !== $sent['sender'] || null !== self::rules( $sent );
+		$status   = is_string( $postarr['post_status'] ?? null ) ? $postarr['post_status'] : 'draft';
+		$own      = self::fields( $post->post_type );
+		$error    = $changes ? $exchange->begin() : null;
+		if ( $changes && null === $error ) {
+			$filled = null === $own ? $sent : $own::fill( $id, $sent, $postarr );
+			$error  = $filled instanceof WP_Error ? $filled : self::refusal( $id, $filled, $status );
+			$sent   = $filled instanceof WP_Error ? $sent : $filled;
+		}
 		$is_stopped = null !== $error && Publication::is_out( $post->post_status ) && Publication::is_out( $status );
 		if ( null !== $error ) {
 			$exchange->release();
@@ -245,6 +267,9 @@ final class Content_Form {
 			$sent['exchange']->end( false );
 			unset( self::$sent[ $id ] );
 			return $data;
+		}
+		if ( null === $sent['error'] && isset( $sent['order'] ) ) {
+			$data['menu_order'] = $sent['order'];
 		}
 		self::$sent[ $id ]['data']  = $data;
 		self::$sent[ $id ]['level'] = Exchange::level();
@@ -356,8 +381,8 @@ final class Content_Form {
 				$sent['exchange']->release();
 			}
 		}
-		$store                                   = self::$fields[ (string) get_post_type( $post_id ) ] ?? null;
-		self::$sent[ $post_id ]['is_incomplete'] = null !== $store && ! ( $sent['may_edit'] && $store( $post_id ) );
+		$own                                     = self::fields( (string) get_post_type( $post_id ) );
+		self::$sent[ $post_id ]['is_incomplete'] = null !== $own && ! ( $sent['may_edit'] && $own::save( $post_id ) );
 	}
 
 	/**
@@ -423,6 +448,8 @@ final class Content_Form {
 			$tokens[] = null === $sent['sender'] ? '' : self::SENDER . Senders::key( $sent['sender'] );
 			$location = add_query_arg( self::AUDIENCE, implode( ',', array( '0', ...array_filter( $tokens ) ) ), $location );
 		}
+		$own     = null === $sent || null === $post || ! $sent['is_stored'] ? null : self::fields( $post->post_type );
+		$other   = null === $own ? array() : $own::refused( $post_id );
 		$refused = array_keys(
 			array_filter(
 				array(
@@ -430,7 +457,7 @@ final class Content_Form {
 					'publish' => null !== Publication::refusal_of( $post_id ),
 					'title'   => Publication::has_kept_title( $post_id ),
 					'type'    => null !== $text,
-					'fields'  => $sent['is_incomplete'] ?? false,
+					'fields'  => ( $sent['is_incomplete'] ?? false ) && array() === $other,
 					'draft'   => ( $sent['is_out'] ?? false ) && Publication::is_out( $sent['was'] ) && null !== $post && ! Publication::is_out( $post->post_status ),
 				)
 			)
@@ -440,6 +467,8 @@ final class Content_Form {
 			// WordPress would say that it was updated.
 			$location = remove_query_arg( 'message', $location );
 		}
+
+		$refused = array( ...$refused, ...$other );
 
 		return array() === $refused ? $location : add_query_arg( self::REFUSED, implode( ',', $refused ), $location );
 	}
@@ -470,6 +499,7 @@ final class Content_Form {
 		if ( ( ! is_string( $keys ) && ! is_string( $names ) ) || 'post' !== get_current_screen()?->base || ! $post instanceof WP_Post || ( ! in_array( $post->post_type, Audiences::types(), true ) && 'type' !== $names ) || ! current_user_can( 'edit_post', $post->ID ) ) {
 			return;
 		}
+		$own   = self::fields( $post->post_type );
 		$texts = is_string( $keys ) ? array( self::audience_text( $post, array_slice( explode( ',', $keys ), 0, 5 ) ) ) : array();
 		foreach ( array_unique( explode( ',', is_string( $names ) ? $names : '' ) ) as $name ) {
 			$texts[] = match ( $name ) {
@@ -479,7 +509,7 @@ final class Content_Form {
 				'fields'  => Publication::is_out( $post->post_status ) ? __( 'Not everything could be stored. Please look at what is here now.', 'intrapress' ) : __( 'Not everything could be stored. Please look at what is here now before you publish it.', 'intrapress' ),
 				'type'    => __( 'The type was not changed, and nothing else was either: an audience belongs to the type, and without one everybody could read the text. What you have written is kept as an autosave.', 'intrapress' ),
 				'draft'   => __( 'It is a draft now. Nobody it is meant for sees it until you publish it again.', 'intrapress' ),
-				default   => '',
+				default   => null === $own ? '' : $own::explain( $name ),
 			};
 		}
 		$texts = array_filter( $texts );

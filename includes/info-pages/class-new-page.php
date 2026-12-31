@@ -13,10 +13,12 @@ use IntraPress\Audience\Audiences;
 use IntraPress\Audience\Rule;
 use IntraPress\Audience\Rules;
 use IntraPress\Audience\Senders;
+use IntraPress\Audience\Term_Store;
 use IntraPress\Capabilities;
 use IntraPress\Permissions\Module;
 use IntraPress\Permissions\Scope;
 use IntraPress\Permissions\Scope_Type;
+use IntraPress\Visibility\Known_Ids;
 use WP_Error;
 use WP_Post;
 use WP_Query;
@@ -33,6 +35,33 @@ defined( 'ABSPATH' ) || exit;
  * @since 0.1.0
  */
 final class New_Page {
+
+	/**
+	 * Tells whether a page has no area yet.
+	 *
+	 * @since 0.1.0
+	 *
+	 * @param int $post_id ID of the page.
+	 * @return bool False if that cannot be read.
+	 */
+	public static function is_new( int $post_id ): bool {
+		return array() === Term_Store::stored( $post_id, Senders::TAXONOMY );
+	}
+
+	/**
+	 * Returns what will stand above a page that gets an area: what was chosen, if it can stand there.
+	 *
+	 * @since 0.1.0
+	 *
+	 * @param Scope $area   Area of the page.
+	 * @param int   $chosen ID of the page that was chosen, 0 for none.
+	 * @return int ID, or 0 if the page goes to the top.
+	 */
+	public static function above( Scope $area, int $chosen ): int {
+		$is_possible = $chosen > 0 && Known_Ids::NONE !== Known_Ids::post( $chosen ) && null === Place::refusal( array( Senders::key( $area ) ), $chosen );
+
+		return $is_possible ? $chosen : 0;
+	}
 
 	/**
 	 * Returns the audience a page gets: below another page the one of that, otherwise the one its area gives.

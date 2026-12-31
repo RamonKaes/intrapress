@@ -107,6 +107,7 @@ final class Plugin {
 		Admin\Content_List::register();
 		Admin\News_List::register();
 		Admin\News_Form::register();
+		Admin\Info_Page_Form::register();
 		Admin\Channels_Screen::register();
 		Admin\People_Page::register();
 		Admin\Assignments_Screen::register();

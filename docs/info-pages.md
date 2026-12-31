@@ -1,9 +1,8 @@
 # Info pages
 
-An info page holds what stays right for a long time: how to book a holiday, what the canteen offers, who to call when the heating fails. Like a news item it is written in the name of an area and meant for certain people, and one page can
-stand below another one.
+An info page holds what stays right for a long time: how to book a holiday, what the canteen offers, who to call when the heating fails. Like a news item it is meant for certain people. It belongs to an area, and one page can stand below another one.
 
-**This part is being built.** The module is off and has no switch yet, see [modules.md](modules.md). What stands here is there already: the type, its rights, its addresses, and saving with the REST API.
+**This part is being built.** The module is off and has no switch yet, see [modules.md](modules.md). What stands here is there already: the type, its rights, its addresses, saving with the REST API, and the form of the classic editor.
 
 What info pages share with news is described once: sender and audience in [audiences.md](audiences.md), who sees a page in [visibility.md](visibility.md), who may publish it in [permissions.md](permissions.md#sender-and-audience), how it goes live in
 [news.md](news.md#going-live), and who may change which one in [news.md](news.md#who-may-do-what).
@@ -14,7 +13,7 @@ What info pages share with news is described once: sender and audience in [audie
 | --- | --- |
 | Title | Required to publish |
 | Text, excerpt, featured image | As for pages and posts |
-| Sender | Required to publish: the area in whose name it is written. The page belongs to it. |
+| Area | Required to publish. It is the [sender](audiences.md#the-sender) of the page, with the same rules and rights as for news. The screens call it area, since people look for a place here and not for a name. |
 | Audience | Required to publish. Only those who may edit the page see all of it. |
 | Page above it | Another info page of [the same area](#the-same-area-as-the-page-above), or none. Each page has an audience of its own, see [visibility.md](visibility.md#contents-below-others). |
 | Order | A number, the smallest one stands first. Only those who may edit the page learn it. A gap between two numbers says no more than that something is or was in between: a deleted page leaves one as well. |
@@ -35,7 +34,7 @@ stores the rest. The page above is asked for under the lock, see [visibility.md]
 If a page gets another area, the pages below it stay in the old one. They and the page itself then go where they belong, on every way:
 
 - **The pages below it move up,** as if the page had been deleted: below the one above it if that has their area or none, otherwise to the top. Those in the Trash as well, or one could come out of it below a page of another area. Their date stays, since nobody has changed them.
-- **The page itself goes to the top,** or below a page of the new area if one is chosen in the same step. The REST API refuses a page above that does not fit; the form puts the page at the top then. The parent that was shown and is sent back is no choice.
+- **The page itself goes to the top,** or below a page of the new area if one is chosen in the same step. The REST API refuses a page above that does not fit; the form puts the page at the top then, and says so. The parent that was shown and is sent back is no choice.
 - **A page that fits already stays,** and so does one below it. That is so if the page had no area before.
 
 Nothing is moved before area and audience are both stored. **If one of them is refused, the page keeps its place,** and so do those below it. A page that had no area has none again then. If a request dies in between, the next one that saves the page puts the rest right. If it dies while the area itself is stored, the page can have both: nobody can save it then, and a program has to give it one of them with `Audience\Editor::send_as()`. That a page above cannot be seen is no reason to refuse anything, or the answer would tell of it.
@@ -46,7 +45,7 @@ A page is new as long as it has no area, whatever its status is: the block edito
 
 | Field | What it gets |
 | --- | --- |
-| Sender | The area of the page above, if the request names one |
+| Area | That of the page above, if the request names one |
 | Audience | Below another page the audience of that one, also if that is nobody. A rule that nobody could choose any more, for example for an archived department, is left out. If none is left, the page gets the audience of the area. Who may not edit the page above is not told for whom else it is meant, and gets the audience of the area. |
 | Audience of an area | Organization and human resources: the whole organization. A location: everybody there. A department, also at one location: with its sub-departments, or without them if whoever writes may not write to them. |
 | Order | The last place among the pages they see beside it |
@@ -76,6 +75,19 @@ Readers have to know whom to tell about a mistake, and somebody has to look at a
 | Erase Personal Data | Takes the person from all pages |
 | Privacy policy guide | Suggests a text |
 
+## In the classic editor
+
+The box **Area and audience** is that of news with other words. The box **Place and responsibility** has the rest.
+
+- **Page above** offers the pages of the area in the order of the tree, without the page itself and what stands below it. It has only pages somebody sees, and also drafts, each with its state: a set of pages is put in order before it goes out. WordPress offers published pages only. A title that somebody does not see is
+  named nowhere.
+- **There is no script, so that choice cannot follow the area.** It has the pages of the area the page has, or of the only one somebody has. Whoever chooses another area can choose a page above after saving. The form says before that the page goes to the top there, and names the pages below it that stay and move up.
+- **A new page** shows what it gets: whoever writes is responsible, the first review is in a year, and the mark **As the area gives it** stands for the audience. What is added beside the mark comes on top, and without it the page is for nobody. An empty order is the last place. The mark is gone as soon as the page has an area.
+- **The responsible person** is whoever is there now, or oneself. Everybody else is found by username or email address, as in the other forms of the plugin. The refusal is the same whether there is no account or one that somebody may not choose. Then the page does not go live either.
+- **If the responsible person does not belong to the audience,** the form says so to those who see all assignments of this person. To others it says nothing, as it would tell of assignments.
+- **An old form takes nothing back:** what a colleague has changed in the meantime stays, unless somebody has changed the same field. A page above that was not taken is told on the next page.
+- If the theme has templates for info pages, WordPress shows a choice of the parent beside them. It is left out: it would name pages of every area.
+
 ## The address
 
 `/info/` has the list, and a page is at `/info/123/`, wherever it stands. **The number is its ID.** WordPress would put the titles of all pages above it into the address, also of those somebody does not see, and the address would change when the page moves. No
@@ -104,7 +116,7 @@ The model is the type `page`. `InfoPagesTest` compares the arguments of both and
 | --- | --- |
 | Type `intrapress_page`, hierarchical, at the same place in the menu | `page` |
 | Capabilities of its own, for the sender and the audience of each page | `edit_pages` and the others, for the whole site |
-| Neither **Parent** nor **Order** in the form (`page-attributes`). If the theme has templates to choose from for info pages, the classic editor shows **Parent** in the box for that, with the pages somebody sees. | Both. The choice there names pages of every area. |
+| A box of its own for the page above and the order, with the names WordPress has for the fields | **Parent** and **Order** (`page-attributes`). The choice there names published pages of every area. |
 | A responsible person, who gets no right by it | The author, who may edit the page |
 | No author to choose. A page stays if the account of whoever wrote it is deleted, on a network with the [exception for all contents](visibility.md#what-remains). | Pages can be deleted with the account |
 | Not offered to other programs by the abilities of WordPress 7.2 | Offered |

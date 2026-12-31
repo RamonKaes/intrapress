@@ -10,9 +10,12 @@ namespace IntraPress\Info_Pages;
 
 use IntraPress\Assignments\Assignment;
 use IntraPress\Assignments\Assignments;
+use IntraPress\Audience\Membership;
+use IntraPress\Audience\Rule;
 use IntraPress\Capabilities;
 use IntraPress\Database\Network;
 use WP_Error;
+use WP_User;
 
 defined( 'ABSPATH' ) || exit;
 
@@ -56,6 +59,37 @@ final class Responsible {
 		$all = Assignments::of( $user_id );
 
 		return ! $all instanceof WP_Error && array() !== array_filter( $all, static fn ( Assignment $assignment ): bool => current_user_can( Capabilities::READ_ASSIGNMENTS, $assignment ) );
+	}
+
+	/**
+	 * Finds somebody by username or email address, as WordPress does to add a user to a site.
+	 *
+	 * @since 0.1.0
+	 *
+	 * @param string $name Username or email address.
+	 * @return int ID, or 0 if there is nobody. Whoever asks says the same for somebody who cannot be chosen.
+	 */
+	public static function named( string $name ): int {
+		$user = is_email( $name ) ? get_user_by( 'email', $name ) : get_user_by( 'login', $name );
+
+		return $user instanceof WP_User ? $user->ID : 0;
+	}
+
+	/**
+	 * Tells whether somebody belongs to an audience. Being responsible for a page does not let anybody see it.
+	 *
+	 * @since 0.1.0
+	 *
+	 * @param int    $user_id ID of the account.
+	 * @param Rule[] $rules   Rules.
+	 * @return bool|null Null if whoever asks may not see all assignments of this person, or if they cannot be read: the answer would tell of others.
+	 *
+	 * @phpstan-param list<Rule> $rules
+	 */
+	public static function belongs_to( int $user_id, array $rules ): ?bool {
+		$reasons = current_user_can( Capabilities::READ_ASSIGNMENTS, $user_id ) ? Membership::reasons( $user_id, $rules ) : null;
+
+		return is_array( $reasons ) ? array() !== $reasons : null;
 	}
 
 	/**

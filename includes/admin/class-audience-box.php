@@ -27,6 +27,8 @@ defined( 'ABSPATH' ) || exit;
  * There is no script. Each time it is saved, one more rule can be added. What was sent is stored by `Content_Form`.
  *
  * @since 0.1.0
+ *
+ * @phpstan-import-type Sent from Own_Fields
  */
 final class Audience_Box {
 
@@ -100,7 +102,7 @@ final class Audience_Box {
 		if ( null !== $senders ) {
 			self::show_sender( $post, Senders::of( $post->ID ), $senders );
 		}
-		self::show_rules( $rules, $post->ID );
+		self::show_rules( $rules, $post );
 		if ( $choices->is_empty() ) {
 			echo '<p>' . esc_html( Audience_Choices::nothing() ) . '</p>';
 			return;
@@ -168,12 +170,19 @@ final class Audience_Box {
 	 *
 	 * @since 0.1.0
 	 *
-	 * @param Rule[] $rules   Rules.
-	 * @param int    $post_id ID of the content.
+	 * @param Rule[]  $rules Rules.
+	 * @param WP_Post $post  Content.
 	 *
 	 * @phpstan-param list<Rule> $rules
 	 */
-	private static function show_rules( array $rules, int $post_id ): void {
+	private static function show_rules( array $rules, WP_Post $post ): void {
+		$own = Content_Form::fields( $post->post_type );
+		if ( array() === $rules && null !== $own && $own::gives_audience( $post->ID ) ) {
+			// Without this a form nobody has touched would mean that the content is for nobody.
+			printf( '<p><label><input type="checkbox" name="%1$s[given]" value="1" checked="checked" aria-describedby="%1$s-given-help" /> %2$s</label><br />', esc_attr( self::FORM ), esc_html__( 'As the area gives it', 'intrapress' ) );
+			printf( '<span class="description" id="%1$s-given-help">%2$s</span></p>', esc_attr( self::FORM ), esc_html__( 'Below another page it is the audience of that one, if you may edit it. What you add here comes on top.', 'intrapress' ) );
+			return;
+		}
 		if ( array() === $rules ) {
 			echo '<p>' . esc_html__( 'Nobody yet. A content reaches only those you choose here.', 'intrapress' ) . '</p>';
 			return;
@@ -188,7 +197,7 @@ final class Audience_Box {
 			);
 		}
 		echo '</fieldset>';
-		$reach = Reach::for_user( get_current_user_id(), $rules, Capabilities::may_change_audience( $post_id ) );
+		$reach = Reach::for_user( get_current_user_id(), $rules, Capabilities::may_change_audience( $post->ID ) );
 		if ( $reach instanceof Reach ) {
 			echo '<p>' . esc_html( $reach->text() ) . '</p>';
 		}
@@ -258,7 +267,9 @@ final class Audience_Box {
 	 *
 	 * @param int    $post_id ID of the content.
 	 * @param string $type    Its post type.
-	 * @return array{sender: Scope|null, added: list<Rule>, gone: list<string>}|null Null if the box was not sent. The sender is null if it stays.
+	 * @return array|null Null if the box was not sent. The sender is null if it stays.
+	 *
+	 * @phpstan-return Sent|null
 	 */
 	public static function sent( int $post_id, string $type ): ?array {
 		$nonce = sanitize_key( wp_unslash( $_POST[ self::FORM . '_nonce' ] ?? '' ) );
@@ -273,9 +284,10 @@ final class Audience_Box {
 		$shown  = Senders::from_key( $text( 'sender_shown' ) );
 
 		return array(
-			'sender' => null !== $shown && true === $sender?->equals( $shown ) && null !== Senders::of( $post_id, true ) ? null : $sender,
-			'added'  => self::added( $sent ),
-			'gone'   => array_values( array_diff( self::texts( $sent['shown'] ?? array() ), self::texts( $sent['kept'] ?? array() ) ) ),
+			'sender'   => null !== $shown && true === $sender?->equals( $shown ) && null !== Senders::of( $post_id, true ) ? null : $sender,
+			'added'    => self::added( $sent ),
+			'is_given' => '1' === $text( 'given' ),
+			'gone'     => array_values( array_diff( self::texts( $sent['shown'] ?? array() ), self::texts( $sent['kept'] ?? array() ) ) ),
 		);
 	}
 

@@ -1,0 +1,483 @@
+<?php
+/**
+ * Tests for the form of an info page in the classic editor.
+ *
+ * @package IntraPress
+ */
+
+namespace IntraPress\Tests\Integration;
+
+use IntraPress\Admin\Audience_Box;
+use IntraPress\Admin\Content_Form;
+use IntraPress\Admin\Info_Page_Form;
+use IntraPress\Audience\Editor;
+use IntraPress\Audience\Senders;
+use IntraPress\Info_Pages\Details;
+use IntraPress\Info_Pages\Field;
+use IntraPress\Info_Pages\Post_Type;
+use IntraPress\Permissions\Scope;
+use IntraPress\Tests\Support\Assignments;
+use IntraPress\Tests\Support\Departments;
+use IntraPress\Tests\Support\Grants;
+use IntraPress\Tests\Support\Info_Pages;
+use IntraPress\Tests\Support\News;
+use IntraPress\Visibility\Tree_Queries;
+use WP_UnitTestCase;
+
+/**
+ * Holds that the form offers only what somebody sees, that a form nobody has touched stores what it shows, and that an old one takes nothing back.
+ *
+ * The forms are sent as a browser sends them: with every field they show, and its value.
+ *
+ * @covers \IntraPress\Admin\Audience_Box
+ * @covers \IntraPress\Admin\Content_Form
+ * @covers \IntraPress\Admin\Info_Page_Form
+ * @covers \IntraPress\Info_Pages\New_Page
+ * @covers \IntraPress\Info_Pages\Places
+ * @covers \IntraPress\Info_Pages\Responsible
+ */
+final class InfoPagesFormTest extends WP_UnitTestCase {
+
+	/**
+	 * ID of a department.
+	 *
+	 * @var int
+	 */
+	private int $sales;
+
+	/**
+	 * ID of another department.
+	 *
+	 * @var int
+	 */
+	private int $it;
+
+	/**
+	 * What was stored about a page each time it went live.
+	 *
+	 * @var list<array{string[], string[], int, string}>
+	 */
+	private array $published = array();
+
+	public function set_up(): void {
+		parent::set_up();
+		require_once ABSPATH . 'wp-admin/includes/admin.php';
+		require_once ABSPATH . 'wp-admin/includes/meta-boxes.php';
+		Departments::restore_fields();
+		Field::register_all();
+		$this->sales = Departments::add( 'Sales' );
+		$this->it    = Departments::add( 'IT' );
+		add_action(
+			'transition_post_status',
+			function ( string $now, string $before, \WP_Post $post ): void {
+				if ( 'publish' === $now && $now !== $before && Post_Type::NAME === $post->post_type ) {
+					$this->published[] = $this->stored( $post->ID );
+				}
+			},
+			10,
+			3
+		);
+	}
+
+	public function tear_down(): void {
+		$_POST    = array();
+		$_REQUEST = array();
+		$_GET     = array();
+		unset( $GLOBALS['post'], $GLOBALS['wp_meta_boxes'] );
+		parent::tear_down();
+	}
+
+	/**
+	 * Logs in somebody who works in the first department.
+	 *
+	 * @param string|null $role  Key of the role, or null for an administrator.
+	 * @param Scope|null  $scope Area, or null for the first department.
+	 * @return int ID.
+	 */
+	private function log_in( ?string $role = null, ?Scope $scope = null ): int {
+		$user_id = null === $role ? Grants::administrator() : Grants::person( $role, $scope ?? Scope::department( $this->sales ) );
+		Assignments::add( $user_id, array( 'department' => $this->sales ) );
+		wp_set_current_user( $user_id );
+
+		return $user_id;
+	}
+
+	/**
+	 * Adds a page of a department for the people who work there.
+	 *
+	 * @param int                  $department_id ID of the department.
+	 * @param int                  $above         ID of the page above, 0 for none.
+	 * @param array<string, mixed> $post          Data of the post.
+	 * @param string[]|null        $rules         Keys of other rules.
+	 * @return int ID.
+	 */
+	private function page( int $department_id, int $above = 0, array $post = array(), ?array $rules = null ): int {
+		return Info_Pages::add( "department-$department_id", $rules ?? array( "department-$department_id" ), array( 'post_parent' => $above ) + $post );
+	}
+
+	/**
+	 * Returns area, rules, the page above as the database has it, number in the order, responsible person and review date.
+	 *
+	 * @param int $post_id ID of the page.
+	 * @return array{string[], string[], int, int, int, string}
+	 */
+	private function stored( int $post_id ): array {
+		global $wpdb;
+		$row     = $wpdb->get_row( $wpdb->prepare( 'SELECT post_parent, menu_order FROM %i WHERE ID = %d', $wpdb->posts, $post_id ) );
+		$details = Details::of( $post_id );
+
+		return array( ...array_slice( News::stored( $post_id ), 1 ), (int) $row->post_parent, (int) $row->menu_order, $details->responsible, $details->review_date );
+	}
+
+	/**
+	 * Creates the empty page with which WordPress opens the form.
+	 *
+	 * @return int ID.
+	 */
+	private function open(): int {
+		return get_default_post_to_edit( Post_Type::NAME, true )->ID;
+	}
+
+	/**
+	 * Returns what a box shows.
+	 *
+	 * @param int      $post_id ID of the page.
+	 * @param callable $box     Box, or null for that of the pages.
+	 * @return string
+	 */
+	private function box( int $post_id, ?callable $box = null ): string {
+		ob_start();
+		( $box ?? array( Info_Page_Form::class, 'show' ) )( get_post( $post_id ) );
+
+		return (string) ob_get_clean();
+	}
+
+	/**
+	 * Returns the fields of both boxes as a browser sends them if nobody touches them.
+	 *
+	 * @param int $post_id ID of the page.
+	 * @return array<string, mixed>
+	 */
+	private function untouched( int $post_id ): array {
+		$page = new \DOMDocument();
+		$page->loadHTML( '<?xml encoding="UTF-8"><form>' . $this->box( $post_id, array( Audience_Box::class, 'show' ) ) . $this->box( $post_id ) . '</form>', LIBXML_NOERROR );
+		$pairs = array();
+		foreach ( ( new \DOMXPath( $page ) )->query( '//input[not(@type="checkbox") or @checked] | //select//option[@selected] | //select[not(.//option[@selected])]//option[1]' ) as $field ) {
+			$list = $field;
+			while ( ! $list->hasAttribute( 'name' ) ) {
+				$list = $list->parentNode; // phpcs:ignore WordPress.NamingConventions.ValidVariableName -- A name of PHP.
+			}
+			$pairs[] = rawurlencode( $list->getAttribute( 'name' ) ) . '=' . rawurlencode( $field->getAttribute( 'value' ) );
+		}
+		parse_str( implode( '&', $pairs ), $fields );
+
+		return $fields;
+	}
+
+	/**
+	 * Sends the form and returns what the next page says.
+	 *
+	 * @param int                  $post_id ID of the page.
+	 * @param array<string, mixed> $fields  Fields of the form, those of the boxes included.
+	 * @param array<string, mixed> $changes Fields somebody has changed, by the name of the box or of the field.
+	 * @return string
+	 */
+	private function send( int $post_id, array $fields, array $changes = array() ): string {
+		$old   = get_post( $post_id );
+		$_POST = wp_slash(
+			array_replace_recursive( $fields, $changes ) + array(
+				'action'               => 'editpost',
+				'post_ID'              => $post_id,
+				'post_type'            => Post_Type::NAME,
+				'post_title'           => '' === $old->post_title || 'Auto Draft' === $old->post_title ? 'A page' : $old->post_title,
+				'content'              => $old->post_content,
+				'excerpt'              => $old->post_excerpt,
+				'original_post_status' => $old->post_status,
+				'post_status'          => 'auto-draft' === $old->post_status ? 'draft' : $old->post_status,
+			)
+		);
+		edit_post();
+		$location = apply_filters( 'redirect_post_location', 'http://example.org/?message=6', $post_id ); // phpcs:ignore WordPress.NamingConventions.PrefixAllGlobals -- A hook of WordPress.
+		$_POST    = array();
+		parse_str( (string) wp_parse_url( $location, PHP_URL_QUERY ), $_GET ); // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- The address of the next page.
+		$GLOBALS['post'] = get_post( $post_id ); // phpcs:ignore WordPress.WP.GlobalVariablesOverride.Prohibited -- As in the editor.
+		set_current_screen( Post_Type::NAME );
+		ob_start();
+		Content_Form::show_refused();
+
+		return trim( wp_strip_all_tags( str_replace( '</p><p>', ' ', (string) ob_get_clean() ) ) );
+	}
+
+	/**
+	 * Returns the titles that are offered as the page above, with a dash for each level, and the one that is chosen.
+	 *
+	 * @param int $post_id ID of the page.
+	 * @return array{list<string>, string}|null Null without a choice.
+	 */
+	private function offered( int $post_id ): ?array {
+		$html = $this->box( $post_id );
+		if ( ! str_contains( $html, 'name="parent_id"' ) ) {
+			return null;
+		}
+		$list = substr( $html, strpos( $html, 'name="parent_id"' ), strpos( $html, '</select>' ) - strpos( $html, 'name="parent_id"' ) );
+		preg_match_all( '#<option value="(\d+)"([^>]*)>([^<]*)</option>#', $list, $found, PREG_SET_ORDER );
+		$chosen = array_values( array_filter( $found, static fn ( array $one ): bool => str_contains( $one[2], 'selected' ) ) );
+		$text   = static fn ( array $one ): string => str_replace( "\u{00A0}\u{00A0}\u{00A0}", '-', $one[3] );
+
+		return array( array_map( $text, array_slice( $found, 1 ) ), $text( $chosen[0] ) );
+	}
+
+	public function test_a_new_page_nobody_has_touched_stores_what_the_form_shows(): void {
+		$user_id = $this->log_in( 'head_of_department' );
+		$this->page( $this->sales, 0, array( 'menu_order' => 4 ) );
+		$id     = $this->open();
+		$fields = $this->untouched( $id );
+		$this->assertSame( array( "department-$this->sales", '1', '', (string) $user_id, Details::first_review() ), array( $fields['intrapress_audience']['sender'], $fields['intrapress_audience']['given'], $fields['menu_order'], $fields['intrapress_info_page']['responsible'], $fields['intrapress_info_page']['review'] ) );
+		$this->assertSame( '', $this->send( $id, $fields ) );
+		$expected = array( array( "department-$this->sales" ), array( "departments-$this->sales" ), 0, 5, $user_id, Details::first_review() );
+		$this->assertSame( $expected, $this->stored( $id ) );
+		$this->assertSame( 'draft', get_post_status( $id ) );
+		$this->assertSame( '', $this->send( $id, $this->untouched( $id ) ), 'Once more.' );
+		$this->assertSame( $expected, $this->stored( $id ) );
+
+		// Whoever writes a number means it, also the smallest.
+		$id = $this->open();
+		$this->send( $id, $this->untouched( $id ), array( 'menu_order' => '0' ) );
+		$this->assertSame( 0, $this->stored( $id )[3] );
+		// Without an area only the page itself is stored, and the area can still come.
+		$id = $this->open();
+		$this->send( $id, $this->untouched( $id ), array( 'intrapress_audience' => array( 'sender' => '' ) ) );
+		$this->assertSame( array( array(), array(), 0, 0, $user_id, Details::first_review() ), $this->stored( $id ) );
+		$this->assertSame( '', $this->send( $id, $this->untouched( $id ), array( 'intrapress_audience' => array( 'sender' => "department-$this->sales" ) ) ) );
+		$expected[3] = 6;
+		$this->assertSame( $expected, $this->stored( $id ) );
+
+		// Published at once, all of it is there before anybody hears of the page.
+		$id = $this->open();
+		$this->assertSame( '', $this->send( $id, $this->untouched( $id ), array( 'post_status' => 'publish' ) ) );
+		$this->assertSame( 'publish', get_post_status( $id ) );
+		$expected[3] = 7;
+		$this->assertSame( $expected, end( $this->published ) );
+	}
+
+	public function test_a_new_page_below_another_one_gets_the_audience_of_that(): void {
+		$this->log_in( 'head_of_department' );
+		$team     = "department-$this->sales";
+		$above    = $this->page( $this->sales );
+		$audience = static fn ( array $stored ): array => array_slice( $stored, 1, 3 );
+		$id       = $this->open();
+		$fields   = $this->untouched( $id );
+		$this->assertSame( '', $this->send( $id, $fields, array( 'parent_id' => $above ) ) );
+		$this->assertSame( array( array( $team ), $above, 1 ), $audience( $this->stored( $id ) ) );
+
+		// What is added comes on top, and is there once.
+		foreach ( array( '1' => array( $team, "departments-$this->sales" ), '' => array( $team ) ) as $with_sub_departments => $rules ) { // phpcs:ignore WordPress.Arrays.ArrayDeclarationSpacing -- Two cases.
+			$id = $this->open();
+			$this->send(
+				$id,
+				$this->untouched( $id ),
+				array(
+					'parent_id'           => $above,
+					'intrapress_audience' => array(
+						'department'      => (string) $this->sales,
+						'sub_departments' => (string) $with_sub_departments,
+					),
+				)
+			);
+			$this->assertEqualsCanonicalizing( $rules, $this->stored( $id )[1] );
+		}
+
+		// Without the mark it is for nobody, and stays so.
+		$id = $this->open();
+		$this->assertSame( '', $this->send( $id, $this->untouched( $id ), array( 'intrapress_audience' => array( 'given' => '' ) ) ) );
+		$this->assertSame( array( array( $team ), array() ), array_slice( $this->stored( $id ), 0, 2 ) );
+		$this->assertArrayNotHasKey( 'given', $this->untouched( $id )['intrapress_audience'] );
+		$this->send( $id, $this->untouched( $id ) );
+		$this->assertSame( array(), $this->stored( $id )[1] );
+	}
+
+	public function test_the_page_above_is_chosen_from_what_somebody_sees_of_the_area(): void {
+		$this->log_in();
+		$first  = $this->page( $this->sales, 0, array( 'post_title' => 'Work <i>clothes</i> & more', 'menu_order' => 1 ) ); // phpcs:ignore WordPress.Arrays.ArrayDeclarationSpacing -- One page.
+		$hidden = $this->page( $this->sales, $first, array( 'post_title' => 'Hidden' ), array( "department-$this->it" ) );
+		$below  = $this->page( $this->sales, $hidden, array( 'post_title' => 'Shoes' ) );
+		$draft  = $this->page( $this->sales, 0, array( 'post_title' => 'Canteen', 'menu_order' => 2, 'post_status' => 'draft' ) ); // phpcs:ignore WordPress.Arrays.ArrayDeclarationSpacing -- One page.
+		$this->page( $this->sales, $draft, array( 'post_title' => '' ) );
+		$this->page( $this->sales, 0, array( 'post_title' => 'Gone', 'post_status' => 'trash' ) ); // phpcs:ignore WordPress.Arrays.ArrayDeclarationSpacing -- One page.
+		$this->page( $this->it, 0, array( 'post_title' => 'Of another area' ) );
+		$all = array( 'Work clothes &amp; more', '-Hidden', '--Shoes', 'Canteen (Draft)', '-(no title)' );
+		$this->assertSame( array( array_slice( $all, 0, 3 ), 'None, it stands at the top' ), $this->offered( $draft ) );
+		$this->assertSame( array( array( $all[0], $all[3], $all[4] ), 'Work clothes &amp; more' ), $this->offered( $hidden ) );
+		$this->assertNull( $this->offered( $this->open() ), 'An administrator has no area until they choose one.' );
+
+		$this->log_in( 'head_of_department' );
+		$this->assertSame( array( $all[0], '-Shoes', $all[3], $all[4] ), $this->offered( $this->open() )[0] );
+		$fields = $this->untouched( $below );
+		$this->assertSame( array( (string) $first, (string) $first ), array( $fields['parent_id'], $fields[ Tree_Queries::SHOWN ] ) );
+		$this->assertStringNotContainsString( 'Hidden', $this->box( $below ) );
+		$this->send( $below, $fields );
+		$this->assertSame( $hidden, $this->stored( $below )[2], 'It was not moved.' );
+
+		// Somebody publishes the page in between for them as well. That is no move either.
+		Editor::set( $hidden, \IntraPress\Audience\Audiences::rules( array( "department-$this->sales" ) ) );
+		$this->send( $below, $fields );
+		$this->assertSame( $hidden, $this->stored( $below )[2] );
+		$this->send( $below, $fields, array( 'parent_id' => $draft ) );
+		$this->assertSame( $draft, $this->stored( $below )[2] );
+	}
+
+	public function test_the_form_says_what_becomes_of_the_pages_below(): void {
+		$this->log_in( 'head_of_department' );
+		$page = $this->page( $this->sales );
+		$this->assertStringNotContainsString( 'move up', $this->box( $page ) );
+		$hidden = $this->page( $this->sales, $page, array( 'post_title' => 'Hidden' ), array( "department-$this->it" ) );
+		$this->page( $this->sales, $hidden, array( 'post_title' => 'Shoes & more', 'menu_order' => 3 ) ); // phpcs:ignore WordPress.Arrays.ArrayDeclarationSpacing -- One page.
+		$this->assertStringContainsString( 'move up one level: Shoes &amp; more.', $this->box( $page ) );
+		foreach ( range( 1, 6 ) as $number ) {
+			$this->page( $this->sales, $page, array( 'post_title' => "Page $number" ) );
+		}
+		$this->assertStringContainsString( 'move up one level: Page 1, Page 2, Page 3, Page 4, Page 5, 2 more.', $this->box( $page ) );
+	}
+
+	public function test_a_page_that_was_not_taken_as_the_one_above_is_told(): void {
+		$this->log_in();
+		$above = $this->page( $this->sales );
+		$page  = $this->page( $this->sales );
+		$old   = $this->untouched( $page );
+		Editor::send_as( $above, Senders::from_key( "department-$this->it" ) );
+		$this->assertStringStartsWith( 'The page does not stand below the one you chose', $this->send( $page, $old, array( 'parent_id' => $above ) ) );
+		$this->assertSame( 0, $this->stored( $page )[2] );
+		$this->assertSame( '', $this->send( $page, $old ) );
+		// The same for a page that gets its area here.
+		$id = $this->open();
+		$this->assertStringStartsWith( 'The page does not stand below the one you chose', $this->send( $id, $this->untouched( $id ), array( 'intrapress_audience' => array( 'sender' => "department-$this->sales" ), 'parent_id' => $above ) ) ); // phpcs:ignore WordPress.Arrays.ArrayDeclarationSpacing -- One form.
+		$this->assertSame( array( array( "department-$this->sales" ), array( "departments-$this->sales" ), 0 ), array_slice( $this->stored( $id ), 0, 3 ) );
+	}
+
+	public function test_an_old_form_takes_neither_person_nor_date_back(): void {
+		$user_id = $this->log_in();
+		$other   = Grants::person();
+		$page    = $this->page( $this->sales );
+		( new Details( $user_id, '2030-01-01' ) )->store( $page );
+		$old = $this->untouched( $page );
+		( new Details( $other, '2031-01-01' ) )->store( $page );
+		$this->assertSame( '', $this->send( $page, $old ) );
+		$this->assertSame( array( $other, '2031-01-01' ), array_slice( $this->stored( $page ), 4 ) );
+		$this->assertSame( '', $this->send( $page, $old, array( 'intrapress_info_page' => array( 'review' => '2032-01-01' ) ) ) );
+		$this->assertSame( array( $other, '2032-01-01' ), array_slice( $this->stored( $page ), 4 ) );
+		wp_delete_user( $other );
+		$this->assertStringStartsWith( 'The responsible person was not changed.', $this->send( $page, $this->untouched( $page ), array( 'intrapress_info_page' => array( 'person' => 'nobody' ) ) ) );
+		$this->assertSame( 0, $this->stored( $page )[4] );
+		// If nobody is responsible any more, whoever is shown counts.
+		$this->assertSame( '', $this->send( $page, $old ) );
+		$this->assertSame( $user_id, $this->stored( $page )[4] );
+	}
+
+	public function test_only_people_whose_assignments_somebody_sees_become_responsible(): void {
+		$own      = $this->log_in( 'head_of_department' );
+		$known    = Grants::person( '', null, array( 'user_login' => 'anna', 'user_email' => 'anna@example.org', 'display_name' => 'Anna Beck' ) ); // phpcs:ignore WordPress.Arrays.ArrayDeclarationSpacing -- One account.
+		$stranger = Grants::person( '', null, array( 'user_login' => 'berta' ) );
+		Assignments::add( $known, array( 'department' => $this->sales ) );
+		Assignments::add( $stranger, array( 'department' => $this->it ) );
+		$page     = $this->page( $this->sales, 0, array( 'post_status' => 'draft' ) );
+		$choose   = fn ( string $name ): string => $this->send( $page, $this->untouched( $page ), array( 'post_status' => 'publish', 'post_title' => "By $name", 'intrapress_info_page' => array( 'person' => $name ) ) ); // phpcs:ignore WordPress.Arrays.ArrayDeclarationSpacing -- One form.
+		( new Details( $own, '2030-01-01' ) )->store( $page );
+		$refusals = array( $choose( 'berta' ), $choose( 'nobody' ), $choose( 'nobody@example.org' ) );
+		$this->assertStringStartsWith( 'The responsible person was not changed.', $refusals[0] );
+		$this->assertCount( 1, array_unique( $refusals ), 'It does not say whether there is an account.' );
+		$this->assertSame( array( 'draft', 'By nobody@example.org', $own ), array( get_post_status( $page ), get_post( $page )->post_title, $this->stored( $page )[4] ) );
+		$this->send( $page, $this->untouched( $page ), array( 'intrapress_info_page' => array( 'responsible' => (string) $stranger ) ) );
+		$this->assertSame( $own, $this->stored( $page )[4] );
+
+		$this->assertSame( '', $choose( ' Anna@example.org ' ) );
+		$this->assertSame( array( 'publish', $known ), array( get_post_status( $page ), $this->stored( $page )[4] ) );
+		$this->assertStringContainsString( 'Anna Beck</option>', $this->box( $page ) );
+		$this->send( $page, $this->untouched( $page ), array( 'intrapress_info_page' => array( 'responsible' => (string) $own ) ) );
+		$this->assertSame( $own, $this->stored( $page )[4] );
+	}
+
+	public function test_the_form_says_if_the_responsible_person_is_no_reader(): void {
+		$person = Grants::person( '', null, array( 'display_name' => 'Anna Beck' ) );
+		Assignments::add( $person, array( 'department' => $this->sales ) );
+		Assignments::add( $person, array( 'department' => $this->it, 'is_primary' => false ) ); // phpcs:ignore WordPress.Arrays.ArrayDeclarationSpacing -- One assignment.
+		$legal = Departments::add( 'Legal' );
+		$page  = $this->page( $this->sales, 0, array(), array( "department-$legal" ) );
+		( new Details( $person, '2030-01-01' ) )->store( $page );
+		$text = 'Anna Beck does not belong to the audience.';
+		$this->log_in();
+		$this->assertStringContainsString( $text, $this->box( $page ) );
+		$this->assertStringNotContainsString( $text, $this->box( $this->with( $page, array( "department-$legal", "department-$this->it" ) ) ) );
+		// A head who sees one of the assignments only is told nothing, as they could be wrong or learn of the other.
+		$this->with( $page, array( "department-$legal" ) );
+		$this->log_in( 'head_of_department' );
+		$this->assertStringContainsString( 'Anna Beck', $this->box( $page ) );
+		$this->assertStringNotContainsString( $text, $this->box( $page ) );
+	}
+
+	/**
+	 * Gives a page another audience.
+	 *
+	 * @param int      $post_id ID of the page.
+	 * @param string[] $rules   Keys of the rules.
+	 * @return int The ID again.
+	 */
+	private function with( int $post_id, array $rules ): int {
+		Editor::set( $post_id, \IntraPress\Audience\Audiences::rules( $rules ) );
+
+		return $post_id;
+	}
+
+	public function test_a_page_that_is_out_keeps_a_review_date(): void {
+		$user_id = $this->log_in();
+		$page    = $this->page( $this->sales );
+		( new Details( $user_id, Assignments::day( 1 ) ) )->store( $page );
+		$this->assertStringNotContainsString( 'Due for review', $this->box( $page ) );
+		foreach ( array( '', '2030-02-30', 'soon' ) as $value ) {
+			$this->assertSame( 'The review date was not changed. A page that is published needs one.', $this->send( $page, $this->untouched( $page ), array( 'post_title' => "Title $value", 'intrapress_info_page' => array( 'review' => $value ) ) ) ); // phpcs:ignore WordPress.Arrays.ArrayDeclarationSpacing -- One form.
+			$this->assertSame( array( 'publish', trim( "Title $value" ), Assignments::day( 1 ) ), array( get_post_status( $page ), get_post( $page )->post_title, $this->stored( $page )[5] ) );
+		}
+		$this->assertSame( '', $this->send( $page, $this->untouched( $page ), array( 'intrapress_info_page' => array( 'review' => Assignments::day( 0 ) ) ) ) );
+		$this->assertStringContainsString( 'Due for review', $this->box( $page ) );
+
+		// A draft can lose it, and does not go live without one.
+		$draft = $this->page( $this->sales, 0, array( 'post_status' => 'draft' ) );
+		( new Details( $user_id, '2030-01-01' ) )->store( $draft );
+		$this->assertSame( '', $this->send( $draft, $this->untouched( $draft ), array( 'intrapress_info_page' => array( 'review' => '' ) ) ) );
+		$this->assertStringContainsString( 'Choose a day for the next review', $this->send( $draft, $this->untouched( $draft ), array( 'post_status' => 'publish' ) ) );
+		$this->assertSame( 'draft', get_post_status( $draft ) );
+	}
+
+	/**
+	 * If the theme has templates for info pages, WordPress shows a choice of the parent beside them, with the same name.
+	 */
+	public function test_the_form_has_one_choice_of_the_page_above(): void {
+		$this->log_in();
+		$page = $this->page( $this->sales, $this->page( $this->sales ) );
+		add_filter( 'theme_' . Post_Type::NAME . '_templates', static fn (): array => array( 'wide.php' => 'Wide' ) );
+		add_filter( 'use_block_editor_for_post_type', '__return_false' );
+		$GLOBALS['wp_meta_boxes'] = array(); // phpcs:ignore WordPress.WP.GlobalVariablesOverride.Prohibited -- As at the beginning of a request.
+		$GLOBALS['post']          = get_post( $page ); // phpcs:ignore WordPress.WP.GlobalVariablesOverride.Prohibited -- As in the editor.
+		set_current_screen( Post_Type::NAME );
+		register_and_do_post_meta_boxes( get_post( $page ) );
+		ob_start();
+		do_meta_boxes( null, 'side', get_post( $page ) );
+		$html = (string) ob_get_clean();
+		$this->assertStringContainsString( 'name="page_template"', $html );
+		foreach ( array( 'parent_id', 'menu_order', Tree_Queries::SHOWN ) as $name ) {
+			$this->assertSame( 1, substr_count( $html, "name=\"$name\"" ), $name );
+		}
+	}
+
+	public function test_messages_speak_of_info_pages(): void {
+		$this->log_in();
+		$page            = $this->page( $this->sales );
+		$GLOBALS['post'] = get_post( $page ); // phpcs:ignore WordPress.WP.GlobalVariablesOverride.Prohibited -- As in the editor.
+		$messages        = apply_filters( 'post_updated_messages', array( 'post' => array() ) )[ Post_Type::NAME ]; // phpcs:ignore WordPress.NamingConventions.PrefixAllGlobals -- A hook of WordPress.
+		$this->assertStringStartsWith( 'Info page published. <a href="', $messages[6] );
+		$this->assertStringContainsString( esc_url( get_permalink( $page ) ), $messages[6] );
+		$counts = array_fill_keys( array( 'updated', 'locked', 'deleted', 'trashed', 'untrashed' ), 2 );
+		$bulk   = apply_filters( 'bulk_post_updated_messages', array( 'post' => array() ), $counts )[ Post_Type::NAME ]; // phpcs:ignore WordPress.NamingConventions.PrefixAllGlobals -- A hook of WordPress.
+		$this->assertSame( array_keys( $counts ), array_keys( $bulk ) );
+		$this->assertSame( '%s info pages moved to the Trash.', $bulk['trashed'] );
+	}
+}

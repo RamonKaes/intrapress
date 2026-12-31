@@ -112,6 +112,31 @@ final class Details {
 	}
 
 	/**
+	 * Returns what a new page has if nobody has chosen it: whoever is logged in is responsible, and the first review is due in a year.
+	 *
+	 * @since 0.1.0
+	 *
+	 * @return self What is there stays.
+	 */
+	public function filled(): self {
+		$user_id = get_current_user_id();
+		$person  = null === $this->person() && Responsible::can_be_chosen( $user_id ) ? $user_id : $this->responsible;
+
+		return new self( $person, '' === $this->review_date ? self::first_review() : $this->review_date );
+	}
+
+	/**
+	 * Tells whether the page is due for review: on the day itself and after it.
+	 *
+	 * @since 0.1.0
+	 *
+	 * @return bool
+	 */
+	public function is_due(): bool {
+		return '' !== $this->review_date && $this->review_date <= current_datetime()->format( 'Y-m-d' );
+	}
+
+	/**
 	 * Says what is missing for the page to go live.
 	 *
 	 * @since 0.1.0

@@ -21,8 +21,10 @@ defined( 'ABSPATH' ) || exit;
  * What is missing for an item to go live says `Content_Form`. An item that is out and is said to be urgent without an end does not count as urgent; the box says so.
  *
  * @since 0.1.0
+ *
+ * @phpstan-import-type Sent from Own_Fields
  */
-final class News_Form {
+final class News_Form implements Own_Fields {
 
 	/**
 	 * Name of the nonce, and start of the names of the fields.
@@ -49,7 +51,7 @@ final class News_Form {
 	 */
 	public static function register(): void {
 		add_action( 'add_meta_boxes_' . Post_Type::NAME, array( self::class, 'add' ) );
-		Content_Form::add_fields( Post_Type::NAME, array( self::class, 'save' ) );
+		Content_Form::add_fields( Post_Type::NAME, self::class );
 		add_action( 'enqueue_block_editor_assets', array( self::class, 'enqueue' ) );
 		add_filter( 'post_updated_messages', array( self::class, 'add_messages' ) );
 		add_filter( 'bulk_post_updated_messages', array( self::class, 'add_bulk_messages' ), 10, 2 );
@@ -141,6 +143,59 @@ final class News_Form {
 			esc_html( $field->label() ),
 			esc_html( $help )
 		);
+	}
+
+	/**
+	 * Tells that an item gets no audience by itself.
+	 *
+	 * @since 0.1.0
+	 *
+	 * @param int $post_id ID of the item.
+	 * @return bool
+	 */
+	public static function gives_audience( int $post_id ): bool {
+		return false;
+	}
+
+	/**
+	 * Adds nothing to what was sent.
+	 *
+	 * @since 0.1.0
+	 *
+	 * @param int     $post_id ID of the item.
+	 * @param array   $sent    What was sent.
+	 * @param mixed[] $postarr Slashed data as it was handed to WordPress.
+	 * @return array
+	 *
+	 * @phpstan-param Sent $sent
+	 * @phpstan-return Sent
+	 */
+	public static function fill( int $post_id, array $sent, array $postarr ): array {
+		return $sent;
+	}
+
+	/**
+	 * Has nothing to say about what was not done, besides what `Content_Form` says.
+	 *
+	 * @since 0.1.0
+	 *
+	 * @param int $post_id ID of the item.
+	 * @return list<string>
+	 */
+	public static function refused( int $post_id ): array {
+		return array();
+	}
+
+	/**
+	 * Returns the sentences for a name. There are none.
+	 *
+	 * @since 0.1.0
+	 *
+	 * @param string $name Name.
+	 * @return string
+	 */
+	public static function explain( string $name ): string {
+		return '';
 	}
 
 	/**
