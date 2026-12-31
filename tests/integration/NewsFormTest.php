@@ -526,9 +526,6 @@ final class NewsFormTest extends WP_UnitTestCase {
 	}
 
 	/**
-	 * WordPress would offer the accounts that may write posts, and those who write news need not be among them.
-	 */
-	/**
 	 * Returns the fields of the box for sender and audience as a browser sends them if nobody touches them.
 	 *
 	 * @param int $post_id ID of the item.
@@ -589,6 +586,30 @@ final class NewsFormTest extends WP_UnitTestCase {
 	}
 
 	/**
+	 * A mark in the form that stayed open would not say any more that something is to go again.
+	 */
+	public function test_an_audience_chosen_for_a_preview_waits_until_somebody_saves(): void {
+		$user_id               = $this->log_in();
+		list( $sender, $rule ) = $this->keys();
+		$other                 = $this->fields( 1 );
+		$id                    = News::add( $sender, array( $rule ), array( 'post_status' => 'draft', 'post_author' => $user_id ) ); // phpcs:ignore WordPress.Arrays.ArrayDeclarationSpacing -- One item.
+		$old                   = $this->untouched( $id );
+		$preview               = array(
+			'one more'     => array( 'sender' => $sender ) + $other + $old,
+			'none of them' => array_diff_key( $old, array( 'kept' => true ) ),
+			'both'         => $other + array_diff_key( $old, array( 'kept' => true ) ),
+		);
+		foreach ( $preview as $name => $fields ) {
+			$this->assertSame( '', $this->send( $id, array( 'wp-preview' => 'dopreview', 'post_title' => $name ), $fields ), $name ); // phpcs:ignore WordPress.Arrays.ArrayDeclarationSpacing -- One form.
+			$this->assertSame( array( $name, array( 'draft', array( $sender ), array( $rule ) ) ), array( get_post( $id )->post_title, News::stored( $id ) ) );
+			$this->assertSame( '', $this->send( $id, array(), $old ), $name );
+			$this->assertSame( array( 'draft', array( $sender ), array( $rule ) ), News::stored( $id ), "$name, taken back" );
+		}
+		$this->assertSame( '', $this->send( $id, array(), $preview['one more'] ) );
+		$this->assertEqualsCanonicalizing( array( $rule, $this->keys( 1 )[1] ), News::stored( $id )[2] );
+	}
+
+	/**
 	 * The box of a new item shows the only area somebody has. That says no more than any other area shown there.
 	 */
 	public function test_an_area_that_was_only_suggested_takes_nothing_back(): void {
@@ -617,6 +638,9 @@ final class NewsFormTest extends WP_UnitTestCase {
 		$this->assertSame( array( 'draft', array( $this->keys()[0] ), array() ), News::stored( $id ) );
 	}
 
+	/**
+	 * WordPress would offer the accounts that may write posts, and those who write news need not be among them.
+	 */
 	public function test_nobody_is_offered_another_author(): void {
 		require_once ABSPATH . 'wp-admin/includes/meta-boxes.php';
 		$this->log_in();

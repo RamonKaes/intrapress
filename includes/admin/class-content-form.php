@@ -170,8 +170,8 @@ final class Content_Form {
 		if ( null === $sent ) {
 			return $is_empty;
 		}
-		if ( null !== $sent['sender'] && 'dopreview' === ( $postarr['wp-preview'] ?? '' ) ) {
-			// For a preview WordPress saves the whole form of one's own draft, and the form stays open. An area waits until somebody saves: a page would move, and whoever chooses the old one again would seem to have changed nothing.
+		if ( 'dopreview' === ( $postarr['wp-preview'] ?? '' ) ) {
+			// For a preview WordPress saves the whole form of one's own draft, and the form stays open. Sender and audience wait until somebody saves: a page would move, and whoever takes a choice back in that form would seem to have changed nothing.
 			$sent = $nothing;
 		}
 		$exchange   = new Exchange( $id );
