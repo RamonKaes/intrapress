@@ -6,7 +6,7 @@ msgstr ""
 "Language-Team: German\n"
 "Last-Translator: Ramon Kaes\n"
 "MIME-Version: 1.0\n"
-"PO-Revision-Date: 2026-12-31T15:54:57+00:00\n"
+"PO-Revision-Date: 2026-12-31T16:17:40+00:00\n"
 "POT-Creation-Date: 2026-12-22T18:59:36+00:00\n"
 "Plural-Forms: nplurals=2; plural=(n != 1);\n"
 "Project-Id-Version: IntraPress 0.1.0\n"
@@ -2435,7 +2435,10 @@ msgstr "Geplante Aufgabe"
 msgid "%s, with excerpts"
 msgstr "%s, mit Auszügen"
 
-#. translators: %s: name of a list, such as "News for Everybody".
+#, php-format
+msgid "%s, titles only"
+msgstr "%s, nur Titel"
+
 #, php-format
 msgid "%s, titles and senders only"
 msgstr "%s, nur Titel und Absender"
@@ -2505,6 +2508,12 @@ msgstr "News eines Kanals"
 msgid "News of a channel that you choose, including the channels below it."
 msgstr "News eines Kanals, den du wählst, einschließlich der Kanäle darunter."
 
+msgid "News of the Area of the Page"
+msgstr "News des Bereichs der Seite"
+
+msgid "News that is written in the name of the area to which the page belongs, such as a location or a department. Each reader sees what is meant for them."
+msgstr "News im Namen des Bereichs, zu dem die Seite gehört, etwa eines Standorts oder einer Abteilung. Alle sehen, was für sie bestimmt ist."
+
 msgid "There is no urgent news here at the moment."
 msgstr "Hier gibt es im Moment keine dringenden News."
 
@@ -2519,6 +2528,12 @@ msgstr "Zurzeit gibt es nichts Neues für deinen Bereich."
 
 msgid "There is nothing new for you in this channel at the moment."
 msgstr "In diesem Kanal gibt es im Moment nichts Neues für dich."
+
+msgid "News of This Area"
+msgstr "News dieses Bereichs"
+
+msgid "There is nothing new for you from this area at the moment."
+msgstr "Aus diesem Bereich gibt es im Moment nichts Neues für dich."
 
 msgid "Somebody else is changing the organization right now, so nothing was changed. Please try again."
 msgstr "Jemand anderes ändert gerade die Organisation, deshalb wurde nichts geändert. Bitte versuche es noch einmal."
@@ -3717,8 +3732,11 @@ msgstr "Der Zeitpunkt, zu dem der News-Beitrag alle Listen verlässt, in der Zei
 msgid "The same moment in UTC."
 msgstr "Derselbe Zeitpunkt in UTC."
 
-msgid "Limit the result to a section of the news for the current user, in the order of the pages and without those that have ended. A channel is named with the parameter channels."
-msgstr "Beschränkt das Ergebnis auf einen Abschnitt der News für den aktuellen Benutzer, in der Reihenfolge der Seiten und ohne abgelaufene. Einen Kanal nennt der Parameter channels."
+msgid "Limit the result to a section of the news for the current user, in the order of the pages and without those that have ended. A channel is named with the parameter channels, and an area with the parameter area."
+msgstr "Beschränkt das Ergebnis auf einen Abschnitt der News für den aktuellen Benutzer, in der Reihenfolge der Seiten und ohne abgelaufene. Einen Kanal nennt der Parameter channels, einen Bereich der Parameter area."
+
+msgid "The area for the section area, as in the field sender of a news item, such as location-3. Without one, or with one that has no news for the current user, the result is empty."
+msgstr "Der Bereich für den Abschnitt area, wie im Feld sender eines News-Beitrags, zum Beispiel location-3. Fehlt er, oder gibt es von dort keine News für den aktuellen Benutzer, ist das Ergebnis leer."
 
 msgid "The end is no date with a time."
 msgstr "Das Ende ist kein Datum mit Uhrzeit."
@@ -3865,6 +3883,12 @@ msgstr "Diesen Kanal zeigen"
 
 msgid "Change channel"
 msgstr "Kanal ändern"
+
+msgid "No area is chosen here yet. As soon as there is one, its news appears in this place."
+msgstr "Hier ist noch kein Bereich gewählt. Sobald es einen gibt, erscheinen seine News an dieser Stelle."
+
+msgid "On a page that belongs to an area, the news of that area appears in this place."
+msgstr "Auf einer Seite, die zu einem Bereich gehört, erscheinen an dieser Stelle dessen News."
 
 msgid "Choose an area first. Then you can choose a page of it that stands above."
 msgstr "Wähle zuerst einen Bereich. Dann kannst du eine Seite daraus wählen, die darüber steht."

@@ -70,6 +70,13 @@ final class Secret {
 	public array $words = array();
 
 	/**
+	 * Key of the sender: those it is for have written it.
+	 *
+	 * @var string
+	 */
+	public readonly string $sender;
+
+	/**
 	 * Adds the content.
 	 *
 	 * @param string $type   Content type.
@@ -78,6 +85,7 @@ final class Secret {
 	 */
 	public function __construct( public readonly string $type, private readonly string $rule, public readonly int $author ) {
 		global $wpdb;
+		$this->sender = str_replace( 'departments-', 'department-', $rule );
 		foreach ( array( 'title', 'text', 'excerpt', 'slug', 'old_slug', 'key', 'value', 'draft_title', 'draft_text', 'draft_slug', 'file_title', 'file_text', 'file_slug', 'file_alt', 'file_name', 'left_title', 'left_text', 'left_slug', 'left_name', 'revision_title', 'revision_text', 'comment', 'commenter', 'held_comment', 'held_commenter', 'top_title' ) as $place ) {
 			$this->words[ $place ] = 'leak' . substr( md5( "$type $place" ), 0, 10 ) . 'leak';
 		}
@@ -234,8 +242,7 @@ final class Secret {
 	 */
 	private function give_terms( int $id ): void {
 		Notices::force( $id, $this->rule );
-		// Written by those it is for.
-		Notices::send_as( $id, str_replace( 'departments-', 'department-', $this->rule ) );
+		Notices::send_as( $id, $this->sender );
 		foreach ( array_diff( get_object_taxonomies( $this->type ), Term_Store::names() ) as $taxonomy ) {
 			// Terms of two taxonomies with the same name have no order in an export: it depends on the plan of the database, which MySQL changes from one question to the next.
 			wp_set_object_terms( $id, Channels::NAME === $taxonomy ? 'Common channel' : 'Common', $taxonomy );

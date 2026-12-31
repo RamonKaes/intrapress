@@ -60,8 +60,11 @@ final class Patterns {
 			$patterns             = array(
 				/* translators: %s: name of a list, such as "News for Everybody". */
 				'full'   => sprintf( __( '%s, with excerpts', 'intrapress' ), $title ),
-				/* translators: %s: name of a list, such as "News for Everybody". */
-				'titles' => sprintf( __( '%s, titles and senders only', 'intrapress' ), $title ),
+				'titles' => Section::Area === $section
+					/* translators: %s: name of a list, such as "News of the Area of the Page". */
+					? sprintf( __( '%s, titles only', 'intrapress' ), $title )
+					/* translators: %s: name of a list, such as "News for Everybody". */
+					: sprintf( __( '%s, titles and senders only', 'intrapress' ), $title ),
 			);
 			foreach ( $patterns as $design => $label ) {
 				register_block_pattern(

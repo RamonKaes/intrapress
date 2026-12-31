@@ -406,8 +406,20 @@ with such a cache after somebody has asked before.
 | The head of the largest division | 58.7 / 61.5 ms | 135.8 / 139.7 ms | 138.5 / 144.1 ms | 140.1 / 144.4 ms | 244.5 / 255.1 ms | 58.2 ms |
 | An intranet administrator | 60.5 / 63.3 ms | 134.7 / 143.1 ms | 139.6 / 143.6 ms | 142.3 / 148.6 ms | 235.5 / 242.3 ms | 62.1 ms |
 
+**News of the area of a page.** The same list with the sender of an area, on MariaDB 12.3 and MySQL 8.4. The location is the sender of 277 contents, drafts and other types included, the department of 108, human resources of 1,250 and the organization of 4,790.
+
+| Median, nothing known, MariaDB / MySQL | Own area, for comparison | A location | A department | Human resources | The organization |
+| --- | --- | --- | --- | --- | --- |
+| An employee | 80 / 155 ms | 41 / 60 ms | 35 / 47 ms | 39 / 62 ms | 80 / 126 ms |
+| Somebody who wrote every tenth content | 108 / 178 ms | 59 / 79 ms | 58 / 66 ms | 60 / 79 ms | 99 / 145 ms |
+| Somebody in human resources | 139 / 254 ms | 87 / 127 ms | 79 / 114 ms | 99 / 177 ms | 139 / 220 ms |
+| The head of the largest division | 157 / 340 ms | 79 / 97 ms | 69 / 90 ms | 85 / 108 ms | 150 / 307 ms |
+| An intranet administrator | 160 / 266 ms | 89 / 134 ms | 86 / 128 ms | 92 / 156 ms | 157 / 234 ms |
+
+- **With an area that has few contents the database does begin.** Up to 2,000 of them the condition has no second half, so the database reads those of the area and not all news: for a location 1,900 rows in place of 90,500. The statement alone then takes 2 to 12 ms and not 40 to 120. With more it has one, as the other sections do: without it the list of the
+  organization took an administrator 488 ms on MariaDB. The number is the one WordPress keeps for each term.
 - **MariaDB must not begin with a section.** It took a condition for the items of a term as the start and read each of them from the table: 565 ms for the list for everybody and 780 ms for a channel, in some requests and not in others. The condition has a second half now that finds nothing, as the one of the
-  audience has. `NewsSectionsTest` holds the form of the statement.
+  audience has. `NewsSectionsTest` holds the form of both statements.
 - **The channels are asked for in a condition of our own.** WordPress joins the tables and groups the result. `/intrapress/v1/news?channels=12` without `section` still does it as WordPress has it.
 - **Most of the time goes into the order,** since urgent and pinned items stand in front of the others. Without that the database could stop after the first five. The home page has more than three lists later and is measured again then.
 

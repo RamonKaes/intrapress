@@ -75,9 +75,13 @@ final class News_Controller extends Contents_Controller {
 	public function get_collection_params() {
 		return parent::get_collection_params() + array(
 			Sections::PARAMETER => array(
-				'description' => __( 'Limit the result to a section of the news for the current user, in the order of the pages and without those that have ended. A channel is named with the parameter channels.', 'intrapress' ),
+				'description' => __( 'Limit the result to a section of the news for the current user, in the order of the pages and without those that have ended. A channel is named with the parameter channels, and an area with the parameter area.', 'intrapress' ),
 				'type'        => 'string',
 				'enum'        => array_column( Section::cases(), 'value' ),
+			),
+			'area'              => array(
+				'description' => __( 'The area for the section area, as in the field sender of a news item, such as location-3. Without one, or with one that has no news for the current user, the result is empty.', 'intrapress' ),
+				'type'        => 'string',
 			),
 		);
 	}
@@ -99,6 +103,7 @@ final class News_Controller extends Contents_Controller {
 			Lists::VARIABLE    => true,
 			Sections::VARIABLE => $section,
 			Sections::CHANNELS => Sections::channels( $request['channels'] ?? null ),
+			Sections::AREA     => $request['area'] ?? '',
 		) + $arguments;
 	}
 

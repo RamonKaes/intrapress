@@ -276,7 +276,7 @@ final class NewsPagesTest extends WP_UnitTestCase {
 		}
 		$texts += wp_list_pluck( WP_Block_Patterns_Registry::get_instance()->get_all_registered(), 'content', 'name' ) + wp_list_pluck( WP_Block_Templates_Registry::get_instance()->get_all_registered(), 'content' );
 		$texts  = array_filter( $texts, static fn ( string $name ): bool => 1 === preg_match( '~^intrapress/~', $name ) && ! str_ends_with( $name, '-titles' ), ARRAY_FILTER_USE_KEY );
-		$this->assertCount( is_wp_version_compatible( '6.7.2' ) ? 10 : 8, $texts );
+		$this->assertCount( is_wp_version_compatible( '6.7.2' ) ? 12 : 10, $texts );
 		$source = is_wp_version_compatible( '6.9' ) ? array( 'datetime' => array( 'source' => 'core/post-data', 'args' => array( 'field' => 'date' ) ) ) : null; // phpcs:ignore WordPress.Arrays.ArrayDeclarationSpacing -- One line.
 		foreach ( $texts as $name => $text ) {
 			$dates  = array();

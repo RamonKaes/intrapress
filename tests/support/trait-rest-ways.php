@@ -247,7 +247,7 @@ trait REST_Ways {
 		}
 		// Our own words for a part of a list.
 		foreach ( $known['section']['enum'] ?? array() as $section ) {
-			$asked[ "of the section $section" ] = array( 'section' => $section, 'channels' => $this->terms( 'channels' ) ) + $needed; // phpcs:ignore WordPress.Arrays.ArrayDeclarationSpacing -- One line.
+			$asked[ "of the section $section" ] = array( 'section' => $section, 'channels' => $this->terms( 'channels' ), 'area' => $this->secret->sender ) + $needed; // phpcs:ignore WordPress.Arrays.ArrayDeclarationSpacing -- One line.
 		}
 		if ( isset( $known['type'], $known['subtype'] ) ) {
 			$asked['of terms'] = array( 'type' => 'term', 'search' => 'Common' ); // phpcs:ignore WordPress.Arrays.ArrayDeclarationSpacing -- A pair.

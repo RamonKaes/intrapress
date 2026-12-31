@@ -359,6 +359,19 @@
 	}
 
 	/**
+	 * Tells whether blocks are shown to choose from, as in a list of designs.
+	 *
+	 * @param {Function} select Selects a store.
+	 * @return {boolean|undefined} Whether they are.
+	 */
+	function isInPreview( select ) {
+		const settings = select( 'core/block-editor' ).getSettings();
+
+		// The name before WordPress 6.8. Asking for the old one where there is a new one makes WordPress warn.
+		return 'isPreviewMode' in settings ? settings.isPreviewMode : settings.__unstableIsPreviewMode;
+	}
+
+	/**
 	 * Shows what a list without a channel looks like, with the news for everybody. It is for the choice of a design, where the form would look the same for each of them.
 	 *
 	 * The list in it stands in a store of its own, so nothing of this gets into the page.
@@ -394,12 +407,7 @@
 		const change = useChannel( block );
 		const chosen = chosenChannel( block.attributes.query );
 		const { selectBlock } = useDispatch( 'core/block-editor' );
-		const isPreview = useSelect( ( select ) => {
-			const settings = select( 'core/block-editor' ).getSettings();
-
-			// The name before WordPress 6.8. Asking for the old one where there is a new one makes WordPress warn.
-			return 'isPreviewMode' in settings ? settings.isPreviewMode : settings.__unstableIsPreviewMode;
-		}, [] );
+		const isPreview = useSelect( isInPreview, [] );
 		if ( ! chosen && isPreview ) {
 			return el( DesignPreview, { clientId: block.clientId } );
 		}
@@ -439,6 +447,62 @@
 				return 'core/query' === props.name && query && 'channel' === query.section ? el( ChannelList, { BlockEdit, block: props } ) : el( BlockEdit, props );
 			},
 			'withChannelControl'
+		)
+	);
+
+	/**
+	 * Says in the place of the items why there are none, where no area is known.
+	 *
+	 * @param {Object}  props       Properties.
+	 * @param {boolean} props.canBe Whether the content has a place for one.
+	 * @return {Object} Element.
+	 */
+	function NoArea( { canBe } ) {
+		return el(
+			'p',
+			useBlockProps(),
+			canBe
+				? __( 'No area is chosen here yet. As soon as there is one, its news appears in this place.', 'intrapress' )
+				: __( 'On a page that belongs to an area, the news of that area appears in this place.', 'intrapress' )
+		);
+	}
+
+	/**
+	 * Shows the items of a list with the news of the area of the page. The editor knows the area before it is saved, so it gets into the request here, and never into the list itself.
+	 *
+	 * Where a design is chosen and no area is known, it shows the news for everybody, as a list without a channel does.
+	 *
+	 * @param {Object}   props           Properties.
+	 * @param {Function} props.BlockEdit What shows the block.
+	 * @param {Object}   props.block     Properties of the block with the items.
+	 * @return {Object} Element.
+	 */
+	function AreaItems( { BlockEdit, block } ) {
+		const { postId, postType } = block.context;
+		const area = useSelect(
+			( select ) => {
+				const page = postId && postType ? select( 'core' ).getEditedEntityRecord( 'postType', postType, postId ) : null;
+
+				return page ? page.sender : undefined;
+			},
+			[ postId, postType ]
+		);
+		const isPreview = useSelect( isInPreview, [] );
+		const context = useMemo( () => ( { ...block.context, query: { ...block.context.query, ...( area ? { area } : { section: 'organization' } ) } } ), [ block.context, area ] );
+
+		return area || isPreview ? el( BlockEdit, { ...block, context } ) : el( NoArea, { canBe: undefined !== area } );
+	}
+
+	wp.hooks.addFilter(
+		'editor.BlockEdit',
+		'intrapress/news-area',
+		createHigherOrderComponent(
+			( BlockEdit ) => ( props ) => {
+				const query = props.context && props.context.query;
+
+				return 'core/post-template' === props.name && query && 'intrapress_news' === query.postType && 'area' === query.section ? el( AreaItems, { BlockEdit, block: props } ) : el( BlockEdit, props );
+			},
+			'withAreaOfPage'
 		)
 	);
 }( window.wp ) );

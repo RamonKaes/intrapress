@@ -7,6 +7,9 @@
 
 namespace IntraPress\Tests\Integration;
 
+use IntraPress\Audience\Audiences;
+use IntraPress\Audience\Editor;
+use IntraPress\Audience\Senders;
 use IntraPress\Blocks\Variations;
 use IntraPress\News\Channels;
 use IntraPress\News\Details;
@@ -19,9 +22,11 @@ use IntraPress\Permissions\Scope;
 use IntraPress\Tests\Support\Assignments;
 use IntraPress\Tests\Support\Departments;
 use IntraPress\Tests\Support\Grants;
+use IntraPress\Tests\Support\Info_Pages;
 use IntraPress\Tests\Support\Locations;
 use IntraPress\Tests\Support\News;
 use WP_Block;
+use WP_Post;
 use WP_Query;
 use WP_REST_Request;
 use WP_UnitTestCase;
@@ -124,9 +129,9 @@ final class NewsSectionsTest extends WP_UnitTestCase {
 	 * @return string[]
 	 */
 	private static function names( string $html ): array {
-		preg_match_all( '~<h2 class="wp-block-post-title">(.*?)</h2>~', $html, $found );
+		preg_match_all( '~<h([23]) class="wp-block-post-title">(.*?)</h\1>~', $html, $found );
 
-		return $found[1];
+		return array_map( 'wp_strip_all_tags', $found[2] );
 	}
 
 	/**
@@ -546,6 +551,23 @@ final class NewsSectionsTest extends WP_UnitTestCase {
 	}
 
 	/**
+	 * With 50,000 contents an area with few of them took 1 to 12 ms if the database begins with them and 45 to 237 if not, and the whole organization up to 550 ms if it does.
+	 */
+	public function test_the_database_begins_with_an_area_that_has_few_contents(): void {
+		global $wpdb;
+		$key    = $this->news_of_areas()['hamburg'];
+		$second = "OR `$wpdb->posts`.ID IN ( SELECT ID FROM `$wpdb->posts` WHERE ID = 0 ) )";
+		$ask    = static fn (): string => ( new WP_Query( array( 'post_type' => Post_Type::NAME, 'no_found_rows' => true, Sections::VARIABLE => 'area', Sections::AREA => $key ) ) )->request; // phpcs:ignore WordPress.Arrays.ArrayDeclarationSpacing -- One query.
+		$few    = $ask();
+		$term   = get_term_by( 'slug', $key, Senders::TAXONOMY );
+		$this->assertStringContainsString( "WHERE term_taxonomy_id IN ( -1, $term->term_taxonomy_id ) ) ) )", $few );
+		$this->assertSame( 2, $term->count, 'WordPress counts its contents.' );
+		$wpdb->update( $wpdb->term_taxonomy, array( 'count' => 2001 ), array( 'term_id' => $term->term_id ) );
+		clean_term_cache( $term->term_id, Senders::TAXONOMY );
+		$this->assertStringContainsString( "WHERE term_taxonomy_id IN ( -1, $term->term_taxonomy_id ) ) $second", $ask() );
+	}
+
+	/**
 	 * A page can come from a later version, or from somebody who typed it.
 	 */
 	public function test_an_unknown_section_is_empty(): void {
@@ -756,5 +778,185 @@ final class NewsSectionsTest extends WP_UnitTestCase {
 		$this->assertGreaterThan( 3, min( count( $everyone ), count( $own ) ) );
 		$this->assertSame( array(), array_intersect( $everyone, $own ) );
 		$this->assertEqualSets( $all, array( ...$everyone, ...$own ) );
+	}
+
+	/**
+	 * Adds news of several areas, all of 2025. The numbers of the areas are those of `$areas`.
+	 *
+	 * @return array<string, string> Keys of the areas by a name.
+	 */
+	private function news_of_areas(): array {
+		$keys = array(
+			'hamburg'        => "location-{$this->areas['hamburg']}",
+			'sales'          => "department-{$this->areas['sales']}",
+			'field'          => "department-{$this->areas['field']}",
+			'sales, hamburg' => "department-{$this->areas['sales']}-location-{$this->areas['hamburg']}",
+			'hr'             => 'human_resources',
+		);
+		foreach ( $keys as $name => $key ) {
+			$this->items[ "from $name" ]     = News::add( $key, array( 'organization' ), array( 'post_title' => "from $name", 'post_date' => '2025-02-02 12:00:00' ) ); // phpcs:ignore WordPress.Arrays.ArrayDeclarationSpacing -- One item.
+			$this->items[ "from $name, it" ] = News::add( $key, array( "department-{$this->areas['it']}" ), array( 'post_title' => "from $name, it", 'post_date' => '2025-02-01 12:00:00' ) ); // phpcs:ignore WordPress.Arrays.ArrayDeclarationSpacing -- One item.
+		}
+
+		return $keys;
+	}
+
+	/**
+	 * Returns an info page for everybody with a text.
+	 *
+	 * @param string   $area  Key of the area, or empty for none.
+	 * @param string   $text  Text.
+	 * @param string[] $rules Keys of the rules.
+	 * @return WP_Post
+	 */
+	private static function page( string $area, string $text = 'Text', array $rules = array( 'organization' ) ): WP_Post {
+		return get_post( Info_Pages::add( $area, $rules, array( 'post_title' => "Page of $area", 'post_content' => $text ) ) ); // phpcs:ignore WordPress.Arrays.ArrayDeclarationSpacing -- One page.
+	}
+
+	/**
+	 * Returns the names of the items in the text of a page, as WordPress shows it.
+	 *
+	 * @param WP_Post     $page Page.
+	 * @param string|null $text Text in place of its own.
+	 * @return string[]
+	 */
+	private static function on( WP_Post $page, ?string $text = null ): array {
+		$GLOBALS['post'] = $page; // phpcs:ignore WordPress.WP.GlobalVariablesOverride.Prohibited -- As in the loop.
+		setup_postdata( $page );
+		$html = apply_filters( 'the_content', $text ?? $page->post_content );
+		wp_reset_postdata();
+		unset( $GLOBALS['post'] );
+
+		return self::names( $html );
+	}
+
+	/**
+	 * The overview of a location in another town would show the news of the reader otherwise.
+	 */
+	public function test_a_page_shows_the_news_of_its_area_whoever_reads_it(): void {
+		$keys  = $this->news_of_areas();
+		$other = self::factory()->user->create();
+		Assignments::add( $other, array( 'department' => $this->areas['it'] ) );
+		$list = self::block( array( 'section' => 'area' ) );
+		foreach ( $keys as $name => $key ) {
+			$page = self::page( $key, $list );
+			wp_set_current_user( $this->reader );
+			$this->assertSame( array( "from $name" ), self::on( $page ), $name );
+			$this->assertSame( array( "from $name" ), self::on( $page, '[intrapress_news section="area"]' ), "$name, shortcode" );
+			$this->assertSame( array( "from $name" ), self::preview( array( 'section' => 'area', 'area' => $key ) ), "$name, preview" ); // phpcs:ignore WordPress.Arrays.ArrayDeclarationSpacing -- A pair.
+			wp_set_current_user( $other );
+			$this->assertSame( array( "from $name", "from $name, it" ), self::on( $page ), "$name, somebody in IT" );
+			$this->assertSame( array( "from $name", "from $name, it" ), self::preview( array( 'section' => 'area', 'area' => $key ) ), "$name, preview of somebody in IT" ); // phpcs:ignore WordPress.Arrays.ArrayDeclarationSpacing -- A pair.
+			wp_set_current_user( 0 );
+			$this->assertSame( array(), self::on( $page ), "$name, a visitor" );
+		}
+
+		// A news item can have such a list as well.
+		wp_set_current_user( $this->reader );
+		$this->assertSame( array( 'from hamburg' ), self::on( get_post( $this->items['from hamburg'] ), $list ) );
+	}
+
+	public function test_without_an_area_there_is_no_news_of_one(): void {
+		$keys   = $this->news_of_areas();
+		$list   = self::block( array( 'section' => 'area' ) );
+		$hidden = self::page( $keys['hamburg'], $list, array( "department-{$this->areas['it']}" ) );
+		$places = array(
+			'a page without an area'         => self::page( '', $list ),
+			'a page of WordPress'            => self::factory()->post->create_and_get( array( 'post_type' => 'page' ) ),
+			'a page the reader does not see' => $hidden,
+		);
+		foreach ( $places as $place => $page ) {
+			$this->assertSame( array(), self::on( $page, $list ), $place );
+		}
+		$this->assertSame( array(), self::names( do_blocks( $list ) ), 'No page at all.' );
+		$typed = self::block( array( 'section' => 'area', 'area' => $keys['hamburg'] ) ); // phpcs:ignore WordPress.Arrays.ArrayDeclarationSpacing -- A pair.
+		$this->assertSame( array(), self::on( $places['a page without an area'], $typed ), 'The page decides, as in the preview.' );
+
+		// One with several areas, or one this version does not know, belongs to none.
+		wp_set_object_terms( $hidden->ID, array( 'organization' ), Audiences::TAXONOMY );
+		$this->assertSame( array( 'from hamburg' ), self::on( $hidden ), 'Now the reader sees it.' );
+		wp_set_object_terms( $hidden->ID, array( $keys['hamburg'], $keys['sales'] ), Senders::TAXONOMY );
+		$this->assertSame( array(), self::on( $hidden ), 'Two areas.' );
+		wp_set_object_terms( $hidden->ID, array( 'project-7' ), Senders::TAXONOMY );
+		$this->assertSame( array(), self::on( $hidden ), 'Of a later version.' );
+	}
+
+	/**
+	 * What nobody has written for, what there is not and what the reader does not see all look the same.
+	 */
+	public function test_an_area_without_news_says_the_same_as_an_unknown_one(): void {
+		$keys = $this->news_of_areas();
+		News::add( "department-{$this->areas['it']}", array( "department-{$this->areas['it']}" ) );
+		wp_insert_term( 'committee-9', Senders::TAXONOMY, array( 'slug' => 'committee-9' ) );
+		wp_set_object_terms( $this->items['from hr'], array( 'committee-9' ), Senders::TAXONOMY );
+		$areas = array( "department-{$this->areas['it']}", 'department-999999', 'location-0', 'committee-8', 'no area', strtoupper( $keys['hamburg'] ), " {$keys['hamburg']}", '', null );
+		foreach ( $areas as $area ) {
+			$request = new WP_REST_Request( 'GET', '/intrapress/v1/news' );
+			$request->set_query_params( array( 'section' => 'area' ) + ( null === $area ? array() : array( 'area' => $area ) ) );
+			$answer = rest_do_request( $request );
+			$this->assertSame( array( 200, array(), 0, 0 ), array( $answer->get_status(), $answer->get_data(), ...array_values( array_intersect_key( $answer->get_headers(), array_flip( array( 'X-WP-Total', 'X-WP-TotalPages' ) ) ) ) ), (string) wp_json_encode( $area ) );
+		}
+		$query = new WP_Query( array( 'post_type' => Post_Type::NAME, Sections::VARIABLE => 'area', Sections::AREA => array( $keys['hamburg'] ) ) ); // phpcs:ignore WordPress.Arrays.ArrayDeclarationSpacing -- One query.
+		$this->assertSame( array(), $query->posts );
+		$this->go_to( add_query_arg( array( 'post_type' => Post_Type::NAME, Sections::VARIABLE => 'area', Sections::AREA => $keys['hamburg'] ), home_url( '/' ) ) ); // phpcs:ignore WordPress.Arrays.ArrayDeclarationSpacing -- One address.
+		$this->assertSame( '', get_query_var( Sections::AREA ), 'No address chooses one.' );
+	}
+
+	/**
+	 * The blocks that ask are not the list itself, and before WordPress 6.8 they do not know on which page they stand.
+	 */
+	public function test_every_block_of_a_list_asks_for_the_area_of_the_page_around_it(): void {
+		$keys = $this->news_of_areas();
+		News::add( $keys['hamburg'], array( 'organization' ), array( 'post_title' => 'from hamburg, old' ) + array( 'post_date' => '2025-01-01 12:00:00' ) ); // phpcs:ignore WordPress.Arrays.ArrayDeclarationSpacing -- One item.
+		$pages = '<!-- wp:query-pagination --><!-- wp:query-pagination-next /--><!-- wp:query-pagination-numbers /--><!-- /wp:query-pagination --><!-- wp:query-no-results --><p>Nothing</p><!-- /wp:query-no-results -->';
+		$list  = self::block( array( 'section' => 'area', 'perPage' => 1 ), $pages ); // phpcs:ignore WordPress.Arrays.ArrayDeclarationSpacing -- A pair.
+		$group = "<!-- wp:group --><div class=\"wp-block-group\">$list</div><!-- /wp:group -->";
+		$show  = static function ( WP_Post $page ): string {
+			$GLOBALS['post'] = $page; // phpcs:ignore WordPress.WP.GlobalVariablesOverride.Prohibited -- As in the loop.
+			$html            = do_blocks( $page->post_content );
+			unset( $GLOBALS['post'] );
+			return $html;
+		};
+		$html  = $show( self::page( $keys['hamburg'], $group ) );
+		$this->assertSame( array( 'from hamburg' ), self::names( $html ) );
+		$this->assertStringContainsString( 'query-1-page=2', $html );
+		$this->assertStringNotContainsString( 'query-1-page=3', $html );
+		$this->assertStringNotContainsString( 'Nothing', $html );
+		$html = $show( self::page( "department-{$this->areas['it']}", $group ) );
+		$this->assertStringContainsString( 'Nothing', $html );
+
+		// In a list of pages each has the news of its own area.
+		$sales = self::page( $keys['sales'] );
+		$items = self::block( array( 'section' => 'area' ) );
+		$outer = '<!-- wp:query {"queryId":2,"query":{"postType":"intrapress_page","perPage":20,"order":"asc","orderBy":"date","inherit":false}} --><div class="wp-block-query"><!-- wp:post-template -->' . $items . '<!-- /wp:post-template --></div><!-- /wp:query -->';
+		$names = self::on( $sales, $outer );
+		$this->assertSame( array( 'from hamburg', 'from hamburg, old' ), array_slice( $names, 0, 2 ) );
+		$this->assertSame( 'from sales', end( $names ) );
+	}
+
+	public function test_the_news_of_an_area_follow_the_sender_at_once(): void {
+		$keys = $this->news_of_areas();
+		$page = self::page( $keys['hamburg'], self::block( array( 'section' => 'area' ) ) );
+		$this->assertSame( array( 'from hamburg' ), self::on( $page ) );
+		$this->assertNotWPError( Editor::send_as( $this->items['from sales'], Senders::from_key( $keys['hamburg'] ) ) );
+		$this->assertSame( array( 'from hamburg', 'from sales' ), self::on( $page ) );
+		$this->assertNotWPError( Editor::send_as( $page->ID, Senders::from_key( 'human_resources' ) ) );
+		$this->assertSame( array( 'from hr' ), self::on( $page ) );
+	}
+
+	/**
+	 * What is urgent stands in front, is not said twice on a page, and is gone once it has ended.
+	 */
+	public function test_the_news_of_an_area_are_a_list_as_every_other(): void {
+		$keys   = $this->news_of_areas();
+		$urgent = News::add( $keys['hamburg'], array( 'organization' ), array( 'post_title' => 'urgent', 'post_date' => '2023-02-02 12:00:00' ), new Details( true, false, Details::moment( time() + DAY_IN_SECONDS ) ) ); // phpcs:ignore WordPress.Arrays.ArrayDeclarationSpacing -- One item.
+		$list   = self::block( array( 'section' => 'area' ) );
+		$page   = self::page( $keys['hamburg'], $list );
+		$this->assertSame( array( 'urgent', 'from hamburg' ), self::on( $page ) );
+		$this->assertSame( array( 'from hamburg' ), array_slice( self::on( $page, self::block( array( 'section' => 'urgent' ) ) . $list ), -1 ) );
+		$this->assertCount( 1, array_keys( self::on( $page, self::block( array( 'section' => 'urgent' ) ) . $list ), 'urgent', true ) );
+		( new Details( true, false, Details::moment( time() - DAY_IN_SECONDS ) ) )->store( $urgent );
+		Sections::forget();
+		$this->assertSame( array( 'from hamburg' ), self::on( $page ) );
 	}
 }

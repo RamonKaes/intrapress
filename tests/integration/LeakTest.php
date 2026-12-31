@@ -492,7 +492,9 @@ final class LeakTest extends WP_UnitTestCase {
 		}
 		// Urgent, in a channel, and for the department of the member. The others see it for another reason.
 		$own     = $is_news ? array_fill_keys( array( 'section urgent', 'section own_area', 'section channel', 'shortcode urgent', 'shortcode own_area', 'shortcode channel' ), array( 'title' ) ) : array();
-		$section = $is_news ? array( "GET $route of the section channel" => array( 'title', 'text' ) ) : array();
+		$section = $is_news ? array_fill_keys( array( "GET $route of the section channel", "GET $route of the section area" ), array( 'title', 'text' ) ) : array();
+		// The list of an area has what somebody sees for any reason, on a page they see. The one here is for the whole organization, and the head has no assignment.
+		$of_area = $is_news ? array_fill_keys( array( 'change: section area', 'change: shortcode area' ), array( 'title' ) ) : array();
 		$drafts  = array( 'queries' => array( 'draft_title', 'draft_text' ) );
 		// WordPress offers a type to other programs only if it says so, and those of the plugin do not.
 		$ability = Notices::TYPE === $type && is_wp_version_compatible( '7.2' ) ? array( 'ability: the newest' => array( 'title', 'text', 'slug' ) ) : array();
@@ -507,10 +509,10 @@ final class LeakTest extends WP_UnitTestCase {
 				'pretty_pages',
 				$pretty,
 			),
-			'parts: member'                        => array( 'member', 'parts', $parts + $own ),
-			'parts: author'                        => array( 'author', 'parts', array_merge_recursive( $parts, $drafts ) ),
+			'parts: member'                        => array( 'member', 'parts', $parts + $own + $of_area ),
+			'parts: author'                        => array( 'author', 'parts', array_merge_recursive( $parts, $drafts ) + $of_area ),
 			'parts: head'                          => array( 'head', 'parts', array_merge_recursive( $parts, $drafts ) ),
-			'parts: administrator of the intranet' => array( 'administrator of the intranet', 'parts', array_merge_recursive( $parts, $drafts ) ),
+			'parts: administrator of the intranet' => array( 'administrator of the intranet', 'parts', array_merge_recursive( $parts, $drafts ) + $of_area ),
 			'rest: author'                         => array(
 				'author',
 				'rest',

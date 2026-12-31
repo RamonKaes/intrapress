@@ -17,12 +17,14 @@ const vm = require( 'node:vm' );
 const LIST = '/intrapress/v1/news?context=edit&per_page=3&section=own_area';
 
 /**
- * Loads the script with stand-ins for the packages of WordPress and returns what it adds to `wp.apiFetch`.
+ * Loads the script with stand-ins for the packages of WordPress.
  *
- * @return {Function} The middleware.
+ * @param {Object} packages Packages that do something here, by their names.
+ * @return {{added: Function[], filters: Object}} What it adds to `wp.apiFetch`, and its filters by their names.
  */
-function middleware() {
+function load( packages = {} ) {
 	const added = [];
+	const filters = {};
 	const anything = () => new Proxy( () => {}, { get: ( target, name ) => ( 'symbol' === typeof name ? undefined : () => {} ), apply: () => undefined } );
 	const wp = new Proxy(
 		{
@@ -34,6 +36,8 @@ function middleware() {
 				},
 				getQueryArgs: ( path ) => Object.fromEntries( new URLSearchParams( path.split( '?' )[ 1 ] ) ),
 			},
+			hooks: { addFilter: ( hook, name, filter ) => ( filters[ name ] = filter ) },
+			...packages,
 		},
 		{ get: ( target, name ) => target[ name ] ?? anything() }
 	);
@@ -41,8 +45,15 @@ function middleware() {
 	vm.runInNewContext( readFileSync( join( __dirname, '../../assets/js/blocks.js' ), 'utf8' ), { window, wp, Response, URLSearchParams, console } );
 	assert.equal( added.length, 1 );
 
-	return added[ 0 ];
+	return { added, filters };
 }
+
+/**
+ * Returns what the script adds to `wp.apiFetch`.
+ *
+ * @return {Function} The middleware.
+ */
+const middleware = () => load().added[ 0 ];
 
 /**
  * Makes an answer of the REST API, as `wp.apiFetch` hands it on with `parse: false`.
@@ -181,5 +192,66 @@ test( 'every other request stays as it is', async () => {
 		const { error, sent } = await send( options, { edit: no, view: no } );
 		assert.equal( error, no );
 		assert.equal( sent.length, 1, JSON.stringify( options ) );
+	}
+} );
+
+/**
+ * Shows the items of a list with the news of the area of the page.
+ *
+ * @param {Object}      context   What the block gets from those around it.
+ * @param {Object|null} page      Page in the editor with what is not saved yet, or null if there is none.
+ * @param {boolean}     isPreview Whether a design is being chosen.
+ * @return {{text: string}|{query: Object}} Text in the place of the items, or what the block of WordPress is asked for.
+ */
+function showArea( context, page, isPreview = false ) {
+	const asked = [];
+	const { filters } = load( {
+		i18n: { __: ( text ) => text, sprintf: ( text ) => text },
+		element: { createElement: ( type, props, ...children ) => ( { type, props, children } ), useMemo: ( make ) => make() },
+		compose: { createHigherOrderComponent: ( wrap ) => wrap },
+		blockEditor: { useBlockProps: () => ( {} ) },
+		data: {
+			useSelect: ( select ) => select( () => ( {
+				getEditedEntityRecord: ( ...record ) => {
+					asked.push( record );
+					return page;
+				},
+				getSettings: () => ( { isPreviewMode: isPreview } ),
+			} ) ),
+		},
+	} );
+	const BlockEdit = () => {};
+	let shown = filters[ 'intrapress/news-area' ]( BlockEdit )( { name: 'core/post-template', clientId: 'a', context } );
+	while ( 'function' === typeof shown.type && BlockEdit !== shown.type ) {
+		shown = shown.type( shown.props );
+	}
+	assert.deepEqual( asked.filter( ( [ , type, id ] ) => ! type || ! id ), [], 'Nobody asks for a content without an ID.' );
+
+	return BlockEdit === shown.type ? { query: shown.props.context.query, clientId: shown.props.clientId } : { text: shown.children.join( '' ) };
+}
+
+test( 'the news of an area are those of the area the page has in the editor', () => {
+	const query = { postType: 'intrapress_news', section: 'area', perPage: 5 };
+	const context = { query, postId: 7, postType: 'intrapress_page' };
+	const shown = showArea( context, { sender: 'location-3' } );
+	// The script has objects of its own kind here.
+	assert.deepEqual( { ...shown.query }, { ...query, area: 'location-3' } );
+	assert.equal( shown.clientId, 'a' );
+	assert.deepEqual( query, { postType: 'intrapress_news', section: 'area', perPage: 5 }, 'The list itself never has it.' );
+	assert.equal( showArea( { ...context, query: { ...query, area: 'location-4' } }, { sender: 'location-3' } ).query.area, 'location-3', 'Not even if somebody has typed one.' );
+
+	assert.equal( showArea( context, { sender: 'location-3' }, true ).query.area, 'location-3', 'A design shows it as well.' );
+
+	// Without an area the server would be asked for nothing, and an empty list says nothing.
+	assert.match( showArea( context, { sender: '' } ).text, /No area is chosen here yet/ );
+	for ( const [ where, page ] of [ [ context, { title: 'A page of WordPress' } ], [ context, null ], [ { query }, null ], [ { query, postType: 'wp_template' }, null ] ] ) {
+		assert.match( showArea( where, page ).text, /On a page that belongs to an area/ );
+		assert.deepEqual( { ...showArea( where, page, true ).query }, { ...query, section: 'organization' }, 'Two designs would look the same with a text.' );
+	}
+} );
+
+test( 'every other list stays as it is', () => {
+	for ( const query of [ { postType: 'intrapress_news', section: 'own_area' }, { postType: 'intrapress_news' }, { postType: 'post', section: 'area' }, undefined ] ) {
+		assert.equal( showArea( { query, postId: 7, postType: 'intrapress_page' }, { sender: 'location-3' } ).query, query );
 	}
 } );
