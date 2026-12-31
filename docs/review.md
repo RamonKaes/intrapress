@@ -46,8 +46,8 @@ The continuous integration runs the integration tests, on a single site and on a
 latest WordPress on PHP 8.3 to 8.5 and the latest MariaDB with long support, on MySQL 8.4, and with
 WordPress 6.7, PHP 8.3 and MariaDB 5.5, the oldest combination. The unit tests run on PHP 8.3 to 8.6.
 
-The leak test takes most of the time. In the continuous integration it asks for info pages in a second process with a
-database of its own, beside all other tests: `tests/in-two.sh`.
+The leak test takes most of the time, and as long again for each content type. In the continuous integration it asks for info
+pages and for news in two processes with a database each, beside all other tests: `tests/in-parts.sh`.
 
 The integration tests run in random order. After each one `Clean_State` brings back what a request keeps in its memory and the
 database cannot roll back: the lock and the roles of WordPress. Until the cross-check after step 8 one of about ten runs on a network
