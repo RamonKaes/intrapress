@@ -57,9 +57,10 @@ final class Places {
 		);
 		$page  = $post_id > 0 && Post_Type::NAME === get_post_type( $post_id ) && current_user_can( 'edit_post', $post_id ) ? get_post( $post_id ) : null;
 		$above = null === $page ? 0 : New_Page::above( $area, (int) self::above( $page ) );
-		if ( $above > 0 && ! in_array( $above, array_column( $pages, 'ID' ), true ) ) {
-			// It has no area yet. Without it a form would say that the page stands at the top.
-			$pages = array( ...$pages, ...array_values( array_filter( array( get_post( $above ) ) ) ) );
+		$ids   = array_column( $pages, 'ID' );
+		if ( $above > 0 && ! in_array( $above, $ids, true ) ) {
+			// It has no area yet. Without it a form would say that the page stands at the top. A query puts it in order, and gives it the parent that is shown.
+			$pages = self::find( array( 'post__in' => array( ...$ids, $above ) ) );
 		}
 		$ids      = array_fill_keys( array_map( static fn ( WP_Post $page ): int => $page->ID, $pages ), true );
 		$children = array();

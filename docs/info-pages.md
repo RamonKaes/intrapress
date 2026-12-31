@@ -68,7 +68,7 @@ Readers have to know whom to tell about a mistake, and somebody has to look at a
 
 | What happens | Effect |
 | --- | --- |
-| The account is deleted, or on a network the person leaves the site | Nobody is responsible. The page stays out, or goes out at the time that was chosen, and can be saved. If it becomes a draft or gets another time, it goes live only with somebody else. |
+| The account is deleted, or on a network the person leaves the site | Nobody is responsible. The page stays out, or goes out at the time that was chosen, and can be saved, also if that time is over and WordPress has not published it yet. If it becomes a draft or gets another time, it goes live only with somebody else. |
 | An ID without an account is left, for example by a restored backup | The same |
 | WordPress exports the contents, or imports them | The responsible person is left out: on another site the ID belongs to somebody else. The review date goes along. |
 | Export Personal Data | Adds the pages the person is responsible for. A page that whoever runs the export does not see stands there without its title, after all others. |
@@ -120,7 +120,7 @@ The boxes have the same names and fields.
 - **There is no script, so that choice cannot follow the area.** It has the pages of the area the page has, or of the only one somebody has. Whoever chooses another area can choose a page above after saving. The form says before that the page goes to the top there, and names the pages below it that stay and move up.
 - **A new page** shows what it gets: whoever writes is responsible, the first review is in a year, and the mark **The audience its area gives** stands for the audience. What is added beside the mark comes on top. Without the mark the page is only for what is added there, and for nobody if that is nothing. An empty order is the last place. The mark is gone as soon as the page has an area.
 - **The responsible person** is whoever is there now, or oneself. Everybody else is found by username or email address, as in the other forms of the plugin. The refusal is the same whether there is no account, one that somebody may not choose, or the one that is responsible already and may not be chosen: nobody learns from it whose address that is. Then the page does not go live either, and the form
-  says so: a draft stays a draft, a private page private, and a scheduled one scheduled. A page that is there already for those it is meant for stays with the person and the day it had. The same goes for a day that is none.
+  says so: a draft stays a draft, a private page private, and a scheduled one scheduled. If a scheduled page gets another time that is still to come, it takes that: there is time to choose somebody else. A page that is there already for those it is meant for stays with the person and the day it had. The same goes for a day that is none.
 - **If the responsible person does not belong to the audience,** the form says so to those who see all assignments of this person. To others it says nothing, as it would tell of assignments.
 - **More readers** than the page above, and pages below with more than this one, are said after each saving. In the box for the audience the one of the page above can be taken over with a checkbox, also if the page has none yet. It puts it in the place of the old one; a rule that is added in the same form comes on top. It is the audience of the page that
   stands above after saving: a page that was chosen there and is refused gives none.

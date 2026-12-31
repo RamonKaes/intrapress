@@ -391,6 +391,13 @@ final class NewsFormTest extends WP_UnitTestCase {
 		$text            = $this->send( $id, array( 'post_status' => 'publish', 'visibility' => 'public', 'post_title' => 'New title' ), array(), array( 'end' => '2040-01-01T10:00' ) ); // phpcs:ignore WordPress.Arrays.ArrayDeclarationSpacing -- Three fields.
 		$this->assertSame( 'Not everything could be stored. Please look at what is here now. It was not published.', $text );
 		$this->assertSame( array( 'private', 'New title' ), array( get_post_status( $id ), get_post( $id )->post_title ) );
+		// Of a draft one sentence says both.
+		remove_filter( 'add_post_metadata', '__return_false' );
+		$id = News::add( $this->keys()[0], array( $this->keys()[1] ), array( 'post_status' => 'draft' ) );
+		add_filter( 'add_post_metadata', '__return_false' );
+		$text = $this->send( $id, array( 'post_status' => 'publish', 'visibility' => 'public' ), array(), array( 'end' => '2040-01-01T10:00' ) ); // phpcs:ignore WordPress.Arrays.ArrayDeclarationSpacing -- Two fields.
+		$this->assertSame( 'Not everything could be stored. Please look at what is here now before you publish it.', $text );
+		$this->assertSame( 'draft', get_post_status( $id ) );
 	}
 
 	public function test_nobody_is_kept_from_withdrawing_an_item(): void {

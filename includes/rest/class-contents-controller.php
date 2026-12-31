@@ -69,14 +69,15 @@ abstract class Contents_Controller extends Posts_Controller {
 	 *
 	 * @since 0.1.0
 	 *
-	 * @param WP_REST_Request $request Request.
-	 * @param int             $post_id ID of the content, or 0 for a new one.
-	 * @param int|null        $start   Moment at which it goes live, as Unix time, or null if it is out already.
+	 * @param WP_REST_Request $request    Request.
+	 * @param int             $post_id    ID of the content, or 0 for a new one.
+	 * @param int|null        $start      Moment at which it goes live, as Unix time, or null if it is out already.
+	 * @param bool            $is_planned Whether it was scheduled for that moment before.
 	 * @return WP_Error|null
 	 *
 	 * @phpstan-param WP_REST_Request<array<string, mixed>> $request
 	 */
-	abstract protected function missing( WP_REST_Request $request, int $post_id, ?int $start ): ?WP_Error;
+	abstract protected function missing( WP_REST_Request $request, int $post_id, ?int $start, bool $is_planned ): ?WP_Error;
 
 	/**
 	 * Stores the fields the type has of its own.
@@ -212,7 +213,7 @@ abstract class Contents_Controller extends Posts_Controller {
 		$was    = $before->post_status ?? 'new';
 		$wanted = $this->status_after( $request, $before );
 		// With another date, what is scheduled is checked with the new end, which is stored later.
-		$is_moved = 'future' === $was && null !== $before && self::start( $request, $before ) !== (int) strtotime( "$before->post_date_gmt UTC" );
+		$is_moved = 'future' === $was && ! self::is_planned( $request, $before );
 		$is_held  = Publication::is_out( $wanted ) && ( $wanted !== $was || $is_moved );
 		$id       = $before->ID ?? 0;
 		$save     = new Content_Save( $request, $id, $wanted, $is_held, new Exchange( $id ) );
@@ -226,7 +227,7 @@ abstract class Contents_Controller extends Posts_Controller {
 			return $response;
 		}
 
-		$error = Publication::finish( $save->post_id, $wanted, $was );
+		$error = Publication::finish( $save->post_id, $wanted, $was, null === $before ? '' : Publication::planned( $before ) );
 		$post  = get_post( $save->post_id );
 		if ( null !== $error || ! $post instanceof WP_Post ) {
 			return $this->explain( $error ?? new WP_Error( 'rest_post_invalid_id', __( 'The content is gone.', 'intrapress' ), array( 'status' => 404 ) ), $post );
@@ -415,6 +416,21 @@ abstract class Contents_Controller extends Posts_Controller {
 	}
 
 	/**
+	 * Tells whether a content goes live at the moment for which it was scheduled before.
+	 *
+	 * @since 0.1.0
+	 *
+	 * @param WP_REST_Request $request Request.
+	 * @param WP_Post|null    $before  Content as it is, or null for a new one.
+	 * @return bool
+	 *
+	 * @phpstan-param WP_REST_Request<array<string, mixed>> $request
+	 */
+	private static function is_planned( WP_REST_Request $request, ?WP_Post $before ): bool {
+		return 'future' === $before?->post_status && self::start( $request, $before ) === (int) strtotime( "$before->post_date_gmt UTC" );
+	}
+
+	/**
 	 * Checks a content before it is stored.
 	 *
 	 * @since 0.1.0
@@ -474,8 +490,10 @@ abstract class Contents_Controller extends Posts_Controller {
 		}
 		list( $sender, $areas ) = Field::after( $request, $post_id );
 
-		return Publication::refusal( $this->post_type, $title ?? $before->post_title ?? '', $sender, $areas )
-			?? $this->missing( $request, $post_id, Publication::start( $was, $wanted, gmdate( 'Y-m-d H:i:s', self::start( $request, $before ) ) ) );
+		$start      = Publication::start( $was, $wanted, gmdate( 'Y-m-d H:i:s', self::start( $request, $before ) ) );
+		$is_planned = 'private' !== $wanted && self::is_planned( $request, $before );
+
+		return Publication::refusal( $this->post_type, $title ?? $before->post_title ?? '', $sender, $areas ) ?? $this->missing( $request, $post_id, $start, $is_planned );
 	}
 
 	/**

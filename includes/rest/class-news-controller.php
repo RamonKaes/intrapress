@@ -150,14 +150,15 @@ final class News_Controller extends Contents_Controller {
 	 *
 	 * @since 0.1.0
 	 *
-	 * @param WP_REST_Request $request Request.
-	 * @param int             $post_id ID of the item, or 0 for a new one.
-	 * @param int|null        $start   Moment at which it goes live, as Unix time, or null if it is out already.
+	 * @param WP_REST_Request $request    Request.
+	 * @param int             $post_id    ID of the item, or 0 for a new one.
+	 * @param int|null        $start      Moment at which it goes live, as Unix time, or null if it is out already.
+	 * @param bool            $is_planned Not used: an end has to be later in any case.
 	 * @return WP_Error|null
 	 *
 	 * @phpstan-param WP_REST_Request<array<string, mixed>> $request
 	 */
-	protected function missing( WP_REST_Request $request, int $post_id, ?int $start ): ?WP_Error {
+	protected function missing( WP_REST_Request $request, int $post_id, ?int $start, bool $is_planned ): ?WP_Error { // phpcs:ignore Generic.CodeAnalysis.UnusedFunctionParameter -- For info pages.
 		$details = $this->details( $request, $post_id );
 
 		return $details instanceof WP_Error ? $details : $details->refusal( $start );

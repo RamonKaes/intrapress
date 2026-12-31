@@ -460,6 +460,7 @@ final class InfoPagesFormTest extends WP_UnitTestCase {
 		$this->assertSame( array( array( 'Other', 'Without an area (Draft)' ), 'Without an area (Draft)' ), $this->offered( $page ) );
 		$this->assertSame( '', $this->send( $page, $this->untouched( $page ) ) );
 		$this->assertSame( $above, $this->stored( $page )[2] );
+		$this->assertStringNotContainsString( 'With another area it goes to the top there.', $this->box( $page ), 'It can stay there.' );
 		// It is no choice for other pages.
 		$other = $this->page( $this->sales );
 		$this->assertNotContains( 'Without an area (Draft)', $this->offered( $other )[0] );
@@ -483,6 +484,55 @@ final class InfoPagesFormTest extends WP_UnitTestCase {
 		$this->assertStringContainsString( 'Choose who is responsible for the page before you publish.', $text );
 		$this->assertStringContainsString( 'It is a draft now.', $text );
 		$this->assertSame( 'draft', get_post_status( $page ) );
+	}
+
+	/**
+	 * WordPress publishes what is due in less than a minute, or was due already.
+	 */
+	public function test_a_scheduled_page_that_is_due_goes_out_after_the_account_is_gone(): void {
+		update_option( 'timezone_string', 'Europe/Berlin' );
+		$this->log_in();
+		foreach ( array( 30, -300 ) as $seconds ) {
+			foreach ( array( false, true ) as $is_wrong ) {
+				$date = gmdate( 'Y-m-d H:i:s', time() + 600 );
+				$page = $this->page( $this->sales, 0, array( 'post_status' => 'future', 'post_date' => get_date_from_gmt( $date ), 'post_date_gmt' => $date ) ); // phpcs:ignore WordPress.Arrays.ArrayDeclarationSpacing -- One page.
+				( new Details( Grants::person(), '2041-01-01' ) )->store( $page );
+				$person = Details::of( $page )->responsible;
+				is_multisite() ? remove_user_from_blog( $person ) : wp_delete_user( $person );
+				$date = gmdate( 'Y-m-d H:i:s', time() + $seconds );
+				$GLOBALS['wpdb']->update( $GLOBALS['wpdb']->posts, array( 'post_date' => get_date_from_gmt( $date ), 'post_date_gmt' => $date ), array( 'ID' => $page ) ); // phpcs:ignore WordPress.Arrays.ArrayDeclarationSpacing -- One page.
+				clean_post_cache( $page );
+				$wrong = $is_wrong ? array( 'intrapress_info_page' => array( 'person' => 'nobody' ) ) : array();
+				$text  = $this->send( $page, $this->untouched( $page ), array( 'post_title' => 'Another title' ) + $wrong );
+				$this->assertStringNotContainsString( 'draft', $text, "$seconds" );
+				$this->assertSame( array( 'publish', 'Another title', $date ), array( get_post_status( $page ), get_post( $page )->post_title, get_post( $page )->post_date_gmt ), "$seconds" );
+			}
+		}
+	}
+
+	/**
+	 * What is taken back is the page as it was, with a moment that is the same in both time zones.
+	 */
+	public function test_a_page_that_is_held_is_scheduled_as_before(): void {
+		update_option( 'timezone_string', 'Europe/Berlin' );
+		$this->log_in();
+		$page = $this->page( $this->sales, 0, array( 'post_status' => 'future', 'post_date' => '2040-05-05 12:00:00', 'post_date_gmt' => '2040-05-05 10:00:00' ) ); // phpcs:ignore WordPress.Arrays.ArrayDeclarationSpacing -- One page.
+		( new Details( Grants::person(), '2041-01-01' ) )->store( $page );
+		$person = Details::of( $page )->responsible;
+		is_multisite() ? remove_user_from_blog( $person ) : wp_delete_user( $person );
+		$now  = array( 'aa' => '2020', 'mm' => '01', 'jj' => '01', 'hh' => '10', 'mn' => '00', 'ss' => '00', 'edit_date' => '1' ); // phpcs:ignore WordPress.Arrays.ArrayDeclarationSpacing -- One date.
+		$text = $this->send( $page, $this->untouched( $page ), $now + array( 'post_status' => 'publish', 'intrapress_info_page' => array( 'person' => 'nobody' ) ) ); // phpcs:ignore WordPress.Arrays.ArrayDeclarationSpacing -- Two fields.
+		$this->assertStringEndsWith( 'It was not published.', $text );
+		$this->assertSame( array( 'future', '2040-05-05 12:00:00', '2040-05-05 10:00:00' ), array( get_post_status( $page ), get_post( $page )->post_date, get_post( $page )->post_date_gmt ) );
+		$this->assertSame( strtotime( '2040-05-05 10:00:00 UTC' ), wp_next_scheduled( 'publish_future_post', array( $page ) ) );
+	}
+
+	public function test_that_it_was_not_published_is_said_once(): void {
+		$this->log_in();
+		$page = $this->page( $this->sales, 0, array( 'post_status' => 'private' ) );
+		$text = $this->send( $page, $this->untouched( $page ), array( 'post_title' => '', 'post_status' => 'publish', 'visibility' => 'public', 'intrapress_info_page' => array( 'person' => 'nobody' ) ) ); // phpcs:ignore WordPress.Arrays.ArrayDeclarationSpacing -- Three fields.
+		$this->assertSame( 1, substr_count( $text, 'It was not published.' ), $text );
+		$this->assertStringContainsString( 'Add a title before you publish.', $text );
 	}
 
 	/**

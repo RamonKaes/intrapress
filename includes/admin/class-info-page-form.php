@@ -220,7 +220,9 @@ final class Info_Page_Form implements Own_Fields {
 			// Whoever saves an old form means what they have chosen in it, see `Tree_Changes`.
 			printf( '<input type="hidden" name="%1$s" value="%2$d" />', esc_attr( Tree_Queries::SHOWN ), (int) $shown );
 			$help = array(
-				__( 'The pages of its area. With another area it goes to the top there.', 'intrapress' ),
+				__( 'The pages of its area.', 'intrapress' ),
+				// Below a page without an area it can stay.
+				$shown > 0 && New_Page::is_new( $shown ) ? '' : __( 'With another area it goes to the top there.', 'intrapress' ),
 				Places::staying( $post->ID ),
 				$shown > 0 && ! $is_new && ! current_user_can( 'edit_post', $shown ) ? More_Readers::unknown() : '',
 			);

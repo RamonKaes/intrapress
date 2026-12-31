@@ -530,9 +530,10 @@ final class Content_Form {
 			$location = remove_query_arg( 'message', $location );
 		}
 
-		// Of a draft the sentence for all fields says so already.
-		$is_told = ! ( $sent['is_held'] ?? false ) || ( array() === $other && null !== $post && ! Publication::is_out( $post->post_status ) );
-		$refused = array( ...$refused, ...$other, ...$is_told ? array() : array( 'held' ) );
+		// A refusal says so already, and of a draft the sentence for all fields does.
+		$is_told = in_array( 'publish', $refused, true ) || ( array() === $other && null !== $post && ! Publication::is_out( $post->post_status ) );
+		$is_held = $sent['is_held'] ?? false;
+		$refused = array( ...$refused, ...$other, ...$is_held && ! $is_told ? array( 'held' ) : array() );
 
 		return array() === $refused ? $location : add_query_arg( self::REFUSED, implode( ',', $refused ), $location );
 	}

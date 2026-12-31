@@ -141,6 +141,31 @@ final class InfoPagesEditorTest extends WP_UnitTestCase {
 	}
 
 	/**
+	 * A draft without an area is offered to the page below it only. Where it stands must not say that something hidden is in between.
+	 */
+	public function test_a_page_above_without_an_area_stands_where_somebody_sees_it(): void {
+		$user    = $this->log_in();
+		$top     = $this->page( 'Top' );
+		$hidden  = $this->page( 'Hidden', $top, array( "departments-$this->support" ) );
+		$without = Info_Pages::add( '', array(), array( 'post_title' => 'Without', 'post_status' => 'draft', 'post_author' => $user, 'post_parent' => $hidden, 'menu_order' => 1 ) ); // phpcs:ignore WordPress.Arrays.ArrayDeclarationSpacing -- One page.
+		$this->page( 'Behind', $top, null, array( 'menu_order' => 2 ) );
+		$page = $this->page( 'Page', $without );
+
+		$this->assertSame( array( 'Top', 'Top › Without (Draft)', 'Top › Behind' ), array_column( $this->ask( 'places', compact( 'page' ) )[1], 'path' ) );
+		$this->assertSame( array( 'Page', 'Top', 'Top › Behind' ), array_column( $this->ask( 'places' )[1], 'path' ) );
+
+		// A page that is hidden is answered for as one that does not exist.
+		$unknown = $this->page( 'Unknown', $without, array( "departments-$this->support" ) );
+		$this->assertFalse( current_user_can( 'read_post', $unknown ) );
+		$this->assertSame( $this->ask( 'places', array( 'page' => PHP_INT_MAX ) ), $this->ask( 'places', array( 'page' => $unknown ) ) );
+
+		// Another area has none of the pages of this one.
+		Grants::add( $user, 'head_of_department', Scope::department( $this->support ) );
+		$below = $this->page( 'Below', $top );
+		$this->assertNotContains( 'Top', array_column( $this->ask( 'places', array( 'page' => $below, 'area' => "department-$this->support" ) )[1], 'title' ) ); // phpcs:ignore WordPress.Arrays.ArrayDeclarationSpacing -- A pair.
+	}
+
+	/**
 	 * What is offered is what a new page gets if nobody chooses.
 	 */
 	public function test_the_audiences_are_those_a_new_page_gets(): void {
