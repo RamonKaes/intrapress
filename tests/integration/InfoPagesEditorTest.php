@@ -185,6 +185,46 @@ final class InfoPagesEditorTest extends WP_UnitTestCase {
 		$this->assertSame( array( array( 'Sales with sub-departments' ), null, false ), $this->audiences( array( 'parent' => $above ) ) );
 	}
 
+	/**
+	 * It is about what is in the form, and not about what is stored.
+	 */
+	public function test_more_readers_are_told_before_the_page_is_saved(): void {
+		Departments::add( 'Field Sales', $this->sales );
+		$rule   = fn ( bool $is_deep ): array => array( array( 'type' => 'place', 'department' => $this->sales, 'sub_departments' => $is_deep ) ); // phpcs:ignore WordPress.Arrays.ArrayDeclarationSpacing -- One rule.
+		$above  = $this->page( 'Above', 0, array( "department-$this->sales" ) );
+		$page   = $this->page( 'Page', $above );
+		$lower  = $this->page( 'Lower &amp; <em>last</em>', $page );
+		$hidden = $this->page( 'Of others', $page, array( "departments-$this->support" ) );
+		$this->log_in();
+		$ask  = function ( array $audience, int $above, array $values = array() ) use ( $page ): array {
+			$answer = $this->ask( 'audience', $values + compact( 'audience', 'page' ) + array( 'parent' => $above ) )[1];
+			return array( $answer['more_readers'], array_column( $answer['below'], 'title', 'id' ) );
+		};
+		$text = 'This page reaches people who do not see the one above it: Sales with sub-departments.';
+		$this->assertSame( array( $text, array() ), $ask( $rule( true ), $above ) );
+		$this->assertSame( array( '', array( $lower => 'Lower &amp; last' ) ), $ask( $rule( false ), $above ) );
+		$this->assertSame( array( '', array() ), $ask( $rule( true ), 0 ) );
+		$this->assertSame( array( '', array() ), $ask( array(), $above, array( 'page' => 0 ) ) );
+		$this->assertStringContainsString( "post=$lower&action=edit", $this->ask( 'audience', compact( 'page' ) + array( 'audience' => $rule( false ) ) )[1]['below'][0]['link'] );
+
+		// With another area the pages below stay where they are.
+		wp_set_current_user( Grants::administrator() );
+		$this->assertSame( array( $hidden, $lower ), $this->sorted( array_keys( $ask( $rule( false ), 0 )[1] ) ) );
+		$this->assertSame( array(), $ask( $rule( false ), 0, array( 'area' => "department-$this->support" ) )[1] );
+	}
+
+	/**
+	 * Returns IDs, the highest first.
+	 *
+	 * @param int[] $ids IDs.
+	 * @return int[]
+	 */
+	private function sorted( array $ids ): array {
+		rsort( $ids );
+
+		return $ids;
+	}
+
 	public function test_only_whoever_writes_there_gets_an_answer(): void {
 		$page = $this->page( 'Page' );
 		$this->log_in();

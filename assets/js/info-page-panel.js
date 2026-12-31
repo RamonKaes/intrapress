@@ -10,13 +10,20 @@
 ( function ( wp, settings ) {
 	'use strict';
 
-	const { __, sprintf } = wp.i18n;
-	const { createElement: el, useEffect, useRef, useState } = wp.element;
+	const { __, _n, sprintf } = wp.i18n;
+	const { createElement: el, Fragment, useEffect, useRef, useState } = wp.element;
 	const { useDispatch, useSelect } = wp.data;
 	const { speak } = wp.a11y;
 	const { decodeEntities } = wp.htmlEntities;
-	const { Button, ComboboxControl, Flex, Notice, Spinner, TextControl } = wp.components;
-	const { PluginDocumentSettingPanel } = wp.editor;
+	const { Button, ComboboxControl, ExternalLink, Flex, Notice, Spinner, TextControl } = wp.components;
+	const { PluginDocumentSettingPanel, PluginPrePublishPanel } = wp.editor;
+
+	/**
+	 * Number of pages below that a message links to. The panel has all of them.
+	 *
+	 * @type {number}
+	 */
+	const LINKED = 5;
 
 	/**
 	 * What somebody has said about a new page although it is what is stored: nobody, no day, the number 0. The editor would not send it, and the server would take it for nothing said.
@@ -192,6 +199,66 @@
 	}
 
 	/**
+	 * Says that pages below have more readers.
+	 *
+	 * @param {number} count Number of pages.
+	 * @return {string} Sentence.
+	 */
+	function belowText( count ) {
+		/* translators: %s: number of pages. */
+		return sprintf( _n( '%s page directly below this one reaches people who do not see this one.', '%s pages directly below this one reach people who do not see this one.', count, 'intrapress' ), count );
+	}
+
+	/**
+	 * Shows a message of the editor as soon as something is so that was not so before. What was stored like that when the editor was opened, and what somebody has left, is not said again.
+	 *
+	 * @param {string}      id       ID of the message.
+	 * @param {string|null} said     What it is about, empty if there is nothing to say, or null if that is not known yet.
+	 * @param {boolean}     isStored Whether it is about what is stored.
+	 * @param {Function}    make     Returns text and buttons. It gets a function that closes the message for good.
+	 */
+	function useMessage( id, said, isStored, make ) {
+		const { createWarningNotice, removeNotice } = useDispatch( 'core/notices' );
+		const left = useRef( null );
+		useEffect( () => {
+			if ( null === said ) {
+				return;
+			}
+			left.current = left.current || ( isStored ? [ said ] : [] );
+			if ( ! said || left.current.includes( said ) ) {
+				removeNotice( id );
+				return;
+			}
+			const { text, actions } = make( () => {
+				left.current.push( said );
+				removeNotice( id );
+			} );
+			createWarningNotice( text, { id, actions } );
+		}, [ said ] );
+	}
+
+	/**
+	 * Says who sees this page and not the one above it, and which pages below it have more readers.
+	 *
+	 * @param {Object} props        Properties.
+	 * @param {Object} props.answer What the server says about the page.
+	 * @return {Object} Element.
+	 */
+	function Readers( { answer } ) {
+		return el(
+			Fragment,
+			null,
+			answer.more_readers && el( 'p', { style: { margin: 0 } }, decodeEntities( answer.more_readers ) ),
+			answer.below.length > 0 && el(
+				'div',
+				null,
+				el( 'p', { style: { margin: 0 } }, belowText( answer.below.length ) ),
+				el( 'ul', { style: { margin: '8px 0 0' } }, answer.below.map( ( { id, title, link } ) => el( 'li', { key: id }, el( ExternalLink, { href: link }, decodeEntities( title ) ) ) ) )
+			)
+		);
+	}
+
+	/**
 	 * Offers the audience of the page above, or that of the area if there is none, if the page has another one.
 	 *
 	 * @param {Object}     props          Properties.
@@ -215,7 +282,6 @@
 						variant: 'link',
 						onClick: () => {
 							take( rules );
-							speak( __( 'The audience was taken over. It is stored when you save.', 'intrapress' ) );
 							// The button is gone then.
 							group.current.focus();
 						},
@@ -232,7 +298,12 @@
 				{ direction: 'column', gap: 2, align: 'stretch' },
 				/* translators: %s: rules of an audience, such as "Sales, Hamburg". */
 				coming && el( 'p', { style: { margin: 0 } }, sprintf( __( 'As soon as you change something, the page gets this audience: %s', 'intrapress' ), textOf( coming ) ) ),
-				! answer.is_above_known && isNew && el( 'p', { style: { margin: 0 } }, __( 'You may not edit the page above, so you do not see its whole audience. A new page gets that of its area.', 'intrapress' ) ),
+				! answer.is_above_known && el(
+					'p',
+					{ style: { margin: 0 } },
+					isNew ? __( 'You may not edit the page above, so you do not see its whole audience. A new page gets that of its area.', 'intrapress' ) : __( 'You may not edit the page above, so nothing is said here about whether this page has more readers.', 'intrapress' )
+				),
+				! coming && el( Readers, { answer } ),
 				offer( answer.of_above, __( 'Audience of the page above:', 'intrapress' ), __( 'Take over from above', 'intrapress' ) ),
 				! answer.of_above && offer( answer.of_area, __( 'Audience the area gives:', 'intrapress' ), __( 'Take over from the area', 'intrapress' ) )
 			)
@@ -292,6 +363,7 @@
 				id: editor.getCurrentPostId(),
 				area: now( 'sender' ),
 				storedArea: stored( 'sender' ),
+				storedAudience: stored( 'audience' ) || [],
 				parent: now( 'parent' ) || 0,
 				storedParent: stored( 'parent' ) || 0,
 				order: now( 'menu_order' ) || 0,
@@ -359,12 +431,48 @@
 			};
 		} );
 
+		const take = ( rules ) => {
+			editPost( { audience: rules } );
+			speak( __( 'The audience was taken over. It is stored when you save.', 'intrapress' ) );
+		};
+		const isStored = area === page.storedArea && page.parent === page.storedParent && key( audience ) === key( page.storedAudience );
+		const offered = answer && answer.of_above;
+		// The button of a message that is open takes what is offered now.
+		const latest = useRef( null );
+		latest.current = offered;
+		useMessage( 'intrapress-more-readers', answer ? answer.more_readers : null, isStored, ( leave ) => ( {
+			text: decodeEntities( answer.more_readers ),
+			actions: [
+				offered && {
+					label: __( 'Take over from above', 'intrapress' ),
+					onClick: () => latest.current && take( latest.current ),
+				},
+				{ label: __( 'Leave it', 'intrapress' ), onClick: leave },
+			].filter( Boolean ),
+		} ) );
+		useMessage( 'intrapress-more-readers-below', answer ? answer.below.map( ( { id } ) => id ).join( ' ' ) : null, isStored, () => ( {
+			text: belowText( answer.below.length ),
+			actions: answer.below.slice( 0, LINKED ).map( ( { title, link } ) => ( { label: decodeEntities( title ), url: link } ) ),
+		} ) );
+
 		if ( null === page.area || null === page.audience ) {
 			// The panel for the audience says that it could not be read.
 			return null;
 		}
 
-		return el(
+		// Whoever publishes sees it once more.
+		const check = answer && ( answer.more_readers || answer.below.length > 0 ) && el(
+			PluginPrePublishPanel,
+			{ title: __( 'Compared with the pages above and below', 'intrapress' ), initialOpen: true, icon: false },
+			el(
+				Flex,
+				{ direction: 'column', gap: 2, align: 'stretch' },
+				el( Readers, { answer } ),
+				answer.more_readers && offered && el( 'div', null, el( Button, { variant: 'link', onClick: () => take( offered ) }, __( 'Take over from above', 'intrapress' ) ) )
+			)
+		);
+
+		const panel = el(
 			PluginDocumentSettingPanel,
 			{ name: 'info-page', title: __( 'Place and responsibility', 'intrapress' ) },
 			el(
@@ -379,7 +487,7 @@
 					parent: page.parent,
 					choose: ( parent ) => editPost( { parent } ),
 				} ),
-				answer && el( Offers, { answer, audience, isNew, coming: isNew && page.isUntouched && ! audience.length ? given : null, take: ( rules ) => editPost( { audience: rules } ) } ),
+				answer && el( Offers, { answer, audience, isNew, coming: isNew && page.isUntouched && ! audience.length ? given : null, take } ),
 				el( TextControl, {
 					label: __( 'Order', 'intrapress' ),
 					help: isNew ? __( 'The smallest number stands first. Without one the page comes behind the others.', 'intrapress' ) : __( 'The smallest number stands first.', 'intrapress' ),
@@ -412,6 +520,8 @@
 				review && review <= settings.today && el( 'p', { style: { margin: 0 } }, el( 'strong', null, __( 'Due for review', 'intrapress' ) ) )
 			)
 		);
+
+		return el( Fragment, null, panel, check );
 	}
 
 	wp.plugins.registerPlugin( 'intrapress-info-page', { render: InfoPagePanel, icon: 'media-document' } );

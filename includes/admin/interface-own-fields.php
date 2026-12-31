@@ -19,7 +19,7 @@ defined( 'ABSPATH' ) || exit;
  *
  * @since 0.1.0
  *
- * @phpstan-type Sent array{sender: Scope|null, added: list<Rule>, gone: list<string>, is_given: bool, order?: int}
+ * @phpstan-type Sent array{sender: Scope|null, added: list<Rule>, gone: list<string>, is_given: bool, is_taken: bool, order?: int}
  */
 interface Own_Fields {
 
@@ -34,12 +34,22 @@ interface Own_Fields {
 	public static function gives_audience( int $post_id ): bool;
 
 	/**
-	 * Adds to what was sent about sender and audience what a new content gets by itself. It is asked under the lock, before anything is checked.
+	 * Returns another audience the content can take over, for a choice below its own one.
+	 *
+	 * @since 0.1.0
+	 *
+	 * @param int $post_id ID of the content.
+	 * @return array{label: string, help: string}|null Label and explanation of the choice, or null for none.
+	 */
+	public static function offered_audience( int $post_id ): ?array;
+
+	/**
+	 * Adds to what was sent about sender and audience what a new content gets by itself, or what is taken over. It is asked under the lock, before anything is checked.
 	 *
 	 * @since 0.1.0
 	 *
 	 * @param int          $post_id ID of the content.
-	 * @param array        $sent    What was sent. `is_given` says that the audience is to come by itself, and `order` can be added as the place of the content.
+	 * @param array        $sent    What was sent. `is_given` says that the audience is to come by itself, `is_taken` that the offered one was chosen, and `order` can be added as the place of the content.
 	 * @param array<mixed> $postarr Slashed data as it was handed to WordPress.
 	 * @return array|WP_Error
 	 *

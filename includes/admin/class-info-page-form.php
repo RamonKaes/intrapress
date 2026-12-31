@@ -16,6 +16,7 @@ use IntraPress\Audience\Senders;
 use IntraPress\Capabilities;
 use IntraPress\Info_Pages\Details;
 use IntraPress\Info_Pages\Field;
+use IntraPress\Info_Pages\More_Readers;
 use IntraPress\Info_Pages\New_Page;
 use IntraPress\Info_Pages\Places;
 use IntraPress\Info_Pages\Post_Type;
@@ -24,6 +25,7 @@ use IntraPress\Permissions\Module;
 use IntraPress\Permissions\Scope;
 use IntraPress\Visibility\Tree;
 use IntraPress\Visibility\Tree_Queries;
+use Closure;
 use WP_Error;
 use WP_Post;
 
@@ -77,6 +79,15 @@ final class Info_Page_Form implements Own_Fields {
 	private static array $refused = array();
 
 	/**
+	 * Pages for which the audience of the page above was to be taken over in this request, and there was none.
+	 *
+	 * @since 0.1.0
+	 *
+	 * @var array<int, true>
+	 */
+	private static array $not_taken = array();
+
+	/**
 	 * Registers the hooks.
 	 *
 	 * @since 0.1.0
@@ -89,6 +100,7 @@ final class Info_Page_Form implements Own_Fields {
 		add_filter( 'wp_dropdown_pages', array( self::class, 'leave_out_parent' ), 5, 2 );
 		add_filter( 'post_updated_messages', array( self::class, 'add_messages' ) );
 		add_filter( 'bulk_post_updated_messages', array( self::class, 'add_bulk_messages' ), 10, 2 );
+		add_action( 'admin_notices', array( self::class, 'show_more_readers' ) );
 	}
 
 	/**
@@ -104,7 +116,7 @@ final class Info_Page_Form implements Own_Fields {
 		wp_enqueue_script(
 			self::SCRIPT,
 			plugins_url( 'assets/js/info-page-panel.js', \IntraPress\PLUGIN_FILE ),
-			array( 'wp-a11y', 'wp-api-fetch', 'wp-components', 'wp-data', 'wp-editor', 'wp-element', 'wp-hooks', 'wp-html-entities', 'wp-i18n', 'wp-plugins' ),
+			array( 'wp-a11y', 'wp-api-fetch', 'wp-components', 'wp-data', 'wp-editor', 'wp-element', 'wp-hooks', 'wp-html-entities', 'wp-i18n', 'wp-notices', 'wp-plugins' ),
 			\IntraPress\VERSION,
 			array( 'in_footer' => true )
 		);
@@ -203,7 +215,11 @@ final class Info_Page_Form implements Own_Fields {
 			printf( '<p><label for="parent_id">%1$s</label><br /><select name="parent_id" id="parent_id" class="widefat" aria-describedby="%2$s-above-help">%3$s</select></p>', esc_html__( 'Page above', 'intrapress' ), esc_attr( self::FORM ), $options );
 			// Whoever saves an old form means what they have chosen in it, see `Tree_Changes`.
 			printf( '<input type="hidden" name="%1$s" value="%2$d" />', esc_attr( Tree_Queries::SHOWN ), (int) $shown );
-			$help = array( __( 'The pages of its area. With another area it goes to the top there.', 'intrapress' ), Places::staying( $post->ID ) );
+			$help = array(
+				__( 'The pages of its area. With another area it goes to the top there.', 'intrapress' ),
+				Places::staying( $post->ID ),
+				$shown > 0 && ! $is_new && ! current_user_can( 'edit_post', $shown ) ? More_Readers::unknown() : '',
+			);
 		} else {
 			$help = array( __( 'Choose an area and save. Then the pages it can stand below are here.', 'intrapress' ) );
 		}
@@ -314,7 +330,102 @@ final class Info_Page_Form implements Own_Fields {
 	}
 
 	/**
-	 * Adds audience and place to a page that gets its first area.
+	 * Offers the audience of the page above, if the page has another one.
+	 *
+	 * @since 0.1.0
+	 *
+	 * @param int $post_id ID of the page.
+	 * @return array{label: string, help: string}|null
+	 */
+	public static function offered_audience( int $post_id ): ?array {
+		$post  = get_post( $post_id );
+		$area  = null === $post ? null : Senders::of( $post_id );
+		$above = $area instanceof Scope && null !== $post ? New_Page::above( $area, (int) Tree::above( $post ) ) : 0;
+		$rules = $area instanceof Scope ? New_Page::audience_of_above( $area, $above ) : null;
+		$own   = Audiences::of( $post_id );
+		if ( null === $post || ! is_array( $rules ) || ! is_array( $own ) || self::keys( $rules ) === self::keys( $own ) ) {
+			return null;
+		}
+		$labels = array_map( static fn ( Rule $rule ): string => $rule->label(), $rules );
+
+		return array(
+			'label' => __( 'Take over the audience of the page above', 'intrapress' ),
+			'help'  => implode(
+				' ',
+				array_filter(
+					array(
+						/* translators: %s: rules of an audience, such as "Sales, Hamburg". */
+						sprintf( __( 'It is: %s.', 'intrapress' ), array() === $labels ? __( 'Nobody', 'intrapress' ) : implode( '; ', $labels ) ),
+						More_Readers::sentence( More_Readers::rules( $own, $above ) ),
+					)
+				)
+			),
+		);
+	}
+
+	/**
+	 * Returns the keys of rules in the same order each time.
+	 *
+	 * @since 0.1.0
+	 *
+	 * @param Rule[] $rules Rules.
+	 * @return list<string>
+	 *
+	 * @phpstan-param list<Rule> $rules
+	 */
+	private static function keys( array $rules ): array {
+		$keys = array_map( static fn ( Rule $rule ): string => $rule->key(), $rules );
+		sort( $keys );
+
+		return $keys;
+	}
+
+	/**
+	 * Puts the audience of the page above in the place of the one a page has. What is added in the same form comes on top.
+	 *
+	 * @since 0.1.0
+	 *
+	 * @param int     $post_id ID of the page.
+	 * @param array   $sent    What was sent.
+	 * @param mixed[] $postarr Slashed data as it was handed to WordPress.
+	 * @return array|WP_Error
+	 *
+	 * @phpstan-param Sent $sent
+	 * @phpstan-return Sent|WP_Error
+	 */
+	private static function take_over( int $post_id, array $sent, array $postarr ): array|WP_Error {
+		$area   = $sent['sender'] ?? Senders::of( $post_id, true );
+		$rules  = $area instanceof Scope ? New_Page::audience_of_above( $area, self::chosen_above( $area, $postarr ) ) : null;
+		$before = Audiences::of( $post_id );
+		if ( $rules instanceof WP_Error || $before instanceof WP_Error ) {
+			return $rules instanceof WP_Error ? $rules : $before;
+		}
+		if ( null === $rules ) {
+			self::$not_taken[ $post_id ] = true;
+			return $sent;
+		}
+		$has           = static fn ( array $keys ): Closure => static fn ( Rule $rule ): bool => ! in_array( $rule->key(), $keys, true );
+		$sent['gone']  = array_values( array_diff( self::keys( $before ), self::keys( $rules ) ) );
+		$sent['added'] = array_values( array_filter( array( ...$rules, ...array_filter( $sent['added'], $has( self::keys( $rules ) ) ) ), $has( array_diff( self::keys( $before ), $sent['gone'] ) ) ) );
+
+		return $sent;
+	}
+
+	/**
+	 * Returns the page above that was chosen in the form, if the page can stand there.
+	 *
+	 * @since 0.1.0
+	 *
+	 * @param Scope   $area    Area the page has then.
+	 * @param mixed[] $postarr Slashed data as it was handed to WordPress.
+	 * @return int ID, or 0 for none.
+	 */
+	private static function chosen_above( Scope $area, array $postarr ): int {
+		return New_Page::above( $area, is_numeric( $postarr['post_parent'] ?? null ) ? (int) $postarr['post_parent'] : 0 );
+	}
+
+	/**
+	 * Adds audience and place to a page that gets its first area, and takes over the audience of the page above if that was chosen.
 	 *
 	 * @since 0.1.0
 	 *
@@ -327,12 +438,15 @@ final class Info_Page_Form implements Own_Fields {
 	 * @phpstan-return Sent|WP_Error
 	 */
 	public static function fill( int $post_id, array $sent, array $postarr ): array|WP_Error {
+		if ( $sent['is_taken'] ) {
+			return self::take_over( $post_id, $sent, $postarr );
+		}
 		$area = $sent['sender'];
 		if ( null === $area || ! New_Page::is_new( $post_id ) ) {
 			return $sent;
 		}
 		self::$new[ $post_id ] = true;
-		$above                 = New_Page::above( $area, is_numeric( $postarr['post_parent'] ?? null ) ? (int) $postarr['post_parent'] : 0 );
+		$above                 = self::chosen_above( $area, $postarr );
 		if ( $sent['is_given'] && array() === Audiences::keys( $post_id ) ) {
 			$rules = New_Page::audience( $area, $above );
 			if ( $rules instanceof WP_Error ) {
@@ -442,8 +556,10 @@ final class Info_Page_Form implements Own_Fields {
 		// phpcs:enable
 		$post     = get_post( $post_id );
 		$is_moved = null === $above || $above === $shown || null === $post || Tree::above( $post ) === $above;
+		$is_taken = ! isset( self::$not_taken[ $post_id ] );
+		unset( self::$not_taken[ $post_id ] );
 
-		return array( ...self::$refused[ $post_id ] ?? array(), ...$is_moved ? array() : array( 'above' ) );
+		return array( ...self::$refused[ $post_id ] ?? array(), ...$is_moved ? array() : array( 'above' ), ...$is_taken ? array() : array( 'taken' ) );
 	}
 
 	/**
@@ -458,9 +574,42 @@ final class Info_Page_Form implements Own_Fields {
 		return match ( $name ) {
 			'person' => __( 'The responsible person was not changed. You can choose yourself, or somebody whose assignments you see.', 'intrapress' ),
 			'review' => __( 'The review date was not changed. A page that is published needs one.', 'intrapress' ),
+			'taken'  => __( 'No audience was taken over: there is no page above, or you may not write to all its readers.', 'intrapress' ),
 			'above'  => __( 'The page does not stand below the one you chose: that one belongs to another area, or stands below this page itself. Please look at where it stands now.', 'intrapress' ),
 			default  => '',
 		};
+	}
+
+	/**
+	 * Says after saving if the page has more readers than the one above it, or those below it more than the page. The block editor does so before.
+	 *
+	 * @since 0.1.0
+	 */
+	public static function show_more_readers(): void {
+		$screen = get_current_screen();
+		$post   = get_post();
+		// phpcs:ignore WordPress.Security.NonceVerification.Recommended -- WordPress puts it there after saving. Nothing is changed.
+		if ( ! isset( $_GET['message'] ) || 'post' !== $screen?->base || $screen->is_block_editor() || ! $post instanceof WP_Post || Post_Type::NAME !== $post->post_type ) {
+			return;
+		}
+		// Both ask what may be told.
+		$sentence = More_Readers::sentence( More_Readers::of_page( $post ) );
+		$below    = More_Readers::below( $post->ID );
+		$html     = '' === $sentence ? '' : '<p>' . esc_html( $sentence ) . '</p>';
+		if ( array() !== $below ) {
+			$links = array_map( static fn ( WP_Post $page ): string => sprintf( '<li><a href="%1$s">%2$s</a></li>', esc_url( (string) get_edit_post_link( $page ) ), esc_html( Places::title( $page ) ) ), $below );
+			$html .= '<p>' . esc_html( More_Readers::sentence_below( count( $below ) ) ) . '</p><ul class="ul-disc">' . implode( '', $links ) . '</ul>';
+		}
+		if ( '' !== $html ) {
+			wp_admin_notice(
+				$html,
+				array(
+					'type'           => 'warning',
+					'dismissible'    => true,
+					'paragraph_wrap' => false,
+				)
+			);
+		}
 	}
 
 	/**

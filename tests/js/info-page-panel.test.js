@@ -39,6 +39,7 @@ async function open( stored, answers, more = {} ) {
 	const edits = {};
 	const filters = [];
 	const spoken = [];
+	const messages = new Map();
 	const requests = [];
 	const timers = [];
 	let Panel = null;
@@ -77,9 +78,10 @@ async function open( stored, answers, more = {} ) {
 		effect.needs = needs;
 	};
 	const wp = {
-		i18n: { __: ( text ) => text, sprintf: ( text, ...values ) => text.replace( /%s/g, () => values.shift() ) },
+		i18n: { __: ( text ) => text, _n: ( one, many, count ) => ( 1 === count ? one : many ), sprintf: ( text, ...values ) => text.replace( /%s/g, () => values.shift() ) },
 		element: {
 			createElement: ( type, props, ...children ) => ( { type, props: props || {}, children } ),
+			Fragment: 'Fragment',
 			useEffect,
 			useRef: ( value ) => hook( () => ( { current: value } ) ),
 			useState: ( value ) => {
@@ -89,11 +91,15 @@ async function open( stored, answers, more = {} ) {
 				} ];
 			},
 		},
-		data: { useSelect: ( select ) => select( () => editor ), useDispatch: () => ( { editPost } ) },
+		data: { useSelect: ( select ) => select( () => editor ), useDispatch: () => ( {
+			editPost,
+			createWarningNotice: ( text, { id, actions } ) => messages.set( id, { text, actions } ),
+			removeNotice: ( id ) => messages.delete( id ),
+		} ) },
 		a11y: { speak: ( text ) => spoken.push( text ) },
 		htmlEntities: { decodeEntities: ( text ) => text.replace( /&amp;/g, '&' ) },
-		components: Object.fromEntries( [ 'Button', 'ComboboxControl', 'Flex', 'Notice', 'Spinner', 'TextControl' ].map( ( name ) => [ name, name ] ) ),
-		editor: { PluginDocumentSettingPanel: 'PluginDocumentSettingPanel' },
+		components: Object.fromEntries( [ 'Button', 'ComboboxControl', 'ExternalLink', 'Flex', 'Notice', 'Spinner', 'TextControl' ].map( ( name ) => [ name, name ] ) ),
+		editor: { PluginDocumentSettingPanel: 'PluginDocumentSettingPanel', PluginPrePublishPanel: 'PluginPrePublishPanel' },
 		hooks: { addFilter: ( name, by, filter ) => filters.push( [ name, filter ] ) },
 		plugins: { registerPlugin: ( name, { render } ) => {
 			Panel = render;
@@ -107,7 +113,7 @@ async function open( stored, answers, more = {} ) {
 				return Promise.resolve( [ { user: 3, user_name: 'Kim' }, { user: 3, user_name: 'Kim' }, { user: 5, user_name: 'Robin' } ] );
 			}
 			const answer = answers[ `${ data.area } ${ data.parent }` ];
-			return answer ? Promise.resolve( { of_area: null, of_above: null, is_above_known: true, outsider: '', ...answer } ) : Promise.reject( new Error( 'No.' ) );
+			return answer ? Promise.resolve( { of_area: null, of_above: null, is_above_known: true, more_readers: '', below: [], outsider: '', ...( 'function' === typeof answer ? answer( data ) : answer ) } ) : Promise.reject( new Error( 'No.' ) );
 		},
 	};
 	const settings = { separator: ', ', only: '', me: { id: 5, name: 'Robin' }, canSearch: true, staying: '', firstReview: '2027-12-31', today: '2026-12-31', first: '1000-01-01', last: '9999-12-31', ...more };
@@ -176,6 +182,12 @@ async function open( stored, answers, more = {} ) {
 		spoken,
 		field: byLabel,
 		text: () => seen.map( ( { text } ) => text || '' ).join( '\n' ),
+		messages: () => Object.fromEntries( Array.from( messages, ( [ id, { text, actions } ] ) => [ id, [ text, ...Array.from( actions, ( { label, url } ) => label + ( url ? ` ${ url }` : '' ) ) ] ] ) ),
+		isChecked: () => seen.some( ( { type } ) => 'PluginPrePublishPanel' === type ),
+		async answer( id, label ) {
+			messages.get( id ).actions.find( ( action ) => label === action.label ).onClick();
+			await settle();
+		},
 		async edit( values ) {
 			editPost( values );
 			await settle();
@@ -337,4 +349,86 @@ test( 'nothing is offered if the audience could not be read', async () => {
 	const page = await open( { sender: null, audience: null, status: 'publish' }, ANSWERS );
 	assert.equal( page.text(), '' );
 	assert.deepEqual( page.sent(), { id: 7 } );
+} );
+
+const ABOVE = 'intrapress-more-readers';
+const BELOW = 'intrapress-more-readers-below';
+
+/**
+ * Answers as the server does below a page for Sales: whoever else can read the page is named.
+ *
+ * @param {Object} data What was asked.
+ * @return {Object} Answer.
+ */
+const compared = ( { audience } ) => {
+	const others = audience.filter( ( { department } ) => 4 !== department ).map( ( { label } ) => label );
+	return { of_area: [ rule( 4 ) ], of_above: [ rule( 4 ) ], more_readers: others.length ? `Not above: ${ others.join( '; ' ) } &amp; more.` : '' };
+};
+const STORED = { sender: SALES, parent: 20, audience: [ rule( 4 ) ], status: 'publish' };
+
+test( 'more readers than above are said as soon as it is so', async () => {
+	const page = await open( STORED, { [ `${ SALES } 20` ]: compared } );
+	assert.deepEqual( page.messages(), {} );
+	assert.equal( page.isChecked(), false );
+	await page.edit( { audience: [ rule( 4 ), rule( 6 ) ] } );
+	assert.deepEqual( page.messages(), { [ ABOVE ]: [ 'Not above: Department 6 & more.', 'Take over from above', 'Leave it' ] } );
+	assert.equal( page.text().split( 'Not above: Department 6 & more.' ).length, 3, 'The panel says it as well, and the check before publishing.' );
+	assert.equal( page.isChecked(), true );
+	// Saving does not close it.
+	await page.store();
+	assert.deepEqual( Object.keys( page.messages() ), [ ABOVE ] );
+	await page.answer( ABOVE, 'Take over from above' );
+	assert.deepEqual( page.edits.audience, [ rule( 4 ) ] );
+	assert.deepEqual( page.messages(), {} );
+	assert.equal( page.spoken.length, 1 );
+	assert.equal( page.isChecked(), false );
+} );
+
+test( 'what somebody leaves is not said again, but another one is', async () => {
+	const page = await open( STORED, { [ `${ SALES } 20` ]: compared } );
+	await page.edit( { audience: [ rule( 6 ) ] } );
+	await page.answer( ABOVE, 'Leave it' );
+	assert.deepEqual( page.messages(), {} );
+	assert.match( page.text(), /Not above: Department 6/, 'It stays in the panel.' );
+	await page.edit( { audience: [ rule( 6 ), rule( 9 ) ] } );
+	assert.match( page.messages()[ ABOVE ][ 0 ], /Department 9/ );
+	await page.edit( { audience: [ rule( 6 ) ] } );
+	assert.deepEqual( page.messages(), {} );
+} );
+
+test( 'what is stored like that is not said when the editor opens', async () => {
+	const page = await open( { ...STORED, audience: [ rule( 6 ) ] }, { [ `${ SALES } 20` ]: compared } );
+	assert.deepEqual( page.messages(), {} );
+	assert.match( page.text(), /Not above: Department 6/ );
+	await page.edit( { audience: [ rule( 9 ) ] } );
+	assert.deepEqual( Object.keys( page.messages() ), [ ABOVE ] );
+} );
+
+test( 'without a right to write to them nothing can be taken over', async () => {
+	const page = await open( STORED, { [ `${ SALES } 20` ]: ( data ) => ( { ...compared( data ), of_above: null } ) } );
+	await page.edit( { audience: [ rule( 6 ) ] } );
+	assert.deepEqual( page.messages()[ ABOVE ].slice( 1 ), [ 'Leave it' ] );
+} );
+
+test( 'a page above that is not known is said once', async () => {
+	const unknown = { [ `${ SALES } 20` ]: { of_area: [ rule( 4 ) ], is_above_known: false } };
+	const page = await open( STORED, unknown );
+	assert.match( page.text(), /nothing is said here/ );
+	assert.doesNotMatch( page.text(), /A new page gets/ );
+	assert.deepEqual( page.messages(), {} );
+	const fresh = await open( { parent: 20 }, unknown );
+	await fresh.edit( { sender: SALES, parent: 20 } );
+	assert.doesNotMatch( fresh.text(), /nothing is said here/ );
+} );
+
+test( 'pages below with more readers are named with their editor', async () => {
+	const names = [ 'One &amp; two', 'Three', 'Four', 'Five', 'Six', 'Seven' ];
+	const below = names.map( ( title, index ) => ( { id: index + 30, title, link: `/${ index + 30 }` } ) );
+	const page = await open( STORED, { [ `${ SALES } 20` ]: ( { audience } ) => ( { below: 6 === audience[ 0 ].department ? below : below.slice( 0, 1 ) } ) } );
+	assert.deepEqual( page.messages(), {} );
+	assert.match( page.text(), /1 page directly below.*\n+One & two/ );
+	await page.edit( { audience: [ rule( 6 ) ] } );
+	assert.deepEqual( page.messages()[ BELOW ], [ '6 pages directly below this one reach people who do not see this one.', 'One & two /30', 'Three /31', 'Four /32', 'Five /33', 'Six /34' ] );
+	assert.match( page.text(), /Seven/, 'The panel has all of them.' );
+	assert.equal( page.isChecked(), true );
 } );

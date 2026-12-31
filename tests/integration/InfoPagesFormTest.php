@@ -12,6 +12,7 @@ use IntraPress\Admin\Content_Form;
 use IntraPress\Admin\Info_Page_Form;
 use IntraPress\Audience\Editor;
 use IntraPress\Audience\Senders;
+use IntraPress\Database\Lock;
 use IntraPress\Info_Pages\Details;
 use IntraPress\Info_Pages\Field;
 use IntraPress\Info_Pages\Post_Type;
@@ -294,6 +295,116 @@ final class InfoPagesFormTest extends WP_UnitTestCase {
 		$this->assertArrayNotHasKey( 'given', $this->untouched( $id )['intrapress_audience'] );
 		$this->send( $id, $this->untouched( $id ) );
 		$this->assertSame( array(), $this->stored( $id )[1] );
+	}
+
+	/**
+	 * Returns the choice to take over an audience, with its explanation.
+	 *
+	 * @param int $post_id ID of the page.
+	 * @return string Empty without one.
+	 */
+	private function offer( int $post_id ): string {
+		return 1 === preg_match( '#<p><label><input type="checkbox" name="intrapress_audience\[given\]" value="offered".*?</p>#s', $this->box( $post_id, array( Audience_Box::class, 'show' ) ), $found ) ? trim( wp_strip_all_tags( $found[0] ) ) : '';
+	}
+
+	public function test_the_audience_of_the_page_above_can_be_taken_over(): void {
+		$this->log_in( 'head_of_department' );
+		Departments::add( 'Field Sales', $this->sales );
+		$team  = "department-$this->sales";
+		$all   = "departments-$this->sales";
+		$above = $this->page( $this->sales, 0, array(), array( $team ) );
+		$page  = $this->page( $this->sales, $above, array(), array( $all ) );
+		$take  = array( 'intrapress_audience' => array( 'given' => 'offered' ) );
+		$this->assertSame( 'Take over the audience of the page aboveIt is: Sales without sub-departments. This page reaches people who do not see the one above it: Sales with sub-departments.', $this->offer( $page ) );
+		$this->assertArrayNotHasKey( 'given', $this->untouched( $page )['intrapress_audience'], 'Nobody has marked it yet.' );
+		$old   = $this->untouched( $page );
+		$depth = array();
+		add_action(
+			'save_post',
+			static function () use ( &$depth ): void {
+				$depth[] = array_sum( array_column( ( new \ReflectionClass( Lock::class ) )->getStaticPropertyValue( 'held' ), 'depth' ) );
+			}
+		);
+		$this->assertSame( '', $this->send( $page, $old, $take ) );
+		$this->assertSame( array( $team ), $this->stored( $page )[1] );
+		$this->assertSame( '', $this->offer( $page ) );
+		// Once more with the same form: there is nothing to do, and nobody is locked out.
+		$this->assertSame( '', $this->send( $page, $old, $take + array( 'post_title' => 'New title' ) ) );
+		$this->assertSame( array( 'New title', array( $team ) ), array( get_post( $page )->post_title, $this->stored( $page )[1] ) );
+		$this->assertSame( array( 0 ), array_values( array_unique( $depth ) ), 'Other plugins do their work after the lock is free.' );
+
+		// What is added beside it comes on top, and what is marked as chosen goes all the same.
+		$this->with( $page, array( $all ) );
+		$this->with( $above, array( "$team-position-" . Departments::add_position( 'Lead' ) ) );
+		$added                         = $take;
+		$added['intrapress_audience'] += array( 'department' => (string) $this->sales, 'sub_departments' => '' ); // phpcs:ignore WordPress.Arrays.ArrayDeclarationSpacing -- One rule.
+		$this->assertSame( '', $this->send( $page, $this->untouched( $page ), $added ) );
+		$this->assertEqualsCanonicalizing( array( $team, ...$this->stored( $above )[1] ), $this->stored( $page )[1] );
+	}
+
+	public function test_an_audience_is_taken_over_only_from_a_page_that_gives_one(): void {
+		$this->log_in( 'head_of_department' );
+		$all    = "departments-$this->sales";
+		$others = $this->page( $this->sales, 0, array(), array( $all, "departments-$this->it" ) );
+		$narrow = $this->page( $this->sales );
+		$page   = $this->page( $this->sales, $others, array(), array( $all ) );
+		$take   = array( 'intrapress_audience' => array( 'given' => 'offered' ) );
+		$this->assertSame( '', $this->offer( $page ) );
+		$this->assertStringContainsString( 'so nothing is said here about whether this page has more readers.', $this->box( $page ) );
+		$this->assertSame( 'No audience was taken over: there is no page above, or you may not write to all its readers.', $this->send( $page, $this->untouched( $page ), $take ) );
+		$this->assertSame( array( $all ), $this->stored( $page )[1] );
+		// The page above is the one that was chosen with the same form.
+		$this->assertSame( '', $this->send( $page, $this->untouched( $page ), $take + array( 'parent_id' => $narrow ) ) );
+		$this->assertSame( array( array( "department-$this->sales" ), $narrow ), array_slice( $this->stored( $page ), 1, 2 ) );
+		$this->assertStringNotContainsString( 'nothing is said here', $this->box( $page ) );
+		$this->assertSame( '', $this->offer( $narrow ), 'Nothing stands above it.' );
+		// A form that was opened when the page was new takes over nothing.
+		$this->with( $page, array( $all ) );
+		$this->assertSame( '', $this->send( $page, $this->untouched( $page ), array( 'intrapress_audience' => array( 'given' => '1' ) ) ) );
+		$this->assertSame( array( $all ), $this->stored( $page )[1] );
+	}
+
+	public function test_more_readers_are_told_after_saving(): void {
+		$this->log_in( 'head_of_department' );
+		Departments::add( 'Field Sales', $this->sales );
+		$team  = array( "department-$this->sales" );
+		$above = $this->page( $this->sales, 0, array(), $team );
+		$page  = $this->page( $this->sales, $above, array( 'post_title' => 'Shoes &amp; <i>more</i>' ), array( "departments-$this->sales" ) );
+		$this->page( $this->sales, $above, array( 'post_title' => 'Of others' ), array( "departments-$this->it" ) );
+		$say = function ( int $post_id, array $changes = array() ): string {
+			$this->send( $post_id, $this->untouched( $post_id ), $changes );
+			get_current_screen()->is_block_editor( false );
+			ob_start();
+			Info_Page_Form::show_more_readers();
+			return (string) ob_get_clean();
+		};
+		$this->assertStringContainsString( '<p>This page reaches people who do not see the one above it: Sales with sub-departments.</p>', $say( $page ) );
+		$html = $say( $above );
+		$this->assertStringContainsString( '<p>1 page directly below this one reaches people who do not see this one.</p>', $html );
+		$this->assertStringContainsString( sprintf( '<li><a href="%s">Shoes & more</a></li>', get_edit_post_link( $page, 'raw' ) ), html_entity_decode( $html ) );
+		$this->assertStringContainsString( 'Shoes &amp; more', $html );
+		$this->assertStringNotContainsString( 'Of others', $html );
+
+		// Not in the block editor, not before anything is saved, and not for whoever may not edit it.
+		get_current_screen()->is_block_editor( true );
+		$show = static function (): string {
+			ob_start();
+			Info_Page_Form::show_more_readers();
+			return (string) ob_get_clean();
+		};
+		$this->assertSame( '', $show() );
+		get_current_screen()->is_block_editor( false );
+		$this->assertSame( $html, $show() );
+		$message = $_GET; // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- The address of this page.
+		$_GET    = array();
+		$this->assertSame( '', $show() );
+		$_GET = $message;
+		wp_set_current_user( Grants::person() );
+		$this->assertSame( '', $show() );
+
+		$this->log_in( 'head_of_department' );
+		$this->assertSame( '', $say( $page, array( 'intrapress_audience' => array( 'given' => 'offered' ) ) ) );
+		$this->assertSame( '', $say( $above ) );
 	}
 
 	public function test_the_page_above_is_chosen_from_what_somebody_sees_of_the_area(): void {

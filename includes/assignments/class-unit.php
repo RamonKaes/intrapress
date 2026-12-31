@@ -97,6 +97,42 @@ final class Unit {
 	}
 
 	/**
+	 * Tells whether another unit is part of this one: whatever it names, this one names it too or leaves it open.
+	 *
+	 * It goes by what they name. Somebody who works for a department at all locations belongs to it at Hamburg, and not to Hamburg as such.
+	 *
+	 * @since 0.1.0
+	 *
+	 * @param self $other Other unit.
+	 * @return bool
+	 */
+	public function contains( self $other ): bool {
+		if ( $this->is_everybody || $other->is_nobody() ) {
+			return true;
+		}
+		if ( $this->is_nobody() ) {
+			return false;
+		}
+
+		return self::has_all( $this->department_ids, $other->department_ids )
+			&& self::has_all( $this->location_ids, $other->location_ids )
+			&& in_array( $this->position_id, array( 0, $other->position_id ), true );
+	}
+
+	/**
+	 * Tells whether a list has everything of another one.
+	 *
+	 * @since 0.1.0
+	 *
+	 * @param list<int>|null $own    IDs, or null if it has any.
+	 * @param list<int>|null $others IDs, or null if it has any.
+	 * @return bool
+	 */
+	private static function has_all( ?array $own, ?array $others ): bool {
+		return null === $own || ( null !== $others && array() === array_diff( $others, $own ) );
+	}
+
+	/**
 	 * Tells whether an assignment belongs to the unit, whenever it holds.
 	 *
 	 * @since 0.1.0

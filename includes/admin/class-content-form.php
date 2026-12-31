@@ -76,7 +76,7 @@ final class Content_Form {
 	 * What was sent for the contents of this request, by their ID:
 	 *
 	 * - `sender`, `added`, `gone`: sender, and rules that come and go
-	 * - `is_given`, `order`: whether the audience comes by itself, and the place a new content gets, see `Own_Fields::fill()`
+	 * - `is_given`, `is_taken`, `order`: whether the audience comes by itself or is taken over, and the place a new content gets, see `Own_Fields::fill()`
 	 * - `error`: why they were refused
 	 * - `is_stopped`: whether nothing at all is stored because of that
 	 * - `is_incomplete`: whether something else of the form could not be stored
@@ -91,7 +91,7 @@ final class Content_Form {
 	 *
 	 * @since 0.1.0
 	 *
-	 * @var array<int, array{sender: Scope|null, added: list<Rule>, gone: list<string>, is_given: bool, order?: int, error: WP_Error|null, is_stopped: bool, is_incomplete: bool, may_edit: bool, was: string, status: string|null, is_out: bool, data: mixed[], is_begun: bool, is_stored: bool, exchange: Exchange, level: int}>
+	 * @var array<int, array{sender: Scope|null, added: list<Rule>, gone: list<string>, is_given: bool, is_taken: bool, order?: int, error: WP_Error|null, is_stopped: bool, is_incomplete: bool, may_edit: bool, was: string, status: string|null, is_out: bool, data: mixed[], is_begun: bool, is_stored: bool, exchange: Exchange, level: int}>
 	 */
 	private static array $sent = array();
 
@@ -176,6 +176,7 @@ final class Content_Form {
 			'added'    => array(),
 			'gone'     => array(),
 			'is_given' => false,
+			'is_taken' => false,
 		);
 		// The block editor stores the content with the REST API first, and sends the boxes of other plugins after it in a form that says nothing about the content.
 		$is_whole = 'editpost' === ( $postarr['action'] ?? '' ) && ! isset( $_GET['meta-box-loader'] ); // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- WordPress has checked the nonce of the form.
@@ -191,7 +192,7 @@ final class Content_Form {
 			$sent = $nothing;
 		}
 		$exchange = new Exchange( $id );
-		$changes  = null !== $sent['sender'] || null !== self::rules( $sent );
+		$changes  = null !== $sent['sender'] || null !== self::rules( $sent ) || $sent['is_taken'];
 		$status   = is_string( $postarr['post_status'] ?? null ) ? $postarr['post_status'] : 'draft';
 		$own      = self::fields( $post->post_type );
 		$error    = $changes ? $exchange->begin() : null;
@@ -199,6 +200,10 @@ final class Content_Form {
 			$filled = null === $own ? $sent : $own::fill( $id, $sent, $postarr );
 			$error  = $filled instanceof WP_Error ? $filled : self::refusal( $id, $filled, $status );
 			$sent   = $filled instanceof WP_Error ? $sent : $filled;
+			if ( null === $sent['sender'] && null === self::rules( $sent ) ) {
+				// What was to be taken over is what the content has.
+				$exchange->release();
+			}
 		}
 		$is_stopped = null !== $error && Publication::is_out( $post->post_status ) && Publication::is_out( $status );
 		if ( null !== $error ) {

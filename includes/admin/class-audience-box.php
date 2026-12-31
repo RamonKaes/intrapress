@@ -201,6 +201,16 @@ final class Audience_Box {
 		if ( $reach instanceof Reach ) {
 			echo '<p>' . esc_html( $reach->text() ) . '</p>';
 		}
+		$offer = null === $own ? null : $own::offered_audience( $post->ID );
+		if ( null !== $offer ) {
+			// It is another value than for a new content, so that an old form does not take over anything.
+			printf(
+				'<p><label><input type="checkbox" name="%1$s[given]" value="offered" aria-describedby="%1$s-given-help" /> %2$s</label><br /><span class="description" id="%1$s-given-help">%3$s</span></p>',
+				esc_attr( self::FORM ),
+				esc_html( $offer['label'] ),
+				esc_html( $offer['help'] )
+			);
+		}
 	}
 
 	/**
@@ -287,6 +297,7 @@ final class Audience_Box {
 			'sender'   => null !== $shown && true === $sender?->equals( $shown ) && null !== Senders::of( $post_id, true ) ? null : $sender,
 			'added'    => self::added( $sent ),
 			'is_given' => '1' === $text( 'given' ),
+			'is_taken' => 'offered' === $text( 'given' ),
 			'gone'     => array_values( array_diff( self::texts( $sent['shown'] ?? array() ), self::texts( $sent['kept'] ?? array() ) ) ),
 		);
 	}

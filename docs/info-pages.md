@@ -75,6 +75,26 @@ Readers have to know whom to tell about a mistake, and somebody has to look at a
 | Erase Personal Data | Takes the person from all pages |
 | Privacy policy guide | Suggests a text |
 
+## More readers than the page above
+
+A page below another one can be meant for more people than that one. This is allowed: whoever does not see the page above finds this one a level higher, see [visibility.md](visibility.md#contents-below-others). But it is often a mistake, so the editors say it, and never refuse it.
+
+**Rules are compared, not people.** Each rule of the page has to be part of one rule of the page above, by the departments and locations there are now:
+
+| Above | Page | Said |
+| --- | --- | --- |
+| Sales with sub-departments | A sub-department of Sales, Sales at Hamburg, team leads in Sales | Nothing |
+| Everybody at Hamburg | Sales at Hamburg | Nothing |
+| Sales without sub-departments | Sales with sub-departments | More readers, as soon as Sales has a sub-department |
+| Sales at Hamburg | Sales, or everybody at Hamburg | More readers |
+| Sales; Support | A department above both of them, with sub-departments | More readers, also if it has no other ones |
+
+People change every day, and a hint that comes and goes with them would help nobody. So it is no protection either: somebody in Sales who works at all locations sees a page for Sales at Hamburg, and none for everybody at Hamburg.
+
+- The page is compared with the one that whoever edits it sees above it, and only if they may edit that one. Otherwise they do not know its whole audience, and the editor says that it cannot be compared. Nothing is ever said about a page they do not see.
+- If a page gets fewer readers, the pages directly below it can have more than the page. They are named with a link, those they may edit.
+- `Info_Pages\More_Readers` does the comparison, for both editors.
+
 ## In the block editor
 
 The panel **Area and audience** is that of news with other words. The panel **Place and responsibility** has the rest. It asks the server as soon as an area is chosen, see [below](#what-an-editor-asks-before-saving).
@@ -83,6 +103,7 @@ The panel **Area and audience** is that of news with other words. The panel **Pl
 - **The audience of a new page follows** its area and the page above, until somebody chooses another one. A page nobody has touched stays as it is, as in WordPress, and the panel says what it will get. An audience that was emptied is sent as empty: otherwise the server would take it for nothing said and fill it in again. The same goes for an order
   of 0 and a review date that was taken away.
 - **A page that has an area** gets no other audience by itself. If it has another one than the page above, or than its area gives if there is none above, there is a button to take that over. It is an ordinary change and stored with the page.
+- **More readers** than the page above, or pages below with more than this one, are said in a message as soon as it is so, before anything is saved. **Take over from above** changes the audience in the editor, **Leave it** closes the message. The panel and the check before publishing go on saying it. What was stored like that already when the editor was opened stands only there.
 - **The responsible person** is found by name among those whose assignments somebody sees. Department and location stand behind the name for those who may read them.
 - What the panel says about the responsible person and the review date is the same as in the classic editor.
 
@@ -96,6 +117,7 @@ The boxes have the same names and fields.
 - **A new page** shows what it gets: whoever writes is responsible, the first review is in a year, and the mark **As the area gives it** stands for the audience. What is added beside the mark comes on top, and without it the page is for nobody. An empty order is the last place. The mark is gone as soon as the page has an area.
 - **The responsible person** is whoever is there now, or oneself. Everybody else is found by username or email address, as in the other forms of the plugin. The refusal is the same whether there is no account or one that somebody may not choose. Then the page does not go live either.
 - **If the responsible person does not belong to the audience,** the form says so to those who see all assignments of this person. To others it says nothing, as it would tell of assignments.
+- **More readers** than the page above, and pages below with more than this one, are said after each saving. In the box for the audience the one of the page above can be taken over with a checkbox. It puts it in the place of the old one; a rule that is added in the same form comes on top.
 - **An old form takes nothing back:** what a colleague has changed in the meantime stays, unless somebody has changed the same field. A page above that was not taken is told on the next page.
 - If the theme has templates for info pages, WordPress shows a choice of the parent beside them. It is left out: it would name pages of every area.
 
@@ -133,6 +155,8 @@ those below it are left out.
 | `of_area` | The audience the area gives, `null` if whoever asks may not write to it |
 | `of_above` | That of the page above. `null` if there is none, and for whoever may not edit it or not write to its audience. |
 | `is_above_known` | Whether they may know the audience of the page above. A page that is hidden, or cannot stand there, counts as none. |
+| `more_readers` | A sentence if the page has [more readers](#more-readers-than-the-page-above) than the one above it. Empty also for whoever may not know it. |
+| `below` | The pages directly below that have more readers than this one would have, with `id`, `title` and `link` to the editor. Only those they may edit, and none if `area` is another one than the page has: they stay behind then. |
 | `outsider` | A sentence if the responsible person does not belong to the audience. Empty also for whoever may not know it. |
 
 A new page gets `of_above`, or `of_area` if that is `null`.

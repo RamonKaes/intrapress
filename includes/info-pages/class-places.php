@@ -99,6 +99,18 @@ final class Places {
 	}
 
 	/**
+	 * Returns the pages directly below one, as whoever is logged in sees them.
+	 *
+	 * @since 0.1.0
+	 *
+	 * @param int $post_id ID of the page.
+	 * @return list<WP_Post>
+	 */
+	public static function below( int $post_id ): array {
+		return $post_id > 0 ? self::find( array( 'post_parent' => $post_id ) ) : array();
+	}
+
+	/**
 	 * Says which pages stand directly below a page. They stay in the old area if it gets another one, and move up.
 	 *
 	 * @since 0.1.0
@@ -107,7 +119,7 @@ final class Places {
 	 * @return string Sentence, or an empty text if whoever is logged in sees none. It is no HTML.
 	 */
 	public static function staying( int $post_id ): string {
-		$pages = $post_id > 0 ? self::find( array( 'post_parent' => $post_id ) ) : array();
+		$pages = self::below( $post_id );
 		if ( array() === $pages ) {
 			return '';
 		}
@@ -157,7 +169,7 @@ final class Places {
 	 * @param WP_Post $page Page.
 	 * @return string HTML.
 	 */
-	private static function title( WP_Post $page ): string {
+	public static function title( WP_Post $page ): string {
 		$title = trim( wp_strip_all_tags( get_the_title( $page ) ) );
 
 		return '' === $title ? esc_html__( '(no title)', 'intrapress' ) : $title;

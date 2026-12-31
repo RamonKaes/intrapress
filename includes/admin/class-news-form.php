@@ -158,6 +158,18 @@ final class News_Form implements Own_Fields {
 	}
 
 	/**
+	 * Offers no other audience.
+	 *
+	 * @since 0.1.0
+	 *
+	 * @param int $post_id ID of the news item.
+	 * @return array{label: string, help: string}|null
+	 */
+	public static function offered_audience( int $post_id ): ?array {
+		return null;
+	}
+
+	/**
 	 * Adds nothing to what was sent.
 	 *
 	 * @since 0.1.0

@@ -122,6 +122,42 @@ final class AssignmentPeopleTest extends WP_UnitTestCase {
 		$this->assertGreaterThan( 10, count( array_unique( $seen ) ), 'Data that is always the same shows nothing.' );
 	}
 
+	/**
+	 * Goes through all assignments there can be, except those for all locations: they belong to a department at Hamburg, and not to Hamburg.
+	 */
+	public function test_a_unit_contains_another_one_if_it_has_all_its_assignments(): void {
+		$assignments = array();
+		foreach ( range( 1, 5 ) as $department ) {
+			foreach ( range( 1, 4 ) as $location ) {
+				foreach ( range( 0, 3 ) as $position ) {
+					$assignments[] = Assignment::make( compact( 'department', 'location', 'position' ) + array( 'user' => 1, 'main_task' => false, 'first_day' => '2026-01-01', 'last_day' => '' ) ); // phpcs:ignore WordPress.Arrays.ArrayDeclarationSpacing -- One assignment.
+				}
+			}
+		}
+		$units = array( Unit::everybody() );
+		foreach ( array( null, array(), array( 1 ), array( 2, 3 ), array( 4, 1, 2 ), array( 0, 4 ) ) as $departments ) {
+			foreach ( array( null, array(), array( 1 ), array( 2, 3 ), array( 0, 1 ) ) as $locations ) {
+				foreach ( array( 0, 1, 3 ) as $position ) {
+					$units[] = new Unit( $departments, $locations, $position );
+				}
+			}
+		}
+		$has   = array_map( static fn ( Unit $unit ): array => array_filter( $assignments, array( $unit, 'has' ) ), $units );
+		$wrong = array();
+		$found = 0;
+		foreach ( $units as $index => $unit ) {
+			foreach ( $units as $other => $part ) {
+				$expected = array() === array_diff_key( $has[ $other ], $has[ $index ] );
+				$found   += (int) $expected;
+				if ( $expected !== $unit->contains( $part ) ) {
+					$wrong[] = wp_json_encode( array( $unit, $part, $expected ) );
+				}
+			}
+		}
+		$this->assertSame( array(), $wrong );
+		$this->assertGreaterThan( 1000, $found );
+	}
+
 	public function test_people_come_by_name_and_in_pages(): void {
 		$sales = Departments::add();
 		$ids   = array();

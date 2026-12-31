@@ -8,7 +8,7 @@ msgstr ""
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "MIME-Version: 1.0\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
-"POT-Creation-Date: 2026-12-31T08:47:56+00:00\n"
+"POT-Creation-Date: 2026-12-31T08:58:11+00:00\n"
 "Project-Id-Version: IntraPress 0.1.0\n"
 "Report-Msgid-Bugs-To: https://wordpress.org/support/plugin/intrapress\n"
 "X-Domain: intrapress\n"
@@ -948,10 +948,21 @@ msgstr ""
 msgid "From this day on the page is marked as due for review. Readers see no difference."
 msgstr ""
 
+msgid "Take over the audience of the page above"
+msgstr ""
+
+#. translators: %s: rules of an audience, such as "Sales, Hamburg".
+#, php-format
+msgid "It is: %s."
+msgstr ""
+
 msgid "The responsible person was not changed. You can choose yourself, or somebody whose assignments you see."
 msgstr ""
 
 msgid "The review date was not changed. A page that is published needs one."
+msgstr ""
+
+msgid "No audience was taken over: there is no page above, or you may not write to all its readers."
 msgstr ""
 
 msgid "The page does not stand below the one you chose: that one belongs to another area, or stands below this page itself. Please look at where it stands now."
@@ -2471,6 +2482,20 @@ msgstr ""
 msgid "Choose a day for the next review of the page before you publish."
 msgstr ""
 
+#, php-format
+msgid "This page reaches people who do not see the one above it: %s."
+msgstr ""
+
+#. translators: %s: number of pages.
+#, js-format,php-format
+msgid "%s page directly below this one reaches people who do not see this one."
+msgid_plural "%s pages directly below this one reach people who do not see this one."
+msgstr[0] ""
+msgstr[1] ""
+
+msgid "You may not edit the page above, so nothing is said here about whether this page has more readers."
+msgstr ""
+
 msgid "An info page can only stand below another info page."
 msgstr ""
 
@@ -3577,6 +3602,12 @@ msgstr ""
 msgid "Whether you may know the audience of the page above. Also true if there is no page above."
 msgstr ""
 
+msgid "A sentence that says so if the page reaches people who do not see the one above it. Empty otherwise, and if you may not know it."
+msgstr ""
+
+msgid "The pages directly below it that reach people who do not see this one, as far as you may edit them: ID, title and address of the editor."
+msgstr ""
+
 msgid "A sentence that says so if the responsible person does not belong to the audience. Empty otherwise, and if you may not know it."
 msgstr ""
 
@@ -3786,9 +3817,6 @@ msgstr ""
 msgid "With another area the page goes to the top there, unless you choose a page above."
 msgstr ""
 
-msgid "The audience was taken over. It is stored when you save."
-msgstr ""
-
 msgid "Take over an audience"
 msgstr ""
 
@@ -3813,6 +3841,15 @@ msgid "Take over from the area"
 msgstr ""
 
 msgid "Type a name to find somebody else."
+msgstr ""
+
+msgid "The audience was taken over. It is stored when you save."
+msgstr ""
+
+msgid "Leave it"
+msgstr ""
+
+msgid "Compared with the pages above and below"
 msgstr ""
 
 msgctxt "block title"

@@ -6,7 +6,7 @@ msgstr ""
 "Language-Team: German\n"
 "Last-Translator: Ramon Kaes\n"
 "MIME-Version: 1.0\n"
-"PO-Revision-Date: 2026-12-31T08:47:57+00:00\n"
+"PO-Revision-Date: 2026-12-31T08:58:12+00:00\n"
 "POT-Creation-Date: 2026-12-22T18:59:36+00:00\n"
 "Plural-Forms: nplurals=2; plural=(n != 1);\n"
 "Project-Id-Version: IntraPress 0.1.0\n"
@@ -948,11 +948,22 @@ msgstr "%s gehört nicht zur Zielgruppe. Verantwortlich zu sein heißt nicht, di
 msgid "From this day on the page is marked as due for review. Readers see no difference."
 msgstr "Ab diesem Tag ist die Seite zur Prüfung fällig. Wer sie liest, merkt davon nichts."
 
+msgid "Take over the audience of the page above"
+msgstr "Zielgruppe der Seite darüber übernehmen"
+
+#. translators: %s: rules of an audience, such as "Sales, Hamburg".
+#, php-format
+msgid "It is: %s."
+msgstr "Sie lautet: %s."
+
 msgid "The responsible person was not changed. You can choose yourself, or somebody whose assignments you see."
 msgstr "Die verantwortliche Person wurde nicht geändert. Du kannst dich selbst wählen oder jemanden, dessen Zuordnungen du siehst."
 
 msgid "The review date was not changed. A page that is published needs one."
 msgstr "Das Prüfdatum wurde nicht geändert. Eine veröffentlichte Seite braucht eines."
+
+msgid "No audience was taken over: there is no page above, or you may not write to all its readers."
+msgstr "Es wurde keine Zielgruppe übernommen: Darüber steht keine Seite, oder du darfst nicht an alle schreiben, die sie lesen."
 
 msgid "The page does not stand below the one you chose: that one belongs to another area, or stands below this page itself. Please look at where it stands now."
 msgstr "Die Seite steht nicht unter der gewählten: Diese gehört zu einem anderen Bereich oder steht selbst unter dieser Seite. Bitte sieh nach, wo sie jetzt steht."
@@ -2471,6 +2482,20 @@ msgstr "Wähle, wer für die Seite verantwortlich ist, bevor du veröffentlichst
 msgid "Choose a day for the next review of the page before you publish."
 msgstr "Wähle einen Tag für die nächste Prüfung der Seite, bevor du veröffentlichst."
 
+#, php-format
+msgid "This page reaches people who do not see the one above it: %s."
+msgstr "Diese Seite erreicht Personen, die die Seite darüber nicht sehen: %s."
+
+#. translators: %s: number of pages.
+#, js-format,php-format
+msgid "%s page directly below this one reaches people who do not see this one."
+msgid_plural "%s pages directly below this one reach people who do not see this one."
+msgstr[0] "%s Seite direkt unter dieser erreicht Personen, die diese hier nicht sehen."
+msgstr[1] "%s Seiten direkt unter dieser erreichen Personen, die diese hier nicht sehen."
+
+msgid "You may not edit the page above, so nothing is said here about whether this page has more readers."
+msgstr "Du darfst die Seite darüber nicht bearbeiten. Deshalb steht hier nicht, ob diese Seite mehr Personen erreicht."
+
 msgid "An info page can only stand below another info page."
 msgstr "Eine Infoseite kann nur unter einer anderen Infoseite stehen."
 
@@ -3577,6 +3602,12 @@ msgstr "Die Zielgruppe der Seite darüber. Null, wenn es keine gibt oder wenn du
 msgid "Whether you may know the audience of the page above. Also true if there is no page above."
 msgstr "Ob du die Zielgruppe der Seite darüber kennen darfst. Auch wahr, wenn es keine Seite darüber gibt."
 
+msgid "A sentence that says so if the page reaches people who do not see the one above it. Empty otherwise, and if you may not know it."
+msgstr "Ein Satz, der es sagt, wenn die Seite Personen erreicht, die die Seite darüber nicht sehen. Sonst leer, auch wenn du es nicht wissen darfst."
+
+msgid "The pages directly below it that reach people who do not see this one, as far as you may edit them: ID, title and address of the editor."
+msgstr "Die Seiten direkt darunter, die Personen erreichen, die diese nicht sehen, soweit du sie bearbeiten darfst: ID, Titel und Adresse des Editors."
+
 msgid "A sentence that says so if the responsible person does not belong to the audience. Empty otherwise, and if you may not know it."
 msgstr "Ein Satz, falls die verantwortliche Person nicht zur Zielgruppe gehört. Sonst leer, auch wenn du es nicht wissen darfst."
 
@@ -3786,9 +3817,6 @@ msgstr "Eine Seite desselben Bereichs."
 msgid "With another area the page goes to the top there, unless you choose a page above."
 msgstr "Mit einem anderen Bereich steht die Seite dort ganz oben, außer du wählst eine Seite darüber."
 
-msgid "The audience was taken over. It is stored when you save."
-msgstr "Die Zielgruppe wurde übernommen. Gespeichert wird sie mit der Seite."
-
 msgid "Take over an audience"
 msgstr "Zielgruppe übernehmen"
 
@@ -3814,6 +3842,15 @@ msgstr "Vom Bereich übernehmen"
 
 msgid "Type a name to find somebody else."
 msgstr "Tippe einen Namen, um jemand anderen zu finden."
+
+msgid "The audience was taken over. It is stored when you save."
+msgstr "Die Zielgruppe wurde übernommen. Gespeichert wird sie mit der Seite."
+
+msgid "Leave it"
+msgstr "So lassen"
+
+msgid "Compared with the pages above and below"
+msgstr "Verglichen mit den Seiten darüber und darunter"
 
 msgctxt "block title"
 msgid "Audience"
