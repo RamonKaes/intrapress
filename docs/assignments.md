@@ -209,6 +209,7 @@ erase personal data.
 - `search` finds names. Usernames and email addresses count only for those who may list users.
 - **The list has what whoever asks may read,** as that of the users in WordPress has only authors for those who may not list all. `X-WP-Total` and `X-WP-TotalPages` count nothing else. A filter for something outside
   answers with an empty list, as for an ID that does not exist. With their own ID as `user`, everybody gets all of their own. Whoever may read none and asks for no list of their own gets 403, or 401 as a visitor.
+- `user_name` is the name of the person, to read only. A team lead sees it in the list of their team, and `/wp/v2/users` would refuse them.
 - `main_task` is only there if whoever asks may see all assignments of the person.
 - `_links.self` has `targetHints.allow`, the methods they may use for that assignment. WordPress would ask the route for each of them and read each assignment again.
 - A page behind the last one is refused with 400, as in a list of posts.

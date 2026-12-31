@@ -108,6 +108,24 @@ WordPress shows a page of any type but its own as an entry of a blog: with the d
 
 `responsible` is the ID of an account, 0 for nobody, and `review_date` a day such as `2027-12-31`, both in the context `edit` only. `responsible_name` is for everybody and cannot be written.
 
+### What an editor asks before saving
+
+Both routes change nothing and decide nothing. They are for whoever may write in the name of the area, and for a page that is in it already for whoever may edit that one. Everybody else gets 403, also for an area that does not exist.
+
+`GET /intrapress/v1/info-page-places` with `area` (the key of the area) and `page` (the ID of the page, if it is stored) returns the pages it can stand below, in the order of the tree: `id`, `title` with the state of a page that is not published, `path` with the titles of those above it in front, and `level`. The page itself and
+those below it are left out.
+
+`POST /intrapress/v1/info-page-audience` takes `area`, `page`, `parent`, `audience` and `responsible` as they are in the form, and returns:
+
+| Property | Content |
+| --- | --- |
+| `of_area` | The audience the area gives, `null` if whoever asks may not write to it |
+| `of_above` | That of the page above. `null` if there is none, and for whoever may not edit it or not write to its audience. |
+| `is_above_known` | Whether they may know the audience of the page above. A page that is hidden, or cannot stand there, counts as none. |
+| `outsider` | A sentence if the responsible person does not belong to the audience. Empty also for whoever may not know it. |
+
+A new page gets `of_above`, or `of_area` if that is `null`.
+
 ## Counterparts in WordPress
 
 The model is the type `page`. `InfoPagesTest` compares the arguments of both and is red for each difference that was not decided.

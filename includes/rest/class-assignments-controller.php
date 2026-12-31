@@ -321,6 +321,10 @@ final class Assignments_Controller extends WP_REST_Controller {
 
 		list( $page, $per_page ) = self::page( $request );
 		$found                   = Query::find( $areas, $filters, $page, $per_page, 'first_day' === $request['orderby'] ? 'first_day' : 'person', 'desc' !== $request['order'] );
+		if ( ! $found instanceof WP_Error ) {
+			// For their names, with one query.
+			cache_users( array_map( static fn ( Assignment $item ): int => $item->user_id, $found['items'] ) );
+		}
 
 		return $found instanceof WP_Error ? $found : $this->answer_with_list( $request, $found['items'], $found['total'], fn ( Assignment $item ): WP_REST_Response|WP_Error => $this->prepare_item_for_response( $item, $request ) );
 	}
@@ -477,6 +481,7 @@ final class Assignments_Controller extends WP_REST_Controller {
 			// It is about all tasks of the person: a mark that is missing or goes away would tell of another one.
 			unset( $values['main_task'] );
 		}
+		$user    = get_userdata( $item->user_id );
 		$objects = array(
 			'user'       => $item->user_id,
 			'department' => $item->department_id,
@@ -487,6 +492,7 @@ final class Assignments_Controller extends WP_REST_Controller {
 		return $this->answer_with_item(
 			$request,
 			array( 'id' => $item->id ) + $values + array(
+				'user_name'     => false === $user ? '' : $user->display_name,
 				'starts_at_gmt' => mysql_to_rfc3339( $item->starts_at ),
 				'ends_at_gmt'   => null === $item->ends_at ? null : mysql_to_rfc3339( $item->ends_at ),
 				'status'        => $item->status( time() )->value,
@@ -528,6 +534,11 @@ final class Assignments_Controller extends WP_REST_Controller {
 					'type'        => 'integer',
 					'minimum'     => 1,
 					'required'    => true,
+				),
+				'user_name'     => array(
+					'description' => __( 'The name of the person.', 'intrapress' ),
+					'type'        => 'string',
+					'readonly'    => true,
 				),
 				'department'    => array( 'description' => __( 'The ID of the department, or 0 if this is the main location of the person.', 'intrapress' ) ) + $id,
 				'location'      => array( 'description' => __( 'The ID of the location, or 0 for all locations.', 'intrapress' ) ) + $id,

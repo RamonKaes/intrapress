@@ -40,7 +40,7 @@ final class Places {
 	 *
 	 * @param Scope $area    Area.
 	 * @param int   $post_id ID of the page that needs a place, or 0 for a new one.
-	 * @return list<array{id: int, title: string, path: string, level: int}> The title has the state, if the page is not published, and the path all titles from the top on. They are HTML, as WordPress has titles.
+	 * @return list<array{id: int, title: string, path: string, level: int}> The title has the state, if the page is not published, and the path the titles of those above it before that. They are HTML, as WordPress has titles.
 	 */
 	public static function of( Scope $area, int $post_id = 0 ): array {
 		$pages    = self::find(
@@ -81,18 +81,18 @@ final class Places {
 			if ( $page->ID === $without ) {
 				continue;
 			}
-			$title    = self::title( $page );
-			$state    = 'publish' === $page->post_status ? null : get_post_status_object( $page->post_status )?->label;
-			$named    = array( ...$titles, $title );
-			$places[] = array(
+			$title = self::title( $page );
+			$state = 'publish' === $page->post_status ? null : get_post_status_object( $page->post_status )?->label;
+			/* translators: 1: title of a page, 2: its state, such as "Draft". */
+			$with_state = ! is_string( $state ) ? $title : sprintf( __( '%1$s (%2$s)', 'intrapress' ), $title, esc_html( $state ) );
+			$places[]   = array(
 				'id'    => $page->ID,
-				/* translators: 1: title of a page, 2: its state, such as "Draft". */
-				'title' => ! is_string( $state ) ? $title : sprintf( __( '%1$s (%2$s)', 'intrapress' ), $title, esc_html( $state ) ),
+				'title' => $with_state,
 				/* translators: Separator between the titles of a page and the one below it. */
-				'path'  => implode( __( ' › ', 'intrapress' ), $named ),
+				'path'  => implode( __( ' › ', 'intrapress' ), array( ...$titles, $with_state ) ),
 				'level' => count( $titles ),
 			);
-			array_push( $places, ...self::branch( $children, $page->ID, $named, $without ) );
+			array_push( $places, ...self::branch( $children, $page->ID, array( ...$titles, $title ), $without ) );
 		}
 
 		return $places;

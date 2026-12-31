@@ -92,6 +92,7 @@ final class Plugin {
 		REST\Grants_Controller::register();
 		REST\Confirmations_Controller::register();
 		REST\Audience_Reach_Controller::register();
+		REST\Info_Page_Editor_Controller::register();
 		Admin\Settings_Screen::register();
 		Admin\Administrator_Offer::register();
 		Admin\Audit_Log_Screen::register();

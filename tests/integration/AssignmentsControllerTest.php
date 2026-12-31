@@ -142,6 +142,7 @@ final class AssignmentsControllerTest extends WP_UnitTestCase {
 				'main_task'     => false,
 				'first_day'     => '2027-01-01',
 				'last_day'      => '',
+				'user_name'     => get_userdata( $this->ann )->display_name,
 				'starts_at_gmt' => '2027-01-01T00:00:00',
 				'ends_at_gmt'   => null,
 				'role'          => '',

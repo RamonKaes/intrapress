@@ -8,7 +8,7 @@ msgstr ""
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "MIME-Version: 1.0\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
-"POT-Creation-Date: 2026-12-31T08:32:50+00:00\n"
+"POT-Creation-Date: 2026-12-31T08:41:21+00:00\n"
 "Project-Id-Version: IntraPress 0.1.0\n"
 "Report-Msgid-Bugs-To: https://wordpress.org/support/plugin/intrapress\n"
 "X-Domain: intrapress\n"
@@ -3339,6 +3339,9 @@ msgstr ""
 msgid "The ID of the person. It cannot be changed later."
 msgstr ""
 
+msgid "The name of the person."
+msgstr ""
+
 msgid "The ID of the department, or 0 if this is the main location of the person."
 msgstr ""
 
@@ -3536,6 +3539,45 @@ msgid "Roles do not support trashing. Set '%s' to take it back, or set the last 
 msgstr ""
 
 msgid "Limit results to roles that hold now, later or no longer."
+msgstr ""
+
+msgid "Area of the page, as key."
+msgstr ""
+
+msgid "The ID of the page, or 0 for one that is not stored yet."
+msgstr ""
+
+msgid "The ID of the page above, or 0 for none."
+msgstr ""
+
+msgid "The ID of the account of whoever is responsible, or 0 for nobody."
+msgstr ""
+
+msgid "Sorry, you are not allowed to write info pages for this area."
+msgstr ""
+
+msgid "The ID of the page."
+msgstr ""
+
+msgid "Its title, with its state if it is not published."
+msgstr ""
+
+msgid "The same behind the titles of those above it."
+msgstr ""
+
+msgid "How many pages stand above it."
+msgstr ""
+
+msgid "The audience the area gives, or null if you may not write to it."
+msgstr ""
+
+msgid "The audience of the page above. Null if there is none, or if you may not edit it or write to its audience."
+msgstr ""
+
+msgid "Whether you may know the audience of the page above. Also true if there is no page above."
+msgstr ""
+
+msgid "A sentence that says so if the responsible person does not belong to the audience. Empty otherwise, and if you may not know it."
 msgstr ""
 
 msgid "The place of the page among those beside it. The smallest number stands first."
