@@ -35,16 +35,15 @@ final class Places {
 	private const NAMED = 5;
 
 	/**
-	 * Returns the pages of an area in the order of the tree, without a page and what stands below it. What stands above that page is there also if it has no area yet.
+	 * Returns the pages of an area that whoever is logged in sees, also drafts, but none in the Trash.
 	 *
 	 * @since 0.1.0
 	 *
-	 * @param Scope $area    Area.
-	 * @param int   $post_id ID of the page that needs a place, or 0 for a new one.
-	 * @return list<array{id: int, title: string, path: string, level: int}> The title has the state, if the page is not published, and the path the titles of those above it before that. They are HTML, as WordPress has titles.
+	 * @param Scope $area Area.
+	 * @return list<WP_Post>
 	 */
-	public static function of( Scope $area, int $post_id = 0 ): array {
-		$pages = self::find(
+	public static function pages( Scope $area ): array {
+		return self::find(
 			array(
 				'tax_query' => array( // phpcs:ignore WordPress.DB.SlowDBQuery -- The pages of one area, for a form.
 					array(
@@ -55,6 +54,19 @@ final class Places {
 				),
 			)
 		);
+	}
+
+	/**
+	 * Returns the pages of an area in the order of the tree, without a page and what stands below it. What stands above that page is there also if it has no area yet.
+	 *
+	 * @since 0.1.0
+	 *
+	 * @param Scope $area    Area.
+	 * @param int   $post_id ID of the page that needs a place, or 0 for a new one.
+	 * @return list<array{id: int, title: string, path: string, level: int}> The title has the state, if the page is not published, and the path the titles of those above it before that. They are HTML, as WordPress has titles.
+	 */
+	public static function of( Scope $area, int $post_id = 0 ): array {
+		$pages = self::pages( $area );
 		$page  = $post_id > 0 && Post_Type::NAME === get_post_type( $post_id ) && current_user_can( 'edit_post', $post_id ) ? get_post( $post_id ) : null;
 		$above = null === $page ? 0 : New_Page::above( $area, (int) self::above( $page ) );
 		$ids   = array_column( $pages, 'ID' );
@@ -100,10 +112,8 @@ final class Places {
 			if ( $page->ID === $without ) {
 				continue;
 			}
-			$title = self::title( $page );
-			$state = 'publish' === $page->post_status ? null : get_post_status_object( $page->post_status )?->label;
-			/* translators: 1: title of a page, 2: its state, such as "Draft". */
-			$with_state = ! is_string( $state ) ? $title : sprintf( __( '%1$s (%2$s)', 'intrapress' ), $title, esc_html( $state ) );
+			$title      = self::title( $page );
+			$with_state = self::title_with_state( $page );
 			$places[]   = array(
 				'id'    => $page->ID,
 				'title' => $with_state,
@@ -204,6 +214,31 @@ final class Places {
 	}
 
 	/**
+	 * Says below which page a page without an area stands, and what another area does to that. The choice of the page above has only pages of one area, so it would not show there.
+	 *
+	 * @since 0.1.0
+	 *
+	 * @param WP_Post $page Page.
+	 * @return string Sentences, or an empty text if it has an area, or if whoever is logged in sees no page above it. It is no HTML.
+	 */
+	public static function standing( WP_Post $page ): string {
+		$above_id = New_Page::is_new( $page->ID ) ? (int) self::above( $page ) : 0;
+		$above    = $above_id > 0 ? get_post( $above_id ) : null;
+		if ( ! $above instanceof WP_Post ) {
+			return '';
+		}
+		$title = html_entity_decode( self::title( $above ), ENT_QUOTES, 'UTF-8' );
+		$area  = Senders::of( $above->ID );
+		if ( ! $area instanceof Scope ) {
+			/* translators: %s: title of a page. */
+			return sprintf( __( 'It stands below “%s”.', 'intrapress' ), $title );
+		}
+
+		/* translators: 1: title of a page, 2: name of its area, such as "Sales, Hamburg". */
+		return sprintf( __( 'It stands below “%1$s” (area: %2$s).', 'intrapress' ), $title, Senders::name( $area ) ) . ' ' . __( 'With another area it goes to the top there.', 'intrapress' );
+	}
+
+	/**
 	 * Finds pages that whoever is logged in sees, in the order of the tree.
 	 *
 	 * @since 0.1.0
@@ -244,5 +279,20 @@ final class Places {
 		$title = is_string( $title ) ? trim( wp_strip_all_tags( $title ) ) : '';
 
 		return '' === $title ? esc_html__( '(no title)', 'intrapress' ) : $title;
+	}
+
+	/**
+	 * Returns the title of a page with its state, if it is not published.
+	 *
+	 * @since 0.1.0
+	 *
+	 * @param WP_Post $page Page.
+	 * @return string HTML.
+	 */
+	public static function title_with_state( WP_Post $page ): string {
+		$state = 'publish' === $page->post_status ? null : get_post_status_object( $page->post_status )?->label;
+
+		/* translators: 1: title of a page, 2: its state, such as "Draft". */
+		return is_string( $state ) ? sprintf( __( '%1$s (%2$s)', 'intrapress' ), self::title( $page ), esc_html( $state ) ) : self::title( $page );
 	}
 }

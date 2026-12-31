@@ -141,7 +141,7 @@ async function open( stored, answers, more = {} ) {
 		},
 	};
 	wp.apiFetch.use = ( middleware ) => middlewares.push( middleware );
-	const settings = { type: 'intrapress_page', id: 7, separator: ', ', only: '', me: { id: 5, name: 'Robin' }, canSearch: true, staying: '', firstReview: '2027-12-31', today: '2026-12-31', first: '1000-01-01', last: '9999-12-31', ...more };
+	const settings = { type: 'intrapress_page', id: 7, separator: ', ', only: '', me: { id: 5, name: 'Robin' }, canSearch: true, standing: '', staying: '', firstReview: '2027-12-31', today: '2026-12-31', first: '1000-01-01', last: '9999-12-31', ...more };
 	const setTimeout = ( run ) => timers.push( { run } );
 	const clearTimeout = ( id ) => {
 		timers[ id - 1 ].run = null;
@@ -623,6 +623,30 @@ test( 'a page that gets its first area keeps the one above it', async () => {
 	assert.equal( page.edits.parent, undefined );
 	assert.equal( page.field( 'Parent' ).props.value, '20' );
 	assert.deepEqual( page.edits.audience, [ rule( 4, false ) ] );
+} );
+
+test( 'a page without an area says below which page it stands, and what another area does', async () => {
+	const settings = { standing: 'It stands below “Tools”.' };
+	const page = await open( { parent: 30, status: 'draft' }, ANSWERS, settings );
+	assert.match( page.text(), /It stands below “Tools”. Choose an area first/ );
+	assert.deepEqual( page.edits, {} );
+	// The page above is of another area.
+	await page.edit( { sender: SALES } );
+	assert.match( page.text(), /It stands below “Tools”/ );
+	assert.equal( page.field( 'Parent' ).props.value, '0' );
+	await page.change( 'Parent', '20' );
+	assert.doesNotMatch( page.text(), /It stands below/, 'Another one is chosen.' );
+	await page.change( 'Parent', '0' );
+	assert.doesNotMatch( page.text(), /It stands below/ );
+	// One of the same area stands in the choice.
+	const same = await open( { parent: 20, status: 'draft' }, ANSWERS, settings );
+	await same.edit( { sender: SALES } );
+	assert.doesNotMatch( same.text(), /It stands below/ );
+	// With an area it is over, and it is not about another page in the same editor.
+	await page.store( { parent: 30 } );
+	assert.doesNotMatch( page.text(), /It stands below/ );
+	await same.leave( 8, { sender: '', parent: 30 } );
+	assert.doesNotMatch( same.text(), /It stands below/ );
 } );
 
 test( 'a person can be found and is there once', async () => {

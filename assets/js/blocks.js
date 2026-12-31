@@ -359,6 +359,22 @@
 	}
 
 	/**
+	 * Tells whether a block stands in one of the designs of a list, for somebody to choose from.
+	 *
+	 * That a block is in preview mode says nothing: the content of a page is in that mode as well, before somebody clicks into the Site Editor, in its revisions, and in a list of pages. This value is given to designs only. Query Loop gets it with the filter below.
+	 *
+	 * @param {Object} context What the block gets from those around it.
+	 * @return {boolean} Whether it does.
+	 */
+	const isDesign = ( context ) => Boolean( context && context.previewPostType );
+
+	wp.hooks.addFilter(
+		'blocks.registerBlockType',
+		'intrapress/news-design',
+		( settings, name ) => ( 'core/query' === name ? { ...settings, usesContext: [ ...( settings.usesContext || [] ), 'previewPostType' ] } : settings )
+	);
+
+	/**
 	 * Shows what a list without a channel looks like, with the news for everybody. It is for the choice of a design, where the form would look the same for each of them.
 	 *
 	 * The list in it stands in a store of its own, so nothing of this gets into the page.
@@ -394,13 +410,7 @@
 		const change = useChannel( block );
 		const chosen = chosenChannel( block.attributes.query );
 		const { selectBlock } = useDispatch( 'core/block-editor' );
-		const isPreview = useSelect( ( select ) => {
-			const settings = select( 'core/block-editor' ).getSettings();
-
-			// The name before WordPress 6.8. Asking for the old one where there is a new one makes WordPress warn.
-			return 'isPreviewMode' in settings ? settings.isPreviewMode : settings.__unstableIsPreviewMode;
-		}, [] );
-		if ( ! chosen && isPreview ) {
+		if ( ! chosen && isDesign( block.context ) ) {
 			return el( DesignPreview, { clientId: block.clientId } );
 		}
 		if ( ! chosen || isOpen ) {
@@ -439,6 +449,67 @@
 				return 'core/query' === props.name && query && 'channel' === query.section ? el( ChannelList, { BlockEdit, block: props } ) : el( BlockEdit, props );
 			},
 			'withChannelControl'
+		)
+	);
+
+	/**
+	 * Says in the place of the items why there are none.
+	 *
+	 * @param {Object} props      Properties.
+	 * @param {string} props.text What it says.
+	 * @return {Object} Element.
+	 */
+	function NoItems( { text } ) {
+		return el( 'p', useBlockProps(), text );
+	}
+
+	/**
+	 * Shows the items of a list with the news of the area of the page. The editor knows the area before it is saved, so it gets into the request here, and never into the list itself.
+	 *
+	 * Where no area is known, it says so. Where a design is chosen it shows the news for everybody instead, as a list without a channel does. In a template or a pattern there is no page, so it shows them as examples below the sentence: without items the block of WordPress would have no settings there.
+	 *
+	 * @param {Object}   props           Properties.
+	 * @param {Function} props.BlockEdit What shows the block.
+	 * @param {Object}   props.block     Properties of the block with the items.
+	 * @return {Object} Element.
+	 */
+	function AreaItems( { BlockEdit, block } ) {
+		const { postId, postType } = block.context;
+		const area = useSelect(
+			( select ) => {
+				const page = postId && postType ? select( 'core' ).getEditedEntityRecord( 'postType', postType, postId ) : null;
+
+				return page ? page.sender : undefined;
+			},
+			[ postId, postType ]
+		);
+		const context = useMemo( () => ( { ...block.context, query: { ...block.context.query, ...( area ? { area } : { section: 'organization' } ) } } ), [ block.context, area ] );
+
+		const items = el( BlockEdit, { ...block, context } );
+		if ( area || isDesign( block.context ) ) {
+			return items;
+		}
+		if ( ! postId ) {
+			return el( Fragment, null, el( 'p', null, __( 'On a page that belongs to an area, the news of that area appears in this place. Any items below are examples.', 'intrapress' ) ), items );
+		}
+
+		return el( NoItems, {
+			text: undefined === area
+				? __( 'On a page that belongs to an area, the news of that area appears in this place.', 'intrapress' )
+				: __( 'No area is chosen here yet. As soon as there is one, its news appears in this place.', 'intrapress' ),
+		} );
+	}
+
+	wp.hooks.addFilter(
+		'editor.BlockEdit',
+		'intrapress/news-area',
+		createHigherOrderComponent(
+			( BlockEdit ) => ( props ) => {
+				const query = props.context && props.context.query;
+
+				return 'core/post-template' === props.name && query && 'intrapress_news' === query.postType && 'area' === query.section ? el( AreaItems, { BlockEdit, block: props } ) : el( BlockEdit, props );
+			},
+			'withAreaOfPage'
 		)
 	);
 }( window.wp ) );

@@ -107,6 +107,7 @@ final class Post_Type {
 			)
 		);
 		Field::register_all();
+		Suggestions::register_mark();
 	}
 
 	/**

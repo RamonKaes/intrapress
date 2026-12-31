@@ -44,4 +44,11 @@ enum Section: string {
 	 * @since 0.1.0
 	 */
 	case Channel = 'channel';
+
+	/**
+	 * What is written in the name of an area. In a block that is the area of the page on which it stands, whoever reads it. Everybody finds there what is meant for them, so somebody in Munich sees less news of Hamburg than somebody who works there.
+	 *
+	 * @since 0.1.0
+	 */
+	case Area = 'area';
 }

@@ -54,6 +54,7 @@ final class Plugin {
 		News\Lists::register();
 		News\Sections::register();
 		Info_Pages\Post_Type::register();
+		Info_Pages\Suggestions::register();
 		Info_Pages\Page_View::register();
 		Info_Pages\Place::register();
 		Info_Pages\Responsible::register();
@@ -110,6 +111,7 @@ final class Plugin {
 		Admin\Info_Page_List::register();
 		Admin\News_Form::register();
 		Admin\Info_Page_Form::register();
+		Admin\Suggested_Info_Pages_Screen::register();
 		Admin\Channels_Screen::register();
 		Admin\People_Page::register();
 		Admin\Assignments_Screen::register();

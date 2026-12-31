@@ -71,7 +71,7 @@ final class Shortcode {
 	 *
 	 * @since 0.1.0
 	 *
-	 * @param mixed $attributes Attributes: `section`, empty for all news; `channel`, the ID of one for that section; `number` of items; `heading`, empty for none. Without a heading of its own a channel has its name.
+	 * @param mixed $attributes Attributes: `section`, empty for all news; `channel`, the ID of one for that section, while the section `area` has the area of the page; `number` of items; `heading`, empty for none. Without a heading of its own a channel has its name.
 	 * @return string
 	 */
 	public static function render( mixed $attributes ): string {

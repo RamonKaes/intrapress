@@ -241,6 +241,8 @@ trait Page_Ways {
 	protected function parts(): array {
 		$type    = $this->secret->type;
 		$content = Secret::CONTENT;
+		$area    = $this->secret->sender;
+		$visible = $this->visible;
 		// WordPress 7.2 numbers the colors of a block only if it stands in another one here.
 		$styles = array(
 			'layout' => array( 'type' => 'flex' ),
@@ -274,17 +276,37 @@ trait Page_Ways {
 			$blocks[ "lists of $taxonomy->name" ] = self::block( 'core/tag-cloud', array( 'taxonomy' => $taxonomy->name, 'showTagCounts' => true ) ) . self::block( 'core/categories', array( 'taxonomy' => $taxonomy->name, 'showPostCounts' => true, 'showEmpty' => true ) ) . self::block( 'core/categories', array( 'taxonomy' => $taxonomy->name, 'displayAsDropdown' => true ) ) . self::block( 'core/terms-query', array( 'termQuery' => array( 'taxonomy' => $taxonomy->name, 'perPage' => 50, 'hideEmpty' => false ) ), self::block( 'core/term-template', array(), self::block( 'core/term-name' ) . self::block( 'core/term-count' ) ) ); // phpcs:ignore WordPress.Arrays.ArrayDeclarationSpacing -- One line per block.
 		}
 		$parts = array_map( static fn ( string $block ): Closure => static fn (): string => apply_filters( 'the_content', $block ), $blocks );
+		// Somebody shows the news of an area on a page they do not see. It would tell which area that page has.
+		$parts['change: news of the area'] = static function () use ( $area ): string {
+			$user = get_current_user_id();
+			wp_set_current_user( 0 );
+			$item = wp_insert_post( array( 'post_type' => Post_Type::NAME, 'post_status' => 'publish', 'post_title' => 'Of that area', 'post_date' => '2024-05-03 12:00:00' ) ); // phpcs:ignore WordPress.Arrays.ArrayDeclarationSpacing -- One item.
+			Notices::force( Notices::send_as( $item, $area ), 'organization' );
+			wp_set_current_user( $user );
+			$GLOBALS['post'] = get_post( Secret::CONTENT ); // phpcs:ignore WordPress.WP.GlobalVariablesOverride.Prohibited -- As in the loop.
+			return do_blocks( self::block( 'core/query', array( 'query' => array( 'postType' => Post_Type::NAME, 'perPage' => 3, 'inherit' => false, 'section' => Section::Area->value ) ), self::block( 'core/post-template', array(), self::block( 'core/post-title' ) ) ) ); // phpcs:ignore WordPress.Arrays.ArrayDeclarationSpacing -- One list.
+		};
 		foreach ( Post_Type::NAME === $type ? Section::cases() : array() as $section ) {
 			$query = array( 'postType' => $type, 'perPage' => 3, 'inherit' => false, 'section' => $section->value, 'channels' => array( 'terms' => get_terms( array( 'taxonomy' => Channels::NAME, 'hide_empty' => false, 'fields' => 'ids' ) ) ) ); // phpcs:ignore WordPress.Arrays.ArrayDeclarationSpacing -- One line per block.
 			$inner = array( 'intrapress/news-urgent', 'core/post-title', 'core/post-content', 'intrapress/sender', 'intrapress/audience', 'intrapress/news-end', 'intrapress/news-channels' );
 			$block = self::block( 'core/query', array( 'query' => $query ), self::block( 'core/post-template', array(), implode( '', array_map( array( self::class, 'block' ), $inner ) ) ) . self::block( 'core/query-pagination', array(), self::block( 'core/query-pagination-numbers' ) ) );
 
-			$parts[ "section $section->value" ]   = static function () use ( $block ): string {
+			// An area is that of the page around the list.
+			$change = Section::Area === $section ? 'change: ' : '';
+			$stand  = static function () use ( $section, $visible, $area ): void {
 				Sections::forget();
+				if ( Section::Area === $section ) {
+					Notices::send_as( $visible, $area );
+					$GLOBALS['post'] = get_post( $visible ); // phpcs:ignore WordPress.WP.GlobalVariablesOverride.Prohibited -- As in the loop.
+				}
+			};
+
+			$parts[ "{$change}section $section->value" ]   = static function () use ( $block, $stand ): string {
+				$stand();
 				return apply_filters( 'the_content', $block );
 			};
-			$parts[ "shortcode $section->value" ] = static function () use ( $section ): string {
-				Sections::forget();
+			$parts[ "{$change}shortcode $section->value" ] = static function () use ( $section, $stand ): string {
+				$stand();
 				return apply_filters( 'the_content', "[intrapress_news section='$section->value' channel='" . implode( get_terms( array( 'taxonomy' => Channels::NAME, 'hide_empty' => false, 'fields' => 'ids' ) ) ) . "']" ); // phpcs:ignore WordPress.Arrays.ArrayDeclarationSpacing -- One line.
 			};
 		}

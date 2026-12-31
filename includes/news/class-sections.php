@@ -11,8 +11,11 @@ namespace IntraPress\News;
 use IntraPress\Audience\Audiences;
 use IntraPress\Audience\Contents;
 use IntraPress\Audience\Rule;
+use IntraPress\Audience\Senders;
 use IntraPress\Database\DB;
 use IntraPress\Permissions\Module;
+use IntraPress\Permissions\Scope;
+use IntraPress\Visibility\Known_Ids;
 use WP_Block;
 use WP_Error;
 use WP_Post;
@@ -68,6 +71,24 @@ final class Sections {
 	public const CHANNELS = 'intrapress_news_channels';
 
 	/**
+	 * Name of the query variable with the area of a section, as `Senders::key()` returns it.
+	 *
+	 * @since 0.1.0
+	 *
+	 * @var string
+	 */
+	public const AREA = 'intrapress_news_area';
+
+	/**
+	 * How many contents of an area the database may read one after the other to find its news, see `of_area()`.
+	 *
+	 * @since 0.1.0
+	 *
+	 * @var int
+	 */
+	private const FEW = 2000;
+
+	/**
 	 * Items that a block with urgent news has shown on this page, by site and reader: a process can make a page with a list of another site, or the same list for several people.
 	 *
 	 * @since 0.1.0
@@ -101,6 +122,7 @@ final class Sections {
 	 */
 	public static function register(): void {
 		add_filter( 'query_loop_block_query_vars', array( self::class, 'limit_block' ), 10, 2 );
+		add_filter( 'get_block_type_uses_context', array( self::class, 'tell_page' ) );
 		add_action( 'pre_get_posts', array( self::class, 'take_channels' ), PHP_INT_MAX );
 		add_filter( 'the_posts', array( self::class, 'remember' ), 10, 2 );
 		add_filter( 'render_block_core/query', array( self::class, 'leave_out_block' ), 10, 2 );
@@ -204,6 +226,27 @@ final class Sections {
 	}
 
 	/**
+	 * Lets the blocks that ask for the items of a list know the page on which they stand. WordPress tells it to every block that says it wants to know, and before WordPress 6.8 only few of these do.
+	 *
+	 * @since 0.1.0
+	 *
+	 * @param mixed $names Names of what a block gets from those around it.
+	 * @return mixed
+	 */
+	public static function tell_page( mixed $names ): mixed {
+		if ( ! is_array( $names ) || ! in_array( 'query', $names, true ) ) {
+			return $names;
+		}
+		foreach ( array( 'postId', 'postType' ) as $name ) {
+			if ( ! in_array( $name, $names, true ) ) {
+				$names[] = $name;
+			}
+		}
+
+		return $names;
+	}
+
+	/**
 	 * Makes a block Query Loop that shows news and nothing else a list of `Lists`, limited to its section.
 	 *
 	 * The page numbers and the note that nothing was found ask on their own, with the same arguments.
@@ -238,6 +281,9 @@ final class Sections {
 		}
 		if ( Section::Channel->value === $section ) {
 			$vars[ self::CHANNELS ] = self::channels( $asked['channels'] ?? null );
+		}
+		if ( Section::Area->value === $section ) {
+			$vars[ self::AREA ] = self::area_of( $block instanceof WP_Block ? $block->context['postId'] ?? 0 : 0 );
 		}
 		if ( Section::Urgent->value !== $section ) {
 			$vars['post__not_in'] = array_values( array_unique( array( ...wp_parse_id_list( (array) ( $vars['post__not_in'] ?? array() ) ), ...self::shown() ) ) ); // phpcs:ignore WordPressVIPMinimum.Performance.WPQueryParams.PostNotIn_post__not_in -- The few items of an urgent list, measured in docs/data-model.md.
@@ -306,6 +352,37 @@ final class Sections {
 	}
 
 	/**
+	 * Returns the area of a content, for the news of that area on its page.
+	 *
+	 * @since 0.1.0
+	 *
+	 * @param mixed $post_id ID of the content.
+	 * @return string Key as in `Senders`. Empty if it has none, if it only happens to be the first of a list, and if the reader does not see it: the list would tell which area it has.
+	 */
+	private static function area_of( mixed $post_id ): string {
+		$id   = is_numeric( $post_id ) ? Known_Ids::post( (int) $post_id ) : 0;
+		$area = $id > 0 && ! self::is_leftover( $id ) ? Senders::of( $id ) : null;
+
+		return $area instanceof Scope ? Senders::key( $area ) : '';
+	}
+
+	/**
+	 * Tells whether a content is only the first or the last item of an archive or a search. Outside of its loop WordPress keeps one of them as the current post, and tells each block that it stands there.
+	 *
+	 * @since 0.1.0
+	 *
+	 * @param int $post_id ID of the content.
+	 * @return bool
+	 */
+	private static function is_leftover( int $post_id ): bool {
+		$main = $GLOBALS['wp_query'] ?? null;
+		$post = $GLOBALS['post'] ?? null;
+
+		// An item of another loop is an object of its own, also if it is the same content.
+		return $main instanceof WP_Query && ! $main->is_singular() && ! $main->in_the_loop && $post instanceof WP_Post && $post->ID === $post_id && in_array( $post, (array) $main->posts, true );
+	}
+
+	/**
 	 * Returns the condition for the items of a section.
 	 *
 	 * @since 0.1.0
@@ -328,6 +405,7 @@ final class Sections {
 			Section::Organization => self::has_term( $posts, $everybody ),
 			Section::Own_Area     => self::has_term( $posts, array_values( array_diff( self::own(), $everybody ) ) ) . ' AND NOT ' . self::has_term( $posts, $everybody ),
 			Section::Channel      => self::has_term( $posts, self::channel_terms( $query->get( self::CHANNELS ) ) ),
+			Section::Area         => self::of_area( $posts, $query->get( self::AREA ) ),
 			default               => '1 = 0',
 		};
 	}
@@ -343,6 +421,24 @@ final class Sections {
 		$term = get_term_by( 'slug', Rule::organization()->key(), Audiences::TAXONOMY );
 
 		return $term instanceof WP_Term ? array( $term->term_taxonomy_id ) : array();
+	}
+
+	/**
+	 * Returns the condition for the items of an area.
+	 *
+	 * Most areas have few contents. Then the database should begin with them: 1 to 12 ms in place of 45 to 120, and up to 237 with MySQL. With the thousands of the whole organization MariaDB took up to 550 ms for that.
+	 *
+	 * @since 0.1.0
+	 *
+	 * @param string $posts Name of the table of posts in the statement.
+	 * @param mixed  $key   Key as in `Senders`.
+	 * @return string Prepared SQL in brackets. It finds nothing if there is no such area, or if nothing is written in its name yet.
+	 */
+	private static function of_area( string $posts, mixed $key ): string {
+		// WordPress would find an area by other forms of its key as well.
+		$term = is_string( $key ) && Senders::from_key( $key ) instanceof Scope ? get_term_by( 'slug', $key, Senders::TAXONOMY ) : null;
+
+		return $term instanceof WP_Term ? self::has_term( $posts, array( $term->term_taxonomy_id ), $term->count > self::FEW ) : '( 1 = 0 )';
 	}
 
 	/**
@@ -365,16 +461,21 @@ final class Sections {
 	 *
 	 * @since 0.1.0
 	 *
-	 * @param string $posts Name of the table of posts in the statement.
-	 * @param int[]  $terms IDs of the terms in their taxonomy.
+	 * @param string $posts   Name of the table of posts in the statement.
+	 * @param int[]  $terms   IDs of the terms in their taxonomy.
+	 * @param bool   $is_many Whether they can have many items, so that the database must not begin with them.
 	 * @return string Prepared SQL in brackets.
 	 *
 	 * @phpstan-param list<int> $terms
 	 */
-	private static function has_term( string $posts, array $terms ): string {
+	private static function has_term( string $posts, array $terms, bool $is_many = true ): string {
 		$wpdb = DB::wpdb();
+		if ( array() === $terms ) {
+			return '( 1 = 0 )';
+		}
+		$found = (string) $wpdb->prepare( '%i.ID IN ( SELECT object_id FROM %i WHERE term_taxonomy_id IN ', $posts, $wpdb->term_relationships ) . '( ' . DB::numbers( $terms ) . ' ) )';
 
-		return array() === $terms ? '( 1 = 0 )' : (string) $wpdb->prepare( '( %i.ID IN ( SELECT object_id FROM %i WHERE term_taxonomy_id IN ', $posts, $wpdb->term_relationships ) . '( ' . DB::numbers( $terms ) . ' ) )' . (string) $wpdb->prepare( ' OR %i.ID IN ( SELECT ID FROM %i WHERE ID = 0 ) )', $posts, $wpdb->posts );
+		return "( $found" . ( $is_many ? (string) $wpdb->prepare( ' OR %i.ID IN ( SELECT ID FROM %i WHERE ID = 0 )', $posts, $wpdb->posts ) : '' ) . ' )';
 	}
 
 	/**

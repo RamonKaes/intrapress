@@ -19,7 +19,7 @@ use WP_Block_Type_Registry;
 defined( 'ABSPATH' ) || exit;
 
 /**
- * Offers the block Query Loop of WordPress with a section of the news: urgent, for the whole organization, for the own area, or a channel.
+ * Offers the block Query Loop of WordPress with a section of the news: urgent, for the whole organization, for the own area, of a channel, or of the area of the page.
  *
  * It stays the block of WordPress, so whoever builds the page has everything it can do, from the columns to the page numbers. What stands in the list is decided by `Sections`.
  *
@@ -102,6 +102,7 @@ final class Variations {
 			Section::Organization => array( __( 'News for Everybody', 'intrapress' ), __( 'News that is meant for the whole organization.', 'intrapress' ), 'megaphone' ),
 			Section::Own_Area     => array( __( 'News for the Area of the Reader', 'intrapress' ), __( 'News that is meant for the department, the location or the position of the reader, and not for everybody. The editor shows what is meant for you.', 'intrapress' ), 'groups' ),
 			Section::Channel      => array( __( 'News of a Channel', 'intrapress' ), __( 'News of a channel that you choose, including the channels below it.', 'intrapress' ), 'category' ),
+			Section::Area         => array( __( 'News of the Area of the Page', 'intrapress' ), __( 'News that is written in the name of the area to which the page belongs, such as a location or a department. Each reader sees what is meant for them.', 'intrapress' ), 'building' ),
 		};
 	}
 
@@ -166,13 +167,31 @@ final class Variations {
 	}
 
 	/**
+	 * Returns a whole list, as it stands in a pattern.
+	 *
+	 * @since 0.1.0
+	 *
+	 * @param Section $section Section.
+	 * @param bool    $is_full As for `blocks()`.
+	 * @return array{string, array<string, mixed>, list<mixed>}
+	 */
+	public static function block( Section $section, bool $is_full = true ): array {
+		$attributes = array(
+			'query'     => self::query( $section ),
+			'namespace' => self::name( $section ),
+		);
+
+		return array( 'core/query', $attributes, self::blocks( $section, null, $is_full ) );
+	}
+
+	/**
 	 * Returns the blocks in a list: a heading, the items and a sentence for the case that there are none. An urgent list is absent then, so its sentence stands only in the editor, and under the heading if the plugin is deactivated.
 	 *
 	 * @since 0.1.0
 	 *
 	 * @param Section|null $section Section, or null for all news.
 	 * @param string|null  $heading Heading in place of the usual one, or empty for none. The titles stand one level below it.
-	 * @param bool         $is_full Whether to show date and excerpt beside title and sender, and in the list for the own area for whom an item is.
+	 * @param bool         $is_full Whether to show date and excerpt beside title and sender, and in the list for the own area for whom an item is. The list of an area has no senders.
 	 * @return list<array{0: string, 1?: array<string, mixed>, 2?: list<mixed>}>
 	 */
 	public static function blocks( ?Section $section, ?string $heading = null, bool $is_full = true ): array {
@@ -181,6 +200,7 @@ final class Variations {
 			Section::Organization => array( __( 'News for Everybody', 'intrapress' ), __( 'There is nothing new here for you at the moment.', 'intrapress' ) ),
 			Section::Own_Area     => array( __( 'News for Your Area', 'intrapress' ), __( 'There is nothing new for your area at the moment.', 'intrapress' ) ),
 			Section::Channel      => array( __( 'News', 'intrapress' ), __( 'There is nothing new for you in this channel at the moment.', 'intrapress' ) ),
+			Section::Area         => array( __( 'News of This Area', 'intrapress' ), __( 'There is nothing new for you from this area at the moment.', 'intrapress' ) ),
 			null                  => array( __( 'News', 'intrapress' ), __( 'There is nothing new for you at the moment.', 'intrapress' ) ),
 		};
 		$heading ??= $usual;
@@ -190,9 +210,11 @@ final class Variations {
 		);
 		// The department and the location of the reader stand in one list, and somebody can work in several places.
 		$audience = Section::Own_Area === $section ? array( array( 'intrapress/audience' ) ) : array();
+		// All items of an area have the same sender, and the page says which area it is of.
+		$sender = Section::Area === $section ? array() : array( array( 'intrapress/sender' ) );
 		// WordPress counts characters in a language without spaces between words. Its own excerpts have about twice as many of both.
 		$excerpt = array( 'core/post-excerpt', array( 'excerptLength' => 'words' === wp_get_word_count_type() ? 25 : 50 ) );
-		$item    = array( array( 'core/post-title', $title ), array( 'intrapress/sender' ), ...( $is_full ? array( ...$audience, self::date(), $excerpt ) : array() ) );
+		$item    = array( array( 'core/post-title', $title ), ...$sender, ...( $is_full ? array( ...$audience, self::date(), $excerpt ) : array() ) );
 		if ( Section::Urgent !== $section || '' === $heading ) {
 			// Otherwise the heading says it. It stands after the title, since whoever goes from heading to heading with a screen reader does not hear what stands before one.
 			array_splice( $item, 1, 0, array( array( 'intrapress/news-urgent' ) ) );

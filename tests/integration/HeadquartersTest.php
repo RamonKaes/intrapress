@@ -10,10 +10,12 @@ namespace IntraPress\Tests\Integration;
 use IntraPress\Admin\Choices;
 use IntraPress\Admin\Location_Form;
 use IntraPress\Admin\Locations_Screen;
+use IntraPress\Admin\Suggested_Info_Pages_Screen;
 use IntraPress\Capabilities;
 use IntraPress\Locations\Headquarters;
 use IntraPress\Locations\Post_Type;
 use IntraPress\Options;
+use IntraPress\Permissions\Scope;
 use IntraPress\Tests\Support\Grants;
 use IntraPress\Tests\Support\Locations;
 use IntraPress\Tests\Support\Log_Data;
@@ -262,7 +264,11 @@ final class HeadquartersTest extends WP_UnitTestCase {
 		$this->assertMatchesRegularExpression( '/All locations.*Zwickau \(Headquarters\).*Aachen.*Berlin/s', (string) ob_get_clean() );
 
 		$this->assertSame( array( 'intrapress_headquarters' => 'Headquarters' ), Locations_Screen::states( array(), get_post( $last ) ) );
-		$this->assertSame( array( 'edit' => 'x' ), Locations_Screen::row_actions( array_fill_keys( array( 'edit', 'trash', 'delete' ), 'x' ), get_post( $last ) ) );
+		$left = array(
+			'edit'             => 'x',
+			'intrapress_pages' => Suggested_Info_Pages_Screen::link( Scope::location( $last ), 'Zwickau' ),
+		);
+		$this->assertSame( $left, Locations_Screen::row_actions( array_fill_keys( array( 'edit', 'trash', 'delete' ), 'x' ), get_post( $last ) ), 'It can neither go to the Trash nor be deleted.' );
 	}
 
 	public function test_moving_several_to_the_trash_goes_on_after_it(): void {

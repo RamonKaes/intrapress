@@ -2,7 +2,7 @@
 
 An info page holds what stays right for a long time: how to book a holiday, what the canteen offers, who to call when the heating fails. Like a news item it is meant for certain people. It belongs to an area, and one page can stand below another one.
 
-**This part is being built.** The module is off and has no switch yet, see [modules.md](modules.md). What stands here is there already: the type, its rights, its addresses, saving with the REST API, and the forms of both editors, and the list in the admin.
+**This part is being built.** The module is off and has no switch yet, see [modules.md](modules.md). What stands here is there already: the type, its rights, its addresses, saving with the REST API, the forms of both editors, the list in the admin, and the pages an area can begin with.
 
 What info pages share with news is described once: sender and audience in [audiences.md](audiences.md), who sees a page in [visibility.md](visibility.md), who may publish it in [permissions.md](permissions.md#sender-and-audience), how it goes live in
 [news.md](news.md#going-live), and who may change which one in [news.md](news.md#who-may-do-what).
@@ -36,6 +36,7 @@ If a page gets another area, the pages below it stay in the old one. They and th
 - **The pages below it move up,** as if the page had been deleted: below the one above it if that has their area or none, otherwise to the top. Those in the Trash as well, or one could come out of it below a page of another area. Their date stays, since nobody has changed them.
 - **The page itself goes to the top,** or below a page of the new area if one is chosen in the same step. The REST API refuses a page above that does not fit; the form puts the page at the top then, and says so. The parent that was shown and is sent back is no choice.
 - **A page that fits already stays,** and so does one below it. That is so if the page had no area before.
+- **What somebody sees above the page counts,** as everywhere in a [tree with hidden contents](visibility.md#contents-below-others): the page stays below that one or leaves it, as the form and the panel say.
 
 Nothing is moved before area and audience are both stored. **If one of them is refused, the page keeps its place,** and so do those below it. A page that had no area has none again then. If a request dies in between, the next one that saves the page puts the rest right. If it dies while the area itself is stored, the page can have both: nobody can save it then, and a program has to give it one of them with `Audience\Editor::send_as()`. That a page above cannot be seen is no reason to refuse anything, or the answer would tell of it.
 
@@ -99,7 +100,7 @@ People change every day, and a hint that comes and goes with them would help nob
 
 The panel **Area and audience** is that of news with other words. The panel **Place and responsibility** has the rest. It asks the server as soon as an area is chosen, see [below](#what-an-editor-asks-before-saving).
 
-- **Parent** offers the pages of the area with the titles of those above each, also drafts, each with its state. With another area the page leaves the one above. What was chosen for an area comes back with it, until an area is saved. With its first area a page keeps the one above it, if that has the same area or none. The panel
+- **Parent** offers the pages of the area with the titles of those above each, also drafts, each with its state. With another area the page leaves the one above. What was chosen for an area comes back with it, until an area is saved. With its first area a page keeps the one above it, if that has the same area or none. **A page without an area** that stands below another one, as after an import, says which one that is, its area, and that the page goes to the top with another one. The panel
   names the pages below it that stay in the old area and move up.
 - **The audience of a new page follows** its area and the page above, until somebody chooses another one. That one stays wherever the page goes, also if a place would give the same. A page nobody has touched stays as it is, as in WordPress, and the panel says what it will get. With another area or page above, what it got for the old one is gone at once, so nobody saves it with the new one. An audience that was emptied is sent as empty, also one of their own: otherwise the server would take it for nothing said and fill it in again. It is so too if WordPress saves the page together with something else, such as a pattern that is open instead. The same goes for an order
   of 0 and a review date that was taken away.
@@ -117,7 +118,7 @@ The boxes have the same names and fields.
 
 - **Parent** offers the pages of the area in the order of the tree, without the page itself and what stands below it. It has only pages somebody sees, and also drafts, each with its state: a set of pages is put in order before it goes out. WordPress offers published pages only. A title that somebody does not see is
   named nowhere. A page above that has no area yet stands in the list of the pages below it only.
-- **There is no script, so that choice cannot follow the area.** It has the pages of the area the page has, or of the only one somebody has. Whoever chooses another area can choose a page above after saving. The form says before that the page goes to the top there, and names the pages below it that stay and move up.
+- **There is no script, so that choice cannot follow the area.** It has the pages of the area the page has, or of the only one somebody has. Whoever chooses another area can choose a page above after saving. The form says before that the page goes to the top there, and names the pages below it that stay and move up. A page without an area has no choice yet, or only that of the one area. So the form names the page above and its area, as whoever is logged in sees them. A page they do not see is passed over without a word.
 - **A new page** shows what it gets: whoever writes is responsible, the first review is in a year, and the mark **The audience its area gives** stands for the audience. What is added beside the mark comes on top. Without the mark the page is only for what is added there, and for nobody if that is nothing. An empty order is the last place. The mark is gone as soon as the page has an area.
 - **The responsible person** is whoever is there now, or oneself. Everybody else is found by username or email address, as in the other forms of the plugin. The refusal is the same whether there is no account, one that somebody may not choose, or the one that is responsible already and may not be chosen: nobody learns from it whose address that is. Then the page does not go live either, and the form
   says so: a draft stays a draft, a private page private, and a scheduled one scheduled. If a scheduled page gets another time that is still to come, it takes that: there is time to choose somebody else. A page that is there already for those it is meant for stays with the person and the day it had. The same goes for a day that is none.
@@ -144,6 +145,37 @@ It is the list WordPress has for pages, with each page at the level where somebo
 **A page in the Trash takes nothing along.** As in WordPress the pages below it stay and move up. The link says before how many there are: "Trash (3 pages below stay)". It counts those directly below that somebody sees, so it tells of no hidden page. The bulk action has no number.
 
 The rows are loaded at once: a longer list needs no more queries. `Admin\Info_Page_List` has the columns.
+
+## Pages to begin with
+
+For each kind of area there are suggestions. Each consists of headings, and of questions that only the editor shows: whoever publishes a page without an answer publishes no text of ours.
+
+| Area | Suggested pages |
+| --- | --- |
+| Organization, human resources | About Us, Rules, Work Equipment, First Steps |
+| A location | Overview, Getting Here and Parking, Canteen, Opening Hours |
+| A department, also at one location | Overview, Tasks, Instructions |
+
+The two overviews have the [news of the area](news.md#sections) of the page, as long as the news are on.
+
+They are block patterns, one category for each kind of area. So WordPress offers them whenever somebody adds an info page in the block editor. As with every pattern, their texts are in the language of whoever creates the page. `Info_Pages\Suggestions` has them.
+
+### Suggested Info Pages
+
+**Info Pages > Suggested Info Pages** makes several of them at once: choose the area, select pages, create. A department and a location have a link to it in their lists. The choice has the areas in whose name somebody may write, and who has none does not see the screen.
+
+- **Each page is a draft at the top level of the area,** with what [a new page](#what-a-new-page-begins-with) gets there. The screen says who sees them until then, for whom they are meant and when they are due for review. No page is put below another one, or publishing one would depend on the other.
+- **Pages that are there already are named,** with a link for whoever may edit or read them: those that were made from the same suggestion, whatever they are called now, and those with its title. It names only pages that whoever looks sees, and none in the Trash. Such a suggestion can be selected all the same, but only by itself: the box that selects all of them is absent as soon as there is one.
+- **Two clicks make no second page.** The form sends which pages it named. If there is another one by the time the request has the lock, the page is not made, and the screen names the one that is there.
+- **If one cannot be stored,** nothing of it is left. Those before it stay, the screen names them, and what is still to be made keeps its mark. If the request ends in that moment, because the server stops or another plugin ends it with an error of its own, a draft without an area can be left. Whoever began it finds it in the list of info pages.
+
+There is no route of its own for it in the REST API. A program makes a page with `/intrapress/v1/info-pages` and finds the texts at `/wp/v2/block-patterns/patterns`, those of the site at `/wp/v2/blocks`. A page made there has no mark and is found by its title.
+
+### Own suggestions
+
+- **On the site:** a pattern under **Appearance > Patterns** in one of the three categories. Its name becomes the title of the page. Only those of accounts that may edit the posts of others count, or each author could suggest pages to the whole organization. Pages get a copy of the text: a change of the pattern later changes none of them, also if it is a synced one. A synced pattern within it stays synced in the page. An intranet administrator needs an account that may edit patterns.
+- **In a theme or a plugin:** a pattern with one of the categories `intrapress-info-organization`, `intrapress-info-location` and `intrapress-info-department`, and the block type `core/post-content`. If it names post types, `intrapress_page` has to be one of them. One that is hidden from the inserter is not suggested. If it is made of other patterns, the page gets a copy of these.
+- **To take one of ours away,** unregister it on `init` with a priority after 10, for example `unregister_block_pattern( 'intrapress/page-canteen' )`.
 
 ## The address
 
@@ -204,3 +236,4 @@ The model is the type `page`. `InfoPagesTest` compares the arguments of both and
 | An archive, `/info/` | None |
 | The ID in the address | The titles of all pages above |
 | No comments | Closed at first, can be opened |
+| Suggestions for a kind of area, and a screen that makes several pages at once | Starter patterns, one for each new page |

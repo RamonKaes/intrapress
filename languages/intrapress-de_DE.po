@@ -6,7 +6,7 @@ msgstr ""
 "Language-Team: German\n"
 "Last-Translator: Ramon Kaes\n"
 "MIME-Version: 1.0\n"
-"PO-Revision-Date: 2026-12-31T11:40:55+00:00\n"
+"PO-Revision-Date: 2026-12-31T18:49:53+00:00\n"
 "POT-Creation-Date: 2026-12-22T18:59:36+00:00\n"
 "Plural-Forms: nplurals=2; plural=(n != 1);\n"
 "Project-Id-Version: IntraPress 0.1.0\n"
@@ -381,12 +381,6 @@ msgstr "Ganze Organisation hinzufügen"
 msgid "Nobody"
 msgstr "Niemand"
 
-msgid "Departments"
-msgstr "Abteilungen"
-
-msgid "All departments at a location"
-msgstr "Alle Abteilungen an einem Standort"
-
 msgid "It counts for a department only."
 msgstr "Gilt nur für eine Abteilung."
 
@@ -706,6 +700,9 @@ msgid "%s was not changed, since its type would have changed: an audience belong
 msgid_plural "%s were not changed, since their type would have changed: an audience belongs to the type, and without one everybody could read the text."
 msgstr[0] "%s wurde nicht geändert, weil sich der Inhaltstyp geändert hätte: Eine Zielgruppe gehört zum Inhaltstyp, und ohne sie könnten alle den Text lesen."
 msgstr[1] "%s wurden nicht geändert, weil sich ihr Inhaltstyp geändert hätte: Eine Zielgruppe gehört zum Inhaltstyp, und ohne sie könnten alle den Text lesen."
+
+msgid "Departments"
+msgstr "Abteilungen"
 
 msgid "All locations, also future ones"
 msgstr "Alle Standorte, auch künftige"
@@ -1554,6 +1551,9 @@ msgstr "Alle Rollen anzeigen"
 msgid "No roles found."
 msgstr "Keine Rollen gefunden."
 
+msgid "All departments at a location"
+msgstr "Alle Abteilungen an einem Standort"
+
 msgid "Whether this module is on."
 msgstr "Ob dieses Modul eingeschaltet ist."
 
@@ -1714,6 +1714,107 @@ msgstr "Jemand muss ohne letzten Tag Intranet-Administrator sein. Nur Intranet-A
 
 msgid "Open the settings of IntraPress"
 msgstr "Einstellungen von IntraPress öffnen"
+
+#. translators: %s: name of a department or location.
+#, php-format
+msgid "Suggested info pages for “%s”"
+msgstr "Vorgeschlagene Infoseiten für „%s“"
+
+msgid "Suggested Info Pages"
+msgstr "Vorgeschlagene Infoseiten"
+
+msgid "You are not allowed to create info pages for this area."
+msgstr "Du darfst für diesen Bereich keine Infoseiten anlegen."
+
+msgid "Choose a location of the department as well. You are not allowed to create info pages for all of them."
+msgstr "Wähle auch einen Standort der Abteilung. Du darfst nicht für alle ihre Standorte Infoseiten anlegen."
+
+msgid "Select at least one page."
+msgstr "Wähle mindestens eine Seite aus."
+
+msgid "Choose an area, select the pages it needs, and create them as drafts. Each page contains headings and questions for you to answer."
+msgstr "Wähle einen Bereich und die Seiten, die er braucht, und lege sie als Entwürfe an. Jede Seite enthält Überschriften und Fragen, die du beantwortest."
+
+#. translators: 1: number of pages, 2: area, such as "Sales", 3: titles of the pages, such as "Overview, Tasks".
+#, php-format
+msgid "%1$s draft created for “%2$s”: %3$s. Answer the questions in it, and publish it."
+msgid_plural "%1$s drafts created for “%2$s”: %3$s. Answer the questions in them, and publish them."
+msgstr[0] "%1$s Entwurf für „%2$s“ angelegt: %3$s. Beantworte die Fragen darin und veröffentliche ihn."
+msgstr[1] "%1$s Entwürfe für „%2$s“ angelegt: %3$s. Beantworte die Fragen darin und veröffentliche sie."
+
+#. translators: 1: number of pages, 2: area, such as "Sales", 3: titles of the pages, such as "Overview, Tasks".
+#, php-format
+msgid "%1$s page was not created for “%2$s”, because it already exists: %3$s. Select it again if you want another one."
+msgid_plural "%1$s pages were not created for “%2$s”, because they already exist: %3$s. Select them again if you want another one of each."
+msgstr[0] "%1$s Seite wurde für „%2$s“ nicht angelegt, weil es sie schon gibt: %3$s. Wähle sie noch einmal aus, wenn du eine weitere möchtest."
+msgstr[1] "%1$s Seiten wurden für „%2$s“ nicht angelegt, weil es sie schon gibt: %3$s. Wähle sie noch einmal aus, wenn du von jeder eine weitere möchtest."
+
+msgid "Show Suggestions"
+msgstr "Vorschläge anzeigen"
+
+#. translators: %s: name of an area, such as "Sales, Hamburg".
+#, php-format
+msgid "Suggestions for “%s”"
+msgstr "Vorschläge für „%s“"
+
+#. translators: 1: audience, such as "Sales with sub-departments", 2: date.
+#, php-format
+msgid "Each page gets the audience “%1$s” and the review date %2$s. It has no responsible person, since you do not belong to this site. You can change all of this before you publish."
+msgstr "Jede Seite bekommt die Zielgruppe „%1$s“ und das Prüfdatum %2$s. Sie hat keine verantwortliche Person, weil du nicht zu dieser Website gehörst. Das alles kannst du ändern, bevor du die Seite veröffentlichst."
+
+#, php-format
+msgid "Each page gets the audience “%1$s”, you as the responsible person, and the review date %2$s. You can change all of this before you publish."
+msgstr "Jede Seite bekommt die Zielgruppe „%1$s“, dich als verantwortliche Person und das Prüfdatum %2$s. Das alles kannst du ändern, bevor du die Seite veröffentlichst."
+
+msgid "Each page you select is created as a draft at the top level of this area. Until you publish it, only you and others who may edit pages of this area see it."
+msgstr "Jede Seite, die du auswählst, wird als Entwurf auf der obersten Ebene dieses Bereichs angelegt. Bis du sie veröffentlichst, ist sie nur für dich und andere sichtbar, die Seiten dieses Bereichs bearbeiten dürfen."
+
+msgid "Create Drafts"
+msgstr "Entwürfe anlegen"
+
+msgid "Here you create the first pages of an area. Choose the area, select the pages you need, and create them. Only you and those who may edit pages of this area see the drafts."
+msgstr "Hier legst du die ersten Seiten eines Bereichs an. Wähle den Bereich und die Seiten, die du brauchst, und lege sie an. Die Entwürfe sehen nur du und alle, die Seiten dieses Bereichs bearbeiten dürfen."
+
+msgid "The questions are placeholders for your answers. Readers do not see them, even if you publish a page without answering them."
+msgstr "Die Fragen sind Platzhalter für deine Antworten. Leser sehen sie nicht, auch wenn du die Seite veröffentlichst, ohne die Fragen zu beantworten."
+
+msgid "All pages are created at the top level of the area. You can put one below another one when you edit it."
+msgstr "Alle Seiten werden auf der obersten Ebene des Bereichs angelegt. Beim Bearbeiten kannst du eine unter eine andere stellen."
+
+msgid "Already There"
+msgstr "Schon vorhanden"
+
+msgid "Below each suggestion are the pages of the area that were created from it or have the same title, if you may see them. You can still create another one."
+msgstr "Unter jedem Vorschlag stehen die Seiten des Bereichs, die daraus angelegt wurden oder genauso heißen, wenn du sie sehen darfst. Du kannst trotzdem eine weitere anlegen."
+
+msgid "Own Suggestions"
+msgstr "Eigene Vorschläge"
+
+msgid "Create a pattern under Appearance > Patterns and give it one of the categories “Info Pages of the Organization”, “Info Pages of a Location” or “Info Pages of a Department”. Its name becomes the title of the page."
+msgstr "Lege unter Design > Vorlagen eine Vorlage an und gib ihr eine der Kategorien „Infoseiten der Organisation“, „Infoseiten eines Standorts“ oder „Infoseiten einer Abteilung“. Ihr Name wird der Titel der Seite."
+
+msgid "Only patterns of accounts that may edit the posts of others are suggested. A page gets a copy of the text, so later changes of the pattern do not change the page."
+msgstr "Vorgeschlagen werden nur Vorlagen von Konten, die die Beiträge anderer bearbeiten dürfen. Eine Seite bekommt eine Kopie des Textes, spätere Änderungen der Vorlage ändern sie also nicht."
+
+msgid "Documentation on info pages"
+msgstr "Dokumentation zu Infoseiten"
+
+msgid "Suggested info pages list"
+msgstr "Liste der vorgeschlagenen Infoseiten"
+
+msgid "Page"
+msgstr "Seite"
+
+msgid "Description"
+msgstr "Beschreibung"
+
+msgid "No pages are suggested for this area."
+msgstr "Für diesen Bereich werden keine Seiten vorgeschlagen."
+
+#. translators: %s: titles of pages, such as "Overview (Draft)".
+#, php-format
+msgid "Already there: %s"
+msgstr "Schon vorhanden: %s"
 
 msgid "Departments, locations and positions in this organization, with the newest first."
 msgstr "Abteilungen, Standorte und Positionen in dieser Organisation, die neuesten zuerst."
@@ -2435,6 +2536,11 @@ msgstr "Geplante Aufgabe"
 msgid "%s, with excerpts"
 msgstr "%s, mit Auszügen"
 
+#. translators: %s: name of a list, such as "News of the Area of the Page".
+#, php-format
+msgid "%s, titles only"
+msgstr "%s, nur Titel"
+
 #. translators: %s: name of a list, such as "News for Everybody".
 #, php-format
 msgid "%s, titles and senders only"
@@ -2505,6 +2611,12 @@ msgstr "News eines Kanals"
 msgid "News of a channel that you choose, including the channels below it."
 msgstr "News eines Kanals, den du wählst, einschließlich der Kanäle darunter."
 
+msgid "News of the Area of the Page"
+msgstr "News des Bereichs der Seite"
+
+msgid "News that is written in the name of the area to which the page belongs, such as a location or a department. Each reader sees what is meant for them."
+msgstr "News im Namen des Bereichs, zu dem die Seite gehört, etwa eines Standorts oder einer Abteilung. Alle sehen, was für sie bestimmt ist."
+
 msgid "There is no urgent news here at the moment."
 msgstr "Hier gibt es im Moment keine dringenden News."
 
@@ -2520,8 +2632,17 @@ msgstr "Zurzeit gibt es nichts Neues für deinen Bereich."
 msgid "There is nothing new for you in this channel at the moment."
 msgstr "In diesem Kanal gibt es im Moment nichts Neues für dich."
 
+msgid "News of This Area"
+msgstr "News dieses Bereichs"
+
+msgid "There is nothing new for you from this area at the moment."
+msgstr "Aus diesem Bereich gibt es im Moment nichts Neues für dich."
+
 msgid "Somebody else is changing the organization right now, so nothing was changed. Please try again."
 msgstr "Jemand anderes ändert gerade die Organisation, deshalb wurde nichts geändert. Bitte versuche es noch einmal."
+
+msgid "A page you have chosen is not suggested any more, so it was not created."
+msgstr "Eine Seite, die du ausgewählt hast, wird nicht mehr vorgeschlagen und wurde deshalb nicht angelegt."
 
 msgid "Choose who is responsible for the page before you publish. Readers tell them about mistakes."
 msgstr "Wähle, wer für die Seite verantwortlich ist, bevor du veröffentlichst. Wer die Seite liest, kann dieser Person Fehler melden."
@@ -2565,6 +2686,16 @@ msgstr[1] "%s weitere"
 #, php-format
 msgid "The pages below it stay in the old area and move up one level: %s."
 msgstr "Die Seiten darunter bleiben im alten Bereich und rücken eine Ebene auf: %s."
+
+#. translators: %s: title of a page.
+#, php-format
+msgid "It stands below “%s”."
+msgstr "Sie steht unter „%s“."
+
+#. translators: 1: title of a page, 2: name of its area, such as "Sales, Hamburg".
+#, php-format
+msgid "It stands below “%1$s” (area: %2$s)."
+msgstr "Sie steht unter „%1$s“ (Bereich: %2$s)."
 
 msgid "Lasting information from the organization, its locations and departments, and human resources. Everybody sees what is meant for them."
 msgstr "Dauerhafte Informationen der Organisation, ihrer Standorte und Abteilungen und der Personalabteilung. Alle sehen, was für sie bestimmt ist."
@@ -2699,11 +2830,278 @@ msgstr "Wenn du für eine Seite im Intranet verantwortlich bist, steht dein Name
 msgid "IntraPress: Info pages"
 msgstr "IntraPress: Infoseiten"
 
+msgid "Suggestion the page was made from"
+msgstr "Vorschlag, aus dem die Seite entstand"
+
+msgid "About Us"
+msgstr "Über uns"
+
+msgid "What the organization does, how it began, and where it works."
+msgstr "Was die Organisation macht, wie sie entstand und wo sie arbeitet."
+
+msgid "What does the organization do, and for whom?"
+msgstr "Was macht die Organisation, und für wen?"
+
+msgid "Our History"
+msgstr "Unsere Geschichte"
+
+msgid "When did it begin, and what were the most important steps since then?"
+msgstr "Wann hat es angefangen, und was waren seitdem die wichtigsten Schritte?"
+
+msgid "Where We Work"
+msgstr "Wo wir arbeiten"
+
+msgid "Which locations are there, and what is done at each of them?"
+msgstr "Welche Standorte gibt es, und was wird dort jeweils gemacht?"
+
+msgid "Rules"
+msgstr "Regeln"
+
+msgid "Working time, sick leave, vacation, safety, and where the full text of the rules is."
+msgstr "Arbeitszeit, Krankmeldung, Urlaub, Sicherheit und wo die Regeln im vollen Wortlaut stehen."
+
+msgid "For whom do these rules apply, and since when?"
+msgstr "Für wen gelten diese Regeln, und seit wann?"
+
+msgid "Working Time and Breaks"
+msgstr "Arbeitszeit und Pausen"
+
+msgid "When does work begin and end, and how are breaks arranged?"
+msgstr "Wann beginnt und endet die Arbeit, und wie sind die Pausen geregelt?"
+
+msgid "Sick Leave and Vacation"
+msgstr "Krankmeldung und Urlaub"
+
+msgid "Whom does somebody tell that they are ill, and until when? How is vacation requested?"
+msgstr "Bei wem meldet man sich krank, und bis wann? Wie wird Urlaub beantragt?"
+
+msgid "Safety and Data Protection"
+msgstr "Sicherheit und Datenschutz"
+
+msgid "What does everybody have to know, and whom do they ask?"
+msgstr "Was müssen alle wissen, und wen fragen sie?"
+
+msgid "Full Text"
+msgstr "Voller Wortlaut"
+
+msgid "Where can the rules be read in full?"
+msgstr "Wo stehen die Regeln im vollen Wortlaut?"
+
+msgid "Work Equipment"
+msgstr "Arbeitsmittel"
+
+msgid "What everybody gets, how to request more, and what to do if something is broken or lost."
+msgstr "Was alle bekommen, wie man mehr beantragt und was zu tun ist, wenn etwas kaputt oder verloren ist."
+
+msgid "What Everybody Gets"
+msgstr "Was alle bekommen"
+
+msgid "Which equipment does everybody get, such as a computer, a phone or protective clothing?"
+msgstr "Welche Arbeitsmittel bekommen alle, zum Beispiel Computer, Telefon oder Schutzkleidung?"
+
+msgid "Requesting Something"
+msgstr "Etwas beantragen"
+
+msgid "How is it requested, who approves it, and how long does it take?"
+msgstr "Wie wird es beantragt, wer genehmigt es, und wie lange dauert das?"
+
+msgid "Broken or Lost"
+msgstr "Kaputt oder verloren"
+
+msgid "Where is it reported, and what has to be done at once?"
+msgstr "Wo wird das gemeldet, und was ist sofort zu tun?"
+
+msgid "First Steps"
+msgstr "Erste Schritte"
+
+msgid "What new colleagues need before their first day, on it, and in the first weeks."
+msgstr "Was neue Kolleginnen und Kollegen vor dem ersten Tag, am ersten Tag und in den ersten Wochen brauchen."
+
+msgid "Before the First Day"
+msgstr "Vor dem ersten Tag"
+
+msgid "What do new colleagues have to send in or bring along?"
+msgstr "Was müssen neue Kolleginnen und Kollegen einreichen oder mitbringen?"
+
+msgid "The First Day"
+msgstr "Der erste Tag"
+
+msgid "Where do they report, at what time, and who meets them there?"
+msgstr "Wo melden sie sich, um wie viel Uhr, und wer empfängt sie dort?"
+
+msgid "The First Weeks"
+msgstr "Die ersten Wochen"
+
+msgid "Which training do they get, and whom do they ask if they do not know something?"
+msgstr "Welche Einarbeitung bekommen sie, und wen fragen sie, wenn sie etwas nicht wissen?"
+
+msgid "Overview of a Location"
+msgstr "Übersicht eines Standorts"
+
+msgid "What is done at the location, what visitors should know, and its news."
+msgstr "Was am Standort gemacht wird, was man vor einem Besuch wissen sollte, und die News des Standorts."
+
+msgid "What is done here, and who works here?"
+msgstr "Was wird hier gemacht, und wer arbeitet hier?"
+
+msgid "Good to Know"
+msgstr "Gut zu wissen"
+
+msgid "What should somebody know before they come here for the first time?"
+msgstr "Was sollte man wissen, bevor man zum ersten Mal herkommt?"
+
+msgid "Getting Here and Parking"
+msgstr "Anfahrt und Parken"
+
+msgid "How to get here by public transport, by car, by bicycle or on foot, parking, and step-free access."
+msgstr "Der Weg mit Bus und Bahn, Auto, Fahrrad oder zu Fuß, Parkplätze und Zugang ohne Stufen."
+
+msgid "By Public Transport"
+msgstr "Mit öffentlichen Verkehrsmitteln"
+
+msgid "Which line and which stop, and how far is it from there?"
+msgstr "Welche Linie und welche Haltestelle, und wie weit ist es von dort?"
+
+msgid "By Car"
+msgstr "Mit dem Auto"
+
+msgid "Which address is right for navigation, and which entrance?"
+msgstr "Welche Adresse passt fürs Navigationsgerät, und welche Einfahrt?"
+
+msgid "Parking"
+msgstr "Parken"
+
+msgid "Where may staff and visitors park, and do they need a permit?"
+msgstr "Wo dürfen Beschäftigte und Gäste parken, und brauchen sie eine Berechtigung?"
+
+msgid "By Bicycle and on Foot"
+msgstr "Mit dem Fahrrad und zu Fuß"
+
+msgid "Where can bicycles be parked, and which entrance is open?"
+msgstr "Wo kann man Fahrräder abstellen, und welcher Eingang ist offen?"
+
+msgid "Step-Free Access"
+msgstr "Zugang ohne Stufen"
+
+msgid "Which entrance, elevators and parking spaces can be used without steps?"
+msgstr "Welche Eingänge, Aufzüge und Parkplätze sind ohne Stufen erreichbar?"
+
+msgid "Canteen"
+msgstr "Kantine"
+
+msgid "Where it is, when it is open, how to pay, and what there is for special diets."
+msgstr "Wo sie ist, wann sie geöffnet hat, wie man bezahlt und was es bei besonderer Ernährung gibt."
+
+msgid "Where and When"
+msgstr "Wo und wann"
+
+msgid "Where is it, and at what times is there something to eat?"
+msgstr "Wo ist sie, und zu welchen Zeiten gibt es etwas zu essen?"
+
+msgid "Paying"
+msgstr "Bezahlen"
+
+msgid "How do staff and guests pay?"
+msgstr "Wie bezahlen Beschäftigte und Gäste?"
+
+msgid "Diets and Allergies"
+msgstr "Ernährung und Allergien"
+
+msgid "What is there without meat, and where are the ingredients listed?"
+msgstr "Was gibt es ohne Fleisch, und wo stehen die Zutaten?"
+
+msgid "Opening Hours"
+msgstr "Öffnungszeiten"
+
+msgid "When the building and the reception are open, and what applies on public holidays."
+msgstr "Wann Gebäude und Empfang geöffnet sind und was an Feiertagen gilt."
+
+msgid "Building"
+msgstr "Gebäude"
+
+msgid "On which days and at what times is the building open, and who can enter outside of them?"
+msgstr "An welchen Tagen und zu welchen Zeiten ist das Gebäude offen, und wer kommt sonst hinein?"
+
+msgid "Reception"
+msgstr "Empfang"
+
+msgid "When is somebody at the reception, and who receives visitors at other times?"
+msgstr "Wann ist der Empfang besetzt, und wer empfängt Gäste zu anderen Zeiten?"
+
+msgid "Exceptions"
+msgstr "Ausnahmen"
+
+msgid "What applies on public holidays and while the organization is closed?"
+msgstr "Was gilt an Feiertagen und während der Betriebsferien?"
+
+msgid "Overview of a Department"
+msgstr "Übersicht einer Abteilung"
+
+msgid "What the department does, when to turn to it, and its news."
+msgstr "Was die Abteilung macht, wann man sich an sie wendet, und ihre News."
+
+msgid "What does the department do, and for whom?"
+msgstr "Was macht die Abteilung, und für wen?"
+
+msgid "When to Turn to Us"
+msgstr "Wann du dich an uns wendest"
+
+msgid "With which requests do others come here, and what should they have ready?"
+msgstr "Mit welchen Anliegen kommen andere hierher, und was sollten sie bereithalten?"
+
+msgid "Tasks"
+msgstr "Aufgaben"
+
+msgid "What the department takes care of, and what others take care of."
+msgstr "Worum sich die Abteilung kümmert und was andere übernehmen."
+
+msgid "What We Take Care Of"
+msgstr "Worum wir uns kümmern"
+
+msgid "Which task, and for whom?"
+msgstr "Welche Aufgabe, und für wen?"
+
+msgid "What Others Take Care Of"
+msgstr "Was andere übernehmen"
+
+msgid "Which requests often arrive here by mistake, and who takes care of them?"
+msgstr "Welche Anliegen landen oft versehentlich hier, und wer kümmert sich darum?"
+
+msgid "Instructions"
+msgstr "Anleitungen"
+
+msgid "How something is done, step by step, and answers to common questions."
+msgstr "Wie etwas gemacht wird, Schritt für Schritt, und Antworten auf häufige Fragen."
+
+msgid "What is this about, and what is needed for it?"
+msgstr "Worum geht es, und was braucht man dafür?"
+
+msgid "Step by Step"
+msgstr "Schritt für Schritt"
+
+msgid "What has to be done first?"
+msgstr "Was ist zuerst zu tun?"
+
+msgid "Common Questions"
+msgstr "Häufige Fragen"
+
+msgid "What do others often ask, and what is the answer?"
+msgstr "Was fragen andere oft, und wie lautet die Antwort?"
+
 msgid "Responsible person"
 msgstr "Verantwortliche Person"
 
 msgid "Review date"
 msgstr "Prüfdatum"
+
+msgid "Info Pages of the Organization"
+msgstr "Infoseiten der Organisation"
+
+msgid "Info Pages of a Location"
+msgstr "Infoseiten eines Standorts"
+
+msgid "Info Pages of a Department"
+msgstr "Infoseiten einer Abteilung"
 
 msgid "A location cannot be deleted while people are or were assigned to it, somebody has or had a role for it, a department exists there, or a content is meant for it or written in its name. It can stay in the Trash."
 msgstr "Ein Standort lässt sich nicht löschen, solange ihm Personen zugeordnet sind oder waren, jemand eine Rolle für ihn hat oder hatte, es dort eine Abteilung gibt oder ein Inhalt für ihn bestimmt oder in seinem Namen geschrieben ist. Er kann im Papierkorb bleiben."
@@ -3707,8 +4105,11 @@ msgstr "Der Zeitpunkt, zu dem der News-Beitrag alle Listen verlässt, in der Zei
 msgid "The same moment in UTC."
 msgstr "Derselbe Zeitpunkt in UTC."
 
-msgid "Limit the result to a section of the news for the current user, in the order of the pages and without those that have ended. A channel is named with the parameter channels."
-msgstr "Beschränkt das Ergebnis auf einen Abschnitt der News für den aktuellen Benutzer, in der Reihenfolge der Seiten und ohne abgelaufene. Einen Kanal nennt der Parameter channels."
+msgid "Limit the result to a section of the news for the current user, in the order of the pages and without those that have ended. A channel is named with the parameter channels, and an area with the parameter area."
+msgstr "Beschränkt das Ergebnis auf einen Abschnitt der News für den aktuellen Benutzer, in der Reihenfolge der Seiten und ohne abgelaufene. Einen Kanal nennt der Parameter channels, einen Bereich der Parameter area."
+
+msgid "The area for the section area, as in the field sender of a news item, such as location-3. Without one, or with one that has no news for the current user, the result is empty."
+msgstr "Der Bereich für den Abschnitt area, wie im Feld sender eines News-Beitrags, zum Beispiel location-3. Fehlt er, oder gibt es von dort keine News für den aktuellen Benutzer, ist das Ergebnis leer."
 
 msgid "The end is no date with a time."
 msgstr "Das Ende ist kein Datum mit Uhrzeit."
@@ -3855,6 +4256,15 @@ msgstr "Diesen Kanal zeigen"
 
 msgid "Change channel"
 msgstr "Kanal ändern"
+
+msgid "On a page that belongs to an area, the news of that area appears in this place. Any items below are examples."
+msgstr "Auf einer Seite, die zu einem Bereich gehört, erscheinen an dieser Stelle dessen News. Einträge darunter sind Beispiele."
+
+msgid "On a page that belongs to an area, the news of that area appears in this place."
+msgstr "Auf einer Seite, die zu einem Bereich gehört, erscheinen an dieser Stelle dessen News."
+
+msgid "No area is chosen here yet. As soon as there is one, its news appears in this place."
+msgstr "Hier ist noch kein Bereich gewählt. Sobald es einen gibt, erscheinen seine News an dieser Stelle."
 
 msgid "Choose an area first. Then you can choose a page of it that stands above."
 msgstr "Wähle zuerst einen Bereich. Dann kannst du eine Seite daraus wählen, die darüber steht."

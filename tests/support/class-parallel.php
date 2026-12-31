@@ -12,6 +12,7 @@ use IntraPress\Audience\Senders;
 use IntraPress\Audience\Editor as Audience_Editor;
 use IntraPress\Capabilities;
 use IntraPress\Database\Lock;
+use IntraPress\Info_Pages\Creation;
 use IntraPress\Permissions\Editor;
 use IntraPress\Permissions\Scope;
 use WP_Error;
@@ -194,6 +195,19 @@ final class Parallel {
 		wp_set_current_user( $user_id );
 
 		return wp_insert_post( array( 'post_type' => Notices::TYPE, 'post_title' => 'Imported', 'post_parent' => $above ), true ); // phpcs:ignore WordPress.Arrays.ArrayDeclarationSpacing -- One line.
+	}
+
+	/**
+	 * Makes the first pages of the organization, as somebody does who has the form without any page in it.
+	 *
+	 * @param string[] $keys Keys of the suggestions.
+	 * @return mixed What comes back, or the error.
+	 */
+	public static function create_pages( array $keys ): mixed {
+		wp_set_current_user( 1 );
+		$creation = Creation::run( Scope::organization(), $keys, array() );
+
+		return $creation->error ?? $creation;
 	}
 
 	/**

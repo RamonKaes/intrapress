@@ -13,6 +13,7 @@ use IntraPress\Admin\Grants_Screen;
 use IntraPress\Admin\Position_Roles_Screen;
 use IntraPress\Admin\Settings_Screen;
 use IntraPress\Admin\Site_Health;
+use IntraPress\Admin\Suggested_Info_Pages_Screen;
 use IntraPress\Assignments\Editor;
 use IntraPress\Assignments\Labels;
 use IntraPress\Audience\Editor as Audience_Editor;
@@ -152,6 +153,7 @@ final class AuditLogScreenTest extends WP_UnitTestCase {
 			'post-new.php?post_type=intrapress_news' => Capabilities::CREATE_SOME_NEWS,
 			'edit.php?post_type=intrapress_page'     => Capabilities::EDIT_SOME_INFO_PAGES,
 			'post-new.php?post_type=intrapress_page' => Capabilities::CREATE_SOME_INFO_PAGES,
+			Suggested_Info_Pages_Screen::PAGE        => Capabilities::PUBLISH_SOME_INFO_PAGES,
 		);
 		$all      = $contents + array(
 			Audit_Log_Screen::PAGE                       => Capabilities::READ_AUDIT_LOG,

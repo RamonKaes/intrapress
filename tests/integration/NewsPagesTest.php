@@ -275,8 +275,8 @@ final class NewsPagesTest extends WP_UnitTestCase {
 			$texts[ $variation['name'] ] = Markup::of( array( array( 'core/query', $variation['attributes'], $variation['innerBlocks'] ) ) );
 		}
 		$texts += wp_list_pluck( WP_Block_Patterns_Registry::get_instance()->get_all_registered(), 'content', 'name' ) + wp_list_pluck( WP_Block_Templates_Registry::get_instance()->get_all_registered(), 'content' );
-		$texts  = array_filter( $texts, static fn ( string $name ): bool => 1 === preg_match( '~^intrapress/~', $name ) && ! str_ends_with( $name, '-titles' ), ARRAY_FILTER_USE_KEY );
-		$this->assertCount( is_wp_version_compatible( '6.7.2' ) ? 10 : 8, $texts );
+		$texts  = array_filter( $texts, static fn ( string $text, string $name ): bool => 1 === preg_match( '~^intrapress/~', $name ) && str_contains( $text, '<!-- wp:post-date' ), ARRAY_FILTER_USE_BOTH );
+		$this->assertCount( is_wp_version_compatible( '6.7.2' ) ? 14 : 12, $texts, 'Five lists, their designs with excerpts, two suggestions for info pages and two templates.' );
 		$source = is_wp_version_compatible( '6.9' ) ? array( 'datetime' => array( 'source' => 'core/post-data', 'args' => array( 'field' => 'date' ) ) ) : null; // phpcs:ignore WordPress.Arrays.ArrayDeclarationSpacing -- One line.
 		foreach ( $texts as $name => $text ) {
 			$dates  = array();

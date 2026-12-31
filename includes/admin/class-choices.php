@@ -54,14 +54,28 @@ final class Choices {
 	 *
 	 * @since 0.1.0
 	 *
-	 * @param array[]  $choices Choices.
-	 * @param int|null $chosen  Chosen value.
+	 * @param array[]         $choices Choices.
+	 * @param int|string|null $chosen  Chosen value.
+	 * @param string          $prefix  What stands before each value, so that locations and regions, for example, can be in one list.
 	 * @return string
 	 *
 	 * @phpstan-param list<Choice> $choices
 	 */
-	private static function options( array $choices, ?int $chosen ): string {
-		return implode( '', array_map( static fn ( array $choice ): string => self::option( $choice['value'], $choice['label'], $chosen, $choice['disabled'] ), $choices ) );
+	public static function options( array $choices, int|string|null $chosen = null, string $prefix = '' ): string {
+		return implode( '', array_map( static fn ( array $choice ): string => self::option( $prefix . $choice['value'], $choice['label'], $chosen, $choice['disabled'] ), $choices ) );
+	}
+
+	/**
+	 * Returns options with a title above them.
+	 *
+	 * @since 0.1.0
+	 *
+	 * @param string $title   Title.
+	 * @param string $options Options, escaped.
+	 * @return string Empty without options.
+	 */
+	public static function group( string $title, string $options ): string {
+		return '' === $options ? '' : sprintf( '<optgroup label="%1$s">%2$s</optgroup>', esc_attr( $title ), $options );
 	}
 
 	/**

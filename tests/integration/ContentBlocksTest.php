@@ -90,12 +90,12 @@ final class ContentBlocksTest extends WP_UnitTestCase {
 	}
 
 	/**
-	 * Returns the patterns of the plugin.
+	 * Returns the designs for lists of news. Those for info pages are left alone.
 	 *
 	 * @return array<string, array<string, mixed>>
 	 */
 	private function patterns(): array {
-		return array_filter( array_column( WP_Block_Patterns_Registry::get_instance()->get_all_registered(), null, 'name' ), static fn ( string $name ): bool => str_starts_with( $name, 'intrapress/' ), ARRAY_FILTER_USE_KEY );
+		return array_filter( array_column( WP_Block_Patterns_Registry::get_instance()->get_all_registered(), null, 'name' ), static fn ( string $name ): bool => str_starts_with( $name, 'intrapress/news-' ), ARRAY_FILTER_USE_KEY );
 	}
 
 	/**
@@ -285,13 +285,14 @@ final class ContentBlocksTest extends WP_UnitTestCase {
 		$urgent    = News::add( 'organization', array( "department-{$this->areas['it']}" ), array( 'post_title' => 'Fire drill' ), new Details( true, false, Details::moment( time() + DAY_IN_SECONDS ) ) );
 		wp_set_object_terms( $everybody, array( self::factory()->term->create( array( 'taxonomy' => Channels::NAME ) ) ), Channels::NAME );
 		$found = $this->variations();
-		$this->assertSame( array( 'intrapress/news-urgent', 'intrapress/news-organization', 'intrapress/news-own-area', 'intrapress/news-channel' ), array_keys( $found ) );
+		$this->assertSame( array( 'intrapress/news-urgent', 'intrapress/news-organization', 'intrapress/news-own-area', 'intrapress/news-channel', 'intrapress/news-area' ), array_keys( $found ) );
 
 		$expected = array(
 			'intrapress/news-urgent'       => array( 'Fire drill' ),
 			'intrapress/news-organization' => array( 'For all' ),
 			'intrapress/news-own-area'     => array( 'Fire drill', 'News item' ),
 			'intrapress/news-channel'      => array(),
+			'intrapress/news-area'         => array(),
 		);
 		foreach ( $found as $name => $variation ) {
 			Sections::forget();
@@ -302,7 +303,7 @@ final class ContentBlocksTest extends WP_UnitTestCase {
 			$this->assertSame( $expected[ $name ], $titles[1], $name );
 			$this->assertStringContainsString( (string) $variation['innerBlocks'][0][1]['content'], $html );
 			$this->assertStringContainsString( '<!-- wp:core/query-no-results', $this->stored( $variation['innerBlocks'] ), "$name: a heading alone says nothing in the editor, and on the page if the plugin is deactivated." );
-			$this->assertSame( array() === $titles[1], str_contains( $html, 'There is nothing new for you in this channel at the moment.' ) );
+			$this->assertSame( array() === $titles[1], (bool) preg_match( '/There is nothing new for you (in this channel|from this area) at the moment\./', $html ), $name );
 			$this->assertSame( 'intrapress/news-own-area' === $name ? 2 : 0, substr_count( $html, 'For: IT' ), "$name: only what is not for everybody says for whom it is." );
 			if ( 'intrapress/news-own-area' === $name ) {
 				$this->assertGreaterThan( strpos( $html, 'Fire drill' ), strpos( $html, '<strong>Urgent</strong>' ), 'After its title, or a screen reader that goes from heading to heading leaves it out.' );
@@ -347,7 +348,7 @@ final class ContentBlocksTest extends WP_UnitTestCase {
 				list( $list ) = parse_blocks( $pattern['content'] );
 				$this->assertSame( 'core/query', $list['blockName'] );
 				$this->assertSame( array( $name, $variation['attributes']['query'] ), array( $list['attrs']['namespace'], $list['attrs']['query'] ), $key );
-				$this->assertStringContainsString( '<!-- wp:intrapress/sender /-->', $pattern['content'], $key );
+				$this->assertSame( 'intrapress/news-area' !== $name, str_contains( $pattern['content'], '<!-- wp:intrapress/sender /-->' ), "$key: all news of an area have the same sender." );
 				$this->assertSame( str_ends_with( $key, '-full' ), str_contains( $pattern['content'], '<!-- wp:post-excerpt {"excerptLength":25} /-->' ), $key );
 			}
 		}
@@ -364,8 +365,8 @@ final class ContentBlocksTest extends WP_UnitTestCase {
 		$this->assertSame( array_fill( 0, 5, true ), $inserter() );
 		$this->reset( array( Options::NEWS_CHANNELS => '0' ) );
 		$this->assertArrayNotHasKey( 'intrapress/news-channel', $this->variations() );
-		$this->assertCount( 3, $this->variations() );
-		$this->assertCount( 6, $this->patterns() );
+		$this->assertCount( 4, $this->variations() );
+		$this->assertCount( 8, $this->patterns() );
 		$this->reset( array( Options::MODULE_NEWS => '0' ) );
 		$this->assertSame( array(), $this->variations() );
 		$this->assertSame( array(), $this->patterns() );
@@ -380,6 +381,15 @@ final class ContentBlocksTest extends WP_UnitTestCase {
 	/**
 	 * The script needs the packages it takes from `wp`, or it works only where another one has loaded them.
 	 */
+	/**
+	 * `blocks.js` knows by this value that a list stands in a design, and `preview-of-lists.test.js` holds that. If WordPress gave it another name, each design would show a sentence in place of items.
+	 */
+	public function test_wordpress_still_tells_its_designs_by_the_value_the_script_reads(): void {
+		$name = 'previewPostType';
+		$this->assertContains( $name, WP_Block_Type_Registry::get_instance()->get_registered( 'core/post-template' )->uses_context );
+		$this->assertStringContainsString( $name, (string) file_get_contents( ABSPATH . WPINC . '/js/dist/block-library.min.js' ) );
+	}
+
 	public function test_the_script_names_every_package_it_uses(): void {
 		$script = (string) file_get_contents( \IntraPress\PLUGIN_DIR . '/assets/js/blocks.js' );
 		preg_match_all( '/\bwp\.([a-zA-Z0-9]+)/', $script, $used );
