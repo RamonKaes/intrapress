@@ -66,6 +66,7 @@ final class Info_Page_List {
 		$type = Post_Type::NAME;
 		add_filter( "manage_{$type}_posts_columns", array( self::class, 'columns' ) );
 		add_action( "manage_{$type}_posts_custom_column", array( self::class, 'show_column' ), 10, 2 );
+		add_filter( "manage_edit-{$type}_sortable_columns", array( self::class, 'sortable_columns' ) );
 		add_filter( 'display_post_states', array( self::class, 'states' ), 10, 2 );
 		add_filter( 'page_row_actions', array( self::class, 'actions' ), 10, 2 );
 		add_action( 'restrict_manage_posts', array( self::class, 'show_filter' ), 10, 2 );
@@ -103,6 +104,27 @@ final class Info_Page_List {
 		$place = array_search( 'date', array_keys( $columns ), true );
 
 		return false === $place ? $columns + $ours : array_slice( $columns, 0, $place, true ) + $ours + $columns;
+	}
+
+	/**
+	 * Says in which order the list begins. WordPress sorts all hierarchical types like its pages, but says so for pages only; for others it names the date.
+	 *
+	 * @since 0.1.0
+	 *
+	 * @param mixed $columns Columns by which the list can be sorted; another plugin may have made something else of them.
+	 * @return mixed
+	 */
+	public static function sortable_columns( mixed $columns ): mixed {
+		if ( ! is_array( $columns ) || ! is_array( $columns['title'] ?? null ) || ! is_array( $columns['date'] ?? null ) ) {
+			return $columns;
+		}
+		// The fourth value is what a screen reader says of the table, the fifth one the order it begins with.
+		$columns['title'][4] = 'asc';
+		unset( $columns['date'][4] );
+		if ( ! isset( $_GET['orderby'] ) ) { // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- Changes nothing.
+			$columns['title'][3] = __( 'Table ordered by page above, order and title.', 'intrapress' );
+		}
+		return $columns;
 	}
 
 	/**

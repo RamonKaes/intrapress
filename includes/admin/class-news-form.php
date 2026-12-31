@@ -105,7 +105,7 @@ final class News_Form implements Own_Fields {
 		self::show_mark( Field::Pinned, $details->is_pinned, __( 'Stands in front of those that are not pinned.', 'intrapress' ) );
 		$is_missing = $details->is_urgent && null === $details->end;
 		printf(
-			'<p><label for="%1$s-end">%2$s</label><br /><input type="datetime-local" name="%1$s[end]" id="%1$s-end" value="%3$s" aria-describedby="%1$s-end-help%4$s" /></p>',
+			'<p><label for="%1$s-end" class="post-attributes-label">%2$s</label><br /><input type="datetime-local" name="%1$s[end]" id="%1$s-end" value="%3$s" aria-describedby="%1$s-end-help%4$s" /></p>',
 			esc_attr( self::FORM ),
 			esc_html( Field::End->label() ),
 			esc_attr( null === $details->end ? '' : get_date_from_gmt( $details->end, 'Y-m-d\TH:i' ) ),
@@ -140,7 +140,7 @@ final class News_Form implements Own_Fields {
 	 */
 	private static function show_mark( Field $field, bool $is, string $help ): void {
 		printf(
-			'<p><label><input type="checkbox" name="%1$s[%2$s]" value="1" aria-describedby="%1$s-%2$s-help"%3$s /> %4$s</label><br /><span class="description" id="%1$s-%2$s-help">%5$s</span></p>',
+			'<p><label><input type="checkbox" name="%1$s[%2$s]" value="1" aria-describedby="%1$s-%2$s-help"%3$s /> %4$s</label></p><p class="description" id="%1$s-%2$s-help">%5$s</p>',
 			esc_attr( self::FORM ),
 			esc_attr( $field->value ),
 			checked( $is, true, false ),

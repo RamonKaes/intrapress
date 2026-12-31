@@ -6,7 +6,7 @@ msgstr ""
 "Language-Team: German\n"
 "Last-Translator: Ramon Kaes\n"
 "MIME-Version: 1.0\n"
-"PO-Revision-Date: 2026-12-31T09:56:34+00:00\n"
+"PO-Revision-Date: 2026-12-31T10:23:19+00:00\n"
 "POT-Creation-Date: 2026-12-22T18:59:36+00:00\n"
 "Plural-Forms: nplurals=2; plural=(n != 1);\n"
 "Project-Id-Version: IntraPress 0.1.0\n"
@@ -972,7 +972,7 @@ msgid "The page does not stand below the one you chose. That one may belong to a
 msgstr "Die Seite steht nicht unter der, die du gewählt hast. Jene gehört vielleicht inzwischen zu einem anderen Bereich oder steht selbst unter dieser Seite. Bitte sieh nach, wo die Seite jetzt steht."
 
 msgid "The responsible person and the review date could not be stored. Please try again."
-msgstr "Die verantwortliche Person und der Prüftermin konnten nicht gespeichert werden. Bitte versuch es noch einmal."
+msgstr "Die verantwortliche Person und das Prüfdatum konnten nicht gespeichert werden. Bitte versuch es noch einmal."
 
 msgid "View info page"
 msgstr "Infoseite ansehen"
@@ -1037,6 +1037,9 @@ msgid "%s info page restored from the Trash."
 msgid_plural "%s info pages restored from the Trash."
 msgstr[0] "%s Infoseite aus dem Papierkorb wiederhergestellt."
 msgstr[1] "%s Infoseiten aus dem Papierkorb wiederhergestellt."
+
+msgid "Table ordered by page above, order and title."
+msgstr "Tabelle sortiert nach Seite darüber, Reihenfolge und Titel."
 
 msgid "More readers than above"
 msgstr "Mehr Personen als darüber"

@@ -193,6 +193,32 @@ final class InfoPagesListTest extends WP_UnitTestCase {
 		return array_replace( array_flip( array( 'Above', 'More', 'Same', 'Below it', 'Of others as well' ) ), $rows );
 	}
 
+	/**
+	 * WordPress shows the tree of every hierarchical type, but says for its own pages only that it does.
+	 */
+	public function test_the_list_says_in_which_order_it_stands(): void {
+		$above = $this->page( 'Second', 0, null, array( 'menu_order' => 2 ) );
+		$this->page( 'Below it', $above );
+		$this->page( 'First', 0, null, array( 'menu_order' => 1 ) );
+		$this->log_in_head();
+		$said = static function ( string $html ): array {
+			preg_match( '~<caption[^>]*>(.*?)</caption>~s', $html, $caption );
+			preg_match_all( "~<th scope=\"col\" id='(title|date)' class='[^']*(sorted asc|sorted desc|sortable asc|sortable desc)'~", $html, $columns );
+			return array( trim( wp_strip_all_tags( $caption[1] ) ), array_combine( $columns[1], $columns[2] ) );
+		};
+
+		$html = $this->show();
+		$this->assertSame( array( 'First', 'Second', 'Below it' ), array_keys( self::rows( $html, '~(<th)~' ) ) );
+		$this->assertSame( array( 'Table ordered by page above, order and title. Ascending.', array( 'title' => 'sorted asc', 'date' => 'sortable asc' ) ), $said( $html ) ); // phpcs:ignore WordPress.Arrays.ArrayDeclarationSpacing -- Two columns.
+		$this->assertSame( array( 'Table ordered by Title. Descending.', array( 'title' => 'sorted desc', 'date' => 'sortable asc' ) ), $said( $this->show( array( 'orderby' => 'title', 'order' => 'desc' ) ) ) ); // phpcs:ignore WordPress.Arrays.ArrayDeclarationSpacing -- The same.
+		// The order the list begins with stands with one column only, wherever another plugin puts them.
+		$columns = Info_Page_List::sortable_columns( array( 'date' => array( 'date', true, 'Date', 'By date.', 'desc' ), 'title' => array( 'title', false, 'Title', 'By title.' ) ) ); // phpcs:ignore WordPress.Arrays.ArrayDeclarationSpacing -- Two columns.
+		$this->assertSame( array( null, 'asc' ), array( $columns['date'][4] ?? null, $columns['title'][4] ?? null ) );
+		foreach ( array( null, array(), array( 'title' => 'title', 'date' => 'date' ) ) as $other ) { // phpcs:ignore WordPress.Arrays.ArrayDeclarationSpacing -- What other plugins may leave.
+			$this->assertSame( $other, Info_Page_List::sortable_columns( $other ) );
+		}
+	}
+
 	public function test_the_link_to_the_trash_says_what_stays(): void {
 		$above  = $this->page( 'Above <i>two</i>' );
 		$hidden = $this->page( 'Hidden', $above, array( "departments-$this->support" ) );

@@ -16,6 +16,8 @@ use IntraPress\Database\Lock;
 use IntraPress\Info_Pages\Details;
 use IntraPress\Info_Pages\Field;
 use IntraPress\Info_Pages\Post_Type;
+use IntraPress\Locations\Post_Type as Location_Type;
+use IntraPress\News\Post_Type as News_Type;
 use IntraPress\Permissions\Scope;
 use IntraPress\Tests\Support\Assignments;
 use IntraPress\Tests\Support\Departments;
@@ -23,6 +25,7 @@ use IntraPress\Tests\Support\Grants;
 use IntraPress\Tests\Support\Info_Pages;
 use IntraPress\Tests\Support\News;
 use IntraPress\Visibility\Tree_Queries;
+use WP_Screen;
 use WP_UnitTestCase;
 
 /**
@@ -304,7 +307,7 @@ final class InfoPagesFormTest extends WP_UnitTestCase {
 	 * @return string Empty without one.
 	 */
 	private function offer( int $post_id ): string {
-		return 1 === preg_match( '#<p><label><input type="checkbox" name="intrapress_audience\[given\]" value="offered".*?</p>#s', $this->box( $post_id, array( Audience_Box::class, 'show' ) ), $found ) ? trim( wp_strip_all_tags( $found[0] ) ) : '';
+		return 1 === preg_match( '#<p><label><input type="checkbox" name="intrapress_audience\[given\]" value="offered".*?</p>\s*<p.*?</p>#s', $this->box( $post_id, array( Audience_Box::class, 'show' ) ), $found ) ? trim( wp_strip_all_tags( str_replace( '</p>', '. ', $found[0] ) ), ' .' ) . '.' : '';
 	}
 
 	public function test_the_audience_of_the_page_above_can_be_taken_over(): void {
@@ -315,7 +318,7 @@ final class InfoPagesFormTest extends WP_UnitTestCase {
 		$above = $this->page( $this->sales, 0, array(), array( $team ) );
 		$page  = $this->page( $this->sales, $above, array(), array( $all ) );
 		$take  = array( 'intrapress_audience' => array( 'given' => 'offered' ) );
-		$this->assertSame( 'Take over the audience of the page aboveIt is: Sales without sub-departments. This page reaches people who do not see the one above it: Sales with sub-departments.', $this->offer( $page ) );
+		$this->assertSame( 'Take over the audience of the page above. It is: Sales without sub-departments. This page reaches people who do not see the one above it: Sales with sub-departments.', $this->offer( $page ) );
 		$this->assertArrayNotHasKey( 'given', $this->untouched( $page )['intrapress_audience'], 'Nobody has marked it yet.' );
 		$old   = $this->untouched( $page );
 		$depth = array();
@@ -668,6 +671,18 @@ final class InfoPagesFormTest extends WP_UnitTestCase {
 		$this->assertSame( '', $this->send( $draft, $this->untouched( $draft ), array( 'intrapress_info_page' => array( 'review' => '' ) ) ) );
 		$this->assertStringContainsString( 'Choose a day for the next review', $this->send( $draft, $this->untouched( $draft ), array( 'post_status' => 'publish' ) ) );
 		$this->assertSame( 'draft', get_post_status( $draft ) );
+	}
+
+	public function test_the_box_with_custom_fields_waits_until_somebody_asks_for_it(): void {
+		$user_id = $this->log_in();
+		$hidden  = static fn ( string $type ): bool => in_array( 'postcustom', get_hidden_meta_boxes( WP_Screen::get( $type ) ), true );
+		foreach ( array( 'page', Post_Type::NAME, News_Type::NAME ) as $type ) {
+			$this->assertTrue( $hidden( $type ), $type );
+		}
+		$this->assertFalse( $hidden( Location_Type::NAME ), 'Types without a form of their own stay as they are.' );
+		update_user_option( $user_id, 'metaboxhidden_' . Post_Type::NAME, array( 'slugdiv' ), true );
+		$this->assertFalse( $hidden( Post_Type::NAME ) );
+		$this->assertNull( Content_Form::hide_boxes( null ) );
 	}
 
 	public function test_the_block_editor_gets_the_panel_for_info_pages_only(): void {

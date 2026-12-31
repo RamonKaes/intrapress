@@ -20,6 +20,7 @@ use IntraPress\Permissions\Scope;
 use IntraPress\Visibility\Tree_Changes;
 use WP_Error;
 use WP_Post;
+use WP_Screen;
 
 defined( 'ABSPATH' ) || exit;
 
@@ -112,10 +113,27 @@ final class Content_Form {
 		add_filter( 'redirect_post_location', array( self::class, 'add_refused' ), 10, 2 );
 		add_filter( 'removable_query_args', array( self::class, 'add_removable' ) );
 		add_action( 'admin_notices', array( self::class, 'show_refused' ) );
+		add_filter( 'default_hidden_meta_boxes', array( self::class, 'hide_boxes' ), 10, 2 );
 	}
 
 	/**
-	 * Has the fields of a type stored together with sender and audience. The content does not go live before, nor if they could not be stored.
+	 * Hides the box with the custom fields until somebody asks for it in the screen options, as WordPress does for posts and pages, but not for the types of plugins.
+	 *
+	 * @since 0.1.0
+	 *
+	 * @param mixed $boxes  IDs of the boxes; another plugin may have made something else of them.
+	 * @param mixed $screen Screen.
+	 * @return mixed
+	 */
+	public static function hide_boxes( mixed $boxes, mixed $screen = null ): mixed {
+		if ( ! is_array( $boxes ) || ! $screen instanceof WP_Screen || null === self::fields( $screen->post_type ) ) {
+			return $boxes;
+		}
+		return array( ...$boxes, 'postcustom' );
+	}
+
+	/**
+	 * Has the fields of a type stored together with sender and audience. The content does not go live before, nor if they could not be stored. One that is there already for those it is meant for stays.
 	 *
 	 * @since 0.1.0
 	 *
