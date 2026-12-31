@@ -109,6 +109,7 @@ final class InfoPagesSuggestionsTest extends WP_UnitTestCase {
 				$unknown = array_diff_key( $block['attrs'], WP_Block_Type_Registry::get_instance()->get_registered( $block['blockName'] )->attributes );
 				$this->assertSame( array(), $unknown, "$key: {$block['blockName']} has no such attributes." );
 				if ( 'core/query' === $block['blockName'] ) {
+					$this->assertIsInt( $block['attrs']['queryId'] ?? null, "$key: the editor would add a number, and the page would count as changed as soon as somebody opens it." );
 					$sections[ $key ] = Section::tryFrom( $block['attrs']['query']['section'] ?? '' );
 					$this->assertContains( $block['attrs']['namespace'], array_column( WP_Block_Type_Registry::get_instance()->get_registered( 'core/query' )->get_variations(), 'name' ) );
 				}

@@ -158,7 +158,7 @@ For each kind of area there are suggestions. Each consists of headings, and of q
 
 The two overviews have the [news of the area](news.md#sections) of the page, as long as the news are on.
 
-They are block patterns, one category for each kind of area. So WordPress offers them whenever somebody adds an info page in the block editor. `Info_Pages\Suggestions` has them.
+They are block patterns, one category for each kind of area. So WordPress offers them whenever somebody adds an info page in the block editor. As with every pattern, their texts are in the language of whoever creates the page. `Info_Pages\Suggestions` has them.
 
 ### Create Pages
 

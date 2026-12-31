@@ -50,6 +50,15 @@ final class Suggestions {
 	private const BLOCK = 'core/post-content';
 
 	/**
+	 * Number of the list with news. Without one the editor adds one as soon as somebody opens the page, which then counts as changed. With a usual one it would share its page number with the next list somebody adds.
+	 *
+	 * @since 0.1.0
+	 *
+	 * @var int
+	 */
+	private const LIST_ID = 2147483646;
+
+	/**
 	 * Registers the hooks.
 	 *
 	 * @since 0.1.0
@@ -364,6 +373,12 @@ final class Suggestions {
 	 * @return list<array<mixed>> None while there is no news.
 	 */
 	private static function news(): array {
-		return Module::News->is_on() ? array( Variations::block( Section::Area ) ) : array();
+		if ( ! Module::News->is_on() ) {
+			return array();
+		}
+		$list    = Variations::block( Section::Area );
+		$list[1] = array( 'queryId' => self::LIST_ID ) + $list[1];
+
+		return array( $list );
 	}
 }
