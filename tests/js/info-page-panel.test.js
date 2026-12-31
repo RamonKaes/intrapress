@@ -40,6 +40,8 @@ const rule = ( department, isDeep = true ) => ( { type: 'place', department, sub
 async function open( stored, answers, more = {} ) {
 	const post = { id: 7, type: 'intrapress_page', sender: '', parent: 0, menu_order: 0, audience: [], responsible: 0, responsible_name: '', review_date: '', status: 'auto-draft', ...stored };
 	const edits = {};
+	const first = { ...post };
+	const away = {};
 	const filters = [];
 	const spoken = [];
 	const focused = [];
@@ -59,14 +61,20 @@ async function open( stored, answers, more = {} ) {
 		isEditedPostNew: () => 'auto-draft' === post.status,
 		isCleanNewPost: () => 'auto-draft' === post.status && ! Object.keys( edits ).length,
 	};
-	const editPost = ( values ) => Object.entries( values ).forEach( ( [ name, value ] ) => {
-		// What is stored already is no change, as in the editor.
-		if ( JSON.stringify( value ) === JSON.stringify( post[ name ] ) ) {
-			delete edits[ name ];
-		} else {
-			edits[ name ] = value;
+	const steps = [];
+	const editPost = ( values, { undoIgnore = false } = {} ) => {
+		if ( ! undoIgnore ) {
+			steps.push( Object.keys( values ).join( ' ' ) );
 		}
-	} );
+		Object.entries( values ).forEach( ( [ name, value ] ) => {
+			// What is stored already is no change, as in the editor.
+			if ( JSON.stringify( value ) === JSON.stringify( post[ name ] ) ) {
+				delete edits[ name ];
+			} else {
+				edits[ name ] = value;
+			}
+		} );
+	};
 	const hook = ( make ) => {
 		const place = current.next++;
 		current.hooks[ place ] ??= make();
@@ -161,7 +169,8 @@ async function open( stored, answers, more = {} ) {
 			}
 			return [ { type: element.type, props: element.props }, ...render( element.props.help, `${ place }/help`, kept ), ...render( element.children, `${ place }/${ element.type }`, kept ) ];
 		}
-		const own = `${ place }/${ element.type.name }`;
+		// Another key is another component, as with React.
+		const own = `${ place }/${ element.type.name }#${ element.props.key ?? '' }`;
 		const before = current;
 		current = states.get( own ) || { hooks: [] };
 		current.next = 0;
@@ -194,6 +203,7 @@ async function open( stored, answers, more = {} ) {
 
 	return {
 		edits,
+		steps,
 		requests,
 		spoken,
 		focused,
@@ -208,6 +218,15 @@ async function open( stored, answers, more = {} ) {
 		// Goes to something else in the same editor, and back.
 		async go( type, id ) {
 			Object.assign( post, { type, id } );
+			await settle();
+		},
+		// Goes to another page in the same editor. What was changed here waits.
+		async leave( id, stored = {} ) {
+			away[ post.id ] = [ { ...post }, { ...edits } ];
+			const [ other, changes ] = away[ id ] || [ { ...first, ...stored, id }, {} ];
+			Object.assign( post, other );
+			Object.keys( edits ).forEach( ( name ) => delete edits[ name ] );
+			Object.assign( edits, changes );
 			await settle();
 		},
 		// With `isWaiting` the server is not asked yet.
@@ -301,6 +320,59 @@ test( 'what a page got for one place is not sent with another one', async () => 
 	assert.deepEqual( other.sent().audience, [] );
 	await other.edit( { sender: SUPPORT } );
 	assert.deepEqual( other.sent().audience, [] );
+	// Undo takes back what somebody has done, and not what followed from it.
+	assert.deepEqual( page.steps, [ 'sender', 'sender', '', 'sender', 'parent', 'parent', 'audience', 'sender' ] );
+} );
+
+test( 'what a page got follows if the place gives something else by now', async () => {
+	let isDeep = true;
+	const page = await open( {}, { [ `${ SALES } 0` ]: () => ( { of_area: [ rule( 4, isDeep ) ] } ) } );
+	await page.edit( { sender: SALES } );
+	assert.deepEqual( page.sent().audience, [ rule( 4 ) ] );
+	isDeep = false;
+	await page.edit( { responsible: 3 } );
+	assert.deepEqual( page.sent().audience, [ rule( 4, false ) ] );
+	// Nor does a page nobody has touched say that it is for nobody.
+	const other = await open( {}, { [ `${ SALES } 0` ]: { of_area: null } }, { only: SALES } );
+	assert.deepEqual( other.sent(), { id: 7 } );
+} );
+
+test( 'what somebody has chosen stays, also if another place gave the same', async () => {
+	const page = await open( {}, { ...ANSWERS, [ `${ SUPPORT } 20` ]: { of_area: [ rule( 6 ) ], of_above: [ rule( 7 ) ] } } );
+	await page.edit( { sender: SALES } );
+	await page.edit( { audience: [ rule( 4 ), rule( 9 ) ] } );
+	await page.edit( { sender: SUPPORT } );
+	await page.edit( { audience: [ rule( 4 ) ] } );
+	await page.go( 'wp_block', 30 );
+	await page.go( 'intrapress_page', 7 );
+	assert.deepEqual( page.sent().audience, [ rule( 4 ) ] );
+	await page.change( 'Parent', '20' );
+	assert.deepEqual( page.sent().audience, [ rule( 4 ) ] );
+	// After an undo it is the one the place gave, and goes with it.
+	await page.edit( { audience: [ rule( 7 ) ] } );
+	await page.change( 'Parent', '0' );
+	assert.deepEqual( page.sent().audience, [ rule( 6 ) ] );
+} );
+
+test( 'a page is as it was after another one was edited in the same editor', async () => {
+	const page = await open( {}, ANSWERS );
+	await page.edit( { sender: SALES } );
+	await page.leave( 8 );
+	assert.deepEqual( page.sent(), { id: 8 } );
+	await page.edit( { sender: SUPPORT } );
+	assert.deepEqual( page.sent(), { id: 8, sender: SUPPORT, audience: [ rule( 6 ) ] } );
+	await page.leave( 7 );
+	await page.edit( { sender: SUPPORT } );
+	assert.deepEqual( page.sent().audience, [ rule( 6 ) ], 'It got the other one by itself.' );
+	await page.edit( { audience: [] } );
+	await page.change( 'Order', '0' );
+	await page.change( 'Review date', '' );
+	const before = page.sent();
+	assert.deepEqual( [ before.audience, before.menu_order, before.review_date ], [ [], 0, '' ] );
+	await page.leave( 8 );
+	assert.deepEqual( page.sent(), { id: 8, sender: SUPPORT, audience: [ rule( 6 ) ] } );
+	await page.leave( 7 );
+	assert.deepEqual( page.sent(), before );
 } );
 
 test( 'an audience somebody has chosen does not follow', async () => {

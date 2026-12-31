@@ -109,7 +109,7 @@ The panel **Area and audience** is that of news with other words. The panel **Pl
 - **The responsible person** is found by name among those whose assignments somebody sees, those that begin later included. Department and location stand behind the name for those who may read them.
 - What the panel says about the responsible person and the review date is the same as in the classic editor, and stands with the field.
 - **If the server does not answer,** the panel says so and changes nothing: the page keeps the one above it, and a message that may be wrong by now is closed. A new page gets its audience when it is saved.
-- **A pattern or a template** that is edited in the same editor has none of the fields. All panels of the plugin are gone meanwhile, with their messages, and come back with the page as it was.
+- **A pattern or a template** that is edited in the same editor has none of the fields. All panels of the plugin are gone meanwhile, with their messages, and come back with the page as it was. The same goes for another info page that is opened there, such as from a link in a navigation.
 
 ## In the classic editor
 

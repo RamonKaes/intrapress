@@ -33,14 +33,14 @@
 	let said = null;
 
 	/**
-	 * What the panel has to know of the page that is open for as long as it is. The panel itself goes and comes back if somebody edits a pattern or a template in between.
+	 * What the panel has to know of the page that is open. The panel itself goes and comes back if somebody edits a pattern, a template or another page in between.
 	 *
 	 * - `opened`: area it had when the editor was opened
 	 * - `area`, `stored`: area that is chosen, and the one that is stored
 	 * - `above`: pages above that were chosen, by the area
-	 * - `place`: area and page above for which it got rules by itself
-	 * - `given`: those rules, or null
-	 * - `had`: whether it has had others
+	 * - `place`: area and page above it has now
+	 * - `gave`: rules it got by itself, by such a place
+	 * - `had`: whether it has rules or has had some since it came to its place
 	 * - `typed`: order and review date as they were typed
 	 * - `people`: people who were chosen
 	 * - `left`: what somebody has left, by the ID of the message
@@ -48,6 +48,13 @@
 	 * @type {Object}
 	 */
 	let known = {};
+
+	/**
+	 * The same of all pages that were open in this editor, by their ID.
+	 *
+	 * @type {Object}
+	 */
+	const pages = {};
 
 	wp.hooks.addFilter( 'editor.preSavePost', 'intrapress/info-page', ( edits, options ) =>
 		said && edits && edits.id === said.id && ! ( options && options.isAutosave ) ? { ...said.values, ...edits } : edits
@@ -497,9 +504,8 @@
 		const isNew = '' === page.storedArea;
 		// The panel for the audience stores the only area somebody has with the first change.
 		const area = page.area || ( page.isUnsaved ? settings.only : '' );
-		if ( known.id !== page.id ) {
-			known = { id: page.id, opened: page.storedArea, area, stored: page.storedArea, above: {}, place: '', given: null, had: false, typed: {}, people: [], left: {} };
-		}
+		pages[ page.id ] = pages[ page.id ] || { opened: page.storedArea, area, stored: page.storedArea, above: {}, place: '', gave: {}, had: false, typed: {}, people: [], left: {} };
+		known = pages[ page.id ];
 		// What was typed, as long as it is not stored: an empty field is not the same as one nobody has touched. After an undo it is not what the page has.
 		const [ typed, setTyped ] = useState( known.typed );
 		const stored = { order: `${ page.storedOrder } ${ page.storedArea }`, day: `${ page.storedReview } ${ page.storedArea }` };
@@ -533,9 +539,8 @@
 		// What a new page got by itself goes with the place it got it for. Whoever saves before the answer for the next one leaves it to the server.
 		const place = `${ area } ${ page.parent }`;
 		useEffect( () => {
-			const isGiven = isNew && known.given && key( audience ) === key( known.given );
-			if ( isGiven && known.place !== place ) {
-				known.given = null;
+			const gave = known.gave[ known.place ];
+			if ( isNew && gave && known.place !== place && key( audience ) === key( gave ) ) {
 				known.had = false;
 				editPost( { audience: page.storedAudience }, { undoIgnore: true } );
 			}
@@ -548,13 +553,11 @@
 			if ( ! isNew || page.isUntouched || ! given ) {
 				return;
 			}
-			// Whoever has emptied one of their own means nobody.
-			const isOwn = known.given ? key( audience ) !== key( known.given ) : known.had;
-			if ( isOwn ) {
-				return;
-			}
-			known.given = given;
-			if ( key( audience ) !== key( given ) ) {
+			const gave = known.gave[ place ];
+			// Whoever has emptied one means nobody.
+			const isOwn = known.had && ! ( gave && key( audience ) === key( gave ) );
+			known.gave[ place ] = given;
+			if ( ! isOwn && key( audience ) !== key( given ) ) {
 				editPost( { audience: given }, { undoIgnore: true } );
 			}
 		}, [ isNew, page.isUntouched, given && key( given ) ] );
@@ -563,7 +566,7 @@
 			said = ! isNew || ! area ? null : {
 				id: page.id,
 				values: {
-					...( ( known.given || known.had ) && ! audience.length && { audience: [] } ),
+					...( ( known.had || ( given && ! given.length && ! page.isUntouched ) ) && ! audience.length && { audience: [] } ),
 					...( order && ! page.order && { menu_order: 0 } ),
 					...( '' === day && { review_date: '' } ),
 				},
