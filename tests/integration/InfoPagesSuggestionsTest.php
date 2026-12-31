@@ -235,6 +235,9 @@ final class InfoPagesSuggestionsTest extends WP_UnitTestCase {
 		register_block_pattern( 'theme/fire-safety', $pattern + array( 'blockTypes' => array( 'core/post-content' ) ) );
 		register_block_pattern( 'theme/part-of-a-page', $pattern );
 		register_block_pattern( 'theme/for-posts', $pattern + array( 'blockTypes' => array( 'core/post-content' ), 'postTypes' => array( 'post' ) ) ); // phpcs:ignore WordPress.Arrays.ArrayDeclarationSpacing -- One line.
+		// One that WordPress does not offer either, and one that could not be told from others.
+		register_block_pattern( 'theme/hidden', array( 'inserter' => false ) + $pattern + array( 'blockTypes' => array( 'core/post-content' ) ) ); // phpcs:ignore WordPress.Arrays.ArrayDeclarationSpacing -- One line.
+		register_block_pattern( 'theme/without-a-title', array( 'title' => ' ' ) + $pattern + array( 'blockTypes' => array( 'core/post-content' ) ) ); // phpcs:ignore WordPress.Arrays.ArrayDeclarationSpacing -- One line.
 		unregister_block_pattern( 'intrapress/page-canteen' );
 		$this->assertSame( array( 'Overview', 'Getting Here and Parking', 'Opening Hours', 'Fire Safety' ), self::titles( Page_Set::Location ) );
 	}

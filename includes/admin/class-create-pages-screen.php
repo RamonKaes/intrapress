@@ -19,6 +19,7 @@ use IntraPress\Info_Pages\Places;
 use IntraPress\Info_Pages\Post_Type;
 use IntraPress\Permissions\Module;
 use IntraPress\Permissions\Scope;
+use IntraPress\Permissions\Scope_Type;
 use WP_Error;
 use WP_Post;
 use WP_Screen;
@@ -230,7 +231,9 @@ final class Create_Pages_Screen {
 		}
 		$refusal = Creation::refusal( $area );
 		if ( null !== $refusal ) {
-			self::$error = $refusal->get_error_message();
+			// The first list has a department also for whoever may write for it at some locations only.
+			$is_at_some  = self::$choices instanceof Sender_Choices && Scope_Type::Department === $area->type && null !== self::$choices->values( $area ) && array() !== self::$choices->places && ! Capabilities::may_write_as( Module::Info_Pages )( $area, array() );
+			self::$error = $is_at_some ? __( 'Choose a location of the department as well. You are not allowed to create info pages for all of them.', 'intrapress' ) : $refusal->get_error_message();
 			return;
 		}
 		$chosen      = self::create( $area );
@@ -244,7 +247,7 @@ final class Create_Pages_Screen {
 	 * @since 0.1.0
 	 *
 	 * @param Scope $area Area.
-	 * @return list<string> Keys of the suggestions that were chosen and are still to be made.
+	 * @return array<string, list<int>> IDs of the pages the form knew of for each suggestion that was chosen.
 	 */
 	private static function create( Scope $area ): array {
 		// phpcs:ignore WordPress.Security.NonceVerification.Missing -- Checked in the next step.
@@ -278,7 +281,7 @@ final class Create_Pages_Screen {
 		}
 		self::$error = $creation->error->get_error_message();
 
-		return array() === $creation->created ? $chosen : array();
+		return array_replace( array_fill_keys( $chosen, array() ), array_intersect_key( $known, array_flip( $chosen ) ) );
 	}
 
 	/**

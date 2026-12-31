@@ -6,7 +6,7 @@ msgstr ""
 "Language-Team: German\n"
 "Last-Translator: Ramon Kaes\n"
 "MIME-Version: 1.0\n"
-"PO-Revision-Date: 2026-12-31T17:25:11+00:00\n"
+"PO-Revision-Date: 2026-12-31T17:41:08+00:00\n"
 "POT-Creation-Date: 2026-12-22T18:59:36+00:00\n"
 "Plural-Forms: nplurals=2; plural=(n != 1);\n"
 "Project-Id-Version: IntraPress 0.1.0\n"
@@ -714,6 +714,9 @@ msgstr "Seiten anlegen"
 
 msgid "You are not allowed to create info pages for this area."
 msgstr "Du darfst für diesen Bereich keine Infoseiten anlegen."
+
+msgid "Choose a location of the department as well. You are not allowed to create info pages for all of them."
+msgstr "Wähle auch einen Standort der Abteilung. Du darfst nicht für alle ihre Standorte Infoseiten anlegen."
 
 msgid "Select at least one page."
 msgstr "Wähle mindestens eine Seite aus."

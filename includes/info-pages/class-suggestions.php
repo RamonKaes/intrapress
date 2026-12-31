@@ -130,6 +130,10 @@ final class Suggestions {
 			if ( ! $has( 'categories', $set->category() ) || ! $has( 'blockTypes', self::BLOCK ) || ( isset( $pattern['postTypes'] ) && ! $has( 'postTypes', Post_Type::NAME ) ) ) {
 				continue;
 			}
+			// WordPress does not offer the first kind either. A page without a title could not be told from others.
+			if ( ! ( $pattern['inserter'] ?? true ) || '' === trim( $text( 'title' ) ) ) {
+				continue;
+			}
 			// A pattern has a name that tells it from the others, such as "Overview of a Location".
 			$suggestions[] = new Suggestion( $text( 'name' ), $pages[ $text( 'name' ) ]['title'] ?? $text( 'title' ), $text( 'description' ), $text( 'content' ) );
 		}

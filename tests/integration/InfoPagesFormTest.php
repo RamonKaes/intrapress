@@ -774,13 +774,16 @@ final class InfoPagesFormTest extends WP_UnitTestCase {
 		$hidden  = fn ( int $area, int $above ): int => 0 === $area
 			? Info_Pages::add( '', array(), array( 'post_status' => 'draft', 'post_author' => self::factory()->user->create(), 'post_parent' => $above ) ) // phpcs:ignore WordPress.Arrays.ArrayDeclarationSpacing -- One page.
 			: $this->page( $area, $above, array(), array( "department-$area" ) );
+		$gone    = $this->page( $this->it, 0, array( 'post_title' => 'Gone', 'post_status' => 'trash', 'post_author' => $user ), array( 'organization' ) ); // phpcs:ignore WordPress.Arrays.ArrayDeclarationSpacing -- One page.
 		$between = array(
 			'of another area, below one without'    => array( $hidden( $board, $loose ), $loose, $loose ),
 			'without an area, below one that fits'  => array( $hidden( 0, $prices ), $prices, null ),
 			'without an area, below one of another' => array( $hidden( 0, $tools ), $tools, 0 ),
+			'without an area, below one in Trash'   => array( $hidden( 0, $gone ), 0, null ),
 			'of another area, below none'           => array( $hidden( $board, 0 ), 0, 0 ),
 			'without an area, below none'           => array( $hidden( 0, 0 ), 0, null ),
 		);
+		$this->assertTrue( current_user_can( 'read_post', $gone ) );
 		foreach ( $between as $name => list( $above, $shown, $expected ) ) {
 			$page = Info_Pages::add( '', array(), array( 'post_status' => 'draft', 'post_author' => $user, 'post_parent' => $above ) ); // phpcs:ignore WordPress.Arrays.ArrayDeclarationSpacing -- One page.
 			$this->assertSame( $shown, Places::above( get_post( $page ) ), $name );

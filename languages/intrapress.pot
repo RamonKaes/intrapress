@@ -8,7 +8,7 @@ msgstr ""
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "MIME-Version: 1.0\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
-"POT-Creation-Date: 2026-12-31T17:25:09+00:00\n"
+"POT-Creation-Date: 2026-12-31T17:41:06+00:00\n"
 "Project-Id-Version: IntraPress 0.1.0\n"
 "Report-Msgid-Bugs-To: https://wordpress.org/support/plugin/intrapress\n"
 "X-Domain: intrapress\n"
@@ -713,6 +713,9 @@ msgid "Create Pages"
 msgstr ""
 
 msgid "You are not allowed to create info pages for this area."
+msgstr ""
+
+msgid "Choose a location of the department as well. You are not allowed to create info pages for all of them."
 msgstr ""
 
 msgid "Select at least one page."

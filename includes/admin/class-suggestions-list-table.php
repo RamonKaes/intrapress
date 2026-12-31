@@ -40,9 +40,11 @@ final class Suggestions_List_Table extends WP_List_Table {
 	 *
 	 * @since 0.1.0
 	 *
-	 * @param Scope    $area   Area.
-	 * @param string   $name   Name of the fields.
-	 * @param string[] $chosen Keys of the suggestions whose box has a mark.
+	 * @param Scope   $area   Area.
+	 * @param string  $name   Name of the fields.
+	 * @param int[][] $chosen Suggestions somebody has chosen before: IDs of the pages they knew of by then, by its key.
+	 *
+	 * @phpstan-param array<string, list<int>> $chosen
 	 */
 	public function __construct( private Scope $area, private string $name, private array $chosen = array() ) {
 		parent::__construct(
@@ -103,6 +105,8 @@ final class Suggestions_List_Table extends WP_List_Table {
 	/**
 	 * Returns the box of a suggestion, with the pages this form knows of.
 	 *
+	 * If something went wrong, what was chosen has a mark again. It has none if there is another page by now, also one that has just been made, or the next click would make a second one.
+	 *
 	 * @since 0.1.0
 	 *
 	 * @param Suggestion $item Suggestion.
@@ -112,6 +116,7 @@ final class Suggestions_List_Table extends WP_List_Table {
 		$id    = $this->id( $item );
 		$pages = $this->existing[ $item->key ] ?? array();
 		$known = '';
+		$is_on = isset( $this->chosen[ $item->key ] ) && array() === array_diff( array_column( $pages, 'ID' ), $this->chosen[ $item->key ] );
 		foreach ( $pages as $page ) {
 			$known .= sprintf( '<input type="hidden" name="%1$s[known][]" value="%2$d %3$s" />', esc_attr( $this->name ), $page->ID, esc_attr( $item->key ) );
 		}
@@ -121,7 +126,7 @@ final class Suggestions_List_Table extends WP_List_Table {
 			esc_attr( $this->name ),
 			esc_attr( $id ),
 			esc_attr( $item->key ),
-			checked( in_array( $item->key, $this->chosen, true ), true, false ),
+			checked( $is_on, true, false ),
 			array() === $pages ? '' : sprintf( ' aria-describedby="%s-existing"', esc_attr( $id ) ),
 			$known
 		);

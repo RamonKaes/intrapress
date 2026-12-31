@@ -575,7 +575,7 @@ Fields of an info page are post meta as well. The rules are in [info-pages.md](i
 | --- | --- |
 | `_intrapress_responsible` | ID of the account of whoever is responsible |
 | `_intrapress_review` | Day from which the page is due for review, as `2027-12-31` |
-| `_intrapress_suggestion` | Name of the [suggestion](info-pages.md#create-pages) the page was made from, such as `intrapress/page-tasks`. Only **Create Pages** writes it. |
+| `_intrapress_suggestion` | Name of the [suggestion](info-pages.md#create-pages) the page was made from, such as `intrapress/page-tasks`. Only **Create Pages** and an import write it. |
 
 A file has one field as well, if the content it was attached to is deleted, see [visibility.md](visibility.md#one-place-decides).
 

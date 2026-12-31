@@ -946,6 +946,11 @@ final class NewsSectionsTest extends WP_UnitTestCase {
 			$this->go_to( home_url( "/$address" ) );
 			$this->assertGreaterThan( 1, count( $GLOBALS['wp_query']->posts ), $address );
 			$this->assertNotNull( get_post(), "$address: WordPress has one of them at hand." );
+			// Whoever shows the list for another page says so in the block, and has the area of that one.
+			foreach ( array_diff( array_map( static fn ( mixed $page ): int => get_post( $page )->ID, $pages ), array( get_the_ID() ) ) as $key => $other ) {
+				$shown = ( new WP_Block( parse_blocks( $list )[0], array( 'postId' => $other ) ) )->render(); // phpcs:ignore WordPress.Arrays.ArrayDeclarationSpacing -- One block.
+				$this->assertSame( array( $keys['sales'] === $key ? 'from sales' : 'from hamburg' ), self::names( $shown ), "$address, for another page" );
+			}
 			$this->assertSame( array(), $show(), "$address, before the loop" );
 			$found = array();
 			while ( have_posts() ) {

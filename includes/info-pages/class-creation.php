@@ -12,8 +12,10 @@ use IntraPress\Audience\Editor;
 use IntraPress\Audience\Rule;
 use IntraPress\Capabilities;
 use IntraPress\Database\Lock;
+use IntraPress\Permissions\Access;
 use IntraPress\Permissions\Module;
 use IntraPress\Permissions\Scope;
+use Throwable;
 use WP_Error;
 use WP_Post;
 
@@ -113,7 +115,10 @@ final class Creation {
 	 * @return string
 	 */
 	private static function name( string $title ): string {
-		return mb_strtolower( trim( html_entity_decode( $title, ENT_QUOTES, 'UTF-8' ) ) );
+		$name = trim( html_entity_decode( $title, ENT_QUOTES, 'UTF-8' ) );
+
+		// WordPress runs without the extension and has a replacement for some of its functions, but not for this one. Letters such as `Ü` then have to be written alike.
+		return function_exists( 'mb_strtolower' ) ? mb_strtolower( $name, 'UTF-8' ) : strtolower( $name );
 	}
 
 	/**
@@ -134,6 +139,8 @@ final class Creation {
 		if ( ! Lock::take() ) {
 			return new self( error: Lock::refusal() );
 		}
+		// A role that was withdrawn while this request waited must not count.
+		Access::forget();
 		try {
 			// Somebody else can have made pages while this request waited, and an object cache still has the answer from before.
 			array_map( 'wp_cache_set_last_changed', array( 'posts', 'terms' ) );
@@ -168,7 +175,7 @@ final class Creation {
 	}
 
 	/**
-	 * Makes a page.
+	 * Makes a page. If it cannot have everything, nothing of it is left, also if another plugin ends the request: nobody could find it without an area.
 	 *
 	 * @since 0.1.0
 	 *
@@ -177,6 +184,7 @@ final class Creation {
 	 * @param Rule[]|null $rules      Audience, or null for none.
 	 * @param int         $order      Order.
 	 * @return int|WP_Error ID.
+	 * @throws Throwable What another plugin throws.
 	 *
 	 * @phpstan-param list<Rule>|null $rules
 	 */
@@ -187,7 +195,7 @@ final class Creation {
 					'post_type'    => Post_Type::NAME,
 					'post_status'  => 'draft',
 					'post_title'   => $suggestion->title,
-					'post_content' => $suggestion->content,
+					'post_content' => $suggestion->blocks(),
 					'menu_order'   => $order,
 					'meta_input'   => array( Suggestions::MARK => $suggestion->key ),
 				)
@@ -199,12 +207,17 @@ final class Creation {
 		if ( $id instanceof WP_Error ) {
 			return $id;
 		}
-		$error = Editor::address( $id, $area, $rules, Capabilities::may_send_as( $id ) );
-		if ( null === $error && ! ( $id > 0 && Details::of( $id )->filled()->store( $id ) ) ) {
-			$error = new WP_Error( 'intrapress_not_stored', __( 'The responsible person and the review date could not be stored. Please try again.', 'intrapress' ), array( 'status' => 500 ) );
+		try {
+			$error = Editor::address( $id, $area, $rules, Capabilities::may_send_as( $id ) );
+			if ( null === $error && ! ( $id > 0 && Details::of( $id )->filled()->store( $id ) ) ) {
+				$error = new WP_Error( 'intrapress_not_stored', __( 'The responsible person and the review date could not be stored. Please try again.', 'intrapress' ), array( 'status' => 500 ) );
+			}
+		} catch ( Throwable $exception ) {
+			wp_delete_post( $id, true );
+
+			throw $exception;
 		}
 		if ( null !== $error ) {
-			// Nobody could find it without an area.
 			wp_delete_post( $id, true );
 
 			return $error;
