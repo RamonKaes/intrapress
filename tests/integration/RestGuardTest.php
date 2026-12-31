@@ -73,6 +73,7 @@ final class RestGuardTest extends WP_UnitTestCase {
 		// Of everything. That heads read what is in their area, and everybody their own, holds RolesControllerTest.
 		'GET /intrapress/v1/grants'                        => array( 'administrator' ),
 		'GET /intrapress/v1/grants/(?P<id>[\d]+)'          => array( 'head_of_department', 'administrator' ),
+		'GET /intrapress/v1/info-page-places'              => array( 'editor', 'team_lead', 'head_of_department', 'administrator' ),
 		'GET /intrapress/v1/info-pages'                    => array( 'editor', 'team_lead', 'head_of_department', 'head_of_location', 'human_resources', 'auditor', 'administrator' ),
 		'GET /intrapress/v1/info-pages/(?P<id>[\d]+)'      => array( 'editor', 'team_lead', 'head_of_department', 'administrator' ),
 		'GET /intrapress/v1/info-pages/(?P<id>[\d]+)/autosaves' => array( 'editor', 'team_lead', 'head_of_department', 'administrator' ),
@@ -114,6 +115,7 @@ final class RestGuardTest extends WP_UnitTestCase {
 		'POST /intrapress/v1/departments/(?P<id>[\d]+)'    => array( 'head_of_department', 'administrator' ),
 		'POST /intrapress/v1/grants'                       => array( 'administrator' ),
 		'POST /intrapress/v1/grants/(?P<id>[\d]+)'         => array( 'head_of_department', 'administrator' ),
+		'POST /intrapress/v1/info-page-audience'           => array( 'editor', 'team_lead', 'head_of_department', 'administrator' ),
 		'POST /intrapress/v1/info-pages'                   => array( 'editor', 'team_lead', 'head_of_department', 'head_of_location', 'human_resources', 'administrator' ),
 		'POST /intrapress/v1/info-pages/(?P<id>[\d]+)'     => array( 'editor', 'team_lead', 'head_of_department', 'administrator' ),
 		'POST /intrapress/v1/info-pages/(?P<id>[\d]+)/autosaves' => array( 'editor', 'team_lead', 'head_of_department', 'administrator' ),
@@ -235,6 +237,8 @@ final class RestGuardTest extends WP_UnitTestCase {
 				),
 				'/intrapress/v1/regions/(?P<id>[\d]+)'     => array( 'id' => $region ),
 				'/intrapress/v1/departments/(?P<id>[\d]+)' => array( 'id' => $department ),
+				'/intrapress/v1/info-page-audience'        => array( 'area' => "department-$place[0]-location-$place[1]" ),
+				'/intrapress/v1/info-page-places'          => array( 'area' => "department-$place[0]-location-$place[1]" ),
 				'/intrapress/v1/info-pages/(?P<id>[\d]+)'  => array( 'id' => $page ),
 				'/intrapress/v1/info-pages/(?P<id>[\d]+)/autosaves' => array( 'id' => $page ),
 				'/intrapress/v1/info-pages/(?P<parent>[\d]+)/autosaves/(?P<id>[\d]+)' => array(

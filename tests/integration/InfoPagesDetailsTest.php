@@ -335,7 +335,28 @@ final class InfoPagesDetailsTest extends WP_UnitTestCase {
 			$this->assertSame( 400, $this->send( $change, "/$page" )[0] );
 			$this->assertSame( 'future', get_post_status( $page ) );
 		}
+		$this->assertSame( 400, $this->send( array( 'status' => 'private' ), "/$page" )[0], 'It was never there before.' );
+		$this->assertSame( 'future', get_post_status( $page ) );
+		// WordPress publishes what is due in less than a minute, or was due already.
+		foreach ( array( 30, -300 ) as $seconds ) {
+			$date = gmdate( 'Y-m-d H:i:s', time() + $seconds );
+			$GLOBALS['wpdb']->update( $GLOBALS['wpdb']->posts, array( 'post_status' => 'future', 'post_date' => get_date_from_gmt( $date ), 'post_date_gmt' => $date ), array( 'ID' => $page ) ); // phpcs:ignore WordPress.Arrays.ArrayDeclarationSpacing -- One page.
+			clean_post_cache( $page );
+			$this->assertSame( 200, $this->send( array( 'title' => "At $seconds" ), "/$page" )[0], "$seconds" );
+			$this->assertSame( array( 'publish', "At $seconds", $date ), array( get_post_status( $page ), get_post( $page )->post_title, get_post( $page )->post_date_gmt ) );
+		}
+		$this->assertSame( 0, $this->stored( $page )[0] );
+	}
+
+	/**
+	 * Cron asks nobody.
+	 */
+	public function test_wordpress_publishes_a_scheduled_page_if_the_account_is_gone(): void {
+		$date = gmdate( 'Y-m-d H:i:s', time() + WEEK_IN_SECONDS );
+		$page = $this->page( array( 'post_status' => 'future', 'post_date' => get_date_from_gmt( $date ), 'post_date_gmt' => $date ) ); // phpcs:ignore WordPress.Arrays.ArrayDeclarationSpacing -- One page.
+		Responsible::remove( $this->colleague );
 		wp_publish_post( $page );
+		$this->log_in();
 		$this->assertSame( array( 'publish', 0 ), array( get_post_status( $page ), $this->stored( $page )[0] ) );
 	}
 

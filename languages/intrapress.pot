@@ -8,7 +8,7 @@ msgstr ""
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "MIME-Version: 1.0\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
-"POT-Creation-Date: 2026-12-30T20:49:12+00:00\n"
+"POT-Creation-Date: 2026-12-31T11:40:53+00:00\n"
 "Project-Id-Version: IntraPress 0.1.0\n"
 "Report-Msgid-Bugs-To: https://wordpress.org/support/plugin/intrapress\n"
 "X-Domain: intrapress\n"
@@ -372,18 +372,10 @@ msgstr ""
 msgid "Assignments list"
 msgstr ""
 
-msgid "Sender and audience"
-msgstr ""
-
 msgid "Audience"
 msgstr ""
 
 msgid "Add the whole organization"
-msgstr ""
-
-#. translators: %s: name of the area in whose name a content is written.
-#, js-format,php-format
-msgid "Written in the name of: %s"
 msgstr ""
 
 msgid "Nobody"
@@ -395,16 +387,16 @@ msgstr ""
 msgid "All departments at a location"
 msgstr ""
 
-msgid "Sender"
-msgstr ""
-
-msgid "Written in the name of"
+msgid "It counts for a department only."
 msgstr ""
 
 msgid "Location of the department"
 msgstr ""
 
-msgid "Everybody who gets it reads this name above it."
+msgid "The audience its area gives"
+msgstr ""
+
+msgid "Below another page it is the audience of that one, if you may edit it. What you add here comes on top."
 msgstr ""
 
 msgid "Nobody yet. A content reaches only those you choose here."
@@ -670,14 +662,13 @@ msgstr ""
 msgid "The type was not changed, and nothing else was either: an audience belongs to the type, and without one everybody could read the text. What you have written is kept as an autosave."
 msgstr ""
 
+msgid "It was not published."
+msgstr ""
+
 msgid "It is a draft now. Nobody it is meant for sees it until you publish it again."
 msgstr ""
 
 msgid "Please try again."
-msgstr ""
-
-#, php-format
-msgid "Sender and audience were not changed. %s"
 msgstr ""
 
 #, php-format
@@ -917,6 +908,174 @@ msgid "Roles list navigation"
 msgstr ""
 
 msgid "Roles list"
+msgstr ""
+
+msgid "Place and responsibility"
+msgstr ""
+
+msgid "None, it stands at the top level"
+msgstr ""
+
+msgid "Parent"
+msgstr ""
+
+msgid "The pages of its area."
+msgstr ""
+
+msgid "With another area it goes to the top there."
+msgstr ""
+
+msgid "Choose an area and save. Then the pages it can stand below are here."
+msgstr ""
+
+msgid "Order"
+msgstr ""
+
+msgid "The smallest number stands first. Without one the page comes behind the others."
+msgstr ""
+
+msgid "The smallest number stands first."
+msgstr ""
+
+msgid "Readers see the name, so they know whom to tell about a mistake. It gives no right."
+msgstr ""
+
+msgid "Another responsible person"
+msgstr ""
+
+msgid "Username or email address."
+msgstr ""
+
+msgid "Due for review"
+msgstr ""
+
+#. translators: %s: name of a person.
+#, php-format
+msgid "%s does not belong to the audience. Being responsible does not let anybody see the page."
+msgstr ""
+
+msgid "From this day on the page is marked as due for review. Readers see no difference."
+msgstr ""
+
+msgid "Take over the audience of the page above"
+msgstr ""
+
+#. translators: %s: rules of an audience, such as "Sales, Hamburg".
+#, php-format
+msgid "It is: %s."
+msgstr ""
+
+msgid "The responsible person was not changed. You can choose yourself, or somebody whose assignments you see."
+msgstr ""
+
+msgid "The review date was not changed. A page that is published needs one."
+msgstr ""
+
+msgid "No audience was taken over: there is no page above, or you may not write to all its readers."
+msgstr ""
+
+msgid "The page does not stand below the one you chose. That one may belong to another area by now, or stand below this page itself. Please look at where it stands now."
+msgstr ""
+
+msgid "The responsible person and the review date could not be stored. Please try again."
+msgstr ""
+
+msgid "View info page"
+msgstr ""
+
+msgid "Preview info page"
+msgstr ""
+
+#. translators: 1: date, 2: time.
+#, php-format
+msgid "Info page scheduled for %1$s, %2$s."
+msgstr ""
+
+msgid "Info page updated."
+msgstr ""
+
+msgid "Info page restored to an earlier revision."
+msgstr ""
+
+msgid "Info page published."
+msgstr ""
+
+msgid "Info page saved."
+msgstr ""
+
+msgid "Info page submitted for review."
+msgstr ""
+
+msgid "Info page saved as a draft."
+msgstr ""
+
+#. translators: %s: number of info pages.
+#, php-format
+msgid "%s info page updated."
+msgid_plural "%s info pages updated."
+msgstr[0] ""
+msgstr[1] ""
+
+#. translators: %s: number of info pages.
+#, php-format
+msgid "%s info page not updated, somebody is editing it."
+msgid_plural "%s info pages not updated, somebody is editing them."
+msgstr[0] ""
+msgstr[1] ""
+
+#. translators: %s: number of info pages.
+#, php-format
+msgid "%s info page permanently deleted."
+msgid_plural "%s info pages permanently deleted."
+msgstr[0] ""
+msgstr[1] ""
+
+#. translators: %s: number of info pages.
+#, php-format
+msgid "%s info page moved to the Trash."
+msgid_plural "%s info pages moved to the Trash."
+msgstr[0] ""
+msgstr[1] ""
+
+#. translators: %s: number of info pages.
+#, php-format
+msgid "%s info page restored from the Trash."
+msgid_plural "%s info pages restored from the Trash."
+msgstr[0] ""
+msgstr[1] ""
+
+msgid "Table ordered by page above, order and title."
+msgstr ""
+
+msgid "More readers than above"
+msgstr ""
+
+#. translators: %s: number of pages.
+#, php-format
+msgid "Trash (%s page below stays)"
+msgid_plural "Trash (%s pages below stay)"
+msgstr[0] ""
+msgstr[1] ""
+
+#. translators: %s: number of pages.
+#, php-format
+msgid "Delete permanently (%s page below stays)"
+msgid_plural "Delete permanently (%s pages below stay)"
+msgstr[0] ""
+msgstr[1] ""
+
+#. translators: %s: title of a page.
+#, php-format
+msgid "Page “%s”:"
+msgstr ""
+
+msgid "All areas"
+msgstr ""
+
+msgid "An area without info pages for you"
+msgstr ""
+
+msgid "Filter by area"
 msgstr ""
 
 msgid "Save"
@@ -1610,9 +1769,6 @@ msgstr ""
 msgid "Cancel"
 msgstr ""
 
-msgid "Username or email address."
-msgstr ""
-
 msgid "(required)"
 msgstr ""
 
@@ -1667,7 +1823,9 @@ msgid "Deleted department (ID %d)"
 msgstr ""
 
 #. translators: 1: name of a sub-department, 2: name of the department it belongs to.
-#, php-format
+#. translators: 1: title of a page, 2: its state, such as "Draft".
+#. translators: 1: name of a person, 2: where they work, such as "Sales, Hamburg".
+#, js-format,php-format
 msgid "%1$s (%2$s)"
 msgstr ""
 
@@ -1863,13 +2021,10 @@ msgstr ""
 msgid "Add a title before you publish. Lists and links show nothing else."
 msgstr ""
 
-msgid "Choose in whose name you write before you publish."
-msgstr ""
-
 msgid "Choose for whom it is meant before you publish. Without an audience nobody sees it."
 msgstr ""
 
-msgid "Sorry, you are not allowed to publish this in the name of its sender for everybody it is meant for."
+msgid "Sorry, you are not allowed to publish this in the name of its area for everybody it is meant for."
 msgstr ""
 
 msgid "Sorry, you are not allowed to move this to the Trash or out of it."
@@ -1977,16 +2132,41 @@ msgstr ""
 msgid "Rule %1$s of the audience: %2$s"
 msgstr ""
 
+msgid "Sender"
+msgstr ""
+
+msgid "Sender and audience"
+msgstr ""
+
+msgid "Written in the name of"
+msgstr ""
+
+#. translators: %s: name of the area in whose name a content is written.
+#, php-format
+msgid "Written in the name of: %s"
+msgstr ""
+
+msgid "Everybody who gets it reads this name above it."
+msgstr ""
+
+msgid "Choose in whose name you write before you publish."
+msgstr ""
+
+#. translators: %s: reason, a whole sentence.
+#, php-format
+msgid "Sender and audience were not changed. %s"
+msgstr ""
+
 msgid "This content has several senders, or one that this version does not know."
 msgstr ""
 
 msgid "Organization"
 msgstr ""
 
-msgid "You are not allowed to write in the name of this sender."
+msgid "You are not allowed to write in the name of this area."
 msgstr ""
 
-msgid "You are not allowed to write to everybody this content is meant for in the name of this sender."
+msgid "You are not allowed to write to everybody this content is meant for in the name of this area."
 msgstr ""
 
 msgid "A person cannot be the sender. Choose the area in whose name you write."
@@ -2349,10 +2529,41 @@ msgstr ""
 msgid "Choose a day for the next review of the page before you publish."
 msgstr ""
 
+#. translators: %s: rules of an audience, such as "Sales, Hamburg".
+#, php-format
+msgid "This page reaches people who do not see the one above it: %s."
+msgstr ""
+
+#. translators: %s: number of pages.
+#, js-format,php-format
+msgid "%s page directly below this one reaches people who do not see this one."
+msgid_plural "%s pages directly below this one reach people who do not see this one."
+msgstr[0] ""
+msgstr[1] ""
+
+msgid "You may not edit the page above, so nothing is said here about whether this page has more readers."
+msgstr ""
+
 msgid "An info page can only stand below another info page."
 msgstr ""
 
 msgid "The page above belongs to another area. Choose one of the same area, or none."
+msgstr ""
+
+#. translators: Separator between the titles of a page and the one below it.
+msgid " › "
+msgstr ""
+
+#. translators: %s: number of pages.
+#, php-format
+msgid "%s more"
+msgid_plural "%s more"
+msgstr[0] ""
+msgstr[1] ""
+
+#. translators: %s: titles of pages.
+#, php-format
+msgid "The pages below it stay in the old area and move up one level: %s."
 msgstr ""
 
 msgid "Lasting information from the organization, its locations and departments, and human resources. Everybody sees what is meant for them."
@@ -2422,9 +2633,6 @@ msgstr ""
 msgid "Info pages list"
 msgstr ""
 
-msgid "Info page published."
-msgstr ""
-
 msgid "Info page published privately."
 msgstr ""
 
@@ -2437,15 +2645,31 @@ msgstr ""
 msgid "Info page scheduled."
 msgstr ""
 
-msgid "Info page updated."
-msgstr ""
-
 msgctxt "navigation link block title"
 msgid "Info Page Link"
 msgstr ""
 
 msgctxt "navigation link block description"
 msgid "A link to an info page."
+msgstr ""
+
+msgid "Area and audience"
+msgstr ""
+
+#. translators: %s: name of the area a page belongs to.
+#, php-format
+msgid "Area: %s"
+msgstr ""
+
+msgid "The page stands among those of this area. Everybody who sees it reads the name."
+msgstr ""
+
+msgid "Choose the area of the page before you publish."
+msgstr ""
+
+#. translators: %s: reason, a whole sentence.
+#, php-format
+msgid "Area and audience were not changed. %s"
 msgstr ""
 
 msgid "IntraPress info pages"
@@ -3188,6 +3412,9 @@ msgstr ""
 msgid "The ID of the person. It cannot be changed later."
 msgstr ""
 
+msgid "The name of the person."
+msgstr ""
+
 msgid "The ID of the department, or 0 if this is the main location of the person."
 msgstr ""
 
@@ -3387,6 +3614,51 @@ msgstr ""
 msgid "Limit results to roles that hold now, later or no longer."
 msgstr ""
 
+msgid "Area of the page, as key."
+msgstr ""
+
+msgid "The ID of the page, or 0 for one that is not stored yet."
+msgstr ""
+
+msgid "The ID of the page above, or 0 for none."
+msgstr ""
+
+msgid "The ID of the account of whoever is responsible, or 0 for nobody."
+msgstr ""
+
+msgid "Sorry, you are not allowed to write info pages for this area."
+msgstr ""
+
+msgid "The ID of the page."
+msgstr ""
+
+msgid "Its title, with its state if it is not published."
+msgstr ""
+
+msgid "The same behind the titles of those above it."
+msgstr ""
+
+msgid "How many pages stand above it."
+msgstr ""
+
+msgid "The audience the area gives, or null if you may not write to it."
+msgstr ""
+
+msgid "The audience of the page above. Null if there is none, or if you may not edit it or write to its audience."
+msgstr ""
+
+msgid "Whether you may know the audience of the page above. Also true if there is no page above."
+msgstr ""
+
+msgid "A sentence that says so if the page reaches people who do not see the one above it. Empty otherwise, and if you may not edit that one or write to this audience."
+msgstr ""
+
+msgid "The pages directly below it that reach people who do not see this one, as far as you may edit them: ID, title and address of the editor. None if you may not write to this audience."
+msgstr ""
+
+msgid "A sentence that says so if the responsible person does not belong to the audience. Empty otherwise, and if you may not know it."
+msgstr ""
+
 msgid "The place of the page among those beside it. The smallest number stands first."
 msgstr ""
 
@@ -3582,6 +3854,60 @@ msgid "Show This Channel"
 msgstr ""
 
 msgid "Change channel"
+msgstr ""
+
+msgid "Choose an area first. Then you can choose a page of it that stands above."
+msgstr ""
+
+msgid "A page of the same area."
+msgstr ""
+
+msgid "With another area the page goes to the top there, unless you choose a page above."
+msgstr ""
+
+msgid "Take over an audience"
+msgstr ""
+
+#. translators: %s: rules of an audience, such as "Sales, Hamburg".
+#, js-format
+msgid "As soon as you change something, the page gets this audience: %s"
+msgstr ""
+
+msgid "You may not edit the page above, so you do not see its whole audience. A new page gets that of its area."
+msgstr ""
+
+#. translators: %s: rules of an audience, such as "Sales, Hamburg".
+#, js-format
+msgid "Audience of the page above: %s"
+msgstr ""
+
+#. translators: %s: rules of an audience, such as "Sales, Hamburg".
+#, js-format
+msgid "Audience the area gives: %s"
+msgstr ""
+
+msgid "Take over the audience of the area"
+msgstr ""
+
+msgid "Compared with the pages above and below"
+msgstr ""
+
+msgid "The audience was taken over."
+msgstr ""
+
+msgid "Type a name to find somebody else."
+msgstr ""
+
+msgid "The audience was taken over. It is stored when you save."
+msgstr ""
+
+msgid "Leave it"
+msgstr ""
+
+msgid "The audiences of the area and of the page above could not be loaded."
+msgstr ""
+
+msgid "The page gets its audience when you save it."
 msgstr ""
 
 msgctxt "block title"

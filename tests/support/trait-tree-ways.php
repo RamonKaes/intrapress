@@ -142,7 +142,7 @@ trait Tree_Ways {
 	}
 
 	/**
-	 * Returns the list of the contents with pages that begin in the middle of a branch, and the box in which somebody chooses what is above.
+	 * Returns the list of the contents with pages that begin in the middle of a branch, the box of WordPress in which somebody chooses what is above, and the classic form, in which a type can have a box of its own for it.
 	 *
 	 * @return array<string, Closure>
 	 */
@@ -169,13 +169,46 @@ trait Tree_Ways {
 			$ways[ "tree, list, $name" ] = static fn (): string => self::table( \WP_Posts_List_Table::class, "edit-$type", array( 'post_type' => $type ) + $values, "tree-$name", $per_page );
 		}
 		foreach ( $this->places as $place => $id ) {
-			$ways[ "tree, box of $place" ] = static function () use ( $id ): string {
+			$ways[ "tree, box of $place" ]          = static function () use ( $id ): string {
 				require_once ABSPATH . 'wp-admin/includes/meta-boxes.php';
 				return self::printed( static fn () => page_attributes_meta_box( get_post( $id ) ) );
 			};
+			$ways[ "change: tree, form of $place" ] = fn (): string => $this->form( $id );
 		}
 
 		return $ways;
+	}
+
+	/**
+	 * Returns the boxes of the classic form of a visible content, those of WordPress and of the plugin.
+	 *
+	 * @param int $id ID.
+	 * @return string
+	 */
+	private function form( int $id ): string {
+		require_once ABSPATH . 'wp-admin/includes/meta-boxes.php';
+		// The hidden ones as well, so that nothing but their audience keeps them out of the choice.
+		foreach ( array( ...$this->places, ...array_filter( Secret::posts(), 'get_post' ) ) as $content ) {
+			Notices::send_as( $content, $this->sender );
+		}
+		$kept                     = array( $GLOBALS['wp_meta_boxes'] ?? null, $GLOBALS['current_screen'] ?? null );
+		$GLOBALS['wp_meta_boxes'] = array(); // phpcs:ignore WordPress.WP.GlobalVariablesOverride.Prohibited -- As at the beginning of a request.
+		$GLOBALS['post']          = get_post( $id ); // phpcs:ignore WordPress.WP.GlobalVariablesOverride.Prohibited -- As in the editor.
+		// Otherwise WordPress leaves out the boxes that the block editor has a panel for.
+		add_filter( 'use_block_editor_for_post_type', '__return_false' );
+		set_current_screen( $this->secret->type );
+		$html = self::printed(
+			static function (): void {
+				register_and_do_post_meta_boxes( $GLOBALS['post'] );
+				foreach ( array( 'side', 'normal', 'advanced' ) as $context ) {
+					do_meta_boxes( null, $context, $GLOBALS['post'] );
+				}
+			}
+		);
+		remove_filter( 'use_block_editor_for_post_type', '__return_false' );
+		list( $GLOBALS['wp_meta_boxes'], $GLOBALS['current_screen'] ) = $kept; // phpcs:ignore WordPress.WP.GlobalVariablesOverride.Prohibited -- As before.
+
+		return $html;
 	}
 
 	/**

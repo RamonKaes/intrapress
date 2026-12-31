@@ -533,6 +533,7 @@ final class AudienceFieldTest extends WP_UnitTestCase {
 		$this->assertStringContainsString( 'Hamburg', $settings );
 		$this->assertStringNotContainsString( '<', $settings );
 		$this->assertStringContainsString( '"value":' . $name, $settings );
+		$this->assertStringContainsString( '"type":"' . Notices::TYPE . '"', $settings, 'With another type the script shows nothing.' );
 		foreach ( $script->deps as $handle ) {
 			$this->assertTrue( wp_script_is( $handle, 'registered' ), $handle );
 		}

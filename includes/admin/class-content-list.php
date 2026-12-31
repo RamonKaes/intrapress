@@ -73,6 +73,15 @@ final class Content_List {
 	private static ?WP_Query $loaded = null;
 
 	/**
+	 * IDs of the rows a table is about to show, or null if the query has them.
+	 *
+	 * @since 0.1.0
+	 *
+	 * @var int[]|null
+	 */
+	private static ?array $rows = null;
+
+	/**
 	 * Numbers of contents that were not changed as somebody wanted in this request, by the parameters of the address.
 	 *
 	 * @since 0.1.0
@@ -106,12 +115,12 @@ final class Content_List {
 	 * @param string $type    Post type.
 	 * @return mixed
 	 */
-	public static function columns( mixed $columns, string $type ): mixed {
+	public static function columns( mixed $columns, string $type = '' ): mixed {
 		if ( ! is_array( $columns ) || ! in_array( $type, Audiences::types(), true ) ) {
 			return $columns;
 		}
 		$ours = array(
-			self::SENDER   => __( 'Sender', 'intrapress' ),
+			self::SENDER   => Senders::label( $type, 'sender' ),
 			self::AUDIENCE => __( 'Audience', 'intrapress' ),
 		);
 		if ( ! in_array( $type, Senders::types(), true ) ) {
@@ -130,7 +139,7 @@ final class Content_List {
 	 * @param string $column  Column.
 	 * @param int    $post_id ID of the content.
 	 */
-	public static function show_column( string $column, int $post_id ): void {
+	public static function show_column( string $column = '', int $post_id = 0 ): void {
 		if ( ! in_array( $column, array( self::SENDER, self::AUDIENCE ), true ) ) {
 			return;
 		}
@@ -152,6 +161,18 @@ final class Content_List {
 	}
 
 	/**
+	 * Says which rows a list will have. `Contents_List_Table` knows them, but the query of a hierarchical type has all contents.
+	 *
+	 * @since 0.1.0
+	 *
+	 * @param int[] $ids IDs of the contents.
+	 */
+	public static function expect( array $ids ): void {
+		self::$rows   = $ids;
+		self::$loaded = null;
+	}
+
+	/**
 	 * Loads the names for all rows at once.
 	 *
 	 * @since 0.1.0
@@ -162,9 +183,10 @@ final class Content_List {
 			return;
 		}
 		self::$loaded = $query;
+		$ids          = self::$rows ?? array_map( static fn ( mixed $post ): int => $post instanceof WP_Post ? $post->ID : 0, (array) $query->posts );
+		self::$rows   = null;
 		$parts        = array();
-		foreach ( $query->posts ?? array() as $post ) {
-			$id     = $post instanceof WP_Post ? $post->ID : 0;
+		foreach ( array_filter( $ids ) as $id ) {
 			$rules  = Audiences::of( $id );
 			$sender = Senders::of( $id );
 			array_push( $parts, ...( $rules instanceof WP_Error ? array() : $rules ) );

@@ -183,7 +183,7 @@ final class SendersTest extends WP_UnitTestCase {
 		$asked = array();
 		$error = Editor::send_as( $id, Scope::department( $it ), $may );
 		$this->assertSame( array( "department-$sales", "department-$it" ), $asked );
-		$this->assertSame( 'You are not allowed to write in the name of this sender.', $error->get_error_message() );
+		$this->assertSame( 'You are not allowed to write in the name of this area.', $error->get_error_message() );
 		Notices::send_as( $id, "department-$it" );
 		$this->assertInstanceOf( WP_Error::class, Editor::send_as( $id, Scope::department( $sales ), $may ) );
 		$this->assertSame( array( "department-$it" ), self::keys( $id ) );
@@ -237,8 +237,8 @@ final class SendersTest extends WP_UnitTestCase {
 		};
 		$here   = Scope::department( $sales );
 		$hr     = Scope::human_resources();
-		$name   = 'You are not allowed to write in the name of this sender.';
-		$reach  = 'You are not allowed to write to everybody this content is meant for in the name of this sender.';
+		$name   = 'You are not allowed to write in the name of this area.';
+		$reach  = 'You are not allowed to write to everybody this content is meant for in the name of this area.';
 		$rule   = "departments-$sales";
 		foreach ( array(
 			'human resources to Sales, for everybody'  => array( $reach, 'human_resources', array( 'organization' ), $here ),

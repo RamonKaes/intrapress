@@ -360,8 +360,7 @@
 	function Sender( { sender, stored, name, choose } ) {
 		const { whole, departments, locations, places, hasAllPlaces } = settings.senders;
 		if ( ! whole.length && ! departments.length && ! locations.length ) {
-			/* translators: %s: name of the area in whose name a content is written. */
-			return el( 'p', { style: { margin: 0 } }, sprintf( __( 'Written in the name of: %s', 'intrapress' ), decodeEntities( name ) || __( 'Nobody', 'intrapress' ) ) );
+			return el( 'p', { style: { margin: 0 } }, sprintf( settings.senders.is, decodeEntities( name ) || __( 'Nobody', 'intrapress' ) ) );
 		}
 		const lists = listsOf( sender );
 		const [ area, place ] = lists || [ sender, '' ];
@@ -374,8 +373,8 @@
 			el(
 				SelectControl,
 				{
-					label: __( 'Written in the name of', 'intrapress' ),
-					help: __( 'Everybody who gets it reads this name above it.', 'intrapress' ),
+					label: settings.senders.field,
+					help: settings.senders.help,
 					value: area,
 					// With one location there is nothing to choose.
 					onChange: ( value ) => choose( value.startsWith( 'department-' ) && ! hasAllPlaces && 1 === places.length ? `${ value }-location-${ places[ 0 ].value }` : value ),
@@ -403,7 +402,7 @@
 	}
 
 	/**
-	 * Shows the panel.
+	 * Shows the panel of a content.
 	 *
 	 * @return {Object} Element.
 	 */
@@ -434,7 +433,7 @@
 		const rules = Array.isArray( audience ) ? audience : [];
 		const organization = { type: 'organization', department: 0, sub_departments: false, location: 0, region: 0, position: 0, committee: 0, label: __( 'The whole organization', 'intrapress' ) };
 		const has = ( rule ) => rules.some( ( other ) => key( other ) === key( rule ) );
-		const title = settings.senders ? __( 'Sender and audience', 'intrapress' ) : __( 'Audience', 'intrapress' );
+		const title = settings.senders ? settings.senders.title : __( 'Audience', 'intrapress' );
 		const show = ( ...children ) => el( PluginDocumentSettingPanel, { name: 'audience', title }, el( Flex, { direction: 'column', gap: 4, align: 'stretch' }, ...children ) );
 		useReason();
 
@@ -490,8 +489,7 @@
 			settings.senders && el(
 				'p',
 				null,
-				/* translators: %s: name of the area in whose name a content is written. */
-				sprintf( __( 'Written in the name of: %s', 'intrapress' ), senderName( sender || only, stored, name ) || __( 'Nobody', 'intrapress' ) )
+				sprintf( settings.senders.is, senderName( sender || only, stored, name ) || __( 'Nobody', 'intrapress' ) )
 			),
 			rules.length > 0 && el( 'p', null, __( 'Meant for:', 'intrapress' ) ),
 			el( Chosen, { rules } ),
@@ -501,5 +499,16 @@
 		return el( Fragment, null, panel, check );
 	}
 
-	wp.plugins.registerPlugin( 'intrapress-audience', { render: AudiencePanel, icon: 'groups' } );
+	/**
+	 * Shows the panel while the editor has a content of the type it was opened with. In the same editor somebody can edit a pattern or a template, which has no audience.
+	 *
+	 * @return {Object|null} Element.
+	 */
+	function OwnType() {
+		const { id, type } = useSelect( ( select ) => ( { id: select( 'core/editor' ).getCurrentPostId(), type: select( 'core/editor' ).getCurrentPostType() } ), [] );
+
+		return settings.type === type ? el( AudiencePanel, { key: id } ) : null;
+	}
+
+	wp.plugins.registerPlugin( 'intrapress-audience', { render: OwnType, icon: 'groups' } );
 }( window.wp, window.intrapressAudience ) );

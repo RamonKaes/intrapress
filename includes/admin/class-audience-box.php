@@ -27,6 +27,8 @@ defined( 'ABSPATH' ) || exit;
  * There is no script. Each time it is saved, one more rule can be added. What was sent is stored by `Content_Form`.
  *
  * @since 0.1.0
+ *
+ * @phpstan-import-type Sent from Own_Fields
  */
 final class Audience_Box {
 
@@ -57,7 +59,7 @@ final class Audience_Box {
 	 */
 	public static function add( string $type ): void {
 		if ( in_array( $type, Audiences::types(), true ) ) {
-			add_meta_box( 'intrapress-audience', self::has_sender( $type ) ? __( 'Sender and audience', 'intrapress' ) : __( 'Audience', 'intrapress' ), array( self::class, 'show' ), $type, 'side', 'core', array( '__back_compat_meta_box' => true ) );
+			add_meta_box( 'intrapress-audience', self::has_sender( $type ) ? Senders::label( $type, 'sender_and_audience' ) : __( 'Audience', 'intrapress' ), array( self::class, 'show' ), $type, 'side', 'core', array( '__back_compat_meta_box' => true ) );
 		}
 	}
 
@@ -98,9 +100,9 @@ final class Audience_Box {
 		}
 		wp_nonce_field( self::FORM . '_' . $post->ID, self::FORM . '_nonce', false );
 		if ( null !== $senders ) {
-			self::show_sender( Senders::of( $post->ID ), $senders, 'auto-draft' === $post->post_status );
+			self::show_sender( $post, Senders::of( $post->ID ), $senders );
 		}
-		self::show_rules( $rules, $post->ID );
+		self::show_rules( $rules, $post );
 		if ( $choices->is_empty() ) {
 			echo '<p>' . esc_html( Audience_Choices::nothing() ) . '</p>';
 			return;
@@ -116,17 +118,17 @@ final class Audience_Box {
 	 *
 	 * @since 0.1.0
 	 *
+	 * @param WP_Post             $post    Content.
 	 * @param Scope|WP_Error|null $sender  Sender, null if none is chosen yet, or why it is not known.
 	 * @param Sender_Choices      $choices What can be chosen.
-	 * @param bool                $is_new  Whether the content is new.
 	 */
-	private static function show_sender( Scope|WP_Error|null $sender, Sender_Choices $choices, bool $is_new ): void {
+	private static function show_sender( WP_Post $post, Scope|WP_Error|null $sender, Sender_Choices $choices ): void {
+		$type = $post->post_type;
 		if ( $sender instanceof WP_Error || $choices->is_empty() ) {
-			/* translators: %s: name of the area in whose name a content is written. */
-			echo '<p>' . esc_html( sprintf( __( 'Written in the name of: %s', 'intrapress' ), null === $sender ? __( 'Nobody', 'intrapress' ) : Labels::area( $sender instanceof Scope ? $sender : null ) ) ) . '</p>';
+			echo '<p>' . esc_html( sprintf( Senders::label( $type, 'sender_is' ), null === $sender ? __( 'Nobody', 'intrapress' ) : Labels::area( $sender instanceof Scope ? $sender : null ) ) ) . '</p>';
 			return;
 		}
-		$chosen = null === $sender && $is_new ? Senders::from_key( $choices->only ) : $sender;
+		$chosen = null === $sender && 'auto-draft' === $post->post_status ? Senders::from_key( $choices->only ) : $sender;
 		$values = null === $chosen ? array( '', '' ) : $choices->values( $chosen );
 		$other  = '';
 		if ( null !== $chosen && null === $values ) {
@@ -140,14 +142,17 @@ final class Audience_Box {
 		}
 		$areas .= self::group( __( 'Departments', 'intrapress' ), self::options( $choices->departments, 'department-', $values[0] ) );
 		$areas .= self::group( __( 'All departments at a location', 'intrapress' ), self::options( $choices->locations, 'location-', $values[0] ) );
-		echo '<fieldset aria-describedby="intrapress-audience-sender-help"><legend class="screen-reader-text">' . esc_html__( 'Sender', 'intrapress' ) . '</legend>';
+		echo '<fieldset aria-describedby="intrapress-audience-sender-help"><legend class="screen-reader-text">' . esc_html( Senders::label( $type, 'sender' ) ) . '</legend>';
 		// Whoever saves an old form means what they have chosen in it, and not what it was opened with. That can also be an area that is only suggested for a new item.
 		printf( '<input type="hidden" name="%1$s[sender_shown]" value="%2$s" />', esc_attr( self::FORM ), esc_attr( null === $chosen ? '' : Senders::key( $chosen ) ) );
-		self::show_list( 'sender', __( 'Written in the name of', 'intrapress' ), $areas );
+		self::show_list( 'sender', Senders::label( $type, 'sender_field' ), $areas );
 		if ( array() !== $choices->departments && array() !== $choices->places ) {
-			self::show_list( 'sender_place', __( 'Location of the department', 'intrapress' ), Choices::option( '', $choices->has_all_places || Scope_Type::Department === $chosen?->type ? __( 'All locations', 'intrapress' ) : __( '— Select —', 'intrapress' ), $values[1] ) . self::options( $choices->places, '', $values[1] ) );
+			$places = Choices::option( '', $choices->has_all_places || Scope_Type::Department === $chosen?->type ? __( 'All locations', 'intrapress' ) : __( '— Select —', 'intrapress' ), $values[1] ) . self::options( $choices->places, '', $values[1] );
+			// Without a script the list stays there for every sender.
+			$help = array() === $choices->whole && array() === $choices->locations ? '' : __( 'It counts for a department only.', 'intrapress' );
+			self::show_list( 'sender_place', __( 'Location of the department', 'intrapress' ), $places, $help );
 		}
-		echo '<p><span class="description" id="intrapress-audience-sender-help">' . esc_html__( 'Everybody who gets it reads this name above it.', 'intrapress' ) . '</span></p></fieldset>';
+		echo '<p class="description" id="intrapress-audience-sender-help">' . esc_html( Senders::label( $type, 'sender_help' ) ) . '</p></fieldset>';
 	}
 
 	/**
@@ -168,17 +173,26 @@ final class Audience_Box {
 	 *
 	 * @since 0.1.0
 	 *
-	 * @param Rule[] $rules   Rules.
-	 * @param int    $post_id ID of the content.
+	 * @param Rule[]  $rules Rules.
+	 * @param WP_Post $post  Content.
 	 *
 	 * @phpstan-param list<Rule> $rules
 	 */
-	private static function show_rules( array $rules, int $post_id ): void {
-		if ( array() === $rules ) {
-			echo '<p>' . esc_html__( 'Nobody yet. A content reaches only those you choose here.', 'intrapress' ) . '</p>';
+	private static function show_rules( array $rules, WP_Post $post ): void {
+		$own = Content_Form::fields( $post->post_type );
+		if ( array() === $rules && null !== $own && $own::gives_audience( $post->ID ) ) {
+			// Without this a form nobody has touched would mean that the content is for nobody.
+			printf( '<p><label><input type="checkbox" name="%1$s[given]" value="1" checked="checked" aria-describedby="%1$s-given-help" /> %2$s</label></p>', esc_attr( self::FORM ), esc_html__( 'The audience its area gives', 'intrapress' ) );
+			printf( '<p class="description" id="%1$s-given-help">%2$s</p>', esc_attr( self::FORM ), esc_html__( 'Below another page it is the audience of that one, if you may edit it. What you add here comes on top.', 'intrapress' ) );
 			return;
 		}
-		echo '<fieldset><legend>' . esc_html__( 'Chosen audience', 'intrapress' ) . '</legend>';
+		if ( array() === $rules ) {
+			echo '<p>' . esc_html__( 'Nobody yet. A content reaches only those you choose here.', 'intrapress' ) . '</p>';
+			self::show_offer( $post );
+			return;
+		}
+		printf( '<fieldset aria-labelledby="%s-chosen">', esc_attr( self::FORM ) );
+		Content_Form::show_title( self::FORM . '-chosen', __( 'Chosen audience', 'intrapress' ) );
 		foreach ( $rules as $rule ) {
 			printf(
 				'<p><input type="hidden" name="%1$s[shown][]" value="%2$s" /><label><input type="checkbox" name="%1$s[kept][]" value="%2$s" checked="checked" /> %3$s</label></p>',
@@ -188,9 +202,31 @@ final class Audience_Box {
 			);
 		}
 		echo '</fieldset>';
-		$reach = Reach::for_user( get_current_user_id(), $rules, Capabilities::may_change_audience( $post_id ) );
+		$reach = Reach::for_user( get_current_user_id(), $rules, Capabilities::may_change_audience( $post->ID ) );
 		if ( $reach instanceof Reach ) {
 			echo '<p>' . esc_html( $reach->text() ) . '</p>';
+		}
+		self::show_offer( $post );
+	}
+
+	/**
+	 * Shows the choice of another audience the content can take over, if there is one.
+	 *
+	 * @since 0.1.0
+	 *
+	 * @param WP_Post $post Content.
+	 */
+	private static function show_offer( WP_Post $post ): void {
+		$own   = Content_Form::fields( $post->post_type );
+		$offer = null === $own ? null : $own::offered_audience( $post->ID );
+		if ( null !== $offer ) {
+			// It is another value than for a new content, so that an old form does not take over anything.
+			printf(
+				'<p><label><input type="checkbox" name="%1$s[given]" value="offered" aria-describedby="%1$s-given-help" /> %2$s</label></p><p class="description" id="%1$s-given-help">%3$s</p>',
+				esc_attr( self::FORM ),
+				esc_html( $offer['label'] ),
+				esc_html( $offer['help'] )
+			);
 		}
 	}
 
@@ -203,7 +239,8 @@ final class Audience_Box {
 	 */
 	private static function show_new( Audience_Choices $choices ): void {
 		$select = __( '— Select —', 'intrapress' );
-		echo '<fieldset aria-describedby="intrapress-audience-help"><legend>' . esc_html__( 'Add people by their work', 'intrapress' ) . '</legend>';
+		printf( '<fieldset aria-labelledby="%s-new" aria-describedby="intrapress-audience-help">', esc_attr( self::FORM ) );
+		Content_Form::show_title( self::FORM . '-new', __( 'Add people by their work', 'intrapress' ) );
 		echo '<p class="description" id="intrapress-audience-help">' . esc_html__( 'What you choose here has to apply together, such as Sales in Hamburg. Add others separately.', 'intrapress' ) . '</p>';
 		self::show_list( 'department', __( 'Department', 'intrapress' ), Choices::option( '', $choices->has_all_departments ? __( 'Any department', 'intrapress' ) : $select, null ) . self::options( $choices->departments ) );
 		printf( '<p><label><input type="checkbox" name="%1$s[sub_departments]" value="1" checked="checked" /> %2$s</label></p>', esc_attr( self::FORM ), esc_html__( 'With all sub-departments, also those that are added later', 'intrapress' ) );
@@ -226,10 +263,16 @@ final class Audience_Box {
 	 * @param string $name    Name of the field.
 	 * @param string $label   Label.
 	 * @param string $options Options, escaped.
+	 * @param string $help    What has to be known about it, or empty.
 	 */
-	private static function show_list( string $name, string $label, string $options ): void {
+	private static function show_list( string $name, string $label, string $options, string $help = '' ): void {
+		$field_id = self::FORM . "-$name";
+		Content_Form::show_label( $field_id, $label );
 		// phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- `Choices::option()` escapes the options.
-		printf( '<p><label for="%1$s-%2$s">%3$s</label><br /><select name="%1$s[%2$s]" id="%1$s-%2$s" class="widefat">%4$s</select></p>', esc_attr( self::FORM ), esc_attr( $name ), esc_html( $label ), $options );
+		printf( '<select name="%1$s[%2$s]" id="%3$s" class="widefat"%4$s>%5$s</select>', esc_attr( self::FORM ), esc_attr( $name ), esc_attr( $field_id ), '' === $help ? '' : sprintf( ' aria-describedby="%s-help"', esc_attr( $field_id ) ), $options );
+		if ( '' !== $help ) {
+			printf( '<p class="description" id="%1$s-help">%2$s</p>', esc_attr( $field_id ), esc_html( $help ) );
+		}
 	}
 
 	/**
@@ -258,7 +301,9 @@ final class Audience_Box {
 	 *
 	 * @param int    $post_id ID of the content.
 	 * @param string $type    Its post type.
-	 * @return array{sender: Scope|null, added: list<Rule>, gone: list<string>}|null Null if the box was not sent. The sender is null if it stays.
+	 * @return array|null Null if the box was not sent. The sender is null if it stays.
+	 *
+	 * @phpstan-return Sent|null
 	 */
 	public static function sent( int $post_id, string $type ): ?array {
 		$nonce = sanitize_key( wp_unslash( $_POST[ self::FORM . '_nonce' ] ?? '' ) );
@@ -273,9 +318,11 @@ final class Audience_Box {
 		$shown  = Senders::from_key( $text( 'sender_shown' ) );
 
 		return array(
-			'sender' => null !== $shown && true === $sender?->equals( $shown ) && null !== Senders::of( $post_id, true ) ? null : $sender,
-			'added'  => self::added( $sent ),
-			'gone'   => array_values( array_diff( self::texts( $sent['shown'] ?? array() ), self::texts( $sent['kept'] ?? array() ) ) ),
+			'sender'   => null !== $shown && true === $sender?->equals( $shown ) && null !== Senders::of( $post_id, true ) ? null : $sender,
+			'added'    => self::added( $sent ),
+			'is_given' => '1' === $text( 'given' ),
+			'is_taken' => 'offered' === $text( 'given' ),
+			'gone'     => array_values( array_diff( self::texts( $sent['shown'] ?? array() ), self::texts( $sent['kept'] ?? array() ) ) ),
 		);
 	}
 

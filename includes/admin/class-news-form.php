@@ -21,8 +21,10 @@ defined( 'ABSPATH' ) || exit;
  * What is missing for an item to go live says `Content_Form`. An item that is out and is said to be urgent without an end does not count as urgent; the box says so.
  *
  * @since 0.1.0
+ *
+ * @phpstan-import-type Sent from Own_Fields
  */
-final class News_Form {
+final class News_Form implements Own_Fields {
 
 	/**
 	 * Name of the nonce, and start of the names of the fields.
@@ -49,7 +51,7 @@ final class News_Form {
 	 */
 	public static function register(): void {
 		add_action( 'add_meta_boxes_' . Post_Type::NAME, array( self::class, 'add' ) );
-		Content_Form::add_fields( Post_Type::NAME, array( self::class, 'save' ) );
+		Content_Form::add_fields( Post_Type::NAME, self::class );
 		add_action( 'enqueue_block_editor_assets', array( self::class, 'enqueue' ) );
 		add_filter( 'post_updated_messages', array( self::class, 'add_messages' ) );
 		add_filter( 'bulk_post_updated_messages', array( self::class, 'add_bulk_messages' ), 10, 2 );
@@ -73,7 +75,11 @@ final class News_Form {
 			array( 'in_footer' => true )
 		);
 		wp_set_script_translations( self::SCRIPT, 'intrapress', \IntraPress\PLUGIN_DIR . '/languages' );
-		wp_add_inline_script( self::SCRIPT, 'window.intrapressNews = ' . wp_json_encode( array( 'help' => self::help() ), JSON_HEX_TAG | JSON_HEX_AMP | JSON_UNESCAPED_SLASHES ) . ';', 'before' );
+		$settings = array(
+			'type' => Post_Type::NAME,
+			'help' => self::help(),
+		);
+		wp_add_inline_script( self::SCRIPT, 'window.intrapressNews = ' . wp_json_encode( $settings, JSON_HEX_TAG | JSON_HEX_AMP | JSON_UNESCAPED_SLASHES ) . ';', 'before' );
 	}
 
 	/**
@@ -98,10 +104,10 @@ final class News_Form {
 		self::show_mark( Field::Urgent, $details->is_urgent, __( 'Stands in front of all others until its end.', 'intrapress' ) );
 		self::show_mark( Field::Pinned, $details->is_pinned, __( 'Stands in front of those that are not pinned.', 'intrapress' ) );
 		$is_missing = $details->is_urgent && null === $details->end;
+		Content_Form::show_label( self::FORM . '-end', Field::End->label() );
 		printf(
-			'<p><label for="%1$s-end">%2$s</label><br /><input type="datetime-local" name="%1$s[end]" id="%1$s-end" value="%3$s" aria-describedby="%1$s-end-help%4$s" /></p>',
+			'<input type="datetime-local" name="%1$s[end]" id="%1$s-end" value="%2$s" aria-describedby="%1$s-end-help%3$s" />',
 			esc_attr( self::FORM ),
-			esc_html( Field::End->label() ),
 			esc_attr( null === $details->end ? '' : get_date_from_gmt( $details->end, 'Y-m-d\TH:i' ) ),
 			esc_attr( $is_missing ? ' ' . self::FORM . '-end-missing' : '' )
 		);
@@ -134,7 +140,7 @@ final class News_Form {
 	 */
 	private static function show_mark( Field $field, bool $is, string $help ): void {
 		printf(
-			'<p><label><input type="checkbox" name="%1$s[%2$s]" value="1" aria-describedby="%1$s-%2$s-help"%3$s /> %4$s</label><br /><span class="description" id="%1$s-%2$s-help">%5$s</span></p>',
+			'<p><label><input type="checkbox" name="%1$s[%2$s]" value="1" aria-describedby="%1$s-%2$s-help"%3$s /> %4$s</label></p><p class="description" id="%1$s-%2$s-help">%5$s</p>',
 			esc_attr( self::FORM ),
 			esc_attr( $field->value ),
 			checked( $is, true, false ),
@@ -144,14 +150,80 @@ final class News_Form {
 	}
 
 	/**
-	 * Stores what was sent. WordPress has checked its own nonce before; this one says that the fields come from this box. `Content_Form` has asked for the right to edit the item before anything was changed: whoever takes the last audience away can have lost it by now.
+	 * Tells that an item gets no audience by itself.
 	 *
 	 * @since 0.1.0
 	 *
 	 * @param int $post_id ID of the item.
+	 * @return bool
+	 */
+	public static function gives_audience( int $post_id ): bool {
+		return false;
+	}
+
+	/**
+	 * Offers no other audience.
+	 *
+	 * @since 0.1.0
+	 *
+	 * @param int $post_id ID of the news item.
+	 * @return array{label: string, help: string}|null
+	 */
+	public static function offered_audience( int $post_id ): ?array {
+		return null;
+	}
+
+	/**
+	 * Adds nothing to what was sent.
+	 *
+	 * @since 0.1.0
+	 *
+	 * @param int     $post_id ID of the item.
+	 * @param array   $sent    What was sent.
+	 * @param mixed[] $postarr Slashed data as it was handed to WordPress.
+	 * @return array
+	 *
+	 * @phpstan-param Sent $sent
+	 * @phpstan-return Sent
+	 */
+	public static function fill( int $post_id, array $sent, array $postarr ): array {
+		return $sent;
+	}
+
+	/**
+	 * Has nothing to say about what was not done, besides what `Content_Form` says.
+	 *
+	 * @since 0.1.0
+	 *
+	 * @param int $post_id ID of the item.
+	 * @return list<string>
+	 */
+	public static function refused( int $post_id ): array {
+		return array();
+	}
+
+	/**
+	 * Returns the sentences for a name. There are none.
+	 *
+	 * @since 0.1.0
+	 *
+	 * @param string $name Name.
+	 * @return string
+	 */
+	public static function explain( string $name ): string {
+		return '';
+	}
+
+	/**
+	 * Stores what was sent. WordPress has checked its own nonce before; this one says that the fields come from this box. `Content_Form` has asked for the right to edit the item before anything was changed: whoever takes the last audience away can have lost it by now.
+	 *
+	 * @since 0.1.0
+	 *
+	 * @param int  $post_id   ID of the item.
+	 * @param bool $stays_out Not used: none of the fields is needed for it.
 	 * @return bool False if it could not be stored as it was sent.
 	 */
-	public static function save( int $post_id ): bool {
+	public static function save( int $post_id, bool $stays_out ): bool {
 		$nonce = sanitize_key( wp_unslash( $_POST[ self::FORM . '_nonce' ] ?? '' ) );
 		if ( $post_id < 1 || false === wp_verify_nonce( $nonce, self::FORM . '_' . $post_id ) ) {
 			return true;
@@ -224,8 +296,10 @@ final class News_Form {
 	 * @param array<string, int> $counts   Numbers of items.
 	 * @return mixed
 	 */
-	public static function add_bulk_messages( mixed $messages, array $counts ): mixed {
+	public static function add_bulk_messages( mixed $messages, array $counts = array() ): mixed {
 		if ( is_array( $messages ) ) {
+			$counts += array_fill_keys( array( 'updated', 'locked', 'deleted', 'trashed', 'untrashed' ), 0 );
+
 			$messages[ Post_Type::NAME ] = array(
 				/* translators: %s: number of news items. */
 				'updated'   => _n( '%s news item updated.', '%s news items updated.', $counts['updated'], 'intrapress' ),

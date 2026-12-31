@@ -16,7 +16,7 @@
 	const { PluginDocumentSettingPanel } = wp.editor;
 
 	/**
-	 * Shows the panel.
+	 * Shows the panel of an item.
 	 *
 	 * @return {Object} Element.
 	 */
@@ -63,5 +63,16 @@
 		);
 	}
 
-	wp.plugins.registerPlugin( 'intrapress-news', { render: NewsPanel, icon: 'megaphone' } );
+	/**
+	 * Shows the panel while the editor has news. In the same editor somebody can edit a pattern or a template, which has none of the fields.
+	 *
+	 * @return {Object|null} Element.
+	 */
+	function OwnType() {
+		const { id, type } = useSelect( ( select ) => ( { id: select( 'core/editor' ).getCurrentPostId(), type: select( 'core/editor' ).getCurrentPostType() } ), [] );
+
+		return settings.type === type ? el( NewsPanel, { key: id } ) : null;
+	}
+
+	wp.plugins.registerPlugin( 'intrapress-news', { render: OwnType, icon: 'megaphone' } );
 }( window.wp, window.intrapressNews ) );

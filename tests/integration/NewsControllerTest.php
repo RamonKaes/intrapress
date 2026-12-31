@@ -686,6 +686,26 @@ final class NewsControllerTest extends WP_UnitTestCase {
 		$this->assertSame( array( 401, 401 ), array( $this->send( array(), "$post_id/autosaves", 'GET' )->get_status(), $this->send( array(), '99999999/autosaves', 'GET' )->get_status() ) );
 	}
 
+	/**
+	 * WordPress does not look whether the controller has refused what was sent, and would answer that it is stored.
+	 */
+	public function test_an_autosave_that_is_refused_says_so(): void {
+		$user_id = $this->log_in();
+		$draft   = News::add( '', array(), array( 'post_status' => 'draft', 'post_author' => $user_id ) ); // phpcs:ignore WordPress.Arrays.ArrayDeclarationSpacing -- One item.
+		$out     = $this->send( $this->item() )->get_data()['id'];
+		$long    = array(
+			'title'   => str_repeat( 'x', 16384 ),
+			'content' => 'What somebody has written since.',
+		);
+		foreach ( array( $draft, $out ) as $post_id ) {
+			$before = get_post( $post_id )->post_content;
+			$this->assertSame( array( 400, 'title' ), self::error( $this->send( $long, "$post_id/autosaves" ) ) );
+			$this->assertSame( array(), wp_get_post_autosave( $post_id, $user_id ) ? array( 'an autosave' ) : array() );
+			$this->assertSame( $before, get_post( $post_id )->post_content );
+			$this->assertSame( 200, $this->send( array( 'title' => 'Short' ) + $long, "$post_id/autosaves" )->get_status() );
+		}
+	}
+
 	public function test_what_cannot_be_stored_is_an_error_of_the_request(): void {
 		$this->log_in();
 		$this->assertSame( array( 400, 'title' ), self::error( $this->send( $this->item( array( 'title' => str_repeat( 'x', 16384 ) ) ) ) ) );

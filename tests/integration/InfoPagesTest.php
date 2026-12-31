@@ -7,7 +7,10 @@
 
 namespace IntraPress\Tests\Integration;
 
+use IntraPress\Admin\Audience_Panel;
 use IntraPress\Audience\Audiences;
+use IntraPress\Audience\Publication;
+use IntraPress\Audience\Senders;
 use IntraPress\Capabilities;
 use IntraPress\Database\Schema;
 use IntraPress\Info_Pages\Page_View;
@@ -86,6 +89,36 @@ final class InfoPagesTest extends WP_UnitTestCase {
 		sort( $less );
 		$this->assertSame( array( 'author', 'comments', 'page-attributes' ), $less );
 		$this->assertSame( array( 'excerpt' ), array_values( array_diff( $supports( Post_Type::NAME ), $supports( 'page' ) ) ) );
+	}
+
+	public function test_a_page_has_an_area_where_a_news_item_has_a_sender(): void {
+		foreach ( array( 'sender', 'sender_and_audience', 'sender_field', 'sender_is', 'sender_help', 'sender_missing', 'sender_kept' ) as $name ) {
+			$this->assertNotSame( Senders::label( News_Type::NAME, $name ), Senders::label( Post_Type::NAME, $name ), $name );
+		}
+		wp_set_current_user( Grants::person( 'editor' ) );
+		$page  = get_post( Info_Pages::add( '', array(), array( 'post_status' => 'draft' ) ) );
+		$panel = static function ( string $type ): string {
+			$GLOBALS['wp_scripts'] = null; // phpcs:ignore WordPress.WP.GlobalVariablesOverride.Prohibited -- A fresh list.
+			set_current_screen( $type );
+			Audience_Panel::enqueue();
+			return implode( '', array_filter( (array) wp_scripts()->registered[ Audience_Panel::SCRIPT ]->extra['before'] ) );
+		};
+		do_action( 'add_meta_boxes', Post_Type::NAME, $page );
+		$box = $GLOBALS['wp_meta_boxes'][ Post_Type::NAME ]['side']['core']['intrapress-audience'];
+		ob_start();
+		$box['callback']( $page );
+		$seen = array(
+			'title'   => $box['title'],
+			'form'    => wp_strip_all_tags( (string) ob_get_clean() ),
+			'list'    => implode( ' ', apply_filters( 'manage_posts_columns', array( 'title' => 'Title' ), Post_Type::NAME ) ),
+			'panel'   => $panel( Post_Type::NAME ),
+			'refusal' => (string) Publication::refusal( Post_Type::NAME, 'Work clothes', null, array() )?->get_error_message(),
+		);
+		foreach ( $seen as $place => $text ) {
+			$this->assertMatchesRegularExpression( '/\barea\b/i', $text, $place );
+			$this->assertDoesNotMatchRegularExpression( '/\bSender\b|in the name of|whose name/', $text, $place );
+		}
+		$this->assertStringContainsString( 'Written in the name of', $panel( News_Type::NAME ) );
 	}
 
 	public function test_the_switch_takes_away_what_leads_to_it_but_not_the_type(): void {

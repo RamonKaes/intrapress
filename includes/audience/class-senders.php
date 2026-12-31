@@ -59,6 +59,36 @@ final class Senders {
 	}
 
 	/**
+	 * Returns a text about the sender in the words of a content type. News are written in the name of an area, a page belongs to one.
+	 *
+	 * A type says its own words in the `labels` it is registered with, by the names below with `intrapress_` in front.
+	 *
+	 * @since 0.1.0
+	 *
+	 * @param string $type Name of the post type.
+	 * @param string $name Name of the text.
+	 * @return string
+	 *
+	 * @phpstan-param 'sender'|'sender_and_audience'|'sender_field'|'sender_is'|'sender_help'|'sender_missing'|'sender_kept' $name
+	 */
+	public static function label( string $type, string $name ): string {
+		$labels = get_object_vars( (object) ( get_post_type_object( $type )->labels ?? null ) );
+		$own    = $labels[ "intrapress_$name" ] ?? null;
+
+		return is_string( $own ) ? $own : match ( $name ) {
+			'sender'              => __( 'Sender', 'intrapress' ),
+			'sender_and_audience' => __( 'Sender and audience', 'intrapress' ),
+			'sender_field'        => __( 'Written in the name of', 'intrapress' ),
+			/* translators: %s: name of the area in whose name a content is written. */
+			'sender_is'           => __( 'Written in the name of: %s', 'intrapress' ),
+			'sender_help'         => __( 'Everybody who gets it reads this name above it.', 'intrapress' ),
+			'sender_missing'      => __( 'Choose in whose name you write before you publish.', 'intrapress' ),
+			/* translators: %s: reason, a whole sentence. */
+			'sender_kept'         => __( 'Sender and audience were not changed. %s', 'intrapress' ),
+		};
+	}
+
+	/**
 	 * Returns the key of a sender. It is stored and never changes its form.
 	 *
 	 * @since 0.1.0
@@ -209,7 +239,7 @@ final class Senders {
 		$old = array();
 		foreach ( array( ...array_map( array( self::class, 'from_key' ), $before ), $sender ) as $scope ) {
 			if ( null === $scope || ! $may( $scope, array() ) ) {
-				return self::refuse( __( 'You are not allowed to write in the name of this sender.', 'intrapress' ), rest_authorization_required_code() );
+				return self::refuse( __( 'You are not allowed to write in the name of this area.', 'intrapress' ), rest_authorization_required_code() );
 			}
 			$old[] = $scope;
 		}
@@ -222,7 +252,7 @@ final class Senders {
 		array_pop( $old );
 		foreach ( array( array( $sender, $after ), ...array_map( static fn ( Scope $scope ): array => array( $scope, $areas ), $old ) ) as list( $scope, $reached ) ) {
 			if ( array() !== $reached && ! $may( $scope, $reached ) ) {
-				return self::refuse( __( 'You are not allowed to write to everybody this content is meant for in the name of this sender.', 'intrapress' ), rest_authorization_required_code() );
+				return self::refuse( __( 'You are not allowed to write to everybody this content is meant for in the name of this area.', 'intrapress' ), rest_authorization_required_code() );
 			}
 		}
 

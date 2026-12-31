@@ -265,8 +265,8 @@ final class NewsFormTest extends WP_UnitTestCase {
 			'It was not published. Choose for whom it is meant before you publish. Without an audience nobody sees it.' => array( $publish, array( 'sender' => $this->keys()[0] ), array() ),
 			'It was not published. Choose an end for the urgent news item. Until then it stands in front of all others.' => array( $publish, $this->fields(), array( 'urgent' => '1' ) ),
 			'It was not published. Choose an end that is later than the moment of publishing. Otherwise nobody finds the news item in a list.' => array( $publish, $this->fields(), $dated( '2020-01-01T10:00' ) ),
-			'Sender and audience were not changed. You are not allowed to write in the name of this sender.' => array( $publish, $this->fields( 1 ), array() ),
-			'Sender and audience were not changed. You are not allowed to write to everybody this content is meant for in the name of this sender.' => array( $publish, array( 'organization' => '1', 'sender' => $this->keys()[0] ), array() ), // phpcs:ignore WordPress.Arrays.ArrayDeclarationSpacing -- A pair.
+			'Sender and audience were not changed. You are not allowed to write in the name of this area. It was not published.' => array( $publish, $this->fields( 1 ), array() ),
+			'Sender and audience were not changed. You are not allowed to write to everybody this content is meant for in the name of this area. It was not published.' => array( $publish, array( 'organization' => '1', 'sender' => $this->keys()[0] ), array() ), // phpcs:ignore WordPress.Arrays.ArrayDeclarationSpacing -- A pair.
 		);
 		foreach ( $cases as $text => list( $post, $audience, $details ) ) {
 			$id = $this->open();
@@ -380,6 +380,26 @@ final class NewsFormTest extends WP_UnitTestCase {
 		$this->assertSame( 'private', get_post_status( $id ) );
 	}
 
+	/**
+	 * Those a private item is meant for do not see it yet.
+	 */
+	public function test_a_private_item_stays_private_if_its_end_was_not_stored(): void {
+		$this->log_in();
+		$id = News::add( $this->keys()[0], array( $this->keys()[1] ), array( 'post_status' => 'private' ) );
+		add_filter( 'add_post_metadata', '__return_false' );
+		$this->published = array();
+		$text            = $this->send( $id, array( 'post_status' => 'publish', 'visibility' => 'public', 'post_title' => 'New title' ), array(), array( 'end' => '2040-01-01T10:00' ) ); // phpcs:ignore WordPress.Arrays.ArrayDeclarationSpacing -- Three fields.
+		$this->assertSame( 'Not everything could be stored. Please look at what is here now. It was not published.', $text );
+		$this->assertSame( array( 'private', 'New title' ), array( get_post_status( $id ), get_post( $id )->post_title ) );
+		// Of a draft one sentence says both.
+		remove_filter( 'add_post_metadata', '__return_false' );
+		$id = News::add( $this->keys()[0], array( $this->keys()[1] ), array( 'post_status' => 'draft' ) );
+		add_filter( 'add_post_metadata', '__return_false' );
+		$text = $this->send( $id, array( 'post_status' => 'publish', 'visibility' => 'public' ), array(), array( 'end' => '2040-01-01T10:00' ) ); // phpcs:ignore WordPress.Arrays.ArrayDeclarationSpacing -- Two fields.
+		$this->assertSame( 'Not everything could be stored. Please look at what is here now before you publish it.', $text );
+		$this->assertSame( 'draft', get_post_status( $id ) );
+	}
+
 	public function test_nobody_is_kept_from_withdrawing_an_item(): void {
 		$this->log_in( 'head_of_department' );
 		list( $sender, $rule ) = $this->keys();
@@ -440,6 +460,8 @@ final class NewsFormTest extends WP_UnitTestCase {
 		$html = $this->box( array( Audience_Box::class, 'show' ), $this->open() );
 		$this->assertSame( array( '*', 'organization', 'human_resources', "department-$it", "department-$sales", "location-$berlin", "location-$munich" ), $options( $html, 'sender' ), 'Who may write in every name chooses one.' );
 		$this->assertSame( array( '*', "$berlin", "$munich" ), $options( $html, 'sender_place' ) );
+		$only = 'It counts for a department only.';
+		$this->assertStringContainsString( $only, $html, 'The list stays there for a location or the whole organization.' );
 
 		$this->log_in( 'head_of_department' );
 		$html = $this->box( array( Audience_Box::class, 'show' ), $this->open() );
@@ -451,6 +473,7 @@ final class NewsFormTest extends WP_UnitTestCase {
 		$html = $this->box( array( Audience_Box::class, 'show' ), $this->open() );
 		$this->assertSame( array( '', "department-$sales*" ), $options( $html, 'sender' ) );
 		$this->assertSame( array( '', "$munich*" ), $options( $html, 'sender_place' ) );
+		$this->assertStringNotContainsString( $only, $html, 'There is nothing but departments.' );
 
 		$whole = $this->box( array( Audience_Box::class, 'show' ), News::add( "department-$sales", array( "departments-$sales" ), array( 'post_status' => 'draft' ) ) );
 		$this->assertSame( array( '', "department-$sales*" ), $options( $whole, 'sender' ), 'The department is there once, also if somebody else has chosen it at all locations.' );
@@ -519,15 +542,13 @@ final class NewsFormTest extends WP_UnitTestCase {
 		$this->assertSame( array( false, false, true ), array( $load( 'post' ), $load( 'edit-' . Post_Type::NAME ), $load( Post_Type::NAME ) ) );
 		$script = wp_scripts()->registered[ News_Form::SCRIPT ];
 		$this->assertStringContainsString( 'Europe/Berlin', implode( '', array_filter( (array) $script->extra['before'] ) ) );
+		$this->assertStringContainsString( '"type":"' . Post_Type::NAME . '"', implode( '', array_filter( (array) $script->extra['before'] ) ), 'With another type the script shows nothing.' );
 		$this->assertFileExists( str_replace( plugins_url( '', \IntraPress\PLUGIN_FILE ), \IntraPress\PLUGIN_DIR, $script->src ) );
 		foreach ( $script->deps as $handle ) {
 			$this->assertTrue( wp_script_is( $handle, 'registered' ), $handle );
 		}
 	}
 
-	/**
-	 * WordPress would offer the accounts that may write posts, and those who write news need not be among them.
-	 */
 	/**
 	 * Returns the fields of the box for sender and audience as a browser sends them if nobody touches them.
 	 *
@@ -589,6 +610,30 @@ final class NewsFormTest extends WP_UnitTestCase {
 	}
 
 	/**
+	 * A mark in the form that stayed open would not say any more that something is to go again.
+	 */
+	public function test_an_audience_chosen_for_a_preview_waits_until_somebody_saves(): void {
+		$user_id               = $this->log_in();
+		list( $sender, $rule ) = $this->keys();
+		$other                 = $this->fields( 1 );
+		$id                    = News::add( $sender, array( $rule ), array( 'post_status' => 'draft', 'post_author' => $user_id ) ); // phpcs:ignore WordPress.Arrays.ArrayDeclarationSpacing -- One item.
+		$old                   = $this->untouched( $id );
+		$preview               = array(
+			'one more'     => array( 'sender' => $sender ) + $other + $old,
+			'none of them' => array_diff_key( $old, array( 'kept' => true ) ),
+			'both'         => $other + array_diff_key( $old, array( 'kept' => true ) ),
+		);
+		foreach ( $preview as $name => $fields ) {
+			$this->assertSame( '', $this->send( $id, array( 'wp-preview' => 'dopreview', 'post_title' => $name ), $fields ), $name ); // phpcs:ignore WordPress.Arrays.ArrayDeclarationSpacing -- One form.
+			$this->assertSame( array( $name, array( 'draft', array( $sender ), array( $rule ) ) ), array( get_post( $id )->post_title, News::stored( $id ) ) );
+			$this->assertSame( '', $this->send( $id, array(), $old ), $name );
+			$this->assertSame( array( 'draft', array( $sender ), array( $rule ) ), News::stored( $id ), "$name, taken back" );
+		}
+		$this->assertSame( '', $this->send( $id, array(), $preview['one more'] ) );
+		$this->assertEqualsCanonicalizing( array( $rule, $this->keys( 1 )[1] ), News::stored( $id )[2] );
+	}
+
+	/**
 	 * The box of a new item shows the only area somebody has. That says no more than any other area shown there.
 	 */
 	public function test_an_area_that_was_only_suggested_takes_nothing_back(): void {
@@ -617,6 +662,9 @@ final class NewsFormTest extends WP_UnitTestCase {
 		$this->assertSame( array( 'draft', array( $this->keys()[0] ), array() ), News::stored( $id ) );
 	}
 
+	/**
+	 * WordPress would offer the accounts that may write posts, and those who write news need not be among them.
+	 */
 	public function test_nobody_is_offered_another_author(): void {
 		require_once ABSPATH . 'wp-admin/includes/meta-boxes.php';
 		$this->log_in();

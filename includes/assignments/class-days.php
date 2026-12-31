@@ -51,7 +51,7 @@ final class Days {
 	 * @param mixed $value Value.
 	 * @return bool
 	 *
-	 * @phpstan-assert-if-true string $value
+	 * @phpstan-assert-if-true =string $value
 	 */
 	public static function is_valid( mixed $value ): bool {
 		return is_string( $value )

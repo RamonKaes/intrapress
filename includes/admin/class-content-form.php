@@ -20,6 +20,7 @@ use IntraPress\Permissions\Scope;
 use IntraPress\Visibility\Tree_Changes;
 use WP_Error;
 use WP_Post;
+use WP_Screen;
 
 defined( 'ABSPATH' ) || exit;
 
@@ -64,11 +65,11 @@ final class Content_Form {
 	private const SENDER = 'sender.';
 
 	/**
-	 * What stores the fields a type has of its own, by the type. See `add_fields()`.
+	 * Boxes with the fields a type has of its own, by the type.
 	 *
 	 * @since 0.1.0
 	 *
-	 * @var array<string, callable(int): bool>
+	 * @var array<string, class-string<Own_Fields>>
 	 */
 	private static array $fields = array();
 
@@ -76,21 +77,24 @@ final class Content_Form {
 	 * What was sent for the contents of this request, by their ID:
 	 *
 	 * - `sender`, `added`, `gone`: sender, and rules that come and go
+	 * - `is_given`, `is_taken`, `order`: whether the audience comes by itself or is taken over, and the place a new content gets, see `Own_Fields::fill()`
 	 * - `error`: why they were refused
 	 * - `is_stopped`: whether nothing at all is stored because of that
 	 * - `is_incomplete`: whether something else of the form could not be stored
 	 * - `may_edit`: whether they might edit the content before
-	 * - `was`, `status`: status it had, and the one that is held back until everything is stored
+	 * - `was`, `before`: status it had, and the content as it was
+	 * - `status`: the one that is held back until everything is stored
 	 * - `is_out`: whether it would be out then
 	 * - `data`: what WordPress is about to store
 	 * - `is_begun`: whether it stores it now, or has
 	 * - `is_stored`: whether sender and audience had their turn after that
+	 * - `is_held`: whether it does not go live because fields of its own were refused
 	 * - `exchange`: change of the audience
 	 * - `level`: level of the hooks in which WordPress saves it, see `Exchange::level()`
 	 *
 	 * @since 0.1.0
 	 *
-	 * @var array<int, array{sender: Scope|null, added: list<Rule>, gone: list<string>, error: WP_Error|null, is_stopped: bool, is_incomplete: bool, may_edit: bool, was: string, status: string|null, is_out: bool, data: mixed[], is_begun: bool, is_stored: bool, exchange: Exchange, level: int}>
+	 * @var array<int, array{sender: Scope|null, added: list<Rule>, gone: list<string>, is_given: bool, is_taken: bool, order?: int, error: WP_Error|null, is_stopped: bool, is_incomplete: bool, may_edit: bool, was: string, before: WP_Post, status: string|null, is_out: bool, data: mixed[], is_begun: bool, is_stored: bool, is_held: bool, exchange: Exchange, level: int}>
 	 */
 	private static array $sent = array();
 
@@ -110,18 +114,73 @@ final class Content_Form {
 		add_filter( 'redirect_post_location', array( self::class, 'add_refused' ), 10, 2 );
 		add_filter( 'removable_query_args', array( self::class, 'add_removable' ) );
 		add_action( 'admin_notices', array( self::class, 'show_refused' ) );
+		add_filter( 'default_hidden_meta_boxes', array( self::class, 'hide_boxes' ), 10, 2 );
 	}
 
 	/**
-	 * Has the fields of a type stored together with sender and audience. The content does not go live before, nor if they could not be stored.
+	 * Hides the box with the custom fields until somebody asks for it in the screen options, as WordPress does for posts and pages, but not for the types of plugins.
 	 *
 	 * @since 0.1.0
 	 *
-	 * @param string              $type  Post type.
-	 * @param callable(int): bool $store Gets the ID of a content, stores what the form has sent, and tells whether it is stored. It is asked only for somebody who might edit the content before it was changed.
+	 * @param mixed $boxes  IDs of the boxes; another plugin may have made something else of them.
+	 * @param mixed $screen Screen.
+	 * @return mixed
 	 */
-	public static function add_fields( string $type, callable $store ): void {
-		self::$fields[ $type ] = $store;
+	public static function hide_boxes( mixed $boxes, mixed $screen = null ): mixed {
+		if ( ! is_array( $boxes ) || ! $screen instanceof WP_Screen || null === self::fields( $screen->post_type ) ) {
+			return $boxes;
+		}
+		return array( ...$boxes, 'postcustom' );
+	}
+
+	/**
+	 * Shows the label of a field in a box, as WordPress does it in the box "Page Attributes".
+	 *
+	 * @since 0.1.0
+	 *
+	 * @param string $field_id ID of the field.
+	 * @param string $text     Label.
+	 */
+	public static function show_label( string $field_id, string $text ): void {
+		printf( '<p class="post-attributes-label-wrapper"><label class="post-attributes-label" for="%1$s">%2$s</label></p>', esc_attr( $field_id ), esc_html( $text ) );
+	}
+
+	/**
+	 * Shows the title of a group of fields in a box, in line with the labels. A `legend` stands further right and closer to what is above it, and the plugin has no styles of its own.
+	 *
+	 * @since 0.1.0
+	 *
+	 * @param string $title_id ID of the title. The group names it with `aria-labelledby`.
+	 * @param string $text     Title.
+	 */
+	public static function show_title( string $title_id, string $text ): void {
+		printf( '<p class="post-attributes-label-wrapper"><span class="post-attributes-label" id="%1$s">%2$s</span></p>', esc_attr( $title_id ), esc_html( $text ) );
+	}
+
+	/**
+	 * Has the fields of a type stored together with sender and audience. The content does not go live before, nor if they could not be stored. One that is there already for those it is meant for stays.
+	 *
+	 * @since 0.1.0
+	 *
+	 * @param string $type   Post type.
+	 * @param string $fields Class of the box.
+	 *
+	 * @phpstan-param class-string<Own_Fields> $fields
+	 */
+	public static function add_fields( string $type, string $fields ): void {
+		self::$fields[ $type ] = $fields;
+	}
+
+	/**
+	 * Returns the box with the fields a type has of its own.
+	 *
+	 * @since 0.1.0
+	 *
+	 * @param string $type Post type.
+	 * @return class-string<Own_Fields>|null
+	 */
+	public static function fields( string $type ): ?string {
+		return self::$fields[ $type ] ?? null;
 	}
 
 	/**
@@ -157,9 +216,11 @@ final class Content_Form {
 		unset( self::$sent[ $id ] );
 		$sent    = (bool) $is_empty ? null : Audience_Box::sent( $id, $post->post_type );
 		$nothing = array(
-			'sender' => null,
-			'added'  => array(),
-			'gone'   => array(),
+			'sender'   => null,
+			'added'    => array(),
+			'gone'     => array(),
+			'is_given' => false,
+			'is_taken' => false,
 		);
 		// The block editor stores the content with the REST API first, and sends the boxes of other plugins after it in a form that says nothing about the content.
 		$is_whole = 'editpost' === ( $postarr['action'] ?? '' ) && ! isset( $_GET['meta-box-loader'] ); // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- WordPress has checked the nonce of the form.
@@ -170,14 +231,24 @@ final class Content_Form {
 		if ( null === $sent ) {
 			return $is_empty;
 		}
-		if ( null !== $sent['sender'] && 'dopreview' === ( $postarr['wp-preview'] ?? '' ) ) {
-			// For a preview WordPress saves the whole form of one's own draft, and the form stays open. An area waits until somebody saves: a page would move, and whoever chooses the old one again would seem to have changed nothing.
+		if ( 'dopreview' === ( $postarr['wp-preview'] ?? '' ) ) {
+			// For a preview WordPress saves the whole form of one's own draft, and the form stays open. Sender and audience wait until somebody saves: a page would move, and whoever takes a choice back in that form would seem to have changed nothing.
 			$sent = $nothing;
 		}
-		$exchange   = new Exchange( $id );
-		$changes    = null !== $sent['sender'] || null !== self::rules( $sent );
-		$status     = is_string( $postarr['post_status'] ?? null ) ? $postarr['post_status'] : 'draft';
-		$error      = $changes ? $exchange->begin() ?? self::refusal( $id, $sent, $status ) : null;
+		$exchange = new Exchange( $id );
+		$changes  = null !== $sent['sender'] || null !== self::rules( $sent ) || $sent['is_taken'];
+		$status   = is_string( $postarr['post_status'] ?? null ) ? $postarr['post_status'] : 'draft';
+		$own      = self::fields( $post->post_type );
+		$error    = $changes ? $exchange->begin() : null;
+		if ( $changes && null === $error ) {
+			$filled = null === $own ? $sent : $own::fill( $id, $sent, $postarr );
+			$error  = $filled instanceof WP_Error ? $filled : self::refusal( $id, $filled, $status );
+			$sent   = $filled instanceof WP_Error ? $sent : $filled;
+			if ( null === $sent['sender'] && null === self::rules( $sent ) ) {
+				// What was to be taken over is what the content has.
+				$exchange->release();
+			}
+		}
 		$is_stopped = null !== $error && Publication::is_out( $post->post_status ) && Publication::is_out( $status );
 		if ( null !== $error ) {
 			$exchange->release();
@@ -192,11 +263,13 @@ final class Content_Form {
 			// Asked before the audience changes. Without the old one a colleague of the author can lose the right by what they do here.
 			'may_edit'      => current_user_can( 'edit_post', $id ),
 			'was'           => $post->post_status,
+			'before'        => $post,
 			'status'        => null,
 			'is_out'        => false,
 			'data'          => array(),
 			'is_begun'      => false,
 			'is_stored'     => false,
+			'is_held'       => false,
 			'exchange'      => $exchange,
 			'level'         => Exchange::level(),
 		);
@@ -245,6 +318,9 @@ final class Content_Form {
 			$sent['exchange']->end( false );
 			unset( self::$sent[ $id ] );
 			return $data;
+		}
+		if ( null === $sent['error'] && isset( $sent['order'] ) ) {
+			$data['menu_order'] = $sent['order'];
 		}
 		self::$sent[ $id ]['data']  = $data;
 		self::$sent[ $id ]['level'] = Exchange::level();
@@ -356,8 +432,8 @@ final class Content_Form {
 				$sent['exchange']->release();
 			}
 		}
-		$store                                   = self::$fields[ (string) get_post_type( $post_id ) ] ?? null;
-		self::$sent[ $post_id ]['is_incomplete'] = null !== $store && ! ( $sent['may_edit'] && $store( $post_id ) );
+		$own                                     = self::fields( (string) get_post_type( $post_id ) );
+		self::$sent[ $post_id ]['is_incomplete'] = null !== $own && ! ( $sent['may_edit'] && $own::save( $post_id, $sent['is_out'] && Publication::is_out( $sent['was'] ) ) );
 	}
 
 	/**
@@ -391,8 +467,18 @@ final class Content_Form {
 		self::$sent[ $post_id ]['is_incomplete'] = $sent['is_incomplete'] || ( ! $sent['is_stored'] && ! $sent['is_stopped'] );
 		// If WordPress could not store the text at all, the audience is that of before again.
 		$sent['exchange']->end( $sent['is_stored'] || $is_lost );
-		if ( null !== $sent['status'] && null === $sent['error'] && $sent['is_stored'] && ! $sent['is_incomplete'] ) {
-			Publication::finish( $post_id, $sent['status'], $sent['was'] );
+		if ( null === $sent['status'] || null !== $sent['error'] || ! $sent['is_stored'] ) {
+			return;
+		}
+		$was_out = Publication::is_out( $sent['was'] );
+		// One that is there already still has what it needs. A refused field is no reason to take it offline.
+		if ( ! $sent['is_incomplete'] || ( $was_out && ! Publication::goes_live( $sent['was'], $sent['status'] ) ) ) {
+			Publication::finish( $post_id, $sent['status'], $sent['was'], Publication::planned( $sent['before'] ) );
+			return;
+		}
+		self::$sent[ $post_id ]['is_held'] = true;
+		if ( $was_out ) {
+			Publication::restore( $sent['before'] );
 		}
 	}
 
@@ -418,11 +504,14 @@ final class Content_Form {
 		}
 		if ( null !== ( $sent['error'] ?? null ) ) {
 			// Of the rules that go only these can be refused, or that none is left.
-			$closed   = Audiences::rules( array_filter( $sent['gone'], array( Rule::class, 'is_closed' ) ) );
-			$tokens   = array_map( static fn ( Rule $rule ): string => $rule->key(), array( ...$closed, ...$sent['added'] ) );
-			$tokens[] = null === $sent['sender'] ? '' : self::SENDER . Senders::key( $sent['sender'] );
+			$closed = Audiences::rules( array_filter( $sent['gone'], array( Rule::class, 'is_closed' ) ) );
+			$tokens = array_map( static fn ( Rule $rule ): string => $rule->key(), array( ...$closed, ...$sent['added'] ) );
+			// In front, since only some of them are read again.
+			array_unshift( $tokens, null === $sent['sender'] ? '' : self::SENDER . Senders::key( $sent['sender'] ) );
 			$location = add_query_arg( self::AUDIENCE, implode( ',', array( '0', ...array_filter( $tokens ) ) ), $location );
 		}
+		$own     = null === $sent || null === $post || ! $sent['is_stored'] ? null : self::fields( $post->post_type );
+		$other   = null === $own ? array() : $own::refused( $post_id );
 		$refused = array_keys(
 			array_filter(
 				array(
@@ -430,7 +519,7 @@ final class Content_Form {
 					'publish' => null !== Publication::refusal_of( $post_id ),
 					'title'   => Publication::has_kept_title( $post_id ),
 					'type'    => null !== $text,
-					'fields'  => $sent['is_incomplete'] ?? false,
+					'fields'  => ( $sent['is_incomplete'] ?? false ) && array() === $other,
 					'draft'   => ( $sent['is_out'] ?? false ) && Publication::is_out( $sent['was'] ) && null !== $post && ! Publication::is_out( $post->post_status ),
 				)
 			)
@@ -440,6 +529,13 @@ final class Content_Form {
 			// WordPress would say that it was updated.
 			$location = remove_query_arg( 'message', $location );
 		}
+
+		$is_out = null !== $post && Publication::is_out( $post->post_status );
+		// If sender or audience is refused, a draft stays one.
+		$is_held = ( $sent['is_held'] ?? false ) || ( null !== ( $sent['error'] ?? null ) && $sent['is_out'] && ! Publication::is_out( $sent['was'] ) );
+		// A refusal says so already, and of a draft the sentence for all fields does.
+		$is_told = in_array( 'publish', $refused, true ) || ( in_array( 'fields', $refused, true ) && ! $is_out );
+		$refused = array( ...$refused, ...$other, ...$is_held && ! $is_told ? array( 'held' ) : array() );
 
 		return array() === $refused ? $location : add_query_arg( self::REFUSED, implode( ',', $refused ), $location );
 	}
@@ -470,7 +566,8 @@ final class Content_Form {
 		if ( ( ! is_string( $keys ) && ! is_string( $names ) ) || 'post' !== get_current_screen()?->base || ! $post instanceof WP_Post || ( ! in_array( $post->post_type, Audiences::types(), true ) && 'type' !== $names ) || ! current_user_can( 'edit_post', $post->ID ) ) {
 			return;
 		}
-		$texts = is_string( $keys ) ? array( self::audience_text( $post, array_slice( explode( ',', $keys ), 0, 5 ) ) ) : array();
+		$own   = self::fields( $post->post_type );
+		$texts = is_string( $keys ) ? array( self::audience_text( $post, array_slice( explode( ',', $keys ), 0, Audiences::LIMIT + 2 ) ) ) : array();
 		foreach ( array_unique( explode( ',', is_string( $names ) ? $names : '' ) ) as $name ) {
 			$texts[] = match ( $name ) {
 				'text'    => __( 'It is published, so nothing else was changed either: the new text would have reached the wrong people. What you have written is kept as an autosave.', 'intrapress' ),
@@ -478,8 +575,9 @@ final class Content_Form {
 				'title'   => __( 'What is published needs a title. The old one was kept.', 'intrapress' ),
 				'fields'  => Publication::is_out( $post->post_status ) ? __( 'Not everything could be stored. Please look at what is here now.', 'intrapress' ) : __( 'Not everything could be stored. Please look at what is here now before you publish it.', 'intrapress' ),
 				'type'    => __( 'The type was not changed, and nothing else was either: an audience belongs to the type, and without one everybody could read the text. What you have written is kept as an autosave.', 'intrapress' ),
+				'held'    => Publication::goes_live( $post->post_status, 'publish' ) ? __( 'It was not published.', 'intrapress' ) : '',
 				'draft'   => __( 'It is a draft now. Nobody it is meant for sees it until you publish it again.', 'intrapress' ),
-				default   => '',
+				default   => null === $own ? '' : $own::explain( $name ),
 			};
 		}
 		$texts = array_filter( $texts );
@@ -522,8 +620,7 @@ final class Content_Form {
 		$reason = null === $error ? __( 'Please try again.', 'intrapress' ) : self::reason( $error );
 
 		return in_array( $post->post_type, Senders::types(), true )
-			/* translators: %s: reason, a whole sentence. */
-			? sprintf( __( 'Sender and audience were not changed. %s', 'intrapress' ), $reason )
+			? sprintf( Senders::label( $post->post_type, 'sender_kept' ), $reason )
 			/* translators: %s: reason, a whole sentence. */
 			: sprintf( __( 'The audience was not changed. %s', 'intrapress' ), $reason );
 	}

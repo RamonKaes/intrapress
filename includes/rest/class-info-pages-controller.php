@@ -182,12 +182,12 @@ final class Info_Pages_Controller extends Contents_Controller {
 			$values[ self::ORDER ] = New_Page::order( $area, $above );
 		}
 		$details = Details::of( $before->ID ?? 0 );
-		$user_id = get_current_user_id();
-		if ( ! isset( $request['responsible'] ) && null === $details->person() && Responsible::can_be_chosen( $user_id ) ) {
-			$values['responsible'] = $user_id;
+		$filled  = $details->filled();
+		if ( ! isset( $request['responsible'] ) && $filled->responsible !== $details->responsible ) {
+			$values['responsible'] = $filled->responsible;
 		}
-		if ( ! isset( $request['review_date'] ) && '' === $details->review_date ) {
-			$values['review_date'] = Details::first_review();
+		if ( ! isset( $request['review_date'] ) && $filled->review_date !== $details->review_date ) {
+			$values['review_date'] = $filled->review_date;
 		}
 
 		return $values;
@@ -246,21 +246,21 @@ final class Info_Pages_Controller extends Contents_Controller {
 	 *
 	 * @since 0.1.0
 	 *
-	 * @param WP_REST_Request $request Request.
-	 * @param int             $post_id ID of the page, or 0 for a new one.
-	 * @param int|null        $start   Moment at which it goes live, as Unix time, or null if it is out already.
+	 * @param WP_REST_Request $request    Request.
+	 * @param int             $post_id    ID of the page, or 0 for a new one.
+	 * @param int|null        $start      Moment at which it goes live, as Unix time, or null if it is out already.
+	 * @param bool            $is_planned Whether it was scheduled for that moment before.
 	 * @return WP_Error|null
 	 *
 	 * @phpstan-param WP_REST_Request<array<string, mixed>> $request
 	 */
-	protected function missing( WP_REST_Request $request, int $post_id, ?int $start ): ?WP_Error {
+	protected function missing( WP_REST_Request $request, int $post_id, ?int $start, bool $is_planned ): ?WP_Error {
 		$details = $this->details( $request, $post_id );
 		if ( $details instanceof WP_Error ) {
 			return $details;
 		}
 
-		$page     = $post_id > 0 ? get_post( $post_id ) : null;
-		$is_going = null !== $start && ! ( 'future' === $page?->post_status && strtotime( "$page->post_date_gmt UTC" ) === $start );
+		$is_going = null !== $start && ! $is_planned;
 
 		// A page that is out, or goes out at the time that was chosen before, must not lose them either.
 		return $details->refusal( $is_going || Details::of( $post_id )->loses( $details ) ? $start ?? time() : null );

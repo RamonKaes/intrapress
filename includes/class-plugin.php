@@ -92,6 +92,7 @@ final class Plugin {
 		REST\Grants_Controller::register();
 		REST\Confirmations_Controller::register();
 		REST\Audience_Reach_Controller::register();
+		REST\Info_Page_Editor_Controller::register();
 		Admin\Settings_Screen::register();
 		Admin\Administrator_Offer::register();
 		Admin\Audit_Log_Screen::register();
@@ -106,7 +107,9 @@ final class Plugin {
 		Admin\Content_Form::register();
 		Admin\Content_List::register();
 		Admin\News_List::register();
+		Admin\Info_Page_List::register();
 		Admin\News_Form::register();
+		Admin\Info_Page_Form::register();
 		Admin\Channels_Screen::register();
 		Admin\People_Page::register();
 		Admin\Assignments_Screen::register();
