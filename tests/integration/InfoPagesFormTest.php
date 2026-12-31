@@ -15,6 +15,7 @@ use IntraPress\Audience\Senders;
 use IntraPress\Database\Lock;
 use IntraPress\Info_Pages\Details;
 use IntraPress\Info_Pages\Field;
+use IntraPress\Info_Pages\Places;
 use IntraPress\Info_Pages\Post_Type;
 use IntraPress\Locations\Post_Type as Location_Type;
 use IntraPress\News\Post_Type as News_Type;
@@ -26,6 +27,7 @@ use IntraPress\Tests\Support\Info_Pages;
 use IntraPress\Tests\Support\Locations;
 use IntraPress\Tests\Support\News;
 use IntraPress\Visibility\Tree_Queries;
+use WP_REST_Request;
 use WP_Screen;
 use WP_UnitTestCase;
 
@@ -439,14 +441,15 @@ final class InfoPagesFormTest extends WP_UnitTestCase {
 		$this->assertSame( '', $this->send( $new, $fields, array( 'intrapress_audience' => array( 'sender' => $team ) ) ) );
 		$this->assertSame( array( array( $team ), array( $team ), $hidden, 1 ), array_slice( $this->stored( $new ), 0, 4 ) );
 
-		// With another area the page cannot stay below the hidden one, so what stands further up gives nothing.
+		// With another area the page cannot stay below the hidden one. It can below the one further up, which has no area, and the form says nothing else.
 		wp_set_object_terms( $top, array(), Senders::TAXONOMY );
 		$GLOBALS['wpdb']->update( $GLOBALS['wpdb']->posts, array( 'post_status' => 'draft', 'post_author' => $user ), array( 'ID' => $top ) ); // phpcs:ignore WordPress.Arrays.ArrayDeclarationSpacing -- One post.
 		clean_post_cache( $top );
 		$page = $this->page( $this->sales, $hidden, array(), array( "departments-$this->sales" ) );
 		$this->assertNotSame( '', $this->offer( $page ) );
-		$this->assertStringContainsString( 'No audience was taken over', $this->send( $page, $this->untouched( $page ), array( 'intrapress_audience' => array( 'sender' => "department-$legal", 'given' => 'offered' ) ) ) ); // phpcs:ignore WordPress.Arrays.ArrayDeclarationSpacing -- Two fields.
-		$this->assertSame( array( array( "department-$legal" ), array( "departments-$this->sales" ), 0 ), array_slice( $this->stored( $page ), 0, 3 ) );
+		$this->assertStringNotContainsString( 'With another area it goes to the top there.', $this->box( $page ) );
+		$this->assertSame( '', $this->send( $page, $this->untouched( $page ), array( 'intrapress_audience' => array( 'sender' => "department-$legal", 'given' => 'offered' ) ) ) ); // phpcs:ignore WordPress.Arrays.ArrayDeclarationSpacing -- Two fields.
+		$this->assertSame( array( array( "department-$legal" ), array( $team ), $top ), array_slice( $this->stored( $page ), 0, 3 ) );
 	}
 
 	/**
@@ -752,6 +755,63 @@ final class InfoPagesFormTest extends WP_UnitTestCase {
 		// One in the Trash is none.
 		wp_trash_post( $above );
 		$this->assertSame( '', $settings( $add( $above ) ) );
+	}
+
+	/**
+	 * A hidden page can stand between a page and the one somebody sees above it. What they are told and see is what happens, or the page would go to the top for no reason they know.
+	 *
+	 * @testWith ["form"]
+	 *           ["rest"]
+	 *
+	 * @param string $way Way.
+	 */
+	public function test_with_a_hidden_page_in_between_a_first_area_does_what_the_form_says( string $way ): void {
+		$user    = $this->log_in( 'head_of_department' );
+		$board   = Departments::add( 'Board' );
+		$prices  = $this->page( $this->sales, 0, array( 'post_title' => 'Prices' ) );
+		$tools   = $this->page( $this->it, 0, array( 'post_title' => 'Tools' ), array( 'organization' ) );
+		$loose   = Info_Pages::add( '', array(), array( 'post_status' => 'draft', 'post_author' => $user ) ); // phpcs:ignore WordPress.Arrays.ArrayDeclarationSpacing -- A pair.
+		$hidden  = fn ( int $area, int $above ): int => 0 === $area
+			? Info_Pages::add( '', array(), array( 'post_status' => 'draft', 'post_author' => self::factory()->user->create(), 'post_parent' => $above ) ) // phpcs:ignore WordPress.Arrays.ArrayDeclarationSpacing -- One page.
+			: $this->page( $area, $above, array(), array( "department-$area" ) );
+		$between = array(
+			'of another area, below one without'    => array( $hidden( $board, $loose ), $loose, $loose ),
+			'without an area, below one that fits'  => array( $hidden( 0, $prices ), $prices, null ),
+			'without an area, below one of another' => array( $hidden( 0, $tools ), $tools, 0 ),
+			'of another area, below none'           => array( $hidden( $board, 0 ), 0, 0 ),
+			'without an area, below none'           => array( $hidden( 0, 0 ), 0, null ),
+		);
+		foreach ( $between as $name => list( $above, $shown, $expected ) ) {
+			$page = Info_Pages::add( '', array(), array( 'post_status' => 'draft', 'post_author' => $user, 'post_parent' => $above ) ); // phpcs:ignore WordPress.Arrays.ArrayDeclarationSpacing -- One page.
+			$this->assertSame( $shown, Places::above( get_post( $page ) ), $name );
+			if ( 'form' === $way ) {
+				$this->assertSame( '', $this->send( $page, $this->untouched( $page ), array( 'intrapress_audience' => array( 'sender' => "department-$this->sales" ) ) ), $name );
+			} else {
+				$request = new WP_REST_Request( 'POST', "/intrapress/v1/info-pages/$page" );
+				$request->set_param( 'sender', "department-$this->sales" );
+				$this->assertSame( 200, rest_do_request( $request )->get_status(), $name );
+			}
+			$this->assertSame( "department-$this->sales", Senders::key( Senders::of( $page ) ), $name );
+			$this->assertSame( $expected ?? $above, $this->stored( $page )[2], $name );
+			$this->assertSame( $shown === $tools ? 0 : $shown, Places::above( get_post( $page ) ), "$name: as the form said." );
+		}
+
+		// Whoever only saves a page does not move it, also if that puts right what a request has left behind below it.
+		$above = $hidden( 0, $tools );
+		$page  = $this->page( $this->sales, $above );
+		$below = $this->page( $board );
+		$GLOBALS['wpdb']->update( $GLOBALS['wpdb']->posts, array( 'post_parent' => $page ), array( 'ID' => $below ) );
+		clean_post_cache( $below );
+		$this->assertSame( $tools, Places::above( get_post( $page ) ) );
+		if ( 'form' === $way ) {
+			$this->assertSame( '', $this->send( $page, $this->untouched( $page ), array( 'post_title' => 'Another title' ) ) );
+		} else {
+			$request = new WP_REST_Request( 'POST', "/intrapress/v1/info-pages/$page" );
+			$request->set_param( 'title', 'Another title' );
+			$this->assertSame( 200, rest_do_request( $request )->get_status() );
+		}
+		$this->assertSame( 'Another title', get_post( $page )->post_title );
+		$this->assertSame( array( $above, $above ), array( $this->stored( $page )[2], $this->stored( $below )[2] ) );
 	}
 
 	/**

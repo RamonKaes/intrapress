@@ -36,6 +36,7 @@ If a page gets another area, the pages below it stay in the old one. They and th
 - **The pages below it move up,** as if the page had been deleted: below the one above it if that has their area or none, otherwise to the top. Those in the Trash as well, or one could come out of it below a page of another area. Their date stays, since nobody has changed them.
 - **The page itself goes to the top,** or below a page of the new area if one is chosen in the same step. The REST API refuses a page above that does not fit; the form puts the page at the top then, and says so. The parent that was shown and is sent back is no choice.
 - **A page that fits already stays,** and so does one below it. That is so if the page had no area before.
+- **What somebody sees above the page counts,** as everywhere in a [tree with hidden contents](visibility.md#contents-below-others): the page stays below that one or leaves it, as the form and the panel say.
 
 Nothing is moved before area and audience are both stored. **If one of them is refused, the page keeps its place,** and so do those below it. A page that had no area has none again then. If a request dies in between, the next one that saves the page puts the rest right. If it dies while the area itself is stored, the page can have both: nobody can save it then, and a program has to give it one of them with `Audience\Editor::send_as()`. That a page above cannot be seen is no reason to refuse anything, or the answer would tell of it.
 

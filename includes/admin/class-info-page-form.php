@@ -443,9 +443,8 @@ final class Info_Page_Form implements Own_Fields {
 		$chosen = is_numeric( $postarr['post_parent'] ?? null ) ? (int) $postarr['post_parent'] : 0;
 		$shown  = $postarr[ Tree_Queries::SHOWN ] ?? null;
 		if ( null !== $page && ( $chosen === $page->post_parent || ( is_numeric( $shown ) && (int) $shown === $chosen ) ) ) {
-			// Nobody moves it, see `Tree_Changes`. What is stored above it can be hidden, and with another area it cannot stay below that.
-			$is_staying = 0 === $page->post_parent || null === Place::refusal( array( Senders::key( $area ) ), $page->post_parent );
-			$chosen     = $is_staying ? (int) Places::above( $page ) : 0;
+			// Nobody moves it. What is stored above it can be hidden, and what they see counts, see `Tree_Changes::settle()`.
+			$chosen = (int) Places::above( $page );
 		}
 		$above = $chosen > 0 ? get_post( $chosen ) : null;
 
