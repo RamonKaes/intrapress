@@ -46,8 +46,9 @@ final class Ways {
 	 * @param int    $visible ID of another content that everybody involved sees.
 	 * @param int    $page    ID of a page with blocks that name the content.
 	 * @param int[]  $places  If contents stand below each other, the ID of a visible one for each of the places `above`, `below_one`, `below_two`, `below_top` and `deeper`, see `Secret::stand_among()`.
+	 * @param string $sender  Key of the sender all of them have in a form, since that one can offer only contents of the same sender.
 	 */
-	public function __construct( private readonly Secret $secret, private readonly int $visible, private readonly int $page, private readonly array $places = array() ) {}
+	public function __construct( private readonly Secret $secret, private readonly int $visible, private readonly int $page, private readonly array $places = array(), private readonly string $sender = '' ) {}
 
 	/**
 	 * Asks on every way of a group.
@@ -178,7 +179,7 @@ final class Ways {
 	/**
 	 * Takes out of an answer what is another one each time: the time, numbers WordPress counts up for the page, and IDs of what the request added.
 	 *
-	 * The time is that of now only: everything a test sets up is of 2024. WordPress writes it without the seconds in some places, and a minute can end between two answers.
+	 * The time is that of now only: everything a test sets up is of 2024. WordPress writes it without the seconds in some places, also into its form, and a minute can end between two answers.
 	 *
 	 * Also the number at the end of a slug that is taken. No two posts of a type can have the same address, so somebody who writes one and guesses the slug learns that it is, see docs/visibility.md.
 	 * And the number of posts somebody wrote themselves above the lists of the admin.
@@ -193,8 +194,8 @@ final class Ways {
 		}
 
 		return (string) preg_replace(
-			array( '/\d\d:\d\d:\d\d/', '/"year":"(?!2024)\d{4}"[^}]*/', '~(?:\b(?!2024)\d{4}/\d\d/\d\d|, (?!2024)\d{4}) (?:at|@) \d+:\d\d(?: [ap]m)?|\d+ [A-Z][a-z]{2} @ \d\d:\d\d~', '/created="[\d :-]+"/', '/(leak\w{10}leak)-2\b/', '/\b' . substr( (string) time(), 0, 6 ) . '\d{4}\b/', '/cb-select-all-\d+/', '/menu-item\[-\d+\]/', '/value="-\d+"/', '/aria-label=(\\\\?)" \d+\\\\?"/', '/id="_wpnonce" name="_wpnonce" value="\w+"/', '/(wp-[a-z-]+?|modal|block|embed|container|gallery|search__input|elements|query|navigation|tooltip|menu|unique|listbox)-(\d+)(?!\d)/', '/#\?secret=\w+|data-secret=\\\\?"\w+/', '/"(nonce|_wpnonce)":"\w+"/', '/_wpnonce=\w+/' ),
-			array( 'TIME', 'NOW', 'NOW', 'created', '$1', 'NOW', 'cb-select-all-N', 'menu-item[-N]', 'value="-N"', 'aria-label=N', 'NONCE', '$1-N', 'SECRET', 'NONCE', 'NONCE' ),
+			array( '/\d\d:\d\d:\d\d/', '/"year":"(?!2024)\d{4}"[^}]*/', '~(?:\b(?!2024)\d{4}/\d\d/\d\d|, (?!2024)\d{4}) (?:at|@) \d+:\d\d(?: [ap]m)?|\d+ [A-Z][a-z]{2} @ \d\d:\d\d~', '/created="[\d :-]+"/', '/(leak\w{10}leak)-2\b/', '/\b' . substr( (string) time(), 0, 6 ) . '\d{4}\b/', '/cb-select-all-\d+/', '/menu-item\[-\d+\]/', '/value="-\d+"/', '/aria-label=(\\\\?)" \d+\\\\?"/', '/id="_wpnonce" name="_wpnonce" value="\w+"/', '/(name="[\w-]*nonce[\w-]*" value=")\w+/', '/(name="cur_\w\w" value=")\d+/', '/(wp-[a-z-]+?|modal|block|embed|container|gallery|search__input|elements|query|navigation|tooltip|menu|unique|listbox)-(\d+)(?!\d)/', '/#\?secret=\w+|data-secret=\\\\?"\w+/', '/"(nonce|_wpnonce)":"\w+"/', '/_wpnonce=\w+/' ),
+			array( 'TIME', 'NOW', 'NOW', 'created', '$1', 'NOW', 'cb-select-all-N', 'menu-item[-N]', 'value="-N"', 'aria-label=N', 'NONCE', '$1NONCE', '$1NOW', '$1-N', 'SECRET', 'NONCE', 'NONCE' ),
 			$text
 		);
 	}
