@@ -6,7 +6,7 @@ msgstr ""
 "Language-Team: German\n"
 "Last-Translator: Ramon Kaes\n"
 "MIME-Version: 1.0\n"
-"PO-Revision-Date: 2026-12-31T16:17:40+00:00\n"
+"PO-Revision-Date: 2026-12-31T16:34:23+00:00\n"
 "POT-Creation-Date: 2026-12-22T18:59:36+00:00\n"
 "Plural-Forms: nplurals=2; plural=(n != 1);\n"
 "Project-Id-Version: IntraPress 0.1.0\n"
@@ -2724,11 +2724,275 @@ msgstr "Wenn du für eine Seite im Intranet verantwortlich bist, steht dein Name
 msgid "IntraPress: Info pages"
 msgstr "IntraPress: Infoseiten"
 
+msgid "About Us"
+msgstr "Über uns"
+
+msgid "What the organization does, how it began, and where it works."
+msgstr "Was die Organisation macht, wie sie entstand und wo sie arbeitet."
+
+msgid "What does the organization do, and for whom?"
+msgstr "Was macht die Organisation, und für wen?"
+
+msgid "Our History"
+msgstr "Unsere Geschichte"
+
+msgid "When did it begin, and what were the most important steps since then?"
+msgstr "Wann hat es angefangen, und was waren seitdem die wichtigsten Schritte?"
+
+msgid "Where We Work"
+msgstr "Wo wir arbeiten"
+
+msgid "Which locations are there, and what is done at each of them?"
+msgstr "Welche Standorte gibt es, und was wird dort jeweils gemacht?"
+
+msgid "Rules"
+msgstr "Regeln"
+
+msgid "Working time, sick leave, vacation, safety, and where the full text of the rules is."
+msgstr "Arbeitszeit, Krankmeldung, Urlaub, Sicherheit und wo die Regeln im vollen Wortlaut stehen."
+
+msgid "For whom do these rules apply, and since when?"
+msgstr "Für wen gelten diese Regeln, und seit wann?"
+
+msgid "Working Time and Breaks"
+msgstr "Arbeitszeit und Pausen"
+
+msgid "When does work begin and end, and how are breaks arranged?"
+msgstr "Wann beginnt und endet die Arbeit, und wie sind die Pausen geregelt?"
+
+msgid "Sick Leave and Vacation"
+msgstr "Krankmeldung und Urlaub"
+
+msgid "Whom does somebody tell that they are ill, and until when? How is vacation requested?"
+msgstr "Bei wem meldet man sich krank, und bis wann? Wie wird Urlaub beantragt?"
+
+msgid "Safety and Data Protection"
+msgstr "Sicherheit und Datenschutz"
+
+msgid "What does everybody have to know, and whom do they ask?"
+msgstr "Was müssen alle wissen, und wen fragen sie?"
+
+msgid "Full Text"
+msgstr "Voller Wortlaut"
+
+msgid "Where can the rules be read in full?"
+msgstr "Wo stehen die Regeln im vollen Wortlaut?"
+
+msgid "Work Equipment"
+msgstr "Arbeitsmittel"
+
+msgid "What everybody gets, how to request more, and what to do if something is broken or lost."
+msgstr "Was alle bekommen, wie man mehr beantragt und was zu tun ist, wenn etwas kaputt oder verloren ist."
+
+msgid "What Everybody Gets"
+msgstr "Was alle bekommen"
+
+msgid "Which equipment does everybody get, such as a computer, a phone or protective clothing?"
+msgstr "Welche Arbeitsmittel bekommen alle, zum Beispiel Computer, Telefon oder Schutzkleidung?"
+
+msgid "Requesting Something"
+msgstr "Etwas beantragen"
+
+msgid "How is it requested, who approves it, and how long does it take?"
+msgstr "Wie wird es beantragt, wer genehmigt es, und wie lange dauert das?"
+
+msgid "Broken or Lost"
+msgstr "Kaputt oder verloren"
+
+msgid "Where is it reported, and what has to be done at once?"
+msgstr "Wo wird das gemeldet, und was ist sofort zu tun?"
+
+msgid "First Steps"
+msgstr "Erste Schritte"
+
+msgid "What new colleagues need before their first day, on it, and in the first weeks."
+msgstr "Was neue Kolleginnen und Kollegen vor dem ersten Tag, am ersten Tag und in den ersten Wochen brauchen."
+
+msgid "Before the First Day"
+msgstr "Vor dem ersten Tag"
+
+msgid "What do new colleagues have to send in or bring along?"
+msgstr "Was müssen neue Kolleginnen und Kollegen einreichen oder mitbringen?"
+
+msgid "The First Day"
+msgstr "Der erste Tag"
+
+msgid "Where do they report, at what time, and who meets them there?"
+msgstr "Wo melden sie sich, um wie viel Uhr, und wer empfängt sie dort?"
+
+msgid "The First Weeks"
+msgstr "Die ersten Wochen"
+
+msgid "Which training do they get, and whom do they ask if they do not know something?"
+msgstr "Welche Einarbeitung bekommen sie, und wen fragen sie, wenn sie etwas nicht wissen?"
+
+msgid "Overview of a Location"
+msgstr "Übersicht eines Standorts"
+
+msgid "What is done at the location, what visitors should know, and its news."
+msgstr "Was am Standort gemacht wird, was man vor einem Besuch wissen sollte, und die News des Standorts."
+
+msgid "What is done here, and who works here?"
+msgstr "Was wird hier gemacht, und wer arbeitet hier?"
+
+msgid "Good to Know"
+msgstr "Gut zu wissen"
+
+msgid "What should somebody know before they come here for the first time?"
+msgstr "Was sollte man wissen, bevor man zum ersten Mal herkommt?"
+
+msgid "Getting Here and Parking"
+msgstr "Anfahrt und Parken"
+
+msgid "The way by public transport, by car, by bicycle and on foot, parking, and access without steps."
+msgstr "Der Weg mit öffentlichen Verkehrsmitteln, mit dem Auto, mit dem Fahrrad und zu Fuß, Parken und Zugang ohne Stufen."
+
+msgid "By Public Transport"
+msgstr "Mit öffentlichen Verkehrsmitteln"
+
+msgid "Which line and which stop, and how far is it from there?"
+msgstr "Welche Linie und welche Haltestelle, und wie weit ist es von dort?"
+
+msgid "By Car"
+msgstr "Mit dem Auto"
+
+msgid "Which address is right for navigation, and which entrance?"
+msgstr "Welche Adresse passt fürs Navigationsgerät, und welche Einfahrt?"
+
+msgid "Parking"
+msgstr "Parken"
+
+msgid "Where may staff and visitors park, and do they need a permit?"
+msgstr "Wo dürfen Beschäftigte und Gäste parken, und brauchen sie eine Berechtigung?"
+
+msgid "By Bicycle and on Foot"
+msgstr "Mit dem Fahrrad und zu Fuß"
+
+msgid "Where can bicycles be parked, and which entrance is open?"
+msgstr "Wo kann man Fahrräder abstellen, und welcher Eingang ist offen?"
+
+msgid "Access Without Steps"
+msgstr "Zugang ohne Stufen"
+
+msgid "Which entrance, elevators and parking spaces can be used without steps?"
+msgstr "Welche Eingänge, Aufzüge und Parkplätze sind ohne Stufen erreichbar?"
+
+msgid "Canteen"
+msgstr "Kantine"
+
+msgid "Where it is, when it is open, how to pay, and what there is for special diets."
+msgstr "Wo sie ist, wann sie geöffnet hat, wie man bezahlt und was es bei besonderer Ernährung gibt."
+
+msgid "Where and When"
+msgstr "Wo und wann"
+
+msgid "Where is it, and at what times is there something to eat?"
+msgstr "Wo ist sie, und zu welchen Zeiten gibt es etwas zu essen?"
+
+msgid "Paying"
+msgstr "Bezahlen"
+
+msgid "How do staff and guests pay?"
+msgstr "Wie bezahlen Beschäftigte und Gäste?"
+
+msgid "Diets and Allergies"
+msgstr "Ernährung und Allergien"
+
+msgid "What is there without meat, and where are the ingredients listed?"
+msgstr "Was gibt es ohne Fleisch, und wo stehen die Zutaten?"
+
+msgid "Opening Hours"
+msgstr "Öffnungszeiten"
+
+msgid "When the building and the reception are open, and what applies on public holidays."
+msgstr "Wann Gebäude und Empfang geöffnet sind und was an Feiertagen gilt."
+
+msgid "Building"
+msgstr "Gebäude"
+
+msgid "On which days and at what times is the building open, and who can enter outside of them?"
+msgstr "An welchen Tagen und zu welchen Zeiten ist das Gebäude offen, und wer kommt sonst hinein?"
+
+msgid "Reception"
+msgstr "Empfang"
+
+msgid "When is somebody at the reception, and who receives visitors at other times?"
+msgstr "Wann ist der Empfang besetzt, und wer empfängt Gäste zu anderen Zeiten?"
+
+msgid "Exceptions"
+msgstr "Ausnahmen"
+
+msgid "What applies on public holidays and while the organization is closed?"
+msgstr "Was gilt an Feiertagen und während der Betriebsferien?"
+
+msgid "Overview of a Department"
+msgstr "Übersicht einer Abteilung"
+
+msgid "What the department does, when to turn to it, and its news."
+msgstr "Was die Abteilung macht, wann man sich an sie wendet, und ihre News."
+
+msgid "What does the department do, and for whom?"
+msgstr "Was macht die Abteilung, und für wen?"
+
+msgid "When to Turn to Us"
+msgstr "Wann du dich an uns wendest"
+
+msgid "With which requests do others come here, and what should they have ready?"
+msgstr "Mit welchen Anliegen kommen andere hierher, und was sollten sie bereithalten?"
+
+msgid "Tasks"
+msgstr "Aufgaben"
+
+msgid "What the department takes care of, and what others do."
+msgstr "Worum sich die Abteilung kümmert und was andere übernehmen."
+
+msgid "What We Take Care Of"
+msgstr "Worum wir uns kümmern"
+
+msgid "Which task, and for whom?"
+msgstr "Welche Aufgabe, und für wen?"
+
+msgid "What Others Do"
+msgstr "Was andere übernehmen"
+
+msgid "Which requests often arrive here by mistake, and who takes care of them?"
+msgstr "Welche Anliegen landen oft versehentlich hier, und wer kümmert sich darum?"
+
+msgid "Instructions"
+msgstr "Anleitungen"
+
+msgid "How something is done, step by step, and answers to common questions."
+msgstr "Wie etwas gemacht wird, Schritt für Schritt, und Antworten auf häufige Fragen."
+
+msgid "What is this about, and what is needed for it?"
+msgstr "Worum geht es, und was braucht man dafür?"
+
+msgid "Step by Step"
+msgstr "Schritt für Schritt"
+
+msgid "What has to be done first?"
+msgstr "Was ist zuerst zu tun?"
+
+msgid "Common Questions"
+msgstr "Häufige Fragen"
+
+msgid "What do others often ask, and what is the answer?"
+msgstr "Was fragen andere oft, und wie lautet die Antwort?"
+
 msgid "Responsible person"
 msgstr "Verantwortliche Person"
 
 msgid "Review date"
 msgstr "Prüfdatum"
+
+msgid "Info Pages of the Organization"
+msgstr "Infoseiten der Organisation"
+
+msgid "Info Pages of a Location"
+msgstr "Infoseiten eines Standorts"
+
+msgid "Info Pages of a Department"
+msgstr "Infoseiten einer Abteilung"
 
 msgid "A location cannot be deleted while people are or were assigned to it, somebody has or had a role for it, a department exists there, or a content is meant for it or written in its name. It can stay in the Trash."
 msgstr "Ein Standort lässt sich nicht löschen, solange ihm Personen zugeordnet sind oder waren, jemand eine Rolle für ihn hat oder hatte, es dort eine Abteilung gibt oder ein Inhalt für ihn bestimmt oder in seinem Namen geschrieben ist. Er kann im Papierkorb bleiben."

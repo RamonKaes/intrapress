@@ -90,12 +90,12 @@ final class ContentBlocksTest extends WP_UnitTestCase {
 	}
 
 	/**
-	 * Returns the patterns of the plugin.
+	 * Returns the designs for lists of news. Those for info pages are left alone.
 	 *
 	 * @return array<string, array<string, mixed>>
 	 */
 	private function patterns(): array {
-		return array_filter( array_column( WP_Block_Patterns_Registry::get_instance()->get_all_registered(), null, 'name' ), static fn ( string $name ): bool => str_starts_with( $name, 'intrapress/' ), ARRAY_FILTER_USE_KEY );
+		return array_filter( array_column( WP_Block_Patterns_Registry::get_instance()->get_all_registered(), null, 'name' ), static fn ( string $name ): bool => str_starts_with( $name, 'intrapress/news-' ), ARRAY_FILTER_USE_KEY );
 	}
 
 	/**

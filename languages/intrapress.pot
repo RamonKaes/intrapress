@@ -8,7 +8,7 @@ msgstr ""
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "MIME-Version: 1.0\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
-"POT-Creation-Date: 2026-12-31T16:17:39+00:00\n"
+"POT-Creation-Date: 2026-12-31T16:34:21+00:00\n"
 "Project-Id-Version: IntraPress 0.1.0\n"
 "Report-Msgid-Bugs-To: https://wordpress.org/support/plugin/intrapress\n"
 "X-Domain: intrapress\n"
@@ -2724,10 +2724,274 @@ msgstr ""
 msgid "IntraPress: Info pages"
 msgstr ""
 
+msgid "About Us"
+msgstr ""
+
+msgid "What the organization does, how it began, and where it works."
+msgstr ""
+
+msgid "What does the organization do, and for whom?"
+msgstr ""
+
+msgid "Our History"
+msgstr ""
+
+msgid "When did it begin, and what were the most important steps since then?"
+msgstr ""
+
+msgid "Where We Work"
+msgstr ""
+
+msgid "Which locations are there, and what is done at each of them?"
+msgstr ""
+
+msgid "Rules"
+msgstr ""
+
+msgid "Working time, sick leave, vacation, safety, and where the full text of the rules is."
+msgstr ""
+
+msgid "For whom do these rules apply, and since when?"
+msgstr ""
+
+msgid "Working Time and Breaks"
+msgstr ""
+
+msgid "When does work begin and end, and how are breaks arranged?"
+msgstr ""
+
+msgid "Sick Leave and Vacation"
+msgstr ""
+
+msgid "Whom does somebody tell that they are ill, and until when? How is vacation requested?"
+msgstr ""
+
+msgid "Safety and Data Protection"
+msgstr ""
+
+msgid "What does everybody have to know, and whom do they ask?"
+msgstr ""
+
+msgid "Full Text"
+msgstr ""
+
+msgid "Where can the rules be read in full?"
+msgstr ""
+
+msgid "Work Equipment"
+msgstr ""
+
+msgid "What everybody gets, how to request more, and what to do if something is broken or lost."
+msgstr ""
+
+msgid "What Everybody Gets"
+msgstr ""
+
+msgid "Which equipment does everybody get, such as a computer, a phone or protective clothing?"
+msgstr ""
+
+msgid "Requesting Something"
+msgstr ""
+
+msgid "How is it requested, who approves it, and how long does it take?"
+msgstr ""
+
+msgid "Broken or Lost"
+msgstr ""
+
+msgid "Where is it reported, and what has to be done at once?"
+msgstr ""
+
+msgid "First Steps"
+msgstr ""
+
+msgid "What new colleagues need before their first day, on it, and in the first weeks."
+msgstr ""
+
+msgid "Before the First Day"
+msgstr ""
+
+msgid "What do new colleagues have to send in or bring along?"
+msgstr ""
+
+msgid "The First Day"
+msgstr ""
+
+msgid "Where do they report, at what time, and who meets them there?"
+msgstr ""
+
+msgid "The First Weeks"
+msgstr ""
+
+msgid "Which training do they get, and whom do they ask if they do not know something?"
+msgstr ""
+
+msgid "Overview of a Location"
+msgstr ""
+
+msgid "What is done at the location, what visitors should know, and its news."
+msgstr ""
+
+msgid "What is done here, and who works here?"
+msgstr ""
+
+msgid "Good to Know"
+msgstr ""
+
+msgid "What should somebody know before they come here for the first time?"
+msgstr ""
+
+msgid "Getting Here and Parking"
+msgstr ""
+
+msgid "The way by public transport, by car, by bicycle and on foot, parking, and access without steps."
+msgstr ""
+
+msgid "By Public Transport"
+msgstr ""
+
+msgid "Which line and which stop, and how far is it from there?"
+msgstr ""
+
+msgid "By Car"
+msgstr ""
+
+msgid "Which address is right for navigation, and which entrance?"
+msgstr ""
+
+msgid "Parking"
+msgstr ""
+
+msgid "Where may staff and visitors park, and do they need a permit?"
+msgstr ""
+
+msgid "By Bicycle and on Foot"
+msgstr ""
+
+msgid "Where can bicycles be parked, and which entrance is open?"
+msgstr ""
+
+msgid "Access Without Steps"
+msgstr ""
+
+msgid "Which entrance, elevators and parking spaces can be used without steps?"
+msgstr ""
+
+msgid "Canteen"
+msgstr ""
+
+msgid "Where it is, when it is open, how to pay, and what there is for special diets."
+msgstr ""
+
+msgid "Where and When"
+msgstr ""
+
+msgid "Where is it, and at what times is there something to eat?"
+msgstr ""
+
+msgid "Paying"
+msgstr ""
+
+msgid "How do staff and guests pay?"
+msgstr ""
+
+msgid "Diets and Allergies"
+msgstr ""
+
+msgid "What is there without meat, and where are the ingredients listed?"
+msgstr ""
+
+msgid "Opening Hours"
+msgstr ""
+
+msgid "When the building and the reception are open, and what applies on public holidays."
+msgstr ""
+
+msgid "Building"
+msgstr ""
+
+msgid "On which days and at what times is the building open, and who can enter outside of them?"
+msgstr ""
+
+msgid "Reception"
+msgstr ""
+
+msgid "When is somebody at the reception, and who receives visitors at other times?"
+msgstr ""
+
+msgid "Exceptions"
+msgstr ""
+
+msgid "What applies on public holidays and while the organization is closed?"
+msgstr ""
+
+msgid "Overview of a Department"
+msgstr ""
+
+msgid "What the department does, when to turn to it, and its news."
+msgstr ""
+
+msgid "What does the department do, and for whom?"
+msgstr ""
+
+msgid "When to Turn to Us"
+msgstr ""
+
+msgid "With which requests do others come here, and what should they have ready?"
+msgstr ""
+
+msgid "Tasks"
+msgstr ""
+
+msgid "What the department takes care of, and what others do."
+msgstr ""
+
+msgid "What We Take Care Of"
+msgstr ""
+
+msgid "Which task, and for whom?"
+msgstr ""
+
+msgid "What Others Do"
+msgstr ""
+
+msgid "Which requests often arrive here by mistake, and who takes care of them?"
+msgstr ""
+
+msgid "Instructions"
+msgstr ""
+
+msgid "How something is done, step by step, and answers to common questions."
+msgstr ""
+
+msgid "What is this about, and what is needed for it?"
+msgstr ""
+
+msgid "Step by Step"
+msgstr ""
+
+msgid "What has to be done first?"
+msgstr ""
+
+msgid "Common Questions"
+msgstr ""
+
+msgid "What do others often ask, and what is the answer?"
+msgstr ""
+
 msgid "Responsible person"
 msgstr ""
 
 msgid "Review date"
+msgstr ""
+
+msgid "Info Pages of the Organization"
+msgstr ""
+
+msgid "Info Pages of a Location"
+msgstr ""
+
+msgid "Info Pages of a Department"
 msgstr ""
 
 msgid "A location cannot be deleted while people are or were assigned to it, somebody has or had a role for it, a department exists there, or a content is meant for it or written in its name. It can stay in the Trash."

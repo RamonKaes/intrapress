@@ -167,6 +167,24 @@ final class Variations {
 	}
 
 	/**
+	 * Returns a whole list, as it stands in a pattern.
+	 *
+	 * @since 0.1.0
+	 *
+	 * @param Section $section Section.
+	 * @param bool    $is_full As for `blocks()`.
+	 * @return array{string, array<string, mixed>, list<mixed>}
+	 */
+	public static function block( Section $section, bool $is_full = true ): array {
+		$attributes = array(
+			'query'     => self::query( $section ),
+			'namespace' => self::name( $section ),
+		);
+
+		return array( 'core/query', $attributes, self::blocks( $section, null, $is_full ) );
+	}
+
+	/**
 	 * Returns the blocks in a list: a heading, the items and a sentence for the case that there are none. An urgent list is absent then, so its sentence stands only in the editor, and under the heading if the plugin is deactivated.
 	 *
 	 * @since 0.1.0

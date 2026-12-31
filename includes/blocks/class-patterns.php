@@ -74,18 +74,7 @@ final class Patterns {
 						'description' => $text,
 						'categories'  => array( self::CATEGORY ),
 						'blockTypes'  => array( "core/query/$name" ),
-						'content'     => Markup::of(
-							array(
-								array(
-									'core/query',
-									array(
-										'query'     => Variations::query( $section ),
-										'namespace' => $name,
-									),
-									Variations::blocks( $section, null, 'full' === $design ),
-								),
-							)
-						),
+						'content'     => Markup::of( array( Variations::block( $section, 'full' === $design ) ) ),
 					)
 				);
 			}

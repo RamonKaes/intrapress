@@ -54,6 +54,7 @@ final class Plugin {
 		News\Lists::register();
 		News\Sections::register();
 		Info_Pages\Post_Type::register();
+		Info_Pages\Suggestions::register();
 		Info_Pages\Page_View::register();
 		Info_Pages\Place::register();
 		Info_Pages\Responsible::register();

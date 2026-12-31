@@ -24,7 +24,7 @@ final class Markup {
 	 *
 	 * @since 0.1.0
 	 *
-	 * @param array<mixed> $blocks Blocks: name, attributes and the blocks in it. Of those with HTML of their own, only headings and paragraphs are known.
+	 * @param array<mixed> $blocks Blocks: name, attributes and the blocks in it. Of those with HTML of their own, only headings, paragraphs, lists and lists of posts are known.
 	 * @return string
 	 */
 	public static function of( array $blocks ): string {
@@ -41,6 +41,8 @@ final class Markup {
 				match ( $name ) {
 					'core/heading'   => '<h2 class="wp-block-heading">' . $content . '</h2>',
 					'core/paragraph' => '<p>' . $content . '</p>',
+					'core/list'      => sprintf( '<%1$s class="wp-block-list">%2$s</%1$s>', true === ( $attributes['ordered'] ?? false ) ? 'ol' : 'ul', self::of( $inner ) ),
+					'core/list-item' => '<li>' . $content . '</li>',
 					'core/query'     => '<div class="wp-block-query">' . self::of( $inner ) . '</div>',
 					default          => self::of( $inner ),
 				}
