@@ -2,7 +2,7 @@
 
 An info page holds what stays right for a long time: how to book a holiday, what the canteen offers, who to call when the heating fails. Like a news item it is meant for certain people. It belongs to an area, and one page can stand below another one.
 
-**This part is being built.** The module is off and has no switch yet, see [modules.md](modules.md). What stands here is there already: the type, its rights, its addresses, saving with the REST API, the forms of both editors, and the list in the admin.
+**This part is being built.** The module is off and has no switch yet, see [modules.md](modules.md). What stands here is there already: the type, its rights, its addresses, saving with the REST API, the forms of both editors, the list in the admin, and the pages an area can begin with.
 
 What info pages share with news is described once: sender and audience in [audiences.md](audiences.md), who sees a page in [visibility.md](visibility.md), who may publish it in [permissions.md](permissions.md#sender-and-audience), how it goes live in
 [news.md](news.md#going-live), and who may change which one in [news.md](news.md#who-may-do-what).
@@ -146,6 +146,37 @@ It is the list WordPress has for pages, with each page at the level where somebo
 
 The rows are loaded at once: a longer list needs no more queries. `Admin\Info_Page_List` has the columns.
 
+## Pages to begin with
+
+For each kind of area there are suggestions. Each consists of headings, and of questions that only the editor shows: whoever publishes a page without an answer publishes no text of ours.
+
+| Area | Suggested pages |
+| --- | --- |
+| Organization, human resources | About Us, Rules, Work Equipment, First Steps |
+| A location | Overview, Getting Here and Parking, Canteen, Opening Hours |
+| A department, also at one location | Overview, Tasks, Instructions |
+
+The two overviews have the [news of the area](news.md#sections) of the page, as long as the news are on.
+
+They are block patterns, one category for each kind of area. So WordPress offers them whenever somebody adds an info page in the block editor. `Info_Pages\Suggestions` has them.
+
+### Create Pages
+
+**Info Pages > Create Pages** makes several of them at once: choose the area, select pages, create. A department and a location have a link to it in their lists. The choice has the areas in whose name somebody may write, and who has none does not see the screen.
+
+- **Each page is a draft at the top level of the area,** with what [a new page](#what-a-new-page-begins-with) gets there. The screen says for whom they are meant and when they are due for review. No page is put below another one, or publishing one would depend on the other.
+- **Pages that are there already are named,** with a link: those that were made from the same suggestion, whatever they are called now, and those with its title. It names only pages that whoever looks sees, and none in the Trash. Such a suggestion can be selected all the same.
+- **Two clicks make no second page.** The form sends which pages it named. If there is another one by the time the request has the lock, the page is not made, and the screen says so.
+- **If one cannot be stored,** nothing of it is left. Those before it stay, and the screen says how many there are.
+
+There is no route of its own for it in the REST API. A program makes a page with `/intrapress/v1/info-pages` and finds the texts at `/wp/v2/block-patterns/patterns`, those of the site at `/wp/v2/blocks`. A page made there has no mark and is found by its title.
+
+### Own suggestions
+
+- **On the site:** a pattern under **Appearance > Patterns** in one of the three categories. Its name becomes the title of the page. Only those of accounts that may edit the posts of others count, or each author could suggest pages to the whole organization. Pages get a copy of the text: a change of the pattern later changes none of them, also if it is a synced one. An intranet administrator needs an account that may edit patterns.
+- **In a theme or a plugin:** a pattern with one of the categories `intrapress-info-organization`, `intrapress-info-location` and `intrapress-info-department`, and the block type `core/post-content`. If it names post types, `intrapress_page` has to be one of them.
+- **To take one of ours away,** unregister it on `init` with a priority after 10, for example `unregister_block_pattern( 'intrapress/page-canteen' )`.
+
 ## The address
 
 `/info/` has the list, and a page is at `/info/123/`, wherever it stands. **The number is its ID.** WordPress would put the titles of all pages above it into the address, also of those somebody does not see, and the address would change when the page moves. No
@@ -205,3 +236,4 @@ The model is the type `page`. `InfoPagesTest` compares the arguments of both and
 | An archive, `/info/` | None |
 | The ID in the address | The titles of all pages above |
 | No comments | Closed at first, can be opened |
+| Suggestions for a kind of area, and a screen that makes several pages at once | Starter patterns, one for each new page |

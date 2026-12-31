@@ -1,0 +1,575 @@
+<?php
+/**
+ * Screen Info Pages > Create Pages.
+ *
+ * @package IntraPress
+ */
+
+namespace IntraPress\Tests\Integration;
+
+use IntraPress\Admin\Create_Pages_Screen;
+use IntraPress\Admin\Departments_Screen;
+use IntraPress\Admin\Locations_Screen;
+use IntraPress\Audience\Audiences;
+use IntraPress\Audience\Senders;
+use IntraPress\Database\Lock;
+use IntraPress\Info_Pages\Creation;
+use IntraPress\Info_Pages\Details;
+use IntraPress\Info_Pages\Page_Set;
+use IntraPress\Info_Pages\Post_Type;
+use IntraPress\Info_Pages\Suggestion;
+use IntraPress\Info_Pages\Suggestions;
+use IntraPress\Locations\Post_Type as Location_Type;
+use IntraPress\Options;
+use IntraPress\Organization\Archive;
+use IntraPress\Permissions\Scope;
+use IntraPress\Tests\Support\Assignments;
+use IntraPress\Tests\Support\Departments;
+use IntraPress\Tests\Support\Grants;
+use IntraPress\Tests\Support\Info_Pages;
+use IntraPress\Tests\Support\Locations;
+use IntraPress\Tests\Support\Meanwhile;
+use IntraPress\Tests\Support\Query_Count;
+use IntraPress\Tests\Support\Stopped;
+use WP_Post;
+use WP_UnitTestCase;
+use WPDieException;
+
+/**
+ * Holds that an area begins with what was chosen for it, that only those create pages who may write for the area, that nothing is made twice by mistake, and that nobody hears of a page they do not see.
+ *
+ * @covers \IntraPress\Admin\Create_Pages_Screen
+ * @covers \IntraPress\Admin\Suggestions_List_Table
+ * @covers \IntraPress\Info_Pages\Creation
+ */
+final class InfoPagesCreateTest extends WP_UnitTestCase {
+
+	/**
+	 * Keys of two suggestions for a department.
+	 */
+	private const OVERVIEW = 'intrapress/page-department-overview';
+	private const TASKS    = 'intrapress/page-tasks';
+
+	/**
+	 * ID of the department Sales.
+	 *
+	 * @var int
+	 */
+	private int $sales;
+
+	/**
+	 * ID of the department IT.
+	 *
+	 * @var int
+	 */
+	private int $it;
+
+	/**
+	 * ID of a location.
+	 *
+	 * @var int
+	 */
+	private int $hamburg;
+
+	/**
+	 * ID of the head of Sales, who works there.
+	 *
+	 * @var int
+	 */
+	private int $head;
+
+	public function set_up(): void {
+		parent::set_up();
+		require_once ABSPATH . 'wp-admin/includes/admin.php';
+		$this->sales   = Departments::add( 'Sales' );
+		$this->it      = Departments::add( 'IT' );
+		$this->hamburg = Locations::add( array(), array( 'post_title' => 'Hamburg' ) );
+		$this->head    = Grants::person( 'head_of_department', Scope::department( $this->sales ) );
+		Assignments::add( $this->head, array( 'department' => $this->sales ) );
+		wp_set_current_user( $this->head );
+	}
+
+	public function tear_down(): void {
+		$_GET                   = array();
+		$_POST                  = array();
+		$_REQUEST               = array();
+		$GLOBALS['hook_suffix'] = null; // phpcs:ignore WordPress.WP.GlobalVariablesOverride.Prohibited -- As before the test.
+		$GLOBALS['title']       = null; // phpcs:ignore WordPress.WP.GlobalVariablesOverride.Prohibited -- As before the test.
+		set_current_screen( 'front' );
+		delete_option( Options::MODULE_INFO_PAGES );
+		parent::tear_down();
+	}
+
+	/**
+	 * Opens the screen as a browser does.
+	 *
+	 * @param array<string, string>     $query Parameters of the address.
+	 * @param array<string, mixed>|null $form  Fields that were sent, or null for none.
+	 * @param string|null               $nonce Area of the nonce, if it is not that of the address.
+	 * @return string HTML, the address the browser is sent to, or why the request was refused.
+	 */
+	private function open( array $query = array(), ?array $form = null, ?string $nonce = null ): string {
+		$screen                 = 'intrapress_page_page_intrapress-create-pages';
+		$_GET                   = wp_slash( array( 'post_type' => Post_Type::NAME, 'page' => Create_Pages_Screen::PAGE ) + $query ); // phpcs:ignore WordPress.Arrays.ArrayDeclarationSpacing -- One line.
+		$_POST                  = null === $form ? array() : array( 'intrapress_create_pages' => wp_slash( $form + array( 'sent' => '1' ) ) );
+		$_REQUEST               = $_GET + $_POST; // phpcs:ignore WordPress.Security.NonceVerification -- As WordPress does.
+		$GLOBALS['hook_suffix'] = $screen; // phpcs:ignore WordPress.WP.GlobalVariablesOverride.Prohibited -- As wp-admin/admin.php sets it.
+		$GLOBALS['title']       = 'Create Pages'; // phpcs:ignore WordPress.WP.GlobalVariablesOverride.Prohibited -- As wp-admin/admin.php sets it.
+		set_current_screen( $screen );
+		if ( null !== $form ) {
+			$_REQUEST['_wpnonce'] = wp_create_nonce( Create_Pages_Screen::PAGE . '-' . ( $nonce ?? $query['area'] ?? "department-$this->sales" ) );
+		}
+		$go = static function ( string $address ): string {
+			throw new Stopped( $address ); // phpcs:ignore WordPress.Security.EscapeOutput -- Read below.
+		};
+		add_filter( 'wp_redirect', $go );
+		$level = ob_get_level();
+		try {
+			Create_Pages_Screen::load();
+			ob_start();
+			Create_Pages_Screen::render();
+
+			return (string) ob_get_clean();
+		} catch ( Stopped $redirect ) {
+			return $redirect->getMessage();
+		} catch ( WPDieException $refusal ) {
+			return 'refused: ' . $refusal->getMessage();
+		} finally {
+			remove_filter( 'wp_redirect', $go );
+			while ( ob_get_level() > $level ) {
+				ob_end_clean();
+			}
+		}
+	}
+
+	/**
+	 * Returns what the form of a page sends if some boxes have a mark.
+	 *
+	 * @param string   $html   HTML of the screen.
+	 * @param string[] $chosen Keys.
+	 * @return array{chosen: string[], known: string[]}
+	 */
+	private static function fields( string $html, array $chosen ): array {
+		preg_match_all( '/name="intrapress_create_pages\[known\]\[\]" value="([^"]+)"/', $html, $known );
+		foreach ( $chosen as $key ) {
+			self::assertStringContainsString( 'value="' . esc_attr( $key ) . '"', $html );
+		}
+
+		return array(
+			'chosen' => $chosen,
+			'known'  => $known[1],
+		);
+	}
+
+	/**
+	 * Returns the messages of a page.
+	 *
+	 * @param string $html HTML.
+	 * @return array<string, string> Text by its kind.
+	 */
+	private static function messages( string $html ): array {
+		preg_match_all( '/class="notice notice-(\w+)[^"]*"><p>(.*?)<\/p>/s', $html, $found );
+
+		return array_combine( $found[1], $found[2] );
+	}
+
+	/**
+	 * Returns what each suggestion says about pages that are there. It has to stand in the first column, the only one a narrow screen shows at first.
+	 *
+	 * @param string $html HTML.
+	 * @return array<string, string> Text by the title.
+	 */
+	private static function existing( string $html ): array {
+		preg_match_all( '/<t[dh] [^>]*column-primary[^>]*><strong><label[^>]*>(.*?)<\/label><\/strong>(.*?)<\/t[dh]>/s', $html, $found );
+		$pages = array_map( static fn ( string $cell ): string => 1 === preg_match( '/<p[^>]*>(.*?)<\/p>/s', $cell, $text ) ? $text[1] : '', $found[2] );
+
+		return array_map( static fn ( string $text ): string => html_entity_decode( wp_strip_all_tags( $text ) ), array_combine( $found[1], $pages ) );
+	}
+
+	/**
+	 * Returns all pages in the order of their IDs, whoever sees them.
+	 *
+	 * @return list<WP_Post>
+	 */
+	private static function pages(): array {
+		global $wpdb;
+
+		return array_map( 'get_post', $wpdb->get_col( $wpdb->prepare( "SELECT ID FROM %i WHERE post_type = %s AND post_status <> 'trash' ORDER BY ID", $wpdb->posts, Post_Type::NAME ) ) );
+	}
+
+	/**
+	 * Returns the titles of all pages.
+	 *
+	 * @return string[]
+	 */
+	private static function titles(): array {
+		return array_column( self::pages(), 'post_title' );
+	}
+
+	public function test_a_head_begins_with_the_pages_of_the_department(): void {
+		$area = "department-$this->sales";
+		Info_Pages::add( $area, array( $area ), array( 'post_title' => 'Prices', 'menu_order' => 4 ) ); // phpcs:ignore WordPress.Arrays.ArrayDeclarationSpacing -- One page.
+		$html = $this->open();
+		$this->assertSame( array( 'Overview' => '', 'Tasks' => '', 'Instructions' => '' ), self::existing( $html ) ); // phpcs:ignore WordPress.Arrays.ArrayDeclarationSpacing -- One line.
+		$this->assertStringContainsString( 'Suggestions for Sales', $html );
+		$this->assertStringContainsString( 'Its audience is: Sales with sub-departments. You are responsible for it', $html );
+
+		$heard = array();
+		$hear  = static function ( int $id ) use ( &$heard ): void {
+			$heard[] = array( get_post_type( $id ), Senders::key( Senders::of( $id ) ), Details::of( $id )->responsible );
+		};
+		add_action( 'wp_after_insert_post', $hear );
+		$this->assertSame( Create_Pages_Screen::url( Scope::department( $this->sales ), array( 'created' => 2 ) ), $this->open( array( 'area' => $area ), self::fields( $html, array( self::TASKS, self::OVERVIEW ) ) ) );
+		remove_action( 'wp_after_insert_post', $hear );
+		$this->assertSame( array_fill( 0, 2, array( Post_Type::NAME, $area, $this->head ) ), $heard, 'Other plugins hear of a page that has everything.' );
+
+		$suggestions = array_column( Suggestions::of( Page_Set::Department ), null, 'key' );
+		$pages       = array_slice( self::pages(), 1 );
+		foreach ( array( self::OVERVIEW, self::TASKS ) as $number => $key ) {
+			$page = $pages[ $number ];
+			$this->assertSame( array( $suggestions[ $key ]->title, $suggestions[ $key ]->content, 'draft', $this->head, 0, 5 + $number ), array( $page->post_title, $page->post_content, $page->post_status, (int) $page->post_author, $page->post_parent, $page->menu_order ) );
+			$this->assertSame( array( $area, array( "departments-$this->sales" ) ), array( Senders::key( Senders::of( $page->ID ) ), Audiences::keys( $page->ID ) ) );
+			$this->assertEquals( new Details( $this->head, Details::first_review() ), Details::of( $page->ID ) );
+			$this->assertSame( $key, get_post_meta( $page->ID, Suggestions::MARK, true ) );
+		}
+
+		$html = $this->open( array( 'area' => $area, 'created' => '2' ) ); // phpcs:ignore WordPress.Arrays.ArrayDeclarationSpacing -- One address.
+		$this->assertSame( array( 'success' => '2 drafts created. Open them below, answer the questions, and publish them.' ), self::messages( $html ) );
+		$this->assertSame( array( 'Overview' => 'Already there: Overview (Draft)', 'Tasks' => 'Already there: Tasks (Draft)', 'Instructions' => '' ), self::existing( $html ) ); // phpcs:ignore WordPress.Arrays.ArrayDeclarationSpacing -- One line.
+		$this->assertStringContainsString( sprintf( '<a href="%s">Overview (Draft)</a>', esc_url( get_edit_post_link( $pages[0]->ID, 'raw' ) ) ), $html );
+	}
+
+	/**
+	 * Each kind of area has suggestions of its own, and a team of a department has those of a department.
+	 */
+	public function test_the_choice_leads_to_every_area_somebody_may_write_for(): void {
+		wp_set_current_user( Grants::administrator() );
+		$html = $this->open();
+		$this->assertStringNotContainsString( 'Suggestions for', $html, 'Whoever has several areas chooses first.' );
+		$this->assertSame( array(), self::messages( $html ) );
+		foreach ( array( 'organization', 'human_resources', "department-$this->sales", "department-$this->it", "location-$this->hamburg" ) as $value ) {
+			$this->assertStringContainsString( "<option value=\"$value\">", $html );
+		}
+		$areas = array(
+			'Organization'    => array( array( 'area' => 'organization' ), 'About Us' ),
+			'Human Resources' => array( array( 'area' => 'human_resources' ), 'About Us' ),
+			'Hamburg'         => array( array( 'area' => "location-$this->hamburg", 'place' => (string) $this->hamburg ), 'Overview' ), // phpcs:ignore WordPress.Arrays.ArrayDeclarationSpacing -- One address.
+			'IT'              => array( array( 'area' => "department-$this->it", 'place' => '' ), 'Overview' ), // phpcs:ignore WordPress.Arrays.ArrayDeclarationSpacing -- One address.
+			'IT, Hamburg'     => array( array( 'area' => "department-$this->it", 'place' => (string) $this->hamburg ), 'Overview' ), // phpcs:ignore WordPress.Arrays.ArrayDeclarationSpacing -- One address.
+		);
+		foreach ( $areas as $name => list( $query, $first ) ) {
+			$html = $this->open( $query );
+			$this->assertStringContainsString( "Suggestions for $name<", $html );
+			$this->assertSame( $first, array_key_first( self::existing( $html ) ), $name );
+			$this->assertStringContainsString( "<option value=\"{$query['area']}\" selected='selected'>", $html );
+		}
+		$this->assertSame( Create_Pages_Screen::url( Scope::team( $this->it, $this->hamburg ), array( 'created' => 1 ) ), $this->open( array( 'area' => "department-$this->it", 'place' => (string) $this->hamburg ), self::fields( $html, array( self::TASKS ) ), "department-$this->it-location-$this->hamburg" ) ); // phpcs:ignore WordPress.Arrays.ArrayDeclarationSpacing -- One address.
+		$this->assertSame( "department-$this->it-location-$this->hamburg", Senders::key( Senders::of( self::pages()[0]->ID ) ) );
+	}
+
+	public function test_an_area_without_the_right_makes_no_page(): void {
+		$html = $this->open();
+		$this->assertStringNotContainsString( "department-$this->it\"", $html );
+		$fields = self::fields( $html, array( self::TASKS ) );
+		$places = self::fields( '', array() );
+
+		$places['chosen'] = array( 'intrapress/page-canteen' );
+		$areas            = array(
+			"department-$this->it"     => $fields,
+			"location-$this->hamburg"  => $places,
+			'organization'             => array( 'chosen' => array( 'intrapress/page-rules' ) ),
+			'human_resources'          => array( 'chosen' => array( 'intrapress/page-rules' ) ),
+			'department-999999'        => $fields,
+			'committee-1'              => $fields,
+			'person-1'                 => $fields,
+			'nothing'                  => $fields,
+			"departments-$this->sales" => $fields,
+		);
+		foreach ( $areas as $area => $form ) {
+			foreach ( array( null, $form ) as $sent ) {
+				$html     = $this->open( array( 'area' => $area ), $sent );
+				$messages = self::messages( $html );
+				$this->assertSame( array( 'error' ), array_keys( $messages ), $area );
+				$this->assertContains( $messages['error'], array( 'You are not allowed to write in the name of this area.', 'You are not allowed to create info pages for this area.' ) );
+				$this->assertStringNotContainsString( 'Create Drafts', $html );
+			}
+		}
+		$this->assertSame( array(), self::titles() );
+
+		// Neither without the right to create pages at all, nor with the form of another area.
+		$type                    = get_post_type_object( Post_Type::NAME );
+		$before                  = $type->cap->create_posts;
+		$type->cap->create_posts = 'do_not_allow';
+		$html                    = $this->open( array(), $fields );
+		$creation                = Creation::run( Scope::department( $this->sales ), array( self::TASKS ), array() );
+		$type->cap->create_posts = $before;
+		$this->assertSame( array( 'intrapress_cannot_create_pages', array() ), array( $creation->error?->get_error_code(), $creation->created ) );
+		$this->assertSame( array( 'error' => 'You are not allowed to create info pages for this area.' ), self::messages( $html ) );
+		$this->assertStringStartsWith( 'refused: ', $this->open( array(), $fields, "department-$this->it" ) );
+		$this->assertSame( array(), self::titles() );
+	}
+
+	public function test_only_those_who_write_pages_have_the_screen(): void {
+		$has = static function (): bool {
+			$GLOBALS['submenu']            = array(); // phpcs:ignore WordPress.WP.GlobalVariablesOverride.Prohibited -- A fresh menu.
+			$GLOBALS['_wp_submenu_nopriv'] = array(); // phpcs:ignore WordPress.WP.GlobalVariablesOverride.Prohibited -- See above.
+			Create_Pages_Screen::add_page();
+
+			return array() !== $GLOBALS['submenu'];
+		};
+		$this->assertTrue( $has() );
+		update_option( Options::MODULE_INFO_PAGES, '0' );
+		$this->assertFalse( $has() );
+		$this->assertStringNotContainsString( 'Create Drafts', $this->open() );
+		$this->assertSame( '', Create_Pages_Screen::link( Scope::department( $this->sales ), 'Sales' ) );
+		delete_option( Options::MODULE_INFO_PAGES );
+		wp_set_current_user( Grants::person() );
+		$this->assertFalse( $has() );
+	}
+
+	/**
+	 * A page is found by where it came from, whatever it is called now, and one written by hand by its title.
+	 */
+	public function test_pages_that_are_there_are_marked_as_far_as_somebody_sees_them(): void {
+		$area = "department-$this->sales";
+		$add  = static function ( string $title, string $mark = '', string $status = 'draft', array $rules = array(), string $in = '' ) use ( $area ): int {
+			$id = Info_Pages::add( '' === $in ? $area : $in, array() === $rules ? array( $area ) : $rules, array( 'post_title' => $title, 'post_status' => $status ) ); // phpcs:ignore WordPress.Arrays.ArrayDeclarationSpacing -- One page.
+			update_post_meta( $id, Suggestions::MARK, $mark );
+			return $id;
+		};
+		$add( 'What We Do', self::TASKS, 'publish' );
+		$add( ' INSTRUCTIONS ' );
+		$add( 'Instructions', '', 'trash' );
+		$add( 'Overview', self::OVERVIEW, 'draft', array( 'organization' ), "department-$this->it" );
+		$html = $this->open();
+		$this->assertSame( array( 'Overview' => '', 'Tasks' => 'Already there: What We Do', 'Instructions' => 'Already there: INSTRUCTIONS (Draft)' ), self::existing( $html ) ); // phpcs:ignore WordPress.Arrays.ArrayDeclarationSpacing -- One line.
+		$this->assertStringNotContainsString( 'checked', $html );
+		$this->assertSame( 2, preg_match_all( '/aria-describedby="(intrapress_create_pages-\w+-existing)"/', $html, $described ) );
+		foreach ( $described[1] as $id ) {
+			$this->assertStringContainsString( "<p id=\"$id\">", $html );
+		}
+
+		// One of this area that is only for others, by the mark and by the title.
+		$hidden = array( $add( 'Secret start', self::OVERVIEW, 'publish', array( "department-$this->it" ) ), $add( 'Overview', '', 'publish', array( "department-$this->it" ) ) );
+		foreach ( $hidden as $id ) {
+			$this->assertFalse( current_user_can( 'read_post', $id ) );
+		}
+		$this->assertSame( self::comparable( $html ), self::comparable( $this->open() ) );
+		$count = count( self::pages() );
+		$this->assertStringEndsWith( 'created=1', $this->open( array(), self::fields( $html, array( self::OVERVIEW ) ) ), 'Not a word that there is one.' );
+		$this->assertCount( $count + 1, self::pages() );
+	}
+
+	/**
+	 * Returns a page without what is new each time.
+	 *
+	 * @param string $html HTML.
+	 * @return string
+	 */
+	private static function comparable( string $html ): string {
+		return (string) preg_replace( array( '/name="_wpnonce" value="\w+"/', '/cb-select-all-\d+/' ), '', $html );
+	}
+
+	public function test_a_page_that_is_there_can_be_made_once_more_if_somebody_knows_of_it(): void {
+		$html = $this->open();
+		$this->assertStringEndsWith( 'created=1', $this->open( array(), self::fields( $html, array( self::TASKS ) ) ) );
+
+		// The same form once more, as after two clicks or in another window.
+		$address = $this->open( array(), self::fields( $html, array( self::TASKS, self::OVERVIEW ) ) );
+		$this->assertStringEndsWith( 'created=1&skipped=1', $address );
+		$this->assertSame( array( 'Tasks', 'Overview' ), self::titles() );
+		$this->assertSame(
+			array(
+				'success' => '1 draft created. Open it below, answer the questions, and publish it.',
+				'warning' => '1 page was not created, because there is one by now. Select it again if you want another one.',
+			),
+			self::messages( $this->open( array( 'created' => '1', 'skipped' => '1' ) ) ) // phpcs:ignore WordPress.Arrays.ArrayDeclarationSpacing -- One address.
+		);
+
+		// Now the form names it.
+		$html = $this->open();
+		$this->assertStringEndsWith( 'created=1', $this->open( array(), self::fields( $html, array( self::TASKS ) ) ) );
+		$this->assertSame( array( 'Tasks', 'Overview', 'Tasks' ), self::titles() );
+		// A page that is known for one suggestion is not known for another one.
+		$fields          = self::fields( $html, array( self::TASKS ) );
+		$fields['known'] = array_map( static fn ( string $known ): string => str_replace( self::TASKS, self::OVERVIEW, $known ), $fields['known'] );
+		$this->assertStringEndsWith( 'skipped=1', $this->open( array(), $fields ) );
+		// Whoever has changed the title of one in the meantime has made the other one.
+		wp_update_post( array( 'ID' => self::pages()[0]->ID, 'post_title' => 'Instructions' ) ); // phpcs:ignore WordPress.Arrays.ArrayDeclarationSpacing -- One line.
+		$this->assertStringEndsWith( 'skipped=1', $this->open( array(), self::fields( $html, array( 'intrapress/page-instructions' ) ) ) );
+		$this->assertCount( 3, self::pages() );
+	}
+
+	/**
+	 * What somebody else has made while the request waited counts as well, and also with an object cache that has an older answer.
+	 */
+	public function test_what_is_made_while_somebody_waits_is_not_made_twice(): void {
+		$fields = self::fields( $this->open(), array( self::TASKS ) );
+		$area   = "department-$this->sales";
+		$answer = Meanwhile::change(
+			static function () use ( $area ): void {
+				$changed = wp_cache_get_last_changed( 'posts' );
+				$terms   = wp_cache_get_last_changed( 'terms' );
+				Info_Pages::add( $area, array( $area ), array( 'post_title' => 'Tasks', 'post_status' => 'draft' ) ); // phpcs:ignore WordPress.Arrays.ArrayDeclarationSpacing -- One page.
+				// Another process has done it, and this one does not hear of it.
+				wp_cache_set( 'last_changed', $changed, 'posts' );
+				wp_cache_set( 'last_changed', $terms, 'terms' );
+			},
+			fn (): string => $this->open( array(), $fields )
+		);
+		$this->assertStringEndsWith( 'skipped=1', $answer );
+		$this->assertCount( 1, self::pages() );
+	}
+
+	public function test_a_request_without_the_lock_makes_nothing_and_keeps_the_choice(): void {
+		$fields = self::fields( $this->open(), array( self::TASKS ) );
+		update_option( Options::ORGANIZATION_LOCK, ( time() + 60 ) . ' somebody else' );
+		$html = $this->open( array(), $fields );
+		delete_option( Options::ORGANIZATION_LOCK );
+		$this->assertSame( array( 'error' => Lock::refusal()->get_error_message() ), self::messages( $html ) );
+		$this->assertMatchesRegularExpression( '#value="intrapress/page-tasks" checked=\'checked\'#', $html );
+		$this->assertSame( 1, substr_count( $html, "checked='checked'" ) );
+		$this->assertSame( array(), self::titles() );
+	}
+
+	/**
+	 * A page without its area, or without somebody who is responsible, would be one that nobody finds.
+	 */
+	public function test_if_one_cannot_be_stored_nothing_of_it_is_left(): void {
+		$html = $this->open();
+		foreach ( array( 'update_post_metadata', 'add_term_relationship' ) as $where ) {
+			$count = 0;
+			$fail  = static function ( mixed $check = null, mixed $id = 0, mixed $key = '' ) use ( &$count, $where ): mixed {
+				if ( 'update_post_metadata' === $where ) {
+					return '_intrapress_responsible' === $key && ++$count > 1 ? false : $check;
+				}
+				if ( Senders::TAXONOMY === $key && ++$count > 1 ) {
+					throw new Stopped( 'The request ends here.' );
+				}
+				return $check;
+			};
+			add_filter( $where, $fail, 10, 3 );
+			$answer = $this->open( array(), self::fields( $html, array( self::OVERVIEW, self::TASKS, 'intrapress/page-instructions' ) ) );
+			remove_filter( $where, $fail, 10 );
+			if ( 'update_post_metadata' === $where ) {
+				$this->assertSame(
+					array(
+						'success' => '1 draft created. Open it below, answer the questions, and publish it.',
+						'error'   => 'The responsible person and the review date could not be stored. Please try again.',
+					),
+					self::messages( $answer )
+				);
+				$this->assertSame( array( 'Overview' ), self::titles() );
+				$this->assertSame( 'Already there: Overview (Draft)', self::existing( $answer )['Overview'], 'The list has it at once.' );
+				$html = $answer;
+			}
+		}
+		$this->assertSame( '0', $GLOBALS['wpdb']->get_var( $GLOBALS['wpdb']->prepare( 'SELECT option_value FROM %i WHERE option_name = %s', $GLOBALS['wpdb']->options, Options::ORGANIZATION_LOCK ) ), 'Also if the request ends in the middle, the lock is free again.' );
+	}
+
+	public function test_only_what_is_suggested_for_the_area_can_be_made(): void {
+		$author = self::factory()->user->create( array( 'role' => 'author' ) );
+		$editor = self::factory()->user->create( array( 'role' => 'editor' ) );
+		wp_insert_term( 'Department', 'wp_pattern_category', array( 'slug' => Page_Set::Department->category() ) );
+		foreach ( array( 'By an author' => $author, 'Müller & <em>Söhne</em>' => $editor ) as $title => $user_id ) { // phpcs:ignore WordPress.Arrays.ArrayDeclarationSpacing -- A pair.
+			$id = self::factory()->post->create( array( 'post_type' => 'wp_block', 'post_status' => 'publish', 'post_title' => $title, 'post_name' => sanitize_title( $title, 'x' ), 'post_author' => $user_id, 'post_content' => wp_slash( '<!-- wp:paragraph --><p>Text \\ "text"</p><!-- /wp:paragraph -->' ) ) ); // phpcs:ignore WordPress.Arrays.ArrayDeclarationSpacing -- One pattern.
+			wp_set_object_terms( $id, Page_Set::Department->category(), 'wp_pattern_category' );
+		}
+		$html = $this->open();
+		$this->assertStringNotContainsString( 'By an author', $html );
+		$own = array_values( array_filter( Suggestions::of( Page_Set::Department ), static fn ( Suggestion $suggestion ): bool => str_starts_with( $suggestion->key, 'wp_block/' ) ) );
+		$this->assertCount( 1, $own );
+		foreach ( array( 'wp_block/by-an-author', 'intrapress/page-canteen', 'intrapress/news-urgent', '' ) as $key ) {
+			$answer = $this->open( array(), array( 'chosen' => array( $key ) ) );
+			$this->assertSame( array( 'error' => 'A page you have chosen is not suggested any more, so it was not created.' ), self::messages( $answer ), $key );
+		}
+		$this->assertSame( array(), self::titles() );
+
+		$this->assertStringEndsWith( 'created=1', $this->open( array(), self::fields( $html, array( $own[0]->key ) ) ) );
+		$page = self::pages()[0];
+		$this->assertSame( $own[0]->content, $page->post_content );
+		$this->assertSame( $own[0]->key, get_post_meta( $page->ID, Suggestions::MARK, true ) );
+		$this->assertCount( 1, array_filter( self::existing( $this->open() ), static fn ( string $text ): bool => str_contains( $text, 'Müller' ) ) );
+	}
+
+	public function test_nothing_chosen_or_something_else_sent_is_said(): void {
+		foreach ( array( array(), array( 'chosen' => array() ), array( 'chosen' => 'intrapress/page-tasks' ), array( 'chosen' => array( array( 'intrapress/page-tasks' ) ) ) ) as $form ) {
+			$this->assertSame( array( 'error' => 'Select at least one page.' ), self::messages( $this->open( array(), $form ) ) );
+		}
+		foreach ( array( 'x', array( 'x' ), array( '12' ), array( '' ), array( array() ) ) as $known ) {
+			$this->assertStringContainsString( 'created=1', $this->open( array(), array( 'chosen' => array( self::TASKS ), 'known' => $known ) ) ); // phpcs:ignore WordPress.Arrays.ArrayDeclarationSpacing -- One form.
+			wp_delete_post( self::pages()[0]->ID, true );
+		}
+		$this->assertSame( array(), self::titles() );
+		$this->assertSame( array(), self::messages( $this->open( array( 'created' => 'x', 'skipped' => '' ) ) ) ); // phpcs:ignore WordPress.Arrays.ArrayDeclarationSpacing -- One address.
+	}
+
+	public function test_an_address_that_makes_no_sense_leads_to_the_choice(): void {
+		wp_set_current_user( Grants::administrator() );
+		$refused = array( 'error' => 'You are not allowed to create info pages for this area.' );
+		foreach ( array( str_repeat( 'x', 70000 ), 'location-' . str_repeat( '9', 5000 ), 'department--1', 'location-0', 'committee-4', '%' ) as $area ) {
+			$html = $this->open( array( 'area' => $area ) );
+			$this->assertSame( $refused, self::messages( $html ), substr( $area, 0, 20 ) );
+			$this->assertStringContainsString( '— Select —', $html );
+			$this->assertStringNotContainsString( 'method="post"', $html );
+		}
+		// It is no text at all, so nothing was asked for.
+		foreach ( array( array( 'organization' ), '', '<b>', "\xff" ) as $area ) {
+			$this->assertSame( array(), self::messages( $this->open( array( 'area' => $area ) ) ) );
+		}
+		foreach ( array( array( 'x' ), str_repeat( '9', 5000 ), "\xff", '-1' ) as $value ) {
+			$this->assertIsString( $this->open( array( 'area' => "department-$this->sales", 'place' => $value, 'created' => $value, 'skipped' => $value ) ) ); // phpcs:ignore WordPress.Arrays.ArrayDeclarationSpacing -- One address.
+		}
+	}
+
+	public function test_departments_and_locations_link_to_their_pages(): void {
+		$old = Departments::add( 'Old', $this->sales );
+		update_term_meta( $old, Archive::KEY, '1' );
+		$position = Departments::add_position();
+		$rows     = fn (): array => array_map(
+			static fn ( int $id ): bool => str_contains( Departments_Screen::row_actions( array(), get_term( $id ) )['intrapress_pages'] ?? '', 'area=department-' . $id . '"' ),
+			array( 'sales' => $this->sales, 'it' => $this->it, 'old' => $old, 'position' => $position ) // phpcs:ignore WordPress.Arrays.ArrayDeclarationSpacing -- One line.
+		);
+		$place    = fn (): bool => str_contains( Locations_Screen::row_actions( array(), get_post( $this->hamburg ) )['intrapress_pages'] ?? '', "area=location-$this->hamburg\"" );
+		$this->assertSame( array( 'sales' => true, 'it' => false, 'old' => false, 'position' => false ), $rows() ); // phpcs:ignore WordPress.Arrays.ArrayDeclarationSpacing -- One line.
+		$this->assertFalse( $place() );
+		wp_set_current_user( Grants::administrator() );
+		$this->assertSame( array( 'sales' => true, 'it' => true, 'old' => false, 'position' => false ), $rows() ); // phpcs:ignore WordPress.Arrays.ArrayDeclarationSpacing -- One line.
+		$this->assertTrue( $place() );
+		$this->assertArrayNotHasKey( 'intrapress_pages', Locations_Screen::row_actions( array(), self::factory()->post->create_and_get() ) );
+		$this->assertStringContainsString( 'aria-label="Create info pages for “Sales”"', Create_Pages_Screen::link( Scope::department( $this->sales ), 'Sales' ) );
+		wp_trash_post( $this->hamburg );
+		$this->assertFalse( $place(), 'In the Trash.' );
+		wp_untrash_post( $this->hamburg );
+		wp_set_current_user( Grants::person() );
+		$this->assertFalse( $place() );
+
+		// Whoever comes by an old link is told why.
+		wp_set_current_user( Grants::administrator() );
+		$this->assertSame( array( 'error' => 'The department is archived, so no new content can be written in its name.' ), self::messages( $this->open( array( 'area' => "department-$old" ) ) ) );
+	}
+
+	/**
+	 * The lists have a link in each row, so it must not cost a query.
+	 */
+	public function test_the_links_in_a_list_need_no_query_of_their_own(): void {
+		wp_set_current_user( Grants::administrator() );
+		$count = static function (): array {
+			$terms = get_terms( array( 'taxonomy' => \IntraPress\Organization\Departments::NAME, 'hide_empty' => false ) ); // phpcs:ignore WordPress.Arrays.ArrayDeclarationSpacing -- One line.
+			$posts = get_posts( array( 'post_type' => Location_Type::NAME, 'numberposts' => -1 ) ); // phpcs:ignore WordPress.Arrays.ArrayDeclarationSpacing -- One line.
+			foreach ( $terms as $term ) {
+				Create_Pages_Screen::link( Scope::department( $term->term_id ), $term->name );
+			}
+			foreach ( $posts as $post ) {
+				Create_Pages_Screen::link( Scope::location( $post->ID ), $post->post_title );
+			}
+			return array( count( $terms ), count( $posts ) );
+		};
+		$few   = Query_Count::of( $count );
+		for ( $i = 0; $i < 5; $i++ ) {
+			Departments::add( "Department $i" );
+			Locations::add();
+		}
+		$this->assertSame( array(), Query_Count::grown( $few, Query_Count::of( $count ) ) );
+	}
+}

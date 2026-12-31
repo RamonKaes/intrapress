@@ -110,6 +110,34 @@ final class Sender_Choices {
 	}
 
 	/**
+	 * Returns the options of the first list, without one for nothing.
+	 *
+	 * @since 0.1.0
+	 *
+	 * @param string $chosen Chosen value.
+	 * @return string
+	 */
+	public function areas( string $chosen ): string {
+		$areas = implode( '', array_map( static fn ( Scope $area ): string => Choices::option( Senders::key( $area ), Senders::name( $area ), $chosen ), $this->whole ) );
+
+		return $areas . Choices::group( __( 'Departments', 'intrapress' ), Choices::options( $this->departments, $chosen, 'department-' ) )
+			. Choices::group( __( 'All departments at a location', 'intrapress' ), Choices::options( $this->locations, $chosen, 'location-' ) );
+	}
+
+	/**
+	 * Returns the options of the second list.
+	 *
+	 * @since 0.1.0
+	 *
+	 * @param string $chosen Chosen value.
+	 * @param bool   $is_all Whether a department at all locations is chosen, also by somebody else.
+	 * @return string
+	 */
+	public function places( string $chosen, bool $is_all = false ): string {
+		return Choices::option( '', $this->has_all_places || $is_all ? __( 'All locations', 'intrapress' ) : __( '— Select —', 'intrapress' ), $chosen ) . Choices::options( $this->places, $chosen );
+	}
+
+	/**
 	 * Splits a sender into the values of the two lists. A department at all locations is in them for whoever has it at one, since somebody else may have chosen it.
 	 *
 	 * @since 0.1.0

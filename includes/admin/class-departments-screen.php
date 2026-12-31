@@ -11,9 +11,11 @@ namespace IntraPress\Admin;
 use IntraPress\Capabilities;
 use IntraPress\Locations\Headquarters;
 use IntraPress\Locations\Post_Type;
+use IntraPress\Organization\Archive;
 use IntraPress\Organization\Department_Field;
 use IntraPress\Organization\Departments;
 use IntraPress\Organization\Term_Deletion;
+use IntraPress\Permissions\Scope;
 use WP_Post;
 use WP_Screen;
 use WP_Taxonomy;
@@ -491,7 +493,7 @@ final class Departments_Screen {
 	}
 
 	/**
-	 * Says in the list why a department or position has no link to delete it.
+	 * Says in the list why a department or position has no link to delete it, and adds the one for the pages of a department.
 	 *
 	 * @since 0.1.0
 	 *
@@ -503,6 +505,10 @@ final class Departments_Screen {
 		$obstacle = is_array( $actions ) && ! isset( $actions['delete'] ) ? Term_Deletion::obstacle( $term->term_id, $term->taxonomy ) : null;
 		if ( null !== $obstacle && is_array( $actions ) ) {
 			$actions['intrapress_kept'] = esc_html( $obstacle->label() );
+		}
+		$link = is_array( $actions ) && Departments::NAME === $term->taxonomy && ! Archive::has( $term->term_id ) ? Create_Pages_Screen::link( Scope::department( $term->term_id ), $term->name ) : '';
+		if ( '' !== $link && is_array( $actions ) ) {
+			$actions['intrapress_pages'] = $link;
 		}
 
 		return $actions;

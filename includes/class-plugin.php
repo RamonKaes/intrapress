@@ -111,6 +111,7 @@ final class Plugin {
 		Admin\Info_Page_List::register();
 		Admin\News_Form::register();
 		Admin\Info_Page_Form::register();
+		Admin\Create_Pages_Screen::register();
 		Admin\Channels_Screen::register();
 		Admin\People_Page::register();
 		Admin\Assignments_Screen::register();

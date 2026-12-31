@@ -39,6 +39,7 @@ use WP_UnitTestCase;
  * @covers \IntraPress\Database\Lock
  * @covers \IntraPress\Assignments\Editor
  * @covers \IntraPress\Audience\Editor
+ * @covers \IntraPress\Info_Pages\Creation
  * @covers \IntraPress\Permissions\Editor
  * @covers \IntraPress\Permissions\Last_Administrator
  * @covers \IntraPress\Locations\Deletion
@@ -453,6 +454,22 @@ final class ParallelTest extends WP_UnitTestCase {
 			$said = array( $answers[ 2 * $i ], $answers[ 2 * $i + 1 ] );
 			$this->assertSame( $i < 2 ? array( 0 === $parents[0] ? 'intrapress_below_itself' : 'ok', 0 === $parents[1] ? 'intrapress_below_itself' : 'ok' ) : array( 'ok', 'ok' ), $said, 'The REST API says which of them was refused.' );
 		}
+	}
+
+	/**
+	 * Two clicks on the button, or two people who begin with the same area.
+	 */
+	public function test_pages_created_at_once_are_not_there_twice(): void {
+		$keys = array( 'intrapress/page-about-us', 'intrapress/page-rules', 'intrapress/page-first-steps' );
+		// For the processes it is not on by itself.
+		add_option( Options::MODULE_INFO_PAGES, '1' );
+		$answers = $this->run_at_once( array_fill( 0, 3, array( array( Parallel::class, 'create_pages' ), array( $keys ), 10 ) ) );
+		$titles  = $GLOBALS['wpdb']->get_col( $GLOBALS['wpdb']->prepare( 'SELECT post_title FROM %i WHERE post_type = %s ORDER BY menu_order', $GLOBALS['wpdb']->posts, Info_Type::NAME ) );
+		$orders  = $GLOBALS['wpdb']->get_col( $GLOBALS['wpdb']->prepare( 'SELECT menu_order FROM %i WHERE post_type = %s ORDER BY menu_order', $GLOBALS['wpdb']->posts, Info_Type::NAME ) );
+		delete_option( Options::MODULE_INFO_PAGES );
+		$this->assertSame( array( 'ok', 'ok', 'ok' ), $answers );
+		$this->assertSame( array( 'About Us', 'Rules', 'First Steps' ), $titles );
+		$this->assertSame( array( '1', '2', '3' ), $orders );
 	}
 
 	/**

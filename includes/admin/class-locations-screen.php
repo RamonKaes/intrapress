@@ -17,6 +17,7 @@ use IntraPress\Locations\Names;
 use IntraPress\Locations\Post_Type;
 use IntraPress\Locations\Time_Zones;
 use IntraPress\Organization\Term_Deletion;
+use IntraPress\Permissions\Scope;
 use WP_Post;
 use WP_Query;
 use WP_Screen;
@@ -318,7 +319,7 @@ final class Locations_Screen {
 	}
 
 	/**
-	 * Leaves out the links to the Trash and to delete a location for good if that would be refused.
+	 * Leaves out the links to the Trash and to delete a location for good if that would be refused, and adds the one for its pages.
 	 *
 	 * @since 0.1.0
 	 *
@@ -332,6 +333,10 @@ final class Locations_Screen {
 		}
 		if ( is_array( $actions ) && isset( $actions['delete'] ) && Post_Type::NAME === $post->post_type && false !== Deletion::is_used( $post->ID ) ) {
 			unset( $actions['delete'] );
+		}
+		$link = is_array( $actions ) && Post_Type::NAME === $post->post_type && 'publish' === $post->post_status ? Create_Pages_Screen::link( Scope::location( $post->ID ), $post->post_title ) : '';
+		if ( '' !== $link && is_array( $actions ) ) {
+			$actions['intrapress_pages'] = $link;
 		}
 
 		return $actions;

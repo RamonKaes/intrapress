@@ -8,7 +8,7 @@ msgstr ""
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "MIME-Version: 1.0\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
-"POT-Creation-Date: 2026-12-31T16:42:03+00:00\n"
+"POT-Creation-Date: 2026-12-31T17:00:02+00:00\n"
 "Project-Id-Version: IntraPress 0.1.0\n"
 "Report-Msgid-Bugs-To: https://wordpress.org/support/plugin/intrapress\n"
 "X-Domain: intrapress\n"
@@ -381,12 +381,6 @@ msgstr ""
 msgid "Nobody"
 msgstr ""
 
-msgid "Departments"
-msgstr ""
-
-msgid "All departments at a location"
-msgstr ""
-
 msgid "It counts for a department only."
 msgstr ""
 
@@ -707,6 +701,92 @@ msgid_plural "%s were not changed, since their type would have changed: an audie
 msgstr[0] ""
 msgstr[1] ""
 
+#. translators: %s: name of a department or location.
+#, php-format
+msgid "Create info pages for “%s”"
+msgstr ""
+
+msgid "Create Info Pages"
+msgstr ""
+
+msgid "Create Pages"
+msgstr ""
+
+msgid "You are not allowed to create info pages for this area."
+msgstr ""
+
+msgid "Select at least one page."
+msgstr ""
+
+msgid "Begin with pages that most areas need. Each has headings and questions to answer in it."
+msgstr ""
+
+#. translators: %s: number of pages.
+#, php-format
+msgid "%s draft created. Open it below, answer the questions, and publish it."
+msgid_plural "%s drafts created. Open them below, answer the questions, and publish them."
+msgstr[0] ""
+msgstr[1] ""
+
+#. translators: %s: number of pages.
+#, php-format
+msgid "%s page was not created, because there is one by now. Select it again if you want another one."
+msgid_plural "%s pages were not created, because there are some by now. Select them again if you want others."
+msgstr[0] ""
+msgstr[1] ""
+
+msgid "Area"
+msgstr ""
+
+msgid "Show Suggestions"
+msgstr ""
+
+#. translators: %s: name of an area, such as "Sales, Hamburg".
+#, php-format
+msgid "Suggestions for %s"
+msgstr ""
+
+#. translators: 1: audience, such as "Everybody at Hamburg", 2: date.
+#, php-format
+msgid "Each page you select becomes a draft at the top level of this area. Its audience is: %1$s. You are responsible for it, and it is due for review on %2$s. You can change all of this before you publish."
+msgstr ""
+
+msgid "Create Drafts"
+msgstr ""
+
+msgid "Here you create the first pages of an area. Choose the area, select the pages you need, and create them. Only you and those who may edit pages of this area see the drafts."
+msgstr ""
+
+msgid "The questions in a page are for you. Readers do not see them, also if you publish a page without an answer."
+msgstr ""
+
+msgid "All pages stand at the top level of the area. You can put one below another one when you edit it."
+msgstr ""
+
+msgid "Already There"
+msgstr ""
+
+msgid "Below a suggestion stand the pages of the area that were created from it or have its title, as far as you see them. You can create another one all the same."
+msgstr ""
+
+msgid "Own Suggestions"
+msgstr ""
+
+msgid "Create a pattern under Appearance > Patterns and give it one of the categories “Info Pages of the Organization”, “Info Pages of a Location” or “Info Pages of a Department”. Its name becomes the title of the page."
+msgstr ""
+
+msgid "Only patterns of accounts that may edit the posts of others are suggested. A page gets a copy of the text, so later changes of the pattern do not change the page."
+msgstr ""
+
+msgid "Documentation on info pages"
+msgstr ""
+
+msgid "Suggested pages"
+msgstr ""
+
+msgid "Departments"
+msgstr ""
+
 msgid "All locations, also future ones"
 msgstr ""
 
@@ -837,9 +917,6 @@ msgid "The person loses the rights of this role at once. If they should have it 
 msgstr ""
 
 msgid "Role"
-msgstr ""
-
-msgid "Area"
 msgstr ""
 
 #. translators: %s: day.
@@ -1554,6 +1631,9 @@ msgstr ""
 msgid "No roles found."
 msgstr ""
 
+msgid "All departments at a location"
+msgstr ""
+
 msgid "Whether this module is on."
 msgstr ""
 
@@ -1713,6 +1793,20 @@ msgid "Somebody has to be intranet administrator without a last day. Only they c
 msgstr ""
 
 msgid "Open the settings of IntraPress"
+msgstr ""
+
+msgid "Page"
+msgstr ""
+
+msgid "Description"
+msgstr ""
+
+msgid "No pages are suggested for this area."
+msgstr ""
+
+#. translators: %s: titles of pages, such as "Overview (Draft)".
+#, php-format
+msgid "Already there: %s"
 msgstr ""
 
 msgid "Departments, locations and positions in this organization, with the newest first."
@@ -2540,6 +2634,9 @@ msgstr ""
 msgid "Somebody else is changing the organization right now, so nothing was changed. Please try again."
 msgstr ""
 
+msgid "A page you have chosen is not suggested any more, so it was not created."
+msgstr ""
+
 msgid "Choose who is responsible for the page before you publish. Readers tell them about mistakes."
 msgstr ""
 
@@ -2724,6 +2821,9 @@ msgid "If you are responsible for a page in the intranet, your name stands on it
 msgstr ""
 
 msgid "IntraPress: Info pages"
+msgstr ""
+
+msgid "Suggestion the page was made from"
 msgstr ""
 
 msgid "About Us"

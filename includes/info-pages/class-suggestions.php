@@ -32,7 +32,7 @@ defined( 'ABSPATH' ) || exit;
 final class Suggestions {
 
 	/**
-	 * Name of the post meta with the key of the suggestion a page was made from.
+	 * Name of the post meta with the key of the suggestion a page was made from. Whoever renames the page can still be told that there is one.
 	 *
 	 * @since 0.1.0
 	 *
@@ -56,6 +56,25 @@ final class Suggestions {
 	 */
 	public static function register(): void {
 		add_action( 'init', array( self::class, 'add' ) );
+	}
+
+	/**
+	 * Registers the mark. It is only written by `Creation`: whoever could change it could have a page taken for another one.
+	 *
+	 * @since 0.1.0
+	 */
+	public static function register_mark(): void {
+		register_post_meta(
+			Post_Type::NAME,
+			self::MARK,
+			array(
+				'type'          => 'string',
+				'description'   => __( 'Suggestion the page was made from', 'intrapress' ),
+				'single'        => true,
+				'show_in_rest'  => false,
+				'auth_callback' => '__return_false',
+			)
+		);
 	}
 
 	/**

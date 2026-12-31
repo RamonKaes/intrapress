@@ -136,36 +136,18 @@ final class Audience_Box {
 			$values = array( Senders::key( $chosen ), '' );
 			$other  = Choices::option( $values[0], Labels::area( $chosen ), $values[0] );
 		}
-		$areas = Choices::option( '', __( '— Select —', 'intrapress' ), $values[0] ) . $other;
-		foreach ( $choices->whole as $area ) {
-			$areas .= Choices::option( Senders::key( $area ), Senders::name( $area ), $values[0] );
-		}
-		$areas .= self::group( __( 'Departments', 'intrapress' ), self::options( $choices->departments, 'department-', $values[0] ) );
-		$areas .= self::group( __( 'All departments at a location', 'intrapress' ), self::options( $choices->locations, 'location-', $values[0] ) );
+		$areas = Choices::option( '', __( '— Select —', 'intrapress' ), $values[0] ) . $other . $choices->areas( $values[0] );
 		echo '<fieldset aria-describedby="intrapress-audience-sender-help"><legend class="screen-reader-text">' . esc_html( Senders::label( $type, 'sender' ) ) . '</legend>';
 		// Whoever saves an old form means what they have chosen in it, and not what it was opened with. That can also be an area that is only suggested for a new item.
 		printf( '<input type="hidden" name="%1$s[sender_shown]" value="%2$s" />', esc_attr( self::FORM ), esc_attr( null === $chosen ? '' : Senders::key( $chosen ) ) );
 		self::show_list( 'sender', Senders::label( $type, 'sender_field' ), $areas );
 		if ( array() !== $choices->departments && array() !== $choices->places ) {
-			$places = Choices::option( '', $choices->has_all_places || Scope_Type::Department === $chosen?->type ? __( 'All locations', 'intrapress' ) : __( '— Select —', 'intrapress' ), $values[1] ) . self::options( $choices->places, '', $values[1] );
+			$places = $choices->places( $values[1], Scope_Type::Department === $chosen?->type );
 			// Without a script the list stays there for every sender.
 			$help = array() === $choices->whole && array() === $choices->locations ? '' : __( 'It counts for a department only.', 'intrapress' );
 			self::show_list( 'sender_place', __( 'Location of the department', 'intrapress' ), $places, $help );
 		}
 		echo '<p class="description" id="intrapress-audience-sender-help">' . esc_html( Senders::label( $type, 'sender_help' ) ) . '</p></fieldset>';
-	}
-
-	/**
-	 * Returns options with a title above them.
-	 *
-	 * @since 0.1.0
-	 *
-	 * @param string $title   Title.
-	 * @param string $options Options, escaped.
-	 * @return string Empty without options.
-	 */
-	private static function group( string $title, string $options ): string {
-		return '' === $options ? '' : sprintf( '<optgroup label="%1$s">%2$s</optgroup>', esc_attr( $title ), $options );
 	}
 
 	/**
@@ -242,15 +224,15 @@ final class Audience_Box {
 		printf( '<fieldset aria-labelledby="%s-new" aria-describedby="intrapress-audience-help">', esc_attr( self::FORM ) );
 		Content_Form::show_title( self::FORM . '-new', __( 'Add people by their work', 'intrapress' ) );
 		echo '<p class="description" id="intrapress-audience-help">' . esc_html__( 'What you choose here has to apply together, such as Sales in Hamburg. Add others separately.', 'intrapress' ) . '</p>';
-		self::show_list( 'department', __( 'Department', 'intrapress' ), Choices::option( '', $choices->has_all_departments ? __( 'Any department', 'intrapress' ) : $select, null ) . self::options( $choices->departments ) );
+		self::show_list( 'department', __( 'Department', 'intrapress' ), Choices::option( '', $choices->has_all_departments ? __( 'Any department', 'intrapress' ) : $select, null ) . Choices::options( $choices->departments ) );
 		printf( '<p><label><input type="checkbox" name="%1$s[sub_departments]" value="1" checked="checked" /> %2$s</label></p>', esc_attr( self::FORM ), esc_html__( 'With all sub-departments, also those that are added later', 'intrapress' ) );
-		$places = self::options( $choices->locations, 'location-' );
+		$places = Choices::options( $choices->locations, prefix: 'location-' );
 		if ( array() !== $choices->regions ) {
-			$places = self::group( __( 'Regions', 'intrapress' ), self::options( $choices->regions, 'region-' ) ) . self::group( __( 'Locations', 'intrapress' ), $places );
+			$places = Choices::group( __( 'Regions', 'intrapress' ), Choices::options( $choices->regions, prefix: 'region-' ) ) . Choices::group( __( 'Locations', 'intrapress' ), $places );
 		}
 		self::show_list( 'place', array() === $choices->regions ? __( 'Location', 'intrapress' ) : __( 'Location or region', 'intrapress' ), Choices::option( '', $choices->has_all_locations ? __( 'Any location', 'intrapress' ) : $select, null ) . $places );
 		if ( array() !== $choices->positions ) {
-			self::show_list( 'position', __( 'Position', 'intrapress' ), Choices::option( '', __( 'Any position', 'intrapress' ), null ) . self::options( $choices->positions ) );
+			self::show_list( 'position', __( 'Position', 'intrapress' ), Choices::option( '', __( 'Any position', 'intrapress' ), null ) . Choices::options( $choices->positions ) );
 		}
 		echo '<p class="description">' . esc_html__( 'Save to add more of them.', 'intrapress' ) . '</p></fieldset>';
 	}
@@ -273,22 +255,6 @@ final class Audience_Box {
 		if ( '' !== $help ) {
 			printf( '<p class="description" id="%1$s-help">%2$s</p>', esc_attr( $field_id ), esc_html( $help ) );
 		}
-	}
-
-	/**
-	 * Returns choices as options.
-	 *
-	 * @since 0.1.0
-	 *
-	 * @param array[]     $choices Choices.
-	 * @param string      $prefix  What stands before the ID, so that a location and a region can be in one list.
-	 * @param string|null $chosen  Chosen value.
-	 * @return string
-	 *
-	 * @phpstan-param list<array{value: int, label: string, name: string, disabled: bool}> $choices
-	 */
-	private static function options( array $choices, string $prefix = '', ?string $chosen = null ): string {
-		return implode( '', array_map( static fn ( array $choice ): string => Choices::option( $prefix . $choice['value'], $choice['label'], $chosen, $choice['disabled'] ), $choices ) );
 	}
 
 	/**
