@@ -484,7 +484,7 @@ final class InfoPagesFormTest extends WP_UnitTestCase {
 		$this->page( $this->sales, 0, array( 'post_title' => 'Gone', 'post_status' => 'trash' ) ); // phpcs:ignore WordPress.Arrays.ArrayDeclarationSpacing -- One page.
 		$this->page( $this->it, 0, array( 'post_title' => 'Of another area' ) );
 		$all = array( 'Work clothes &amp; more', '-Hidden', '--Shoes', 'Canteen (Draft)', '-(no title)' );
-		$this->assertSame( array( array_slice( $all, 0, 3 ), 'None, it stands at the top' ), $this->offered( $draft ) );
+		$this->assertSame( array( array_slice( $all, 0, 3 ), 'None, it stands at the top level' ), $this->offered( $draft ) );
 		$this->assertSame( array( array( $all[0], $all[3], $all[4] ), 'Work clothes &amp; more' ), $this->offered( $hidden ) );
 		$this->assertNull( $this->offered( $this->open() ), 'An administrator has no area until they choose one.' );
 
@@ -668,6 +668,53 @@ final class InfoPagesFormTest extends WP_UnitTestCase {
 		$this->assertSame( '', $this->send( $draft, $this->untouched( $draft ), array( 'intrapress_info_page' => array( 'review' => '' ) ) ) );
 		$this->assertStringContainsString( 'Choose a day for the next review', $this->send( $draft, $this->untouched( $draft ), array( 'post_status' => 'publish' ) ) );
 		$this->assertSame( 'draft', get_post_status( $draft ) );
+	}
+
+	public function test_the_block_editor_gets_the_panel_for_info_pages_only(): void {
+		$user_id = $this->log_in( 'head_of_department' );
+		$load    = static function ( string $screen ): ?array {
+			$GLOBALS['wp_scripts'] = null; // phpcs:ignore WordPress.WP.GlobalVariablesOverride.Prohibited -- A fresh list.
+			set_current_screen( $screen );
+			Info_Page_Form::enqueue();
+			$script = wp_script_is( Info_Page_Form::SCRIPT ) ? implode( '', array_filter( (array) wp_scripts()->registered[ Info_Page_Form::SCRIPT ]->extra['before'] ) ) : null;
+			return null === $script ? null : json_decode( substr( $script, strlen( 'window.intrapressInfoPage = ' ), -1 ), true );
+		};
+		$this->assertSame( array( null, null ), array( $load( 'post' ), $load( 'edit-' . Post_Type::NAME ) ) );
+
+		$page = $this->page( $this->sales );
+		$this->page( $this->sales, $page, array( 'post_title' => 'Shoes' ) );
+		$GLOBALS['post'] = get_post( $page ); // phpcs:ignore WordPress.WP.GlobalVariablesOverride.Prohibited -- As in the editor.
+		$settings        = $load( Post_Type::NAME );
+		$this->assertSame( array( Post_Type::NAME, $page, $user_id, true, "department-$this->sales" ), array( $settings['type'], $settings['id'], $settings['me']['id'], $settings['canSearch'], $settings['only'] ) );
+		$this->assertStringContainsString( 'Shoes', $settings['staying'] );
+		$script = wp_scripts()->registered[ Info_Page_Form::SCRIPT ];
+		$this->assertFileExists( str_replace( plugins_url( '', \IntraPress\PLUGIN_FILE ), \IntraPress\PLUGIN_DIR, $script->src ) );
+		foreach ( $script->deps as $handle ) {
+			$this->assertTrue( wp_script_is( $handle, 'registered' ), $handle );
+		}
+	}
+
+	/**
+	 * A screen reader reads with a field what its description says.
+	 */
+	public function test_hints_belong_to_their_fields(): void {
+		$person = $this->log_in();
+		$legal  = Departments::add( 'Legal' );
+		$page   = $this->page( $this->sales, 0, array(), array( "department-$legal" ) );
+		$read   = function ( string $name ) use ( $page ): string {
+			$html = new \DOMDocument();
+			$html->loadHTML( '<?xml encoding="UTF-8">' . $this->box( $page ), LIBXML_NOERROR );
+			$field = ( new \DOMXPath( $html ) )->query( "//*[@name='intrapress_info_page[$name]']" )->item( 0 );
+			$texts = array_map( static fn ( string $id ): string => (string) $html->getElementById( $id )?->textContent, explode( ' ', $field->getAttribute( 'aria-describedby' ) ) ); // phpcs:ignore WordPress.NamingConventions.ValidVariableName -- A name of PHP.
+			return implode( ' ', $texts );
+		};
+		( new Details( $person, Assignments::day( 1 ) ) )->store( $page );
+		$this->assertStringContainsString( 'does not belong to the audience. Being responsible does not let anybody see the page. Readers see the name', $read( 'responsible' ) );
+		$this->assertStringStartsWith( 'From this day on', $read( 'review' ) );
+		( new Details( $person, Assignments::day( 0 ) ) )->store( $page );
+		$this->assertStringStartsWith( 'Due for review From this day on', $read( 'review' ) );
+		$this->with( $page, array( "department-$this->sales" ) );
+		$this->assertStringStartsWith( 'Readers see the name', $read( 'responsible' ) );
 	}
 
 	/**

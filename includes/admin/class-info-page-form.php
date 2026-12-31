@@ -138,6 +138,8 @@ final class Info_Page_Form implements Own_Fields {
 		$may     = Responsible::can_be_chosen( $own->ID );
 
 		return array(
+			'type'        => Post_Type::NAME,
+			'id'          => $post_id,
 			'separator'   => wp_get_list_item_separator(),
 			'only'        => $choices instanceof WP_Error ? '' : $choices->only,
 			'me'          => array(
@@ -207,7 +209,7 @@ final class Info_Page_Form implements Own_Fields {
 			$above   = (int) Places::above( $post );
 			$places  = Places::of( $area, $post->ID );
 			$shown   = in_array( $above, array_column( $places, 'id' ), true ) ? $above : 0;
-			$options = Choices::option( 0, __( 'None, it stands at the top', 'intrapress' ), $shown );
+			$options = Choices::option( 0, __( 'None, it stands at the top level', 'intrapress' ), $shown );
 			foreach ( $places as $place ) {
 				$options .= Choices::option( $place['id'], str_repeat( "\u{00A0}", 3 * $place['level'] ) . $place['title'], $shown );
 			}
@@ -250,14 +252,15 @@ final class Info_Page_Form implements Own_Fields {
 		if ( $own->ID !== $person?->ID && Responsible::can_be_chosen( $own->ID ) ) {
 			$options .= Choices::option( $own->ID, $own->display_name, '' );
 		}
+		$rules       = Audiences::of( $post_id );
+		$is_outsider = null !== $person && is_array( $rules ) && array() !== $rules && false === Responsible::belongs_to( $person->ID, $rules );
 		self::show_shown( 'responsible', (string) ( $person->ID ?? '' ) );
 		// phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- `Choices::option()` escapes the options.
-		printf( '<p><label for="%1$s-responsible">%2$s</label><br /><select name="%1$s[responsible]" id="%1$s-responsible" class="widefat" aria-describedby="%1$s-responsible-help">%3$s</select></p>', esc_attr( self::FORM ), esc_html( Field::Responsible->label() ), $options );
-		$rules = Audiences::of( $post_id );
-		if ( null !== $person && is_array( $rules ) && array() !== $rules && false === Responsible::belongs_to( $person->ID, $rules ) ) {
-			printf( '<p><strong>%s</strong></p>', esc_html( self::outsider( $person->display_name ) ) );
+		printf( '<p><label for="%1$s-responsible">%2$s</label><br /><select name="%1$s[responsible]" id="%1$s-responsible" class="widefat" aria-describedby="%4$s%1$s-responsible-help">%3$s</select></p>', esc_attr( self::FORM ), esc_html( Field::Responsible->label() ), $options, esc_attr( $is_outsider ? self::FORM . '-outsider ' : '' ) );
+		if ( $is_outsider ) {
+			printf( '<p id="%1$s-outsider"><strong>%2$s</strong></p>', esc_attr( self::FORM ), esc_html( self::outsider( $person->display_name ) ) );
 		}
-		printf( '<p class="description" id="%1$s-responsible-help">%2$s</p>', esc_attr( self::FORM ), esc_html__( 'Readers see the name and tell them about mistakes. It gives no right.', 'intrapress' ) );
+		printf( '<p class="description" id="%1$s-responsible-help">%2$s</p>', esc_attr( self::FORM ), esc_html__( 'Readers see the name, so they know whom to tell about a mistake. It gives no right.', 'intrapress' ) );
 		if ( current_user_can( Capabilities::READ_SOME_ASSIGNMENTS ) ) {
 			printf(
 				'<p><label for="%1$s-person">%2$s</label><br /><input type="text" name="%1$s[person]" id="%1$s-person" class="widefat" autocapitalize="none" autocorrect="off" value="" aria-describedby="%1$s-person-help" /></p><p class="description" id="%1$s-person-help">%3$s</p>',
@@ -268,15 +271,16 @@ final class Info_Page_Form implements Own_Fields {
 		}
 		self::show_shown( 'review', $details->review_date );
 		printf(
-			'<p><label for="%1$s-review">%2$s</label><br /><input type="date" name="%1$s[review]" id="%1$s-review" min="%3$s" max="%4$s" value="%5$s" aria-describedby="%1$s-review-help" /></p>',
+			'<p><label for="%1$s-review">%2$s</label><br /><input type="date" name="%1$s[review]" id="%1$s-review" min="%3$s" max="%4$s" value="%5$s" aria-describedby="%6$s%1$s-review-help" /></p>',
 			esc_attr( self::FORM ),
 			esc_html( Field::Review->label() ),
 			esc_attr( Days::FIRST ),
 			esc_attr( Days::LAST ),
-			esc_attr( $details->review_date )
+			esc_attr( $details->review_date ),
+			esc_attr( $details->is_due() ? self::FORM . '-due ' : '' )
 		);
 		if ( $details->is_due() ) {
-			printf( '<p><strong>%s</strong></p>', esc_html__( 'Due for review', 'intrapress' ) );
+			printf( '<p id="%1$s-due"><strong>%2$s</strong></p>', esc_attr( self::FORM ), esc_html__( 'Due for review', 'intrapress' ) );
 		}
 		printf( '<p class="description" id="%1$s-review-help">%2$s</p>', esc_attr( self::FORM ), esc_html( self::review_help() ) );
 	}

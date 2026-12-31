@@ -6,7 +6,7 @@ msgstr ""
 "Language-Team: German\n"
 "Last-Translator: Ramon Kaes\n"
 "MIME-Version: 1.0\n"
-"PO-Revision-Date: 2026-12-31T09:36:38+00:00\n"
+"PO-Revision-Date: 2026-12-31T09:56:34+00:00\n"
 "POT-Creation-Date: 2026-12-22T18:59:36+00:00\n"
 "Plural-Forms: nplurals=2; plural=(n != 1);\n"
 "Project-Id-Version: IntraPress 0.1.0\n"
@@ -390,11 +390,11 @@ msgstr "Alle Abteilungen an einem Standort"
 msgid "Location of the department"
 msgstr "Standort der Abteilung"
 
-msgid "As the area gives it"
-msgstr "Wie der Bereich sie vorgibt"
+msgid "The audience its area gives"
+msgstr "Die Zielgruppe, die der Bereich vorgibt"
 
 msgid "Below another page it is the audience of that one, if you may edit it. What you add here comes on top."
-msgstr "Unter einer anderen Seite ist es deren Zielgruppe, wenn du sie bearbeiten darfst. Was du hier hinzufügst, kommt dazu."
+msgstr "Unter einer anderen Seite ist es deren Zielgruppe, sofern du diese andere Seite bearbeiten darfst. Was du hier hinzufügst, kommt dazu."
 
 msgid "Nobody yet. A content reaches only those you choose here."
 msgstr "Noch niemand. Ein Inhalt erreicht nur, wen du hier auswählst."
@@ -910,8 +910,8 @@ msgstr "Rollenliste"
 msgid "Place and responsibility"
 msgstr "Platz und Zuständigkeit"
 
-msgid "None, it stands at the top"
-msgstr "Keine, sie steht ganz oben"
+msgid "None, it stands at the top level"
+msgstr "Keine, sie steht auf der obersten Ebene"
 
 msgid "Page above"
 msgstr "Seite darüber"
@@ -931,8 +931,8 @@ msgstr "Die kleinste Zahl steht vorn. Ohne Zahl kommt die Seite hinter die ander
 msgid "The smallest number stands first."
 msgstr "Die kleinste Zahl steht vorn."
 
-msgid "Readers see the name and tell them about mistakes. It gives no right."
-msgstr "Alle, die die Seite lesen, sehen den Namen und melden dort Fehler. Ein Recht gibt das nicht."
+msgid "Readers see the name, so they know whom to tell about a mistake. It gives no right."
+msgstr "Alle, die die Seite lesen, sehen den Namen und wissen so, wem sie einen Fehler melden können. Ein Recht gibt das nicht."
 
 msgid "Another responsible person"
 msgstr "Eine andere verantwortliche Person"
@@ -1041,12 +1041,14 @@ msgstr[1] "%s Infoseiten aus dem Papierkorb wiederhergestellt."
 msgid "More readers than above"
 msgstr "Mehr Personen als darüber"
 
+#. translators: %s: number of pages.
 #, php-format
 msgid "Trash (%s page below stays)"
 msgid_plural "Trash (%s pages below stay)"
 msgstr[0] "Papierkorb (%s Seite darunter bleibt)"
 msgstr[1] "Papierkorb (%s Seiten darunter bleiben)"
 
+#. translators: %s: number of pages.
 #, php-format
 msgid "Delete permanently (%s page below stays)"
 msgid_plural "Delete permanently (%s pages below stay)"
@@ -1813,7 +1815,8 @@ msgstr "Gelöschte Abteilung (ID %d)"
 
 #. translators: 1: name of a sub-department, 2: name of the department it belongs to.
 #. translators: 1: title of a page, 2: its state, such as "Draft".
-#, php-format
+#. translators: 1: name of a person, 2: where they work, such as "Sales, Hamburg".
+#, js-format,php-format
 msgid "%1$s (%2$s)"
 msgstr "%1$s (%2$s)"
 
@@ -2517,6 +2520,7 @@ msgstr "Wähle, wer für die Seite verantwortlich ist, bevor du veröffentlichst
 msgid "Choose a day for the next review of the page before you publish."
 msgstr "Wähle einen Tag für die nächste Prüfung der Seite, bevor du veröffentlichst."
 
+#. translators: %s: rules of an audience, such as "Sales, Hamburg".
 #, php-format
 msgid "This page reaches people who do not see the one above it: %s."
 msgstr "Diese Seite erreicht Personen, die die Seite darüber nicht sehen: %s."
@@ -2535,7 +2539,7 @@ msgid "An info page can only stand below another info page."
 msgstr "Eine Infoseite kann nur unter einer anderen Infoseite stehen."
 
 msgid "The page above belongs to another area. Choose one of the same area, or none."
-msgstr "Die übergeordnete Seite gehört zu einem anderen Bereich. Wähle eine aus demselben Bereich oder keine."
+msgstr "Die Seite darüber gehört zu einem anderen Bereich. Wähle eine aus demselben Bereich oder keine."
 
 #. translators: Separator between the titles of a page and the one below it.
 msgid " › "
@@ -3863,17 +3867,24 @@ msgstr "Sobald du etwas änderst, bekommt die Seite diese Zielgruppe: %s"
 msgid "You may not edit the page above, so you do not see its whole audience. A new page gets that of its area."
 msgstr "Du darfst die Seite darüber nicht bearbeiten und siehst deshalb nicht ihre ganze Zielgruppe. Eine neue Seite bekommt die ihres Bereichs."
 
-msgid "Audience of the page above:"
-msgstr "Zielgruppe der Seite darüber:"
+#. translators: %s: rules of an audience, such as "Sales, Hamburg".
+#, js-format
+msgid "Audience of the page above: %s"
+msgstr "Zielgruppe der Seite darüber: %s"
 
-msgid "Take over from above"
-msgstr "Von oben übernehmen"
+#. translators: %s: rules of an audience, such as "Sales, Hamburg".
+#, js-format
+msgid "Audience the area gives: %s"
+msgstr "Zielgruppe, die der Bereich vorgibt: %s"
 
-msgid "Audience the area gives:"
-msgstr "Zielgruppe, die der Bereich vorgibt:"
+msgid "Take over the audience of the area"
+msgstr "Zielgruppe des Bereichs übernehmen"
 
-msgid "Take over from the area"
-msgstr "Vom Bereich übernehmen"
+msgid "Compared with the pages above and below"
+msgstr "Verglichen mit den Seiten darüber und darunter"
+
+msgid "The audience was taken over."
+msgstr "Die Zielgruppe wurde übernommen."
 
 msgid "Type a name to find somebody else."
 msgstr "Tippe einen Namen, um jemand anderen zu finden."
@@ -3884,8 +3895,11 @@ msgstr "Die Zielgruppe wurde übernommen. Gespeichert wird sie mit der Seite."
 msgid "Leave it"
 msgstr "So lassen"
 
-msgid "Compared with the pages above and below"
-msgstr "Verglichen mit den Seiten darüber und darunter"
+msgid "The audiences of the area and of the page above could not be loaded."
+msgstr "Die Zielgruppen des Bereichs und der Seite darüber konnten nicht geladen werden."
+
+msgid "The page gets its audience when you save it."
+msgstr "Die Seite bekommt ihre Zielgruppe, wenn du sie speicherst."
 
 msgctxt "block title"
 msgid "Audience"

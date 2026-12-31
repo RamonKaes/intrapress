@@ -179,7 +179,7 @@ final class Audience_Box {
 		$own = Content_Form::fields( $post->post_type );
 		if ( array() === $rules && null !== $own && $own::gives_audience( $post->ID ) ) {
 			// Without this a form nobody has touched would mean that the content is for nobody.
-			printf( '<p><label><input type="checkbox" name="%1$s[given]" value="1" checked="checked" aria-describedby="%1$s-given-help" /> %2$s</label><br />', esc_attr( self::FORM ), esc_html__( 'As the area gives it', 'intrapress' ) );
+			printf( '<p><label><input type="checkbox" name="%1$s[given]" value="1" checked="checked" aria-describedby="%1$s-given-help" /> %2$s</label><br />', esc_attr( self::FORM ), esc_html__( 'The audience its area gives', 'intrapress' ) );
 			printf( '<span class="description" id="%1$s-given-help">%2$s</span></p>', esc_attr( self::FORM ), esc_html__( 'Below another page it is the audience of that one, if you may edit it. What you add here comes on top.', 'intrapress' ) );
 			return;
 		}

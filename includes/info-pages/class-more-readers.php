@@ -141,9 +141,12 @@ final class More_Readers {
 	 * @return string Sentence without HTML, empty for none.
 	 */
 	public static function sentence( ?array $rules ): string {
-		return null === $rules || array() === $rules ? ''
-			/* translators: %s: rules of an audience, such as "Sales, Hamburg". */
-			: sprintf( __( 'This page reaches people who do not see the one above it: %s.', 'intrapress' ), implode( '; ', array_map( static fn ( Rule $rule ): string => $rule->label(), $rules ) ) );
+		if ( null === $rules || array() === $rules ) {
+			return '';
+		}
+
+		/* translators: %s: rules of an audience, such as "Sales, Hamburg". */
+		return sprintf( __( 'This page reaches people who do not see the one above it: %s.', 'intrapress' ), implode( '; ', array_map( static fn ( Rule $rule ): string => $rule->label(), $rules ) ) );
 	}
 
 	/**

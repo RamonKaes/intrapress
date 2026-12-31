@@ -32,6 +32,20 @@
 	 */
 	let said = null;
 
+	/**
+	 * What the panel has to know of the page that is open for as long as it is. The panel itself goes and comes back if somebody edits a pattern or a template in between.
+	 *
+	 * - `opened`: area it had when the editor was opened
+	 * - `area`, `stored`: area that is chosen, and the one that is stored
+	 * - `above`: pages above that were chosen, by the area
+	 * - `given`: rules it got by itself, or null
+	 * - `had`: whether it has had an audience
+	 * - `left`: what somebody has left, by the ID of the message
+	 *
+	 * @type {Object}
+	 */
+	let known = {};
+
 	wp.hooks.addFilter( 'editor.preSavePost', 'intrapress/info-page', ( edits, options ) =>
 		said && edits && edits.id === said.id && ! ( options && options.isAutosave ) ? { ...said.values, ...edits } : edits
 	);
@@ -50,6 +64,16 @@
 	}
 
 	/**
+	 * Returns the number that was typed.
+	 *
+	 * @param {string} text Text.
+	 * @return {number} Number, 0 for none.
+	 */
+	function numberOf( text ) {
+		return Number.parseInt( text, 10 ) || 0;
+	}
+
+	/**
 	 * Loads the pages a page can stand below.
 	 *
 	 * @param {string} area Key of the area, or empty.
@@ -63,7 +87,7 @@
 			setAnswer( { places: null, error: '' } );
 			if ( area ) {
 				wp.apiFetch( { path: `/intrapress/v1/info-page-places?area=${ encodeURIComponent( area ) }&page=${ id }` } )
-					.then( ( places ) => ( { places, error: '' } ), ( error ) => ( { places: [], error: error.message || '' } ) )
+					.then( ( places ) => ( { places, error: '' } ), ( error ) => ( { places: [], error: error.message || __( 'Please try again.', 'intrapress' ) } ) )
 					.then( ( result ) => isCurrent && setAnswer( result ) );
 			}
 
@@ -79,20 +103,21 @@
 	 * Asks whose audience the page can take over, a moment after the last change.
 	 *
 	 * @param {Object} asked Area, page, page above, audience and responsible person.
-	 * @return {Object|null} Answer, with the place it is for, or null while there is none.
+	 * @return {{answer: Object|null, hasFailed: boolean}} No answer while there is none for this place.
 	 */
 	function useAudiences( asked ) {
-		const [ answer, setAnswer ] = useState( null );
+		const { area, parent } = asked;
+		const [ result, setResult ] = useState( null );
 		useEffect( () => {
-			if ( ! asked.area ) {
-				setAnswer( null );
+			if ( ! area ) {
+				setResult( null );
 				return undefined;
 			}
 			let isCurrent = true;
 			const timer = setTimeout( () => {
 				wp.apiFetch( { path: '/intrapress/v1/info-page-audience', method: 'POST', data: asked } )
-					.then( ( result ) => ( { ...result, area: asked.area, parent: asked.parent } ), () => null )
-					.then( ( result ) => isCurrent && setAnswer( result ) );
+					.then( ( answer ) => ( { answer, hasFailed: false, area, parent } ), () => ( { answer: null, hasFailed: true, area, parent } ) )
+					.then( ( next ) => isCurrent && setResult( next ) );
 			}, 200 );
 
 			return () => {
@@ -102,34 +127,40 @@
 			// They are compared by what they say, since the editor makes new lists with every change of the content.
 		}, [ JSON.stringify( asked ) ] );
 
-		return answer && answer.area === asked.area && answer.parent === asked.parent ? answer : null;
+		return result && result.area === area && result.parent === parent ? result : { answer: null, hasFailed: false };
 	}
 
 	/**
 	 * Finds people by their name, among those whose assignments whoever is logged in sees. Nobody else can be chosen.
 	 *
 	 * @param {string} search What was typed.
-	 * @return {Array} People, each with `id`, `name` and `work`, which tells two with the same name apart.
+	 * @return {{people: Array, isLoading: boolean, error: string}} People, each with `id`, `name` and `work`, which tells two with the same name apart.
 	 */
 	function usePeople( search ) {
-		const [ people, setPeople ] = useState( [] );
+		const [ found, setFound ] = useState( { people: [], isLoading: false, error: '' } );
 		useEffect( () => {
 			if ( ! settings.canSearch || ! search.trim() ) {
 				return undefined;
 			}
 			let isCurrent = true;
+			setFound( ( { people } ) => ( { people, isLoading: true, error: '' } ) );
 			const nameOf = ( item, kind ) => ( ( ( item._embedded || {} )[ `https://api.w.org/${ kind }` ] || [] )[ 0 ] || {} ).name || '';
 			const timer = setTimeout( () => {
-				wp.apiFetch( { path: `/intrapress/v1/assignments?status=current&per_page=20&_embed=1&search=${ encodeURIComponent( search.trim() ) }` } )
+				wp.apiFetch( { path: `/intrapress/v1/assignments?per_page=50&_embed=1&search=${ encodeURIComponent( search.trim() ) }` } )
 					.then(
-						( items ) => items.map( ( item ) => ( {
-							id: item.user,
-							name: item.user_name,
-							work: [ nameOf( item, 'department' ), nameOf( item, 'location' ) ].filter( Boolean ).map( decodeEntities ).join( settings.separator ),
-						} ) ),
-						() => []
+						( items ) => ( {
+							// Whoever starts next week can be responsible from then on.
+							people: items.filter( ( { status } ) => 'ended' !== status ).map( ( item ) => ( {
+								id: item.user,
+								name: item.user_name,
+								work: [ nameOf( item, 'department' ), nameOf( item, 'location' ) ].filter( Boolean ).map( decodeEntities ).join( settings.separator ),
+							} ) ),
+							isLoading: false,
+							error: '',
+						} ),
+						( error ) => ( { people: [], isLoading: false, error: error.message || __( 'Please try again.', 'intrapress' ) } )
 					)
-					.then( ( found ) => isCurrent && setPeople( found ) );
+					.then( ( next ) => isCurrent && setFound( next ) );
 			}, 300 );
 
 			return () => {
@@ -138,7 +169,7 @@
 			};
 		}, [ search ] );
 
-		return people;
+		return found;
 	}
 
 	/**
@@ -161,6 +192,10 @@
 		if ( ! places ) {
 			return el( 'div', null, el( Spinner ) );
 		}
+		if ( error ) {
+			// Not a choice without pages: the page keeps the one above it.
+			return el( Notice, { status: 'error', isDismissible: false }, error );
+		}
 		const isThere = places.some( ( place ) => place.id === parent );
 
 		return el(
@@ -171,7 +206,7 @@
 				help: __( 'A page of the same area.', 'intrapress' ),
 				value: String( isThere ? parent : 0 ),
 				options: [
-					{ value: '0', label: __( 'None, it stands at the top', 'intrapress' ) },
+					{ value: '0', label: __( 'None, it stands at the top level', 'intrapress' ) },
 					...places.map( ( place ) => ( { value: String( place.id ), label: decodeEntities( place.path ) } ) ),
 				],
 				onChange: ( value ) => choose( Number( value ) || 0 ),
@@ -179,7 +214,6 @@
 				__next40pxDefaultSize: true,
 				__nextHasNoMarginBottom: true,
 			} ),
-			error && el( Notice, { status: 'error', isDismissible: false }, error ),
 			isAnother && el(
 				Notice,
 				{ status: 'warning', isDismissible: false },
@@ -199,6 +233,15 @@
 	}
 
 	/**
+	 * Returns the label of a button, which is the same everywhere.
+	 *
+	 * @return {string} Label.
+	 */
+	function takeAbove() {
+		return __( 'Take over the audience of the page above', 'intrapress' );
+	}
+
+	/**
 	 * Says that pages below have more readers.
 	 *
 	 * @param {number} count Number of pages.
@@ -213,28 +256,30 @@
 	 * Shows a message of the editor as soon as something is so that was not so before. What was stored like that when the editor was opened, and what somebody has left, is not said again.
 	 *
 	 * @param {string}      id       ID of the message.
-	 * @param {string|null} said     What it is about, empty if there is nothing to say, or null if that is not known yet.
+	 * @param {string|null} about    What it is about, empty if there is nothing to say, or null if that is not known yet.
 	 * @param {boolean}     isStored Whether it is about what is stored.
 	 * @param {Function}    make     Returns text and buttons. It gets a function that closes the message for good.
 	 */
-	function useMessage( id, said, isStored, make ) {
+	function useMessage( id, about, isStored, make ) {
 		const { createWarningNotice, removeNotice } = useDispatch( 'core/notices' );
-		const left = useRef( null );
 		useEffect( () => {
-			if ( null === said ) {
+			if ( null === about ) {
 				return;
 			}
-			left.current = left.current || ( isStored ? [ said ] : [] );
-			if ( ! said || left.current.includes( said ) ) {
+			const left = known.left[ id ] || ( isStored ? [ about ] : [] );
+			known.left[ id ] = left;
+			if ( ! about || left.includes( about ) ) {
 				removeNotice( id );
 				return;
 			}
 			const { text, actions } = make( () => {
-				left.current.push( said );
+				left.push( about );
 				removeNotice( id );
 			} );
 			createWarningNotice( text, { id, actions } );
-		}, [ said ] );
+		}, [ about ] );
+		// It is not about a pattern that is edited in the same editor.
+		useEffect( () => () => removeNotice( id ), [] );
 	}
 
 	/**
@@ -263,19 +308,20 @@
 	 *
 	 * @param {Object}     props          Properties.
 	 * @param {Object}     props.answer   What can be taken over.
+	 * @param {Array|null} props.above    Rules of the page above that can be taken over, or null.
 	 * @param {Array}      props.audience Rules the page has.
 	 * @param {boolean}    props.isNew    Whether the page has no area yet.
 	 * @param {Array|null} props.coming   Rules the page gets with the first change, or null.
 	 * @param {Function}   props.take     Gets the rules to take over.
 	 * @return {Object} Element.
 	 */
-	function Offers( { answer, audience, isNew, coming, take } ) {
+	function Offers( { answer, above, audience, isNew, coming, take } ) {
 		const group = useRef( null );
 		const offer = ( rules, text, label ) =>
 			! coming && rules && key( rules ) !== key( audience ) && el(
 				'div',
 				null,
-				el( 'p', { style: { margin: 0 } }, text + ' ' + textOf( rules ) ),
+				el( 'p', { style: { margin: 0 } }, sprintf( text, textOf( rules ) ) ),
 				el(
 					Button,
 					{
@@ -304,8 +350,51 @@
 					isNew ? __( 'You may not edit the page above, so you do not see its whole audience. A new page gets that of its area.', 'intrapress' ) : __( 'You may not edit the page above, so nothing is said here about whether this page has more readers.', 'intrapress' )
 				),
 				! coming && el( Readers, { answer } ),
-				offer( answer.of_above, __( 'Audience of the page above:', 'intrapress' ), __( 'Take over from above', 'intrapress' ) ),
-				! answer.of_above && offer( answer.of_area, __( 'Audience the area gives:', 'intrapress' ), __( 'Take over from the area', 'intrapress' ) )
+				/* translators: %s: rules of an audience, such as "Sales, Hamburg". */
+				offer( above, __( 'Audience of the page above: %s', 'intrapress' ), takeAbove() ),
+				/* translators: %s: rules of an audience, such as "Sales, Hamburg". */
+				! answer.of_above && offer( answer.of_area, __( 'Audience the area gives: %s', 'intrapress' ), __( 'Take over the audience of the area', 'intrapress' ) )
+			)
+		);
+	}
+
+	/**
+	 * Shows what whoever publishes should see once more, and lets them take over the audience of the page above.
+	 *
+	 * @param {Object}   props         Properties.
+	 * @param {Object}   props.answer  What the server says about the page.
+	 * @param {boolean}  props.isTaken Whether it was taken over here.
+	 * @param {boolean}  props.canTake Whether it can be.
+	 * @param {Function} props.take    Takes it over.
+	 * @return {Object} Element.
+	 */
+	function Check( { answer, isTaken, canTake, take } ) {
+		const group = useRef( null );
+
+		return el(
+			'div',
+			{ ref: group, tabIndex: -1, role: 'group', 'aria-label': __( 'Compared with the pages above and below', 'intrapress' ) },
+			el(
+				Flex,
+				{ direction: 'column', gap: 2, align: 'stretch' },
+				answer && el( Readers, { answer } ),
+				isTaken && el( 'p', { style: { margin: 0 } }, __( 'The audience was taken over.', 'intrapress' ) ),
+				canTake && el(
+					'div',
+					null,
+					el(
+						Button,
+						{
+							variant: 'link',
+							onClick: () => {
+								take();
+								// The button is gone then.
+								group.current.focus();
+							},
+						},
+						takeAbove()
+					)
+				)
 			)
 		);
 	}
@@ -313,27 +402,31 @@
 	/**
 	 * Shows who is responsible.
 	 *
-	 * @param {Object}   props        Properties.
-	 * @param {number}   props.id     ID of the account, 0 for nobody.
-	 * @param {string}   props.name   Name of whoever is stored.
-	 * @param {number}   props.stored ID of whoever is stored.
-	 * @param {Function} props.choose Gets the ID of another account.
+	 * @param {Object}   props          Properties.
+	 * @param {number}   props.id       ID of the account, 0 for nobody.
+	 * @param {string}   props.name     Name of whoever is stored.
+	 * @param {number}   props.stored   ID of whoever is stored.
+	 * @param {string}   props.outsider Sentence if they do not belong to the audience.
+	 * @param {Function} props.choose   Gets the ID of another account.
 	 * @return {Object} Element.
 	 */
-	function Person( { id, name, stored, choose } ) {
+	function Person( { id, name, stored, outsider, choose } ) {
 		const [ search, setSearch ] = useState( '' );
 		const [ chosen, setChosen ] = useState( null );
-		const people = [ stored && { id: stored, name, work: '' }, settings.me.id && settings.me, chosen, ...usePeople( search ) ].filter( Boolean );
+		const { people: found, isLoading, error } = usePeople( search );
+		const people = [ stored && { id: stored, name, work: '' }, settings.me.id && settings.me, chosen, ...found ].filter( Boolean );
 		const shown = people.filter( ( person, index ) => people.findIndex( ( other ) => other.id === person.id ) === index );
-
-		return el( ComboboxControl, {
+		/* translators: 1: name of a person, 2: where they work, such as "Sales, Hamburg". */
+		const withWork = __( '%1$s (%2$s)', 'intrapress' );
+		const field = el( ComboboxControl, {
 			label: __( 'Responsible person', 'intrapress' ),
-			help: [
-				__( 'Readers see the name and tell them about mistakes. It gives no right.', 'intrapress' ),
+			help: withHint( outsider, [
+				__( 'Readers see the name, so they know whom to tell about a mistake. It gives no right.', 'intrapress' ),
 				settings.canSearch && __( 'Type a name to find somebody else.', 'intrapress' ),
-			].filter( Boolean ).join( ' ' ),
+			].filter( Boolean ).join( ' ' ) ),
 			value: id ? String( id ) : null,
-			options: shown.map( ( person ) => ( { value: String( person.id ), label: person.name + ( person.work ? ` (${ person.work })` : '' ) } ) ),
+			options: shown.map( ( person ) => ( { value: String( person.id ), label: person.work ? sprintf( withWork, decodeEntities( person.name ), person.work ) : decodeEntities( person.name ) } ) ),
+			isLoading,
 			onFilterValueChange: setSearch,
 			onChange: ( value ) => {
 				const person = shown.find( ( other ) => String( other.id ) === value );
@@ -346,10 +439,23 @@
 			__next40pxDefaultSize: true,
 			__nextHasNoMarginBottom: true,
 		} );
+
+		return el( Flex, { direction: 'column', gap: 2, align: 'stretch' }, field, error && el( Notice, { status: 'error', isDismissible: false }, error ) );
 	}
 
 	/**
-	 * Shows the panel.
+	 * Puts what to look at in front of the explanation of a field, so that a screen reader reads both with it.
+	 *
+	 * @param {string} hint What to look at, or empty.
+	 * @param {string} help Explanation.
+	 * @return {Object|string} Element or text.
+	 */
+	function withHint( hint, help ) {
+		return hint ? el( Fragment, null, el( 'strong', null, hint ), ' ', help ) : help;
+	}
+
+	/**
+	 * Shows the panel of a page.
 	 *
 	 * @return {Object|null} Element.
 	 */
@@ -376,14 +482,17 @@
 				storedReview: stored( 'review_date' ) || '',
 				isUnsaved: editor.isEditedPostNew(),
 				isUntouched: editor.isCleanNewPost(),
+				isOut: [ 'publish', 'future', 'private' ].includes( stored( 'status' ) ),
 			};
 		}, [] );
 		const { editPost } = useDispatch( 'core/editor' );
-		// What was typed, as long as it is not stored: an empty field is not the same as one nobody has touched.
-		const [ order, setOrder ] = useState( null );
-		const [ day, setDay ] = useState( null );
+		// What was typed, as long as it is not stored: an empty field is not the same as one nobody has touched. After an undo it is not what the page has.
+		const [ typedOrder, setOrder ] = useState( null );
+		const [ typedDay, setDay ] = useState( null );
 		useEffect( () => setOrder( null ), [ page.storedOrder, page.storedArea ] );
 		useEffect( () => setDay( null ), [ page.storedReview, page.storedArea ] );
+		const order = null !== typedOrder && numberOf( typedOrder ) === page.order ? typedOrder : null;
+		const day = typedDay === page.review ? typedDay : null;
 
 		const isNew = '' === page.storedArea;
 		// The panel for the audience stores the only area somebody has with the first change.
@@ -391,27 +500,35 @@
 		const audience = Array.isArray( page.audience ) ? page.audience : [];
 		const responsible = page.responsible || ( isNew ? settings.me.id : 0 );
 		const review = null !== day ? day : page.review || ( isNew ? settings.firstReview : '' );
-		const answer = useAudiences( { area, page: page.id, parent: page.parent, audience, responsible } );
+		const { answer, hasFailed } = useAudiences( { area, page: page.id, parent: page.parent, audience, responsible } );
+		if ( known.id !== page.id ) {
+			known = { id: page.id, opened: page.storedArea, area, stored: page.storedArea, above: {}, given: null, had: false, left: {} };
+		}
+		known.had = known.had || audience.length > 0;
 
-		// A page of the old area cannot stay above it, and that of the stored one comes back with the area.
-		const opened = useRef( page.storedArea );
-		const areaBefore = useRef( area );
+		// A page of the old area cannot stay above it. What was chosen comes back with the area. With its first area a page keeps the one above it, as the server does if it fits.
 		useEffect( () => {
-			if ( areaBefore.current !== area ) {
-				areaBefore.current = area;
-				editPost( { parent: area === page.storedArea ? page.storedParent : 0 }, { undoIgnore: true } );
+			if ( known.stored !== page.storedArea ) {
+				known.stored = page.storedArea;
+				known.above = {};
 			}
-		}, [ area ] );
+			if ( known.area !== area ) {
+				known.above[ known.area ] = page.parent;
+				known.area = area;
+				editPost( { parent: known.above[ area ] ?? ( isNew || area === page.storedArea ? page.storedParent : 0 ) }, { undoIgnore: true } );
+			}
+		}, [ area, page.storedArea ] );
 
 		// The audience of a new page follows area and page above until somebody chooses another one. One nobody has touched stays as it is.
 		const given = answer && ( answer.of_above || answer.of_area || [] );
-		const givenBefore = useRef( null );
 		useEffect( () => {
-			if ( ! isNew || page.isUntouched || ! given || key( audience ) !== key( givenBefore.current || [] ) ) {
+			if ( ! isNew || page.isUntouched || ! given ) {
 				return;
 			}
-			givenBefore.current = given;
-			if ( key( audience ) !== key( given ) ) {
+			const isOwn = key( audience ) !== key( known.given || [] );
+			// Also if there is one already: whoever empties that one means nobody.
+			known.given = isOwn && known.given ? known.given : given;
+			if ( ! isOwn && key( audience ) !== key( given ) ) {
 				editPost( { audience: given }, { undoIgnore: true } );
 			}
 		}, [ isNew, page.isUntouched, given && key( given ) ] );
@@ -420,7 +537,7 @@
 			said = ! isNew || ! area ? null : {
 				id: page.id,
 				values: {
-					...( givenBefore.current && ! audience.length && { audience: [] } ),
+					...( ( known.given || known.had ) && ! audience.length && { audience: [] } ),
 					...( order && ! page.order && { menu_order: 0 } ),
 					...( '' === day && { review_date: '' } ),
 				},
@@ -436,24 +553,38 @@
 			speak( __( 'The audience was taken over. It is stored when you save.', 'intrapress' ) );
 		};
 		const isStored = area === page.storedArea && page.parent === page.storedParent && key( audience ) === key( page.storedAudience );
-		const offered = answer && answer.of_above;
+		// One that is out needs an audience, so nobody can take over that it is for nobody.
+		const offered = answer && answer.of_above && ( answer.of_above.length || ! page.isOut ) ? answer.of_above : null;
 		// The button of a message that is open takes what is offered now.
 		const latest = useRef( null );
 		latest.current = offered;
-		useMessage( 'intrapress-more-readers', answer ? answer.more_readers : null, isStored, ( leave ) => ( {
+		const about = ( text ) => ( hasFailed ? '' : answer && text( answer ) );
+		useMessage( 'intrapress-more-readers', about( ( { more_readers: text } ) => text ), isStored, ( leave ) => ( {
 			text: decodeEntities( answer.more_readers ),
 			actions: [
 				offered && {
-					label: __( 'Take over from above', 'intrapress' ),
+					label: takeAbove(),
 					onClick: () => latest.current && take( latest.current ),
 				},
 				{ label: __( 'Leave it', 'intrapress' ), onClick: leave },
 			].filter( Boolean ),
 		} ) );
-		useMessage( 'intrapress-more-readers-below', answer ? answer.below.map( ( { id } ) => id ).join( ' ' ) : null, isStored, () => ( {
+		useMessage( 'intrapress-more-readers-below', about( ( { below } ) => below.map( ( { id } ) => id ).join( ' ' ) ), isStored, () => ( {
 			text: belowText( answer.below.length ),
 			actions: answer.below.slice( 0, LINKED ).map( ( { title, link } ) => ( { label: decodeEntities( title ), url: link } ) ),
 		} ) );
+
+		// It stands with the field, which has the focus if somebody has just chosen the person.
+		const outsider = answer ? decodeEntities( answer.outsider ) : '';
+		const isChanged = ! isStored || responsible !== page.storedResponsible;
+		useEffect( () => {
+			if ( outsider && isChanged ) {
+				speak( outsider );
+			}
+		}, [ outsider ] );
+		// The rules that were taken over in the check before publishing. As long as the page has them, the check stays: it has the focus.
+		const [ taken, setTaken ] = useState( null );
+		const isTaken = taken === key( audience );
 
 		if ( null === page.area || null === page.audience ) {
 			// The panel for the audience says that it could not be read.
@@ -461,15 +592,18 @@
 		}
 
 		// Whoever publishes sees it once more.
-		const check = answer && ( answer.more_readers || answer.below.length > 0 ) && el(
+		const check = ( isTaken || ( answer && ( answer.more_readers || answer.below.length > 0 ) ) ) && el(
 			PluginPrePublishPanel,
 			{ title: __( 'Compared with the pages above and below', 'intrapress' ), initialOpen: true, icon: false },
-			el(
-				Flex,
-				{ direction: 'column', gap: 2, align: 'stretch' },
-				el( Readers, { answer } ),
-				answer.more_readers && offered && el( 'div', null, el( Button, { variant: 'link', onClick: () => take( offered ) }, __( 'Take over from above', 'intrapress' ) ) )
-			)
+			el( Check, {
+				answer,
+				isTaken,
+				canTake: ! isTaken && !! answer.more_readers && !! offered,
+				take: () => {
+					setTaken( key( offered ) );
+					take( offered );
+				},
+			} )
 		);
 
 		const panel = el(
@@ -482,12 +616,20 @@
 					area,
 					isAnother: ! isNew && area !== page.storedArea,
 					// Once another area is stored, nothing stands below the page any more.
-					staying: opened.current === page.storedArea ? settings.staying : '',
+					staying: settings.id === page.id && known.opened === page.storedArea ? settings.staying : '',
 					id: page.id,
 					parent: page.parent,
 					choose: ( parent ) => editPost( { parent } ),
 				} ),
-				answer && el( Offers, { answer, audience, isNew, coming: isNew && page.isUntouched && ! audience.length ? given : null, take } ),
+				hasFailed && el(
+					Notice,
+					{ status: 'warning', isDismissible: false },
+					[
+						__( 'The audiences of the area and of the page above could not be loaded.', 'intrapress' ),
+						isNew && ! audience.length && ! known.had && __( 'The page gets its audience when you save it.', 'intrapress' ),
+					].filter( Boolean ).join( ' ' )
+				),
+				answer && el( Offers, { answer, above: offered, audience, isNew, coming: isNew && page.isUntouched && ! audience.length ? given : null, take } ),
 				el( TextControl, {
 					label: __( 'Order', 'intrapress' ),
 					help: isNew ? __( 'The smallest number stands first. Without one the page comes behind the others.', 'intrapress' ) : __( 'The smallest number stands first.', 'intrapress' ),
@@ -496,16 +638,15 @@
 					value: null !== order ? order : ( isNew && ! page.order ? '' : String( page.order ) ),
 					onChange: ( value ) => {
 						setOrder( value );
-						editPost( { menu_order: Number.parseInt( value, 10 ) || 0 } );
+						editPost( { menu_order: numberOf( value ) } );
 					},
 					__next40pxDefaultSize: true,
 					__nextHasNoMarginBottom: true,
 				} ),
-				el( Person, { id: responsible, name: page.name, stored: page.storedResponsible, choose: ( id ) => editPost( { responsible: id } ) } ),
-				answer && answer.outsider && el( Notice, { status: 'warning', isDismissible: false }, answer.outsider ),
+				el( Person, { id: responsible, name: page.name, stored: page.storedResponsible, outsider, choose: ( id ) => editPost( { responsible: id } ) } ),
 				el( TextControl, {
 					label: __( 'Review date', 'intrapress' ),
-					help: __( 'From this day on the page is marked as due for review. Readers see no difference.', 'intrapress' ),
+					help: withHint( review && review <= settings.today ? __( 'Due for review', 'intrapress' ) : '', __( 'From this day on the page is marked as due for review. Readers see no difference.', 'intrapress' ) ),
 					type: 'date',
 					min: settings.first,
 					max: settings.last,
@@ -516,13 +657,23 @@
 					},
 					__next40pxDefaultSize: true,
 					__nextHasNoMarginBottom: true,
-				} ),
-				review && review <= settings.today && el( 'p', { style: { margin: 0 } }, el( 'strong', null, __( 'Due for review', 'intrapress' ) ) )
+				} )
 			)
 		);
 
 		return el( Fragment, null, panel, check );
 	}
 
-	wp.plugins.registerPlugin( 'intrapress-info-page', { render: InfoPagePanel, icon: 'media-document' } );
+	/**
+	 * Shows the panel while the editor has an info page. In the same editor somebody can edit a pattern or a template, which has none of the fields.
+	 *
+	 * @return {Object|null} Element.
+	 */
+	function OwnType() {
+		const { id, type } = useSelect( ( select ) => ( { id: select( 'core/editor' ).getCurrentPostId(), type: select( 'core/editor' ).getCurrentPostType() } ), [] );
+
+		return settings.type === type ? el( InfoPagePanel, { key: id } ) : null;
+	}
+
+	wp.plugins.registerPlugin( 'intrapress-info-page', { render: OwnType, icon: 'media-document' } );
 }( window.wp, window.intrapressInfoPage ) );

@@ -82,6 +82,7 @@ final class Audience_Panel {
 			$own = Audience_Choices::of( $user_id, $module, Scope::organization() );
 		}
 		$settings = array(
+			'type'      => $type,
 			'separator' => wp_get_list_item_separator(),
 			'everybody' => array( Senders::key( Scope::human_resources() ) ),
 			'reason'    => Audience_Choices::nothing(),

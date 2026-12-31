@@ -519,6 +519,7 @@ final class NewsFormTest extends WP_UnitTestCase {
 		$this->assertSame( array( false, false, true ), array( $load( 'post' ), $load( 'edit-' . Post_Type::NAME ), $load( Post_Type::NAME ) ) );
 		$script = wp_scripts()->registered[ News_Form::SCRIPT ];
 		$this->assertStringContainsString( 'Europe/Berlin', implode( '', array_filter( (array) $script->extra['before'] ) ) );
+		$this->assertStringContainsString( '"type":"' . Post_Type::NAME . '"', implode( '', array_filter( (array) $script->extra['before'] ) ), 'With another type the script shows nothing.' );
 		$this->assertFileExists( str_replace( plugins_url( '', \IntraPress\PLUGIN_FILE ), \IntraPress\PLUGIN_DIR, $script->src ) );
 		foreach ( $script->deps as $handle ) {
 			$this->assertTrue( wp_script_is( $handle, 'registered' ), $handle );

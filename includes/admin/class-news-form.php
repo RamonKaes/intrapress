@@ -75,7 +75,11 @@ final class News_Form implements Own_Fields {
 			array( 'in_footer' => true )
 		);
 		wp_set_script_translations( self::SCRIPT, 'intrapress', \IntraPress\PLUGIN_DIR . '/languages' );
-		wp_add_inline_script( self::SCRIPT, 'window.intrapressNews = ' . wp_json_encode( array( 'help' => self::help() ), JSON_HEX_TAG | JSON_HEX_AMP | JSON_UNESCAPED_SLASHES ) . ';', 'before' );
+		$settings = array(
+			'type' => Post_Type::NAME,
+			'help' => self::help(),
+		);
+		wp_add_inline_script( self::SCRIPT, 'window.intrapressNews = ' . wp_json_encode( $settings, JSON_HEX_TAG | JSON_HEX_AMP | JSON_UNESCAPED_SLASHES ) . ';', 'before' );
 	}
 
 	/**

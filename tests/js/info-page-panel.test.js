@@ -16,6 +16,9 @@ const vm = require( 'node:vm' );
 
 const SALES = 'department-4';
 const SUPPORT = 'department-6';
+const TAKE = 'Take over the audience of the page above';
+const ABOVE = 'intrapress-more-readers';
+const BELOW = 'intrapress-more-readers-below';
 
 /**
  * Makes a rule as the REST API has it.
@@ -35,10 +38,11 @@ const rule = ( department, isDeep = true ) => ( { type: 'place', department, sub
  * @return {Object} What a test can do with it.
  */
 async function open( stored, answers, more = {} ) {
-	const post = { id: 7, sender: '', parent: 0, menu_order: 0, audience: [], responsible: 0, responsible_name: '', review_date: '', status: 'auto-draft', ...stored };
+	const post = { id: 7, type: 'intrapress_page', sender: '', parent: 0, menu_order: 0, audience: [], responsible: 0, responsible_name: '', review_date: '', status: 'auto-draft', ...stored };
 	const edits = {};
 	const filters = [];
 	const spoken = [];
+	const focused = [];
 	const messages = new Map();
 	const requests = [];
 	const timers = [];
@@ -49,6 +53,7 @@ async function open( stored, answers, more = {} ) {
 	const same = ( one, other ) => one && other && one.length === other.length && one.every( ( value, index ) => Object.is( value, other[ index ] ) );
 	const editor = {
 		getCurrentPostId: () => post.id,
+		getCurrentPostType: () => post.type,
 		getEditedPostAttribute: ( name ) => ( name in edits ? edits[ name ] : post[ name ] ),
 		getCurrentPostAttribute: ( name ) => post[ name ],
 		isEditedPostNew: () => 'auto-draft' === post.status,
@@ -78,7 +83,7 @@ async function open( stored, answers, more = {} ) {
 		effect.needs = needs;
 	};
 	const wp = {
-		i18n: { __: ( text ) => text, _n: ( one, many, count ) => ( 1 === count ? one : many ), sprintf: ( text, ...values ) => text.replace( /%s/g, () => values.shift() ) },
+		i18n: { __: ( text ) => text, _n: ( one, many, count ) => ( 1 === count ? one : many ), sprintf: ( text, ...values ) => text.replace( /%(?:(\d)\$)?s/g, ( part, place ) => ( place ? values[ place - 1 ] : values.shift() ) ) },
 		element: {
 			createElement: ( type, props, ...children ) => ( { type, props: props || {}, children } ),
 			Fragment: 'Fragment',
@@ -87,7 +92,7 @@ async function open( stored, answers, more = {} ) {
 			useState: ( value ) => {
 				const state = hook( () => ( { value } ) );
 				return [ state.value, ( next ) => {
-					state.value = next;
+					state.value = 'function' === typeof next ? next( state.value ) : next;
 				} ];
 			},
 		},
@@ -107,16 +112,26 @@ async function open( stored, answers, more = {} ) {
 		apiFetch: ( { path, data } ) => {
 			requests.push( { path, data } );
 			if ( path.includes( 'info-page-places' ) ) {
+				if ( more.isDown ) {
+					return Promise.reject( new Error( 'Not today.' ) );
+				}
 				return Promise.resolve( [ { id: 20, title: 'Tools', path: 'Tools &amp; Keys', level: 0 }, { id: 21, title: 'Prices', path: 'Tools &amp; Keys › Prices', level: 1 } ] );
 			}
 			if ( path.includes( 'assignments' ) ) {
-				return Promise.resolve( [ { user: 3, user_name: 'Kim' }, { user: 3, user_name: 'Kim' }, { user: 5, user_name: 'Robin' } ] );
+				const work = { 'https://api.w.org/department': [ { name: 'Sales &amp; more' } ] };
+				const asked = /[?&]status=([a-z]+)/.exec( path );
+				return more.isDown ? Promise.reject( new Error( 'Not today.' ) ) : Promise.resolve( [
+					{ user: 3, user_name: 'Kim &amp; Co', status: 'future', _embedded: work },
+					{ user: 3, user_name: 'Kim &amp; Co', status: 'current' },
+					{ user: 5, user_name: 'Robin', status: 'current' },
+					{ user: 6, user_name: 'Kimberly', status: 'ended' },
+				].filter( ( { status } ) => ! asked || asked[ 1 ] === status ) );
 			}
 			const answer = answers[ `${ data.area } ${ data.parent }` ];
-			return answer ? Promise.resolve( { of_area: null, of_above: null, is_above_known: true, more_readers: '', below: [], outsider: '', ...( 'function' === typeof answer ? answer( data ) : answer ) } ) : Promise.reject( new Error( 'No.' ) );
+			return answer ? new Promise( ( resolve ) => resolve( { of_area: null, of_above: null, is_above_known: true, more_readers: '', below: [], outsider: '', ...( 'function' === typeof answer ? answer( data ) : answer ) } ) ) : Promise.reject( new Error( 'No.' ) );
 		},
 	};
-	const settings = { separator: ', ', only: '', me: { id: 5, name: 'Robin' }, canSearch: true, staying: '', firstReview: '2027-12-31', today: '2026-12-31', first: '1000-01-01', last: '9999-12-31', ...more };
+	const settings = { type: 'intrapress_page', id: 7, separator: ', ', only: '', me: { id: 5, name: 'Robin' }, canSearch: true, staying: '', firstReview: '2027-12-31', today: '2026-12-31', first: '1000-01-01', last: '9999-12-31', ...more };
 	const setTimeout = ( run ) => timers.push( { run } );
 	const clearTimeout = ( id ) => {
 		timers[ id - 1 ].run = null;
@@ -142,9 +157,9 @@ async function open( stored, answers, more = {} ) {
 		if ( 'function' !== typeof element.type ) {
 			// A reference to something that is on the screen.
 			if ( element.props.ref ) {
-				element.props.ref.current = { focus: () => {} };
+				element.props.ref.current = { focus: () => focused.push( element.props[ 'aria-label' ] ) };
 			}
-			return [ { type: element.type, props: element.props }, ...render( element.children, `${ place }/${ element.type }`, kept ) ];
+			return [ { type: element.type, props: element.props }, ...render( element.props.help, `${ place }/help`, kept ), ...render( element.children, `${ place }/${ element.type }`, kept ) ];
 		}
 		const own = `${ place }/${ element.type.name }`;
 		const before = current;
@@ -163,6 +178,7 @@ async function open( stored, answers, more = {} ) {
 		for ( let turn = 0; turn < 12; turn++ ) {
 			const kept = new Map();
 			seen = render( { type: Panel, props: {}, children: [] }, '', kept );
+			states.forEach( ( { hooks }, own ) => kept.has( own ) || hooks.forEach( ( { end } ) => end?.() ) );
 			states = kept;
 			timers.forEach( ( timer ) => {
 				const { run } = timer;
@@ -180,12 +196,18 @@ async function open( stored, answers, more = {} ) {
 		edits,
 		requests,
 		spoken,
+		focused,
 		field: byLabel,
 		text: () => seen.map( ( { text } ) => text || '' ).join( '\n' ),
 		messages: () => Object.fromEntries( Array.from( messages, ( [ id, { text, actions } ] ) => [ id, [ text, ...Array.from( actions, ( { label, url } ) => label + ( url ? ` ${ url }` : '' ) ) ] ] ) ),
 		isChecked: () => seen.some( ( { type } ) => 'PluginPrePublishPanel' === type ),
 		async answer( id, label ) {
 			messages.get( id ).actions.find( ( action ) => label === action.label ).onClick();
+			await settle();
+		},
+		// Goes to something else in the same editor, and back.
+		async go( type, id ) {
+			Object.assign( post, { type, id } );
 			await settle();
 		},
 		async edit( values ) {
@@ -200,8 +222,8 @@ async function open( stored, answers, more = {} ) {
 			byLabel( label ).props.onFilterValueChange( value );
 			await settle();
 		},
-		async press( label ) {
-			const index = seen.findIndex( ( { text } ) => label === text );
+		async press( label, isLast = false ) {
+			const index = seen[ isLast ? 'findLastIndex' : 'findIndex' ]( ( { text } ) => label === text );
 			seen.slice( 0, index ).findLast( ( { type } ) => 'Button' === type ).props.onClick();
 			await settle();
 		},
@@ -212,8 +234,8 @@ async function open( stored, answers, more = {} ) {
 		 * @return {Object} What is sent.
 		 */
 		sent: ( options = {} ) => JSON.parse( JSON.stringify( filters.filter( ( [ name ] ) => 'editor.preSavePost' === name ).reduce( ( values, [ , filter ] ) => filter( values, options ), { id: post.id, ...edits } ) ) ),
-		async store() {
-			Object.assign( post, edits, { status: 'draft' } );
+		async store( values = {} ) {
+			Object.assign( post, edits, { status: 'auto-draft' === post.status ? 'draft' : post.status }, values );
 			Object.keys( edits ).forEach( ( name ) => delete edits[ name ] );
 			await settle();
 		},
@@ -241,7 +263,7 @@ test( 'the audience of a new page follows its area and the page above', async ()
 	assert.match( page.text(), /Choose an area first/ );
 	await page.edit( { sender: SALES } );
 	assert.deepEqual( page.edits.audience, [ rule( 4 ) ] );
-	assert.deepEqual( Array.from( page.field( 'Page above' ).props.options, ( { label } ) => label ), [ 'None, it stands at the top', 'Tools & Keys', 'Tools & Keys › Prices' ] );
+	assert.deepEqual( Array.from( page.field( 'Page above' ).props.options, ( { label } ) => label ), [ 'None, it stands at the top level', 'Tools & Keys', 'Tools & Keys › Prices' ] );
 	await page.change( 'Page above', '20' );
 	assert.deepEqual( page.edits.audience, [ rule( 4, false ) ] );
 	await page.change( 'Page above', '21' );
@@ -258,9 +280,11 @@ test( 'an audience somebody has chosen does not follow', async () => {
 	await page.edit( { audience: [ rule( 4 ), rule( 6 ) ] } );
 	await page.change( 'Page above', '20' );
 	assert.deepEqual( page.edits.audience, [ rule( 4 ), rule( 6 ) ] );
-	await page.press( 'Take over from above' );
+	assert.match( page.text(), /Audience of the page above: Department 4/ );
+	await page.press( TAKE );
 	assert.deepEqual( page.edits.audience, [ rule( 4, false ) ] );
 	assert.equal( page.spoken.length, 1 );
+	assert.deepEqual( page.focused, [ 'Take over an audience' ] );
 	assert.doesNotMatch( page.text(), /Take over/ );
 
 	const chosen = await open( { audience: [ rule( 9 ) ], status: 'draft' }, ANSWERS );
@@ -279,6 +303,16 @@ test( 'an audience somebody has emptied is sent as empty', async () => {
 	const silent = await open( {}, {} );
 	await silent.edit( { sender: SALES } );
 	assert.deepEqual( silent.sent(), { id: 7, sender: SALES } );
+	assert.match( silent.text(), /could not be loaded. The page gets its audience when you save it/ );
+	// One of their own is emptied, before there was an answer and after it.
+	for ( const answers of [ {}, ANSWERS ] ) {
+		const own = await open( {}, answers );
+		await own.edit( { sender: SALES, audience: [ rule( 9 ) ] } );
+		assert.doesNotMatch( own.text(), /gets its audience/ );
+		await own.edit( { audience: [] } );
+		await own.change( 'Page above', '20' );
+		assert.deepEqual( own.sent(), { id: 7, sender: SALES, parent: 20, audience: [] } );
+	}
 } );
 
 test( 'a page that has an area keeps its audience', async () => {
@@ -288,7 +322,7 @@ test( 'a page that has an area keeps its audience', async () => {
 	assert.deepEqual( page.sent(), { id: 7, parent: 20, audience: [] } );
 	const empty = await open( { sender: SALES, status: 'draft' }, ANSWERS );
 	assert.deepEqual( empty.sent(), { id: 7 } );
-	assert.match( empty.text(), /Take over from the area/ );
+	assert.match( empty.text(), /Audience the area gives: Department 4\n+.*Take over the audience of the area/ );
 } );
 
 test( 'with another area a page leaves the one above, and gets it back with the old one', async () => {
@@ -300,10 +334,19 @@ test( 'with another area a page leaves the one above, and gets it back with the 
 	assert.match( page.text(), /goes to the top there.*Prices stays/ );
 	await page.edit( { sender: SALES } );
 	assert.deepEqual( page.edits, {} );
-	// Once it is stored, the pages below have moved up already.
+	// The one that was chosen comes back as well, on both sides.
+	await page.change( 'Page above', '21' );
 	await page.edit( { sender: SUPPORT } );
+	await page.change( 'Page above', '20' );
+	await page.edit( { sender: SALES } );
+	assert.deepEqual( page.edits, { parent: 21 } );
+	await page.edit( { sender: SUPPORT } );
+	assert.deepEqual( page.edits, { sender: SUPPORT }, 'The one chosen there has the number that is stored.' );
+	await page.change( 'Page above', '0' );
+	// Once it is stored, the pages below have moved up already.
 	await page.store();
 	await page.edit( { sender: SALES } );
+	assert.equal( page.edits.parent, undefined, 'Nothing is known of before.' );
 	assert.match( page.text(), /goes to the top there/ );
 	assert.doesNotMatch( page.text(), /Prices stays/ );
 } );
@@ -325,17 +368,38 @@ test( 'what somebody types about a new page is sent, also if it is nothing', asy
 	assert.equal( page.field( 'Order' ).props.value, '0', 'Now it shows what is stored.' );
 } );
 
+test( 'after an undo the fields show what the page has', async () => {
+	const page = await open( { sender: SALES, menu_order: 5, review_date: '2027-05-01', status: 'draft' }, ANSWERS );
+	await page.change( 'Order', '' );
+	await page.change( 'Review date', '' );
+	assert.deepEqual( [ 'Order', 'Review date' ].map( ( label ) => page.field( label ).props.value ), [ '', '' ] );
+	await page.edit( { menu_order: 5, review_date: '2027-05-01' } );
+	assert.deepEqual( [ 'Order', 'Review date' ].map( ( label ) => page.field( label ).props.value ), [ '5', '2027-05-01' ] );
+} );
+
+test( 'a page that gets its first area keeps the one above it', async () => {
+	const page = await open( { parent: 20, status: 'draft' }, ANSWERS );
+	await page.edit( { sender: SALES } );
+	assert.equal( page.edits.parent, undefined );
+	assert.equal( page.field( 'Page above' ).props.value, '20' );
+	assert.deepEqual( page.edits.audience, [ rule( 4, false ) ] );
+} );
+
 test( 'a person can be found and is there once', async () => {
 	const page = await open( { sender: SALES, responsible: 9, responsible_name: 'Alex', status: 'publish' }, ANSWERS );
 	assert.deepEqual( Array.from( page.field( 'Responsible person' ).props.options, ( { value } ) => value ), [ '9', '5' ] );
 	await page.find( 'Responsible person', 'ki' );
-	assert.deepEqual( Array.from( page.field( 'Responsible person' ).props.options, ( { label } ) => label ), [ 'Alex', 'Robin', 'Kim' ] );
+	assert.deepEqual( Array.from( page.field( 'Responsible person' ).props.options, ( { label } ) => label ), [ 'Alex', 'Robin', 'Kim & Co (Sales & more)' ], 'Whoever starts soon as well, and nobody who has left.' );
 	await page.change( 'Responsible person', '3' );
 	assert.equal( page.edits.responsible, 3 );
 	assert.ok( page.requests.some( ( { path } ) => path.includes( 'assignments' ) ) );
 	const alone = await open( { sender: SALES }, ANSWERS, { canSearch: false } );
 	await alone.find( 'Responsible person', 'ki' );
 	assert.ok( ! alone.requests.some( ( { path } ) => path.includes( 'assignments' ) ) );
+	const down = await open( { sender: SALES }, ANSWERS, { isDown: true } );
+	await down.find( 'Responsible person', 'ki' );
+	assert.match( down.text(), /Not today.*Not today/s, 'The pages above, and the people.' );
+	assert.equal( down.field( 'Page above' ), undefined, 'It does not say that there is none.' );
 } );
 
 test( 'a page is due on the day itself', async () => {
@@ -345,14 +409,44 @@ test( 'a page is due on the day itself', async () => {
 	}
 } );
 
+test( 'a person who does not belong to the audience is said at the field', async () => {
+	const page = await open( { sender: SALES, status: 'publish', responsible: 5 }, { [ `${ SALES } 0` ]: ( { responsible } ) => ( { outsider: 3 === responsible ? 'Kim &amp; Co does not belong.' : '' } ) } );
+	assert.doesNotMatch( page.text(), /does not belong/ );
+	await page.find( 'Responsible person', 'ki' );
+	await page.change( 'Responsible person', '3' );
+	assert.match( page.text(), /Kim & Co does not belong/ );
+	assert.deepEqual( page.spoken, [ 'Kim & Co does not belong.' ] );
+	const stored = await open( { sender: SALES, status: 'publish', responsible: 3 }, { [ `${ SALES } 0` ]: { outsider: 'Kim does not belong.' } } );
+	assert.match( stored.text(), /Kim does not belong/ );
+	assert.deepEqual( stored.spoken, [], 'Nobody is interrupted when the editor opens.' );
+} );
+
+test( 'nothing is shown for a pattern in the same editor, and the page is as it was afterwards', async () => {
+	const page = await open( {}, { ...ANSWERS, [ `${ SALES } 20` ]: compared } );
+	await page.edit( { sender: SALES } );
+	await page.change( 'Page above', '20' );
+	await page.edit( { audience: [ rule( 6 ) ] } );
+	assert.deepEqual( Object.keys( page.messages() ), [ ABOVE ] );
+	await page.go( 'wp_block', 30 );
+	assert.equal( page.text(), '' );
+	assert.deepEqual( page.messages(), {} );
+	assert.deepEqual( page.sent(), { id: 30, ...page.edits } );
+	await page.go( 'intrapress_page', 7 );
+	assert.deepEqual( Object.keys( page.messages() ), [ ABOVE ] );
+	await page.answer( ABOVE, 'Leave it' );
+	await page.edit( { audience: [] } );
+	await page.go( 'wp_block', 30 );
+	await page.go( 'intrapress_page', 7 );
+	assert.equal( page.edits.audience, undefined, 'It was emptied, and stays so.' );
+	await page.edit( { audience: [ rule( 6 ) ] } );
+	assert.deepEqual( page.messages(), {}, 'It was left.' );
+} );
+
 test( 'nothing is offered if the audience could not be read', async () => {
 	const page = await open( { sender: null, audience: null, status: 'publish' }, ANSWERS );
 	assert.equal( page.text(), '' );
 	assert.deepEqual( page.sent(), { id: 7 } );
 } );
-
-const ABOVE = 'intrapress-more-readers';
-const BELOW = 'intrapress-more-readers-below';
 
 /**
  * Answers as the server does below a page for Sales: whoever else can read the page is named.
@@ -371,17 +465,53 @@ test( 'more readers than above are said as soon as it is so', async () => {
 	assert.deepEqual( page.messages(), {} );
 	assert.equal( page.isChecked(), false );
 	await page.edit( { audience: [ rule( 4 ), rule( 6 ) ] } );
-	assert.deepEqual( page.messages(), { [ ABOVE ]: [ 'Not above: Department 6 & more.', 'Take over from above', 'Leave it' ] } );
+	assert.deepEqual( page.messages(), { [ ABOVE ]: [ 'Not above: Department 6 & more.', TAKE, 'Leave it' ] } );
 	assert.equal( page.text().split( 'Not above: Department 6 & more.' ).length, 3, 'The panel says it as well, and the check before publishing.' );
 	assert.equal( page.isChecked(), true );
 	// Saving does not close it.
 	await page.store();
 	assert.deepEqual( Object.keys( page.messages() ), [ ABOVE ] );
-	await page.answer( ABOVE, 'Take over from above' );
+	await page.answer( ABOVE, TAKE );
 	assert.deepEqual( page.edits.audience, [ rule( 4 ) ] );
 	assert.deepEqual( page.messages(), {} );
 	assert.equal( page.spoken.length, 1 );
 	assert.equal( page.isChecked(), false );
+} );
+
+test( 'the check before publishing keeps the focus after the audience was taken over', async () => {
+	const page = await open( { ...STORED, status: 'draft' }, { [ `${ SALES } 20` ]: compared } );
+	await page.edit( { audience: [ rule( 6 ) ] } );
+	await page.press( TAKE, true );
+	assert.deepEqual( page.edits, {} );
+	assert.deepEqual( page.focused, [ 'Compared with the pages above and below' ] );
+	assert.equal( page.isChecked(), true );
+	assert.match( page.text(), /The audience was taken over\./ );
+	await page.edit( { audience: [ rule( 9 ) ] } );
+	assert.doesNotMatch( page.text(), /The audience was taken over\./ );
+} );
+
+test( 'if the comparison fails, nothing old stays on the screen', async () => {
+	let isDown = false;
+	const page = await open( STORED, { [ `${ SALES } 20` ]: ( data ) => {
+		if ( isDown ) {
+			throw new Error( 'Not today.' );
+		}
+		return compared( data );
+	} } );
+	await page.edit( { audience: [ rule( 6 ) ] } );
+	assert.deepEqual( Object.keys( page.messages() ), [ ABOVE ] );
+	isDown = true;
+	await page.edit( { audience: [ rule( 9 ) ] } );
+	assert.deepEqual( page.messages(), {} );
+	assert.match( page.text(), /could not be loaded\./ );
+	assert.doesNotMatch( page.text(), /gets its audience|Not above/ );
+} );
+
+test( 'a page that is out cannot take over that it is for nobody', async () => {
+	for ( const [ status, isOffered ] of [ [ 'publish', false ], [ 'draft', true ] ] ) {
+		const page = await open( { ...STORED, parent: 21, status }, ANSWERS );
+		assert.equal( page.text().includes( TAKE ), isOffered, status );
+	}
 } );
 
 test( 'what somebody leaves is not said again, but another one is', async () => {
@@ -417,8 +547,9 @@ test( 'a page above that is not known is said once', async () => {
 	assert.doesNotMatch( page.text(), /A new page gets/ );
 	assert.deepEqual( page.messages(), {} );
 	const fresh = await open( { parent: 20 }, unknown );
-	await fresh.edit( { sender: SALES, parent: 20 } );
+	await fresh.edit( { sender: SALES } );
 	assert.doesNotMatch( fresh.text(), /nothing is said here/ );
+	assert.match( fresh.text(), /A new page gets that of its area/ );
 } );
 
 test( 'pages below with more readers are named with their editor', async () => {

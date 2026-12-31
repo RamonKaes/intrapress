@@ -173,11 +173,13 @@ final class Info_Page_List {
 		}
 		$count = self::$below[ $post->ID ] ?? Places::count_below( array( $post->ID ) )[ $post->ID ];
 		if ( $count > 0 ) {
-			$text = 'trash' === $key
+			if ( 'trash' === $key ) {
 				/* translators: %s: number of pages. */
-				? _n( 'Trash (%s page below stays)', 'Trash (%s pages below stay)', $count, 'intrapress' )
+				$text = _n( 'Trash (%s page below stays)', 'Trash (%s pages below stay)', $count, 'intrapress' );
+			} else {
 				/* translators: %s: number of pages. */
-				: _n( 'Delete permanently (%s page below stays)', 'Delete permanently (%s pages below stay)', $count, 'intrapress' );
+				$text = _n( 'Delete permanently (%s page below stays)', 'Delete permanently (%s pages below stay)', $count, 'intrapress' );
+			}
 			$text = sprintf( $text, number_format_i18n( $count ) );
 			/* translators: %s: title of a page. */
 			$title           = sprintf( __( 'Page “%s”:', 'intrapress' ), Places::title( $post ) );

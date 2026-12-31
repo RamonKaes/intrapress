@@ -8,7 +8,7 @@ msgstr ""
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "MIME-Version: 1.0\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
-"POT-Creation-Date: 2026-12-31T09:36:37+00:00\n"
+"POT-Creation-Date: 2026-12-31T09:56:33+00:00\n"
 "Project-Id-Version: IntraPress 0.1.0\n"
 "Report-Msgid-Bugs-To: https://wordpress.org/support/plugin/intrapress\n"
 "X-Domain: intrapress\n"
@@ -390,7 +390,7 @@ msgstr ""
 msgid "Location of the department"
 msgstr ""
 
-msgid "As the area gives it"
+msgid "The audience its area gives"
 msgstr ""
 
 msgid "Below another page it is the audience of that one, if you may edit it. What you add here comes on top."
@@ -910,7 +910,7 @@ msgstr ""
 msgid "Place and responsibility"
 msgstr ""
 
-msgid "None, it stands at the top"
+msgid "None, it stands at the top level"
 msgstr ""
 
 msgid "Page above"
@@ -931,7 +931,7 @@ msgstr ""
 msgid "The smallest number stands first."
 msgstr ""
 
-msgid "Readers see the name and tell them about mistakes. It gives no right."
+msgid "Readers see the name, so they know whom to tell about a mistake. It gives no right."
 msgstr ""
 
 msgid "Another responsible person"
@@ -1041,12 +1041,14 @@ msgstr[1] ""
 msgid "More readers than above"
 msgstr ""
 
+#. translators: %s: number of pages.
 #, php-format
 msgid "Trash (%s page below stays)"
 msgid_plural "Trash (%s pages below stay)"
 msgstr[0] ""
 msgstr[1] ""
 
+#. translators: %s: number of pages.
 #, php-format
 msgid "Delete permanently (%s page below stays)"
 msgid_plural "Delete permanently (%s pages below stay)"
@@ -1813,7 +1815,8 @@ msgstr ""
 
 #. translators: 1: name of a sub-department, 2: name of the department it belongs to.
 #. translators: 1: title of a page, 2: its state, such as "Draft".
-#, php-format
+#. translators: 1: name of a person, 2: where they work, such as "Sales, Hamburg".
+#, js-format,php-format
 msgid "%1$s (%2$s)"
 msgstr ""
 
@@ -2517,6 +2520,7 @@ msgstr ""
 msgid "Choose a day for the next review of the page before you publish."
 msgstr ""
 
+#. translators: %s: rules of an audience, such as "Sales, Hamburg".
 #, php-format
 msgid "This page reaches people who do not see the one above it: %s."
 msgstr ""
@@ -3863,16 +3867,23 @@ msgstr ""
 msgid "You may not edit the page above, so you do not see its whole audience. A new page gets that of its area."
 msgstr ""
 
-msgid "Audience of the page above:"
+#. translators: %s: rules of an audience, such as "Sales, Hamburg".
+#, js-format
+msgid "Audience of the page above: %s"
 msgstr ""
 
-msgid "Take over from above"
+#. translators: %s: rules of an audience, such as "Sales, Hamburg".
+#, js-format
+msgid "Audience the area gives: %s"
 msgstr ""
 
-msgid "Audience the area gives:"
+msgid "Take over the audience of the area"
 msgstr ""
 
-msgid "Take over from the area"
+msgid "Compared with the pages above and below"
+msgstr ""
+
+msgid "The audience was taken over."
 msgstr ""
 
 msgid "Type a name to find somebody else."
@@ -3884,7 +3895,10 @@ msgstr ""
 msgid "Leave it"
 msgstr ""
 
-msgid "Compared with the pages above and below"
+msgid "The audiences of the area and of the page above could not be loaded."
+msgstr ""
+
+msgid "The page gets its audience when you save it."
 msgstr ""
 
 msgctxt "block title"

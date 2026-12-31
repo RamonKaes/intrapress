@@ -402,7 +402,7 @@
 	}
 
 	/**
-	 * Shows the panel.
+	 * Shows the panel of a content.
 	 *
 	 * @return {Object} Element.
 	 */
@@ -499,5 +499,16 @@
 		return el( Fragment, null, panel, check );
 	}
 
-	wp.plugins.registerPlugin( 'intrapress-audience', { render: AudiencePanel, icon: 'groups' } );
+	/**
+	 * Shows the panel while the editor has a content of the type it was opened with. In the same editor somebody can edit a pattern or a template, which has no audience.
+	 *
+	 * @return {Object|null} Element.
+	 */
+	function OwnType() {
+		const { id, type } = useSelect( ( select ) => ( { id: select( 'core/editor' ).getCurrentPostId(), type: select( 'core/editor' ).getCurrentPostType() } ), [] );
+
+		return settings.type === type ? el( AudiencePanel, { key: id } ) : null;
+	}
+
+	wp.plugins.registerPlugin( 'intrapress-audience', { render: OwnType, icon: 'groups' } );
 }( window.wp, window.intrapressAudience ) );

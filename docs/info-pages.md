@@ -61,7 +61,7 @@ Readers have to know whom to tell about a mistake, and somebody has to look at a
 
 - **A page goes live only with both.** What is out keeps them: the REST API refuses to take them away. A draft can lose them.
 - **Being responsible gives no right.** Rights come from roles only. It is no author either, whom WordPress gives rights.
-- **You can choose yourself, and people of whom you see an assignment.** Anybody else is refused in the same words as an account that does not exist, or everybody who writes pages could find out who has an account. Who sees the assignments of everybody can choose every account, also one without any. Whoever is stored already can stay.
+- **You can choose yourself, and people of whom you see an assignment.** Anybody else is refused in the same words as an account that does not exist, or everybody who writes pages could find out who has an account. Who sees the assignments of everybody can choose every account, also one without any. The block editor finds people by their assignments, so there such an account cannot be found; the classic editor and the REST API take it. Whoever is stored already can stay.
 - **Everybody who sees the page learns the name.** The ID of the account and the review date are for those who may edit the page.
 - **A page does not end.** After the review date it stays as it is.
 - The first review is due after 12 months. Another plugin can change that with [`intrapress_review_months`](hooks.md#filters). There is no setting, since the day can be changed at each page.
@@ -99,13 +99,17 @@ People change every day, and a hint that comes and goes with them would help nob
 
 The panel **Area and audience** is that of news with other words. The panel **Place and responsibility** has the rest. It asks the server as soon as an area is chosen, see [below](#what-an-editor-asks-before-saving).
 
-- **Page above** offers the pages of the area with the titles of those above each, also drafts, each with its state. With another area the page leaves the one above, and gets it back if the old area is chosen again. The panel names the pages below it that stay in the old area and move up.
-- **The audience of a new page follows** its area and the page above, until somebody chooses another one. A page nobody has touched stays as it is, as in WordPress, and the panel says what it will get. An audience that was emptied is sent as empty: otherwise the server would take it for nothing said and fill it in again. The same goes for an order
+- **Page above** offers the pages of the area with the titles of those above each, also drafts, each with its state. With another area the page leaves the one above. What was chosen for an area comes back with it, until an area is saved. With its first area a page keeps the one above it, if that has the same area or none. The panel
+  names the pages below it that stay in the old area and move up.
+- **The audience of a new page follows** its area and the page above, until somebody chooses another one. A page nobody has touched stays as it is, as in WordPress, and the panel says what it will get. An audience that was emptied is sent as empty, also one of their own: otherwise the server would take it for nothing said and fill it in again. The same goes for an order
   of 0 and a review date that was taken away.
 - **A page that has an area** gets no other audience by itself. If it has another one than the page above, or than its area gives if there is none above, there is a button to take that over. It is an ordinary change and stored with the page.
-- **More readers** than the page above, or pages below with more than this one, are said in a message as soon as it is so, before anything is saved. **Take over from above** changes the audience in the editor, **Leave it** closes the message. The panel and the check before publishing go on saying it. What was stored like that already when the editor was opened stands only there.
-- **The responsible person** is found by name among those whose assignments somebody sees. Department and location stand behind the name for those who may read them.
-- What the panel says about the responsible person and the review date is the same as in the classic editor.
+- **More readers** than the page above, or pages below with more than this one, are said in two messages as soon as it is so, before anything is saved. In the first one **Take over the audience of the page above** changes the audience in the editor, and **Leave it** closes the message. The second one links to five of the
+  pages below at most. The panel and the check before publishing go on saying it, with all of them. What was stored like that already when the editor was opened stands only there.
+- **The responsible person** is found by name among those whose assignments somebody sees, those that begin later included. Department and location stand behind the name for those who may read them.
+- What the panel says about the responsible person and the review date is the same as in the classic editor, and stands with the field.
+- **If the server does not answer,** the panel says so and changes nothing: the page keeps the one above it, and a message that may be wrong by now is closed. A new page gets its audience when it is saved.
+- **A pattern or a template** that is edited in the same editor has none of the fields. All panels of the plugin are gone meanwhile, with their messages, and come back with the page as it was.
 
 ## In the classic editor
 
@@ -114,7 +118,7 @@ The boxes have the same names and fields.
 - **Page above** offers the pages of the area in the order of the tree, without the page itself and what stands below it. It has only pages somebody sees, and also drafts, each with its state: a set of pages is put in order before it goes out. WordPress offers published pages only. A title that somebody does not see is
   named nowhere.
 - **There is no script, so that choice cannot follow the area.** It has the pages of the area the page has, or of the only one somebody has. Whoever chooses another area can choose a page above after saving. The form says before that the page goes to the top there, and names the pages below it that stay and move up.
-- **A new page** shows what it gets: whoever writes is responsible, the first review is in a year, and the mark **As the area gives it** stands for the audience. What is added beside the mark comes on top, and without it the page is for nobody. An empty order is the last place. The mark is gone as soon as the page has an area.
+- **A new page** shows what it gets: whoever writes is responsible, the first review is in a year, and the mark **The audience its area gives** stands for the audience. What is added beside the mark comes on top. Without the mark the page is only for what is added there, and for nobody if that is nothing. An empty order is the last place. The mark is gone as soon as the page has an area.
 - **The responsible person** is whoever is there now, or oneself. Everybody else is found by username or email address, as in the other forms of the plugin. The refusal is the same whether there is no account, one that somebody may not choose, or the one that is responsible already and may not be chosen: nobody learns from it whose address that is. Then a draft does not go live either, and the form
   says so. A page that is out stays out with the person and the day it had, also if its status changes with the same form.
 - **If the responsible person does not belong to the audience,** the form says so to those who see all assignments of this person. To others it says nothing, as it would tell of assignments.
