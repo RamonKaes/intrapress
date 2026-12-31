@@ -6,7 +6,7 @@ msgstr ""
 "Language-Team: German\n"
 "Last-Translator: Ramon Kaes\n"
 "MIME-Version: 1.0\n"
-"PO-Revision-Date: 2026-12-31T17:12:31+00:00\n"
+"PO-Revision-Date: 2026-12-31T17:21:22+00:00\n"
 "POT-Creation-Date: 2026-12-22T18:59:36+00:00\n"
 "Plural-Forms: nplurals=2; plural=(n != 1);\n"
 "Project-Id-Version: IntraPress 0.1.0\n"
@@ -718,22 +718,22 @@ msgstr "Du darfst für diesen Bereich keine Infoseiten anlegen."
 msgid "Select at least one page."
 msgstr "Wähle mindestens eine Seite aus."
 
-msgid "Choose an area, select the pages it needs, and create them as drafts. Each page has headings, and questions for you to answer."
+msgid "Choose an area, select the pages it needs, and create them as drafts. Each page contains headings and questions for you to answer."
 msgstr "Wähle einen Bereich und die Seiten, die er braucht, und lege sie als Entwürfe an. Jede Seite enthält Überschriften und Fragen, die du beantwortest."
 
-#. translators: 1: number of pages, 2: their titles, such as "Overview, Tasks".
+#. translators: 1: number of pages, 2: area, such as "Sales", 3: titles of the pages, such as "Overview, Tasks".
 #, php-format
-msgid "%1$s draft created: %2$s. Answer the questions in it, and publish it."
-msgid_plural "%1$s drafts created: %2$s. Answer the questions in them, and publish them."
-msgstr[0] "%1$s Entwurf angelegt: %2$s. Beantworte die Fragen darin und veröffentliche ihn."
-msgstr[1] "%1$s Entwürfe angelegt: %2$s. Beantworte die Fragen darin und veröffentliche sie."
+msgid "%1$s draft created for “%2$s”: %3$s. Answer the questions in it, and publish it."
+msgid_plural "%1$s drafts created for “%2$s”: %3$s. Answer the questions in them, and publish them."
+msgstr[0] "%1$s Entwurf für „%2$s“ angelegt: %3$s. Beantworte die Fragen darin und veröffentliche ihn."
+msgstr[1] "%1$s Entwürfe für „%2$s“ angelegt: %3$s. Beantworte die Fragen darin und veröffentliche sie."
 
-#. translators: 1: number of pages, 2: their titles, such as "Overview, Tasks".
+#. translators: 1: number of pages, 2: area, such as "Sales", 3: titles of the pages, such as "Overview, Tasks".
 #, php-format
-msgid "%1$s page was not created, because there is one by now: %2$s. Select it again if you want another one."
-msgid_plural "%1$s pages were not created, because there are some by now: %2$s. Select them again if you want others."
-msgstr[0] "%1$s Seite wurde nicht angelegt, weil es sie inzwischen gibt: %2$s. Wähle sie noch einmal aus, wenn du eine weitere möchtest."
-msgstr[1] "%1$s Seiten wurden nicht angelegt, weil es sie inzwischen gibt: %2$s. Wähle sie noch einmal aus, wenn du weitere möchtest."
+msgid "%1$s page was not created for “%2$s”, because it already exists: %3$s. Select it again if you want another one."
+msgid_plural "%1$s pages were not created for “%2$s”, because they already exist: %3$s. Select them again if you want another one of each."
+msgstr[0] "%1$s Seite wurde für „%2$s“ nicht angelegt, weil es sie schon gibt: %3$s. Wähle sie noch einmal aus, wenn du eine weitere möchtest."
+msgstr[1] "%1$s Seiten wurden für „%2$s“ nicht angelegt, weil es sie schon gibt: %3$s. Wähle sie noch einmal aus, wenn du von jeder eine weitere möchtest."
 
 msgid "Area"
 msgstr "Bereich"
@@ -743,20 +743,20 @@ msgstr "Vorschläge anzeigen"
 
 #. translators: %s: name of an area, such as "Sales, Hamburg".
 #, php-format
-msgid "Suggestions for %s"
-msgstr "Vorschläge für %s"
+msgid "Suggestions for “%s”"
+msgstr "Vorschläge für „%s“"
 
 #. translators: 1: audience, such as "Sales with sub-departments", 2: date.
 #, php-format
 msgid "Each page gets the audience “%1$s” and the review date %2$s. It has no responsible person, since you do not belong to this site. You can change all of this before you publish."
-msgstr "Jede Seite bekommt die Zielgruppe „%1$s“ und das Prüfdatum %2$s. Sie hat keine verantwortliche Person, weil du nicht zu dieser Website gehörst. Das alles kannst du ändern, bevor du veröffentlichst."
+msgstr "Jede Seite bekommt die Zielgruppe „%1$s“ und das Prüfdatum %2$s. Sie hat keine verantwortliche Person, weil du nicht zu dieser Website gehörst. Das alles kannst du ändern, bevor du die Seite veröffentlichst."
 
 #, php-format
 msgid "Each page gets the audience “%1$s”, you as the responsible person, and the review date %2$s. You can change all of this before you publish."
-msgstr "Jede Seite bekommt die Zielgruppe „%1$s“, dich als verantwortliche Person und das Prüfdatum %2$s. Das alles kannst du ändern, bevor du veröffentlichst."
+msgstr "Jede Seite bekommt die Zielgruppe „%1$s“, dich als verantwortliche Person und das Prüfdatum %2$s. Das alles kannst du ändern, bevor du die Seite veröffentlichst."
 
 msgid "Each page you select is created as a draft at the top level of this area. Until you publish it, only you and others who may edit pages of this area see it."
-msgstr "Jede Seite, die du auswählst, wird als Entwurf auf der obersten Ebene dieses Bereichs angelegt. Bis du sie veröffentlichst, sehen sie nur du und andere, die Seiten dieses Bereichs bearbeiten dürfen."
+msgstr "Jede Seite, die du auswählst, wird als Entwurf auf der obersten Ebene dieses Bereichs angelegt. Bis du sie veröffentlichst, ist sie nur für dich und andere sichtbar, die Seiten dieses Bereichs bearbeiten dürfen."
 
 msgid "Create Drafts"
 msgstr "Entwürfe anlegen"
@@ -765,7 +765,7 @@ msgid "Here you create the first pages of an area. Choose the area, select the p
 msgstr "Hier legst du die ersten Seiten eines Bereichs an. Wähle den Bereich und die Seiten, die du brauchst, und lege sie an. Die Entwürfe sehen nur du und alle, die Seiten dieses Bereichs bearbeiten dürfen."
 
 msgid "The questions in a page are for you. Readers do not see them, even if you publish a page without answering them."
-msgstr "Die Fragen in einer Seite sind für dich. Leser sehen sie nicht, auch wenn du eine Seite veröffentlichst, ohne sie zu beantworten."
+msgstr "Die Fragen auf einer Seite sind für dich. Leser sehen sie nicht, auch wenn du die Seite veröffentlichst, ohne die Fragen zu beantworten."
 
 msgid "All pages are created at the top level of the area. You can put one below another one when you edit it."
 msgstr "Alle Seiten werden auf der obersten Ebene des Bereichs angelegt. Beim Bearbeiten kannst du eine unter eine andere stellen."
@@ -773,8 +773,8 @@ msgstr "Alle Seiten werden auf der obersten Ebene des Bereichs angelegt. Beim Be
 msgid "Already There"
 msgstr "Schon vorhanden"
 
-msgid "Below a suggestion stand the pages of the area that were created from it or have its title, as far as you see them. You can create another one all the same."
-msgstr "Unter einem Vorschlag stehen die Seiten des Bereichs, die daraus angelegt wurden oder so heißen, soweit du sie siehst. Du kannst trotzdem eine weitere anlegen."
+msgid "Below each suggestion are the pages of the area that were created from it or have the same title, if you may see them. You can still create another one."
+msgstr "Unter jedem Vorschlag stehen die Seiten des Bereichs, die daraus angelegt wurden oder genauso heißen, wenn du sie sehen darfst. Du kannst trotzdem eine weitere anlegen."
 
 msgid "Own Suggestions"
 msgstr "Eigene Vorschläge"

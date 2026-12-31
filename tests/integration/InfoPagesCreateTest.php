@@ -224,7 +224,7 @@ final class InfoPagesCreateTest extends WP_UnitTestCase {
 		Info_Pages::add( $area, array( $area ), array( 'post_title' => 'Prices', 'menu_order' => 4 ) ); // phpcs:ignore WordPress.Arrays.ArrayDeclarationSpacing -- One page.
 		$html = $this->open();
 		$this->assertSame( array( 'Overview' => '', 'Tasks' => '', 'Instructions' => '' ), self::existing( $html ) ); // phpcs:ignore WordPress.Arrays.ArrayDeclarationSpacing -- One line.
-		$this->assertStringContainsString( 'Suggestions for Sales', $html );
+		$this->assertStringContainsString( 'Suggestions for “Sales”', $html );
 		$this->assertStringContainsString( 'Each page gets the audience “Sales with sub-departments”, you as the responsible person', $html );
 		$this->assertStringContainsString( 'only you and others who may edit pages of this area see it', $html );
 		$this->assertStringContainsString( 'cb-select-all', $html );
@@ -251,7 +251,7 @@ final class InfoPagesCreateTest extends WP_UnitTestCase {
 		}
 
 		$html = $this->open( array( 'area' => $area, 'created' => $ids ) ); // phpcs:ignore WordPress.Arrays.ArrayDeclarationSpacing -- One address.
-		$this->assertSame( array( 'success' => '2 drafts created: Overview, Tasks. Answer the questions in them, and publish them.' ), self::messages( $html ) );
+		$this->assertSame( array( 'success' => '2 drafts created for “Sales”: Overview, Tasks. Answer the questions in them, and publish them.' ), self::messages( $html ) );
 		$this->assertSame( array( 'Overview' => 'Already there: Overview (Draft)', 'Tasks' => 'Already there: Tasks (Draft)', 'Instructions' => '' ), self::existing( $html ) ); // phpcs:ignore WordPress.Arrays.ArrayDeclarationSpacing -- One line.
 		foreach ( array( 'Overview', 'Overview (Draft)' ) as $text ) {
 			$this->assertMatchesRegularExpression( sprintf( '/<a href="[^"]*post\.php\?post=%d&[^"]*action=edit">%s<\/a>/', $pages[0]->ID, preg_quote( $text, '/' ) ), $html );
@@ -279,7 +279,7 @@ final class InfoPagesCreateTest extends WP_UnitTestCase {
 		);
 		foreach ( $areas as $name => list( $query, $first ) ) {
 			$html = $this->open( $query );
-			$this->assertStringContainsString( "Suggestions for $name<", $html );
+			$this->assertStringContainsString( "Suggestions for “{$name}”<", $html );
 			$this->assertSame( $first, array_key_first( self::existing( $html ) ), $name );
 			$this->assertStringContainsString( "<option value=\"{$query['area']}\" selected='selected'>", $html );
 		}
@@ -405,8 +405,8 @@ final class InfoPagesCreateTest extends WP_UnitTestCase {
 		$this->assertSame( array( 'Tasks', 'Overview' ), self::titles() );
 		$this->assertSame(
 			array(
-				'success' => '1 draft created: Overview. Answer the questions in it, and publish it.',
-				'warning' => '1 page was not created, because there is one by now: Tasks. Select it again if you want another one.',
+				'success' => '1 draft created for “Sales”: Overview. Answer the questions in it, and publish it.',
+				'warning' => '1 page was not created for “Sales”, because it already exists: Tasks. Select it again if you want another one.',
 			),
 			self::messages( $this->open( array( 'created' => (string) self::pages()[1]->ID, 'skipped' => (string) self::pages()[0]->ID ) ) ) // phpcs:ignore WordPress.Arrays.ArrayDeclarationSpacing -- One address.
 		);
@@ -494,7 +494,7 @@ final class InfoPagesCreateTest extends WP_UnitTestCase {
 			if ( 'update_post_metadata' === $where ) {
 				$this->assertSame(
 					array(
-						'success' => '1 draft created: Overview. Answer the questions in it, and publish it.',
+						'success' => '1 draft created for “Sales”: Overview. Answer the questions in it, and publish it.',
 						'error'   => 'The responsible person and the review date could not be stored. Please try again.',
 					),
 					self::messages( $answer )

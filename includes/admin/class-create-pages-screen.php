@@ -305,7 +305,7 @@ final class Create_Pages_Screen {
 		if ( $choices instanceof WP_Error ) {
 			wp_admin_notice( esc_html( $choices->get_error_message() ), array( 'type' => 'error' ) );
 		} elseif ( null !== $choices ) {
-			echo '<p>' . esc_html__( 'Choose an area, select the pages it needs, and create them as drafts. Each page has headings, and questions for you to answer.', 'intrapress' ) . '</p>';
+			echo '<p>' . esc_html__( 'Choose an area, select the pages it needs, and create them as drafts. Each page contains headings and questions for you to answer.', 'intrapress' ) . '</p>';
 			self::show_areas( $choices );
 			self::show_suggestions();
 		}
@@ -327,10 +327,10 @@ final class Create_Pages_Screen {
 			self::$result
 		);
 		$texts = array(
-			/* translators: 1: number of pages, 2: their titles, such as "Overview, Tasks". */
-			'success' => self::sentence( _n( '%1$s draft created: %2$s. Answer the questions in it, and publish it.', '%1$s drafts created: %2$s. Answer the questions in them, and publish them.', count( $links['created'] ), 'intrapress' ), $links['created'] ),
-			/* translators: 1: number of pages, 2: their titles, such as "Overview, Tasks". */
-			'warning' => self::sentence( _n( '%1$s page was not created, because there is one by now: %2$s. Select it again if you want another one.', '%1$s pages were not created, because there are some by now: %2$s. Select them again if you want others.', count( $links['skipped'] ), 'intrapress' ), $links['skipped'] ),
+			/* translators: 1: number of pages, 2: area, such as "Sales", 3: titles of the pages, such as "Overview, Tasks". */
+			'success' => self::sentence( _n( '%1$s draft created for “%2$s”: %3$s. Answer the questions in it, and publish it.', '%1$s drafts created for “%2$s”: %3$s. Answer the questions in them, and publish them.', count( $links['created'] ), 'intrapress' ), $links['created'] ),
+			/* translators: 1: number of pages, 2: area, such as "Sales", 3: titles of the pages, such as "Overview, Tasks". */
+			'warning' => self::sentence( _n( '%1$s page was not created for “%2$s”, because it already exists: %3$s. Select it again if you want another one.', '%1$s pages were not created for “%2$s”, because they already exist: %3$s. Select them again if you want another one of each.', count( $links['skipped'] ), 'intrapress' ), $links['skipped'] ),
 			'error'   => esc_html( self::$error ),
 		);
 		foreach ( array_filter( $texts ) as $type => $html ) {
@@ -345,16 +345,16 @@ final class Create_Pages_Screen {
 	}
 
 	/**
-	 * Returns a sentence with a number of pages and links to them.
+	 * Returns a sentence with a number of pages, their area and links to them.
 	 *
 	 * @since 0.1.0
 	 *
-	 * @param string   $text  Sentence, with a place for the number and one for the links.
+	 * @param string   $text  Sentence, with places for the number, the area and the links.
 	 * @param string[] $links Links, as HTML.
 	 * @return string HTML. Empty without a page.
 	 */
 	private static function sentence( string $text, array $links ): string {
-		return array() === $links ? '' : sprintf( esc_html( $text ), esc_html( number_format_i18n( count( $links ) ) ), implode( esc_html( wp_get_list_item_separator() ), $links ) );
+		return null === self::$area || array() === $links ? '' : sprintf( esc_html( $text ), esc_html( number_format_i18n( count( $links ) ) ), esc_html( Senders::name( self::$area ) ), implode( esc_html( wp_get_list_item_separator() ), $links ) );
 	}
 
 	/**
@@ -409,7 +409,7 @@ final class Create_Pages_Screen {
 			return;
 		}
 		/* translators: %s: name of an area, such as "Sales, Hamburg". */
-		echo '<h2>' . esc_html( sprintf( __( 'Suggestions for %s', 'intrapress' ), Senders::name( self::$area ) ) ) . '</h2>';
+		echo '<h2>' . esc_html( sprintf( __( 'Suggestions for “%s”', 'intrapress' ), Senders::name( self::$area ) ) ) . '</h2>';
 		$rules = New_Page::audience( self::$area, 0 );
 		$names = is_array( $rules ) ? array_map( static fn ( Rule $rule ): string => $rule->label(), $rules ) : array();
 		$given = Details::of( 0 )->filled();
@@ -449,7 +449,7 @@ final class Create_Pages_Screen {
 			array(
 				'id'      => 'existing',
 				'title'   => __( 'Already There', 'intrapress' ),
-				'content' => '<p>' . esc_html__( 'Below a suggestion stand the pages of the area that were created from it or have its title, as far as you see them. You can create another one all the same.', 'intrapress' ) . '</p>',
+				'content' => '<p>' . esc_html__( 'Below each suggestion are the pages of the area that were created from it or have the same title, if you may see them. You can still create another one.', 'intrapress' ) . '</p>',
 			)
 		);
 		$screen->add_help_tab(

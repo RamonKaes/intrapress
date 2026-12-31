@@ -8,7 +8,7 @@ msgstr ""
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "MIME-Version: 1.0\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
-"POT-Creation-Date: 2026-12-31T17:12:26+00:00\n"
+"POT-Creation-Date: 2026-12-31T17:21:20+00:00\n"
 "Project-Id-Version: IntraPress 0.1.0\n"
 "Report-Msgid-Bugs-To: https://wordpress.org/support/plugin/intrapress\n"
 "X-Domain: intrapress\n"
@@ -718,20 +718,20 @@ msgstr ""
 msgid "Select at least one page."
 msgstr ""
 
-msgid "Choose an area, select the pages it needs, and create them as drafts. Each page has headings, and questions for you to answer."
+msgid "Choose an area, select the pages it needs, and create them as drafts. Each page contains headings and questions for you to answer."
 msgstr ""
 
-#. translators: 1: number of pages, 2: their titles, such as "Overview, Tasks".
+#. translators: 1: number of pages, 2: area, such as "Sales", 3: titles of the pages, such as "Overview, Tasks".
 #, php-format
-msgid "%1$s draft created: %2$s. Answer the questions in it, and publish it."
-msgid_plural "%1$s drafts created: %2$s. Answer the questions in them, and publish them."
+msgid "%1$s draft created for “%2$s”: %3$s. Answer the questions in it, and publish it."
+msgid_plural "%1$s drafts created for “%2$s”: %3$s. Answer the questions in them, and publish them."
 msgstr[0] ""
 msgstr[1] ""
 
-#. translators: 1: number of pages, 2: their titles, such as "Overview, Tasks".
+#. translators: 1: number of pages, 2: area, such as "Sales", 3: titles of the pages, such as "Overview, Tasks".
 #, php-format
-msgid "%1$s page was not created, because there is one by now: %2$s. Select it again if you want another one."
-msgid_plural "%1$s pages were not created, because there are some by now: %2$s. Select them again if you want others."
+msgid "%1$s page was not created for “%2$s”, because it already exists: %3$s. Select it again if you want another one."
+msgid_plural "%1$s pages were not created for “%2$s”, because they already exist: %3$s. Select them again if you want another one of each."
 msgstr[0] ""
 msgstr[1] ""
 
@@ -743,7 +743,7 @@ msgstr ""
 
 #. translators: %s: name of an area, such as "Sales, Hamburg".
 #, php-format
-msgid "Suggestions for %s"
+msgid "Suggestions for “%s”"
 msgstr ""
 
 #. translators: 1: audience, such as "Sales with sub-departments", 2: date.
@@ -773,7 +773,7 @@ msgstr ""
 msgid "Already There"
 msgstr ""
 
-msgid "Below a suggestion stand the pages of the area that were created from it or have its title, as far as you see them. You can create another one all the same."
+msgid "Below each suggestion are the pages of the area that were created from it or have the same title, if you may see them. You can still create another one."
 msgstr ""
 
 msgid "Own Suggestions"
