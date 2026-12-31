@@ -111,7 +111,7 @@ final class Content_List {
 			return $columns;
 		}
 		$ours = array(
-			self::SENDER   => __( 'Sender', 'intrapress' ),
+			self::SENDER   => Senders::label( $type, 'sender' ),
 			self::AUDIENCE => __( 'Audience', 'intrapress' ),
 		);
 		if ( ! in_array( $type, Senders::types(), true ) ) {

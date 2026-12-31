@@ -522,8 +522,7 @@ final class Content_Form {
 		$reason = null === $error ? __( 'Please try again.', 'intrapress' ) : self::reason( $error );
 
 		return in_array( $post->post_type, Senders::types(), true )
-			/* translators: %s: reason, a whole sentence. */
-			? sprintf( __( 'Sender and audience were not changed. %s', 'intrapress' ), $reason )
+			? sprintf( Senders::label( $post->post_type, 'sender_kept' ), $reason )
 			/* translators: %s: reason, a whole sentence. */
 			: sprintf( __( 'The audience was not changed. %s', 'intrapress' ), $reason );
 	}

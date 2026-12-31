@@ -186,10 +186,10 @@ final class Publication {
 		return match ( true ) {
 			! self::is_title( $title )  => self::missing( 'title', __( 'Add a title before you publish. Lists and links show nothing else.', 'intrapress' ) ),
 			$sender instanceof WP_Error => $sender,
-			null === $sender            => self::missing( 'sender', __( 'Choose in whose name you write before you publish.', 'intrapress' ) ),
+			null === $sender            => self::missing( 'sender', Senders::label( $type, 'sender_missing' ) ),
 			$areas instanceof WP_Error  => $areas,
 			array() === $areas          => self::missing( 'audience', __( 'Choose for whom it is meant before you publish. Without an audience nobody sees it.', 'intrapress' ) ),
-			! Capabilities::may_address( Audiences::module( $type ), $sender )( $areas ) => new WP_Error( 'intrapress_cannot_publish', __( 'Sorry, you are not allowed to publish this in the name of its sender for everybody it is meant for.', 'intrapress' ), array( 'status' => rest_authorization_required_code() ) ),
+			! Capabilities::may_address( Audiences::module( $type ), $sender )( $areas ) => new WP_Error( 'intrapress_cannot_publish', __( 'Sorry, you are not allowed to publish this in the name of its area for everybody it is meant for.', 'intrapress' ), array( 'status' => rest_authorization_required_code() ) ),
 			default                     => null,
 		};
 	}

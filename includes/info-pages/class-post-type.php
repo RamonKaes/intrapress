@@ -148,6 +148,27 @@ final class Post_Type {
 			'item_updated'             => __( 'Info page updated.', 'intrapress' ),
 			'item_link'                => _x( 'Info Page Link', 'navigation link block title', 'intrapress' ),
 			'item_link_description'    => _x( 'A link to an info page.', 'navigation link block description', 'intrapress' ),
+		) + self::area_labels();
+	}
+
+	/**
+	 * Returns the texts for the sender, see `Senders::label()`. It is the same for a page, but there people look for a place and not for a name.
+	 *
+	 * @since 0.1.0
+	 *
+	 * @return array<string, string>
+	 */
+	private static function area_labels(): array {
+		return array(
+			'intrapress_sender'              => __( 'Area', 'intrapress' ),
+			'intrapress_sender_and_audience' => __( 'Area and audience', 'intrapress' ),
+			'intrapress_sender_field'        => __( 'Area', 'intrapress' ),
+			/* translators: %s: name of the area a page belongs to. */
+			'intrapress_sender_is'           => __( 'Area: %s', 'intrapress' ),
+			'intrapress_sender_help'         => __( 'The page stands among those of this area. Everybody who sees it reads the name.', 'intrapress' ),
+			'intrapress_sender_missing'      => __( 'Choose the area of the page before you publish.', 'intrapress' ),
+			/* translators: %s: reason, a whole sentence. */
+			'intrapress_sender_kept'         => __( 'Area and audience were not changed. %s', 'intrapress' ),
 		);
 	}
 

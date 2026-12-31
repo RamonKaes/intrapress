@@ -8,7 +8,7 @@ msgstr ""
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "MIME-Version: 1.0\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
-"POT-Creation-Date: 2026-12-30T20:49:12+00:00\n"
+"POT-Creation-Date: 2026-12-31T08:22:24+00:00\n"
 "Project-Id-Version: IntraPress 0.1.0\n"
 "Report-Msgid-Bugs-To: https://wordpress.org/support/plugin/intrapress\n"
 "X-Domain: intrapress\n"
@@ -372,18 +372,10 @@ msgstr ""
 msgid "Assignments list"
 msgstr ""
 
-msgid "Sender and audience"
-msgstr ""
-
 msgid "Audience"
 msgstr ""
 
 msgid "Add the whole organization"
-msgstr ""
-
-#. translators: %s: name of the area in whose name a content is written.
-#, js-format,php-format
-msgid "Written in the name of: %s"
 msgstr ""
 
 msgid "Nobody"
@@ -395,16 +387,7 @@ msgstr ""
 msgid "All departments at a location"
 msgstr ""
 
-msgid "Sender"
-msgstr ""
-
-msgid "Written in the name of"
-msgstr ""
-
 msgid "Location of the department"
-msgstr ""
-
-msgid "Everybody who gets it reads this name above it."
 msgstr ""
 
 msgid "Nobody yet. A content reaches only those you choose here."
@@ -674,10 +657,6 @@ msgid "It is a draft now. Nobody it is meant for sees it until you publish it ag
 msgstr ""
 
 msgid "Please try again."
-msgstr ""
-
-#, php-format
-msgid "Sender and audience were not changed. %s"
 msgstr ""
 
 #, php-format
@@ -1863,13 +1842,10 @@ msgstr ""
 msgid "Add a title before you publish. Lists and links show nothing else."
 msgstr ""
 
-msgid "Choose in whose name you write before you publish."
-msgstr ""
-
 msgid "Choose for whom it is meant before you publish. Without an audience nobody sees it."
 msgstr ""
 
-msgid "Sorry, you are not allowed to publish this in the name of its sender for everybody it is meant for."
+msgid "Sorry, you are not allowed to publish this in the name of its area for everybody it is meant for."
 msgstr ""
 
 msgid "Sorry, you are not allowed to move this to the Trash or out of it."
@@ -1977,16 +1953,41 @@ msgstr ""
 msgid "Rule %1$s of the audience: %2$s"
 msgstr ""
 
+msgid "Sender"
+msgstr ""
+
+msgid "Sender and audience"
+msgstr ""
+
+msgid "Written in the name of"
+msgstr ""
+
+#. translators: %s: name of the area in whose name a content is written.
+#, php-format
+msgid "Written in the name of: %s"
+msgstr ""
+
+msgid "Everybody who gets it reads this name above it."
+msgstr ""
+
+msgid "Choose in whose name you write before you publish."
+msgstr ""
+
+#. translators: %s: reason, a whole sentence.
+#, php-format
+msgid "Sender and audience were not changed. %s"
+msgstr ""
+
 msgid "This content has several senders, or one that this version does not know."
 msgstr ""
 
 msgid "Organization"
 msgstr ""
 
-msgid "You are not allowed to write in the name of this sender."
+msgid "You are not allowed to write in the name of this area."
 msgstr ""
 
-msgid "You are not allowed to write to everybody this content is meant for in the name of this sender."
+msgid "You are not allowed to write to everybody this content is meant for in the name of this area."
 msgstr ""
 
 msgid "A person cannot be the sender. Choose the area in whose name you write."
@@ -2446,6 +2447,25 @@ msgstr ""
 
 msgctxt "navigation link block description"
 msgid "A link to an info page."
+msgstr ""
+
+msgid "Area and audience"
+msgstr ""
+
+#. translators: %s: name of the area a page belongs to.
+#, php-format
+msgid "Area: %s"
+msgstr ""
+
+msgid "The page stands among those of this area. Everybody who sees it reads the name."
+msgstr ""
+
+msgid "Choose the area of the page before you publish."
+msgstr ""
+
+#. translators: %s: reason, a whole sentence.
+#, php-format
+msgid "Area and audience were not changed. %s"
 msgstr ""
 
 msgid "IntraPress info pages"

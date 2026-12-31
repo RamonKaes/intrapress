@@ -6,7 +6,7 @@ msgstr ""
 "Language-Team: German\n"
 "Last-Translator: Ramon Kaes\n"
 "MIME-Version: 1.0\n"
-"PO-Revision-Date: 2026-12-30T20:49:15+00:00\n"
+"PO-Revision-Date: 2026-12-31T08:22:25+00:00\n"
 "POT-Creation-Date: 2026-12-22T18:59:36+00:00\n"
 "Plural-Forms: nplurals=2; plural=(n != 1);\n"
 "Project-Id-Version: IntraPress 0.1.0\n"
@@ -372,19 +372,11 @@ msgstr "Navigation der Zuordnungsliste"
 msgid "Assignments list"
 msgstr "Zuordnungsliste"
 
-msgid "Sender and audience"
-msgstr "Absender und Zielgruppe"
-
 msgid "Audience"
 msgstr "Zielgruppe"
 
 msgid "Add the whole organization"
 msgstr "Ganze Organisation hinzufügen"
-
-#. translators: %s: name of the area in whose name a content is written.
-#, js-format,php-format
-msgid "Written in the name of: %s"
-msgstr "Geschrieben im Namen von: %s"
 
 msgid "Nobody"
 msgstr "Niemand"
@@ -395,17 +387,8 @@ msgstr "Abteilungen"
 msgid "All departments at a location"
 msgstr "Alle Abteilungen an einem Standort"
 
-msgid "Sender"
-msgstr "Absender"
-
-msgid "Written in the name of"
-msgstr "Geschrieben im Namen von"
-
 msgid "Location of the department"
 msgstr "Standort der Abteilung"
-
-msgid "Everybody who gets it reads this name above it."
-msgstr "Alle, die es bekommen, lesen diesen Namen darüber."
 
 msgid "Nobody yet. A content reaches only those you choose here."
 msgstr "Noch niemand. Ein Inhalt erreicht nur, wen du hier auswählst."
@@ -675,10 +658,6 @@ msgstr "Es ist jetzt ein Entwurf. Niemand, für den es bestimmt ist, sieht es, b
 
 msgid "Please try again."
 msgstr "Bitte versuche es noch einmal."
-
-#, php-format
-msgid "Sender and audience were not changed. %s"
-msgstr "Absender und Zielgruppe wurden nicht geändert. %s"
 
 #, php-format
 msgid "The audience was not changed. %s"
@@ -1863,14 +1842,11 @@ msgstr "Sie muss eine Abteilung, einen Standort oder eine Region oder eine Posit
 msgid "Add a title before you publish. Lists and links show nothing else."
 msgstr "Gib einen Titel ein, bevor du veröffentlichst. Listen und Links zeigen nichts anderes."
 
-msgid "Choose in whose name you write before you publish."
-msgstr "Wähle, in wessen Namen du schreibst, bevor du veröffentlichst."
-
 msgid "Choose for whom it is meant before you publish. Without an audience nobody sees it."
 msgstr "Wähle, für wen es bestimmt ist, bevor du veröffentlichst. Ohne Zielgruppe sieht es niemand."
 
-msgid "Sorry, you are not allowed to publish this in the name of its sender for everybody it is meant for."
-msgstr "Du darfst dies nicht im Namen des Absenders für alle veröffentlichen, für die es bestimmt ist."
+msgid "Sorry, you are not allowed to publish this in the name of its area for everybody it is meant for."
+msgstr "Du darfst das leider nicht im Namen seines Bereichs für alle veröffentlichen, für die es bestimmt ist."
 
 msgid "Sorry, you are not allowed to move this to the Trash or out of it."
 msgstr "Du darfst dies nicht in den Papierkorb verschieben oder daraus wiederherstellen."
@@ -1977,17 +1953,42 @@ msgstr "Der Standort ist ein Entwurf oder liegt im Papierkorb. Neue Inhalte kön
 msgid "Rule %1$s of the audience: %2$s"
 msgstr "Regel %1$s der Zielgruppe: %2$s"
 
+msgid "Sender"
+msgstr "Absender"
+
+msgid "Sender and audience"
+msgstr "Absender und Zielgruppe"
+
+msgid "Written in the name of"
+msgstr "Geschrieben im Namen von"
+
+#. translators: %s: name of the area in whose name a content is written.
+#, js-format,php-format
+msgid "Written in the name of: %s"
+msgstr "Geschrieben im Namen von: %s"
+
+msgid "Everybody who gets it reads this name above it."
+msgstr "Alle, die es bekommen, lesen diesen Namen darüber."
+
+msgid "Choose in whose name you write before you publish."
+msgstr "Wähle, in wessen Namen du schreibst, bevor du veröffentlichst."
+
+#. translators: %s: reason, a whole sentence.
+#, php-format
+msgid "Sender and audience were not changed. %s"
+msgstr "Absender und Zielgruppe wurden nicht geändert. %s"
+
 msgid "This content has several senders, or one that this version does not know."
 msgstr "Dieser Inhalt hat mehrere Absender oder einen, den diese Version nicht kennt."
 
 msgid "Organization"
 msgstr "Organisation"
 
-msgid "You are not allowed to write in the name of this sender."
-msgstr "Du darfst nicht im Namen dieses Absenders schreiben."
+msgid "You are not allowed to write in the name of this area."
+msgstr "Du darfst nicht im Namen dieses Bereichs schreiben."
 
-msgid "You are not allowed to write to everybody this content is meant for in the name of this sender."
-msgstr "Du darfst im Namen dieses Absenders nicht an alle schreiben, für die dieser Inhalt bestimmt ist."
+msgid "You are not allowed to write to everybody this content is meant for in the name of this area."
+msgstr "Du darfst im Namen dieses Bereichs nicht allen schreiben, für die dieser Inhalt bestimmt ist."
 
 msgid "A person cannot be the sender. Choose the area in whose name you write."
 msgstr "Eine Person kann nicht der Absender sein. Wähle den Bereich aus, in dessen Namen du schreibst."
@@ -2447,6 +2448,25 @@ msgstr "Link zu einer Infoseite"
 msgctxt "navigation link block description"
 msgid "A link to an info page."
 msgstr "Ein Link zu einer Infoseite."
+
+msgid "Area and audience"
+msgstr "Bereich und Zielgruppe"
+
+#. translators: %s: name of the area a page belongs to.
+#, php-format
+msgid "Area: %s"
+msgstr "Bereich: %s"
+
+msgid "The page stands among those of this area. Everybody who sees it reads the name."
+msgstr "Die Seite steht bei denen dieses Bereichs. Alle, die sie sehen, lesen den Namen."
+
+msgid "Choose the area of the page before you publish."
+msgstr "Wähle den Bereich der Seite, bevor du sie veröffentlichst."
+
+#. translators: %s: reason, a whole sentence.
+#, php-format
+msgid "Area and audience were not changed. %s"
+msgstr "Bereich und Zielgruppe wurden nicht geändert. %s"
 
 msgid "IntraPress info pages"
 msgstr "IntraPress-Infoseiten"

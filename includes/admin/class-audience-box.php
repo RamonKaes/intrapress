@@ -57,7 +57,7 @@ final class Audience_Box {
 	 */
 	public static function add( string $type ): void {
 		if ( in_array( $type, Audiences::types(), true ) ) {
-			add_meta_box( 'intrapress-audience', self::has_sender( $type ) ? __( 'Sender and audience', 'intrapress' ) : __( 'Audience', 'intrapress' ), array( self::class, 'show' ), $type, 'side', 'core', array( '__back_compat_meta_box' => true ) );
+			add_meta_box( 'intrapress-audience', self::has_sender( $type ) ? Senders::label( $type, 'sender_and_audience' ) : __( 'Audience', 'intrapress' ), array( self::class, 'show' ), $type, 'side', 'core', array( '__back_compat_meta_box' => true ) );
 		}
 	}
 
@@ -98,7 +98,7 @@ final class Audience_Box {
 		}
 		wp_nonce_field( self::FORM . '_' . $post->ID, self::FORM . '_nonce', false );
 		if ( null !== $senders ) {
-			self::show_sender( Senders::of( $post->ID ), $senders, 'auto-draft' === $post->post_status );
+			self::show_sender( $post, Senders::of( $post->ID ), $senders );
 		}
 		self::show_rules( $rules, $post->ID );
 		if ( $choices->is_empty() ) {
@@ -116,17 +116,17 @@ final class Audience_Box {
 	 *
 	 * @since 0.1.0
 	 *
+	 * @param WP_Post             $post    Content.
 	 * @param Scope|WP_Error|null $sender  Sender, null if none is chosen yet, or why it is not known.
 	 * @param Sender_Choices      $choices What can be chosen.
-	 * @param bool                $is_new  Whether the content is new.
 	 */
-	private static function show_sender( Scope|WP_Error|null $sender, Sender_Choices $choices, bool $is_new ): void {
+	private static function show_sender( WP_Post $post, Scope|WP_Error|null $sender, Sender_Choices $choices ): void {
+		$type = $post->post_type;
 		if ( $sender instanceof WP_Error || $choices->is_empty() ) {
-			/* translators: %s: name of the area in whose name a content is written. */
-			echo '<p>' . esc_html( sprintf( __( 'Written in the name of: %s', 'intrapress' ), null === $sender ? __( 'Nobody', 'intrapress' ) : Labels::area( $sender instanceof Scope ? $sender : null ) ) ) . '</p>';
+			echo '<p>' . esc_html( sprintf( Senders::label( $type, 'sender_is' ), null === $sender ? __( 'Nobody', 'intrapress' ) : Labels::area( $sender instanceof Scope ? $sender : null ) ) ) . '</p>';
 			return;
 		}
-		$chosen = null === $sender && $is_new ? Senders::from_key( $choices->only ) : $sender;
+		$chosen = null === $sender && 'auto-draft' === $post->post_status ? Senders::from_key( $choices->only ) : $sender;
 		$values = null === $chosen ? array( '', '' ) : $choices->values( $chosen );
 		$other  = '';
 		if ( null !== $chosen && null === $values ) {
@@ -140,14 +140,14 @@ final class Audience_Box {
 		}
 		$areas .= self::group( __( 'Departments', 'intrapress' ), self::options( $choices->departments, 'department-', $values[0] ) );
 		$areas .= self::group( __( 'All departments at a location', 'intrapress' ), self::options( $choices->locations, 'location-', $values[0] ) );
-		echo '<fieldset aria-describedby="intrapress-audience-sender-help"><legend class="screen-reader-text">' . esc_html__( 'Sender', 'intrapress' ) . '</legend>';
+		echo '<fieldset aria-describedby="intrapress-audience-sender-help"><legend class="screen-reader-text">' . esc_html( Senders::label( $type, 'sender' ) ) . '</legend>';
 		// Whoever saves an old form means what they have chosen in it, and not what it was opened with. That can also be an area that is only suggested for a new item.
 		printf( '<input type="hidden" name="%1$s[sender_shown]" value="%2$s" />', esc_attr( self::FORM ), esc_attr( null === $chosen ? '' : Senders::key( $chosen ) ) );
-		self::show_list( 'sender', __( 'Written in the name of', 'intrapress' ), $areas );
+		self::show_list( 'sender', Senders::label( $type, 'sender_field' ), $areas );
 		if ( array() !== $choices->departments && array() !== $choices->places ) {
 			self::show_list( 'sender_place', __( 'Location of the department', 'intrapress' ), Choices::option( '', $choices->has_all_places || Scope_Type::Department === $chosen?->type ? __( 'All locations', 'intrapress' ) : __( '— Select —', 'intrapress' ), $values[1] ) . self::options( $choices->places, '', $values[1] ) );
 		}
-		echo '<p><span class="description" id="intrapress-audience-sender-help">' . esc_html__( 'Everybody who gets it reads this name above it.', 'intrapress' ) . '</span></p></fieldset>';
+		echo '<p><span class="description" id="intrapress-audience-sender-help">' . esc_html( Senders::label( $type, 'sender_help' ) ) . '</span></p></fieldset>';
 	}
 
 	/**

@@ -95,6 +95,10 @@ final class Audience_Panel {
 			'all'     => self::audience( $choices ),
 			'own'     => self::audience( $own ),
 			'senders' => null === $senders ? null : array(
+				'title'        => Senders::label( $type, 'sender_and_audience' ),
+				'field'        => Senders::label( $type, 'sender_field' ),
+				'is'           => Senders::label( $type, 'sender_is' ),
+				'help'         => Senders::label( $type, 'sender_help' ),
 				'whole'        => array_map(
 					static fn ( Scope $area ): array => array(
 						'value' => Senders::key( $area ),
