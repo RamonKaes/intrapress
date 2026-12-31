@@ -264,12 +264,12 @@ test( 'the audience of a new page follows its area and the page above', async ()
 	assert.match( page.text(), /Choose an area first/ );
 	await page.edit( { sender: SALES } );
 	assert.deepEqual( page.edits.audience, [ rule( 4 ) ] );
-	assert.deepEqual( Array.from( page.field( 'Page above' ).props.options, ( { label } ) => label ), [ 'None, it stands at the top level', 'Tools & Keys', 'Tools & Keys › Prices' ] );
-	await page.change( 'Page above', '20' );
+	assert.deepEqual( Array.from( page.field( 'Parent' ).props.options, ( { label } ) => label ), [ 'None, it stands at the top level', 'Tools & Keys', 'Tools & Keys › Prices' ] );
+	await page.change( 'Parent', '20' );
 	assert.deepEqual( page.edits.audience, [ rule( 4, false ) ] );
-	await page.change( 'Page above', '21' );
+	await page.change( 'Parent', '21' );
 	assert.deepEqual( page.sent().audience, [], 'The page above is for nobody.' );
-	await page.change( 'Page above', '0' );
+	await page.change( 'Parent', '0' );
 	assert.deepEqual( page.edits.audience, [ rule( 4 ) ] );
 	await page.edit( { sender: SUPPORT } );
 	assert.deepEqual( page.edits.audience, [ rule( 6 ) ] );
@@ -284,7 +284,7 @@ test( 'what a page got for one place is not sent with another one', async () => 
 	await page.edit( {} );
 	assert.deepEqual( page.sent().audience, [ rule( 6 ) ] );
 	await page.edit( { sender: SALES } );
-	await page.change( 'Page above', '20' );
+	await page.change( 'Parent', '20' );
 	assert.deepEqual( page.sent().audience, [ rule( 4, false ) ] );
 	// There is no answer for a page below this one.
 	await page.edit( { parent: 22 } );
@@ -307,7 +307,7 @@ test( 'an audience somebody has chosen does not follow', async () => {
 	const page = await open( {}, ANSWERS );
 	await page.edit( { sender: SALES } );
 	await page.edit( { audience: [ rule( 4 ), rule( 6 ) ] } );
-	await page.change( 'Page above', '20' );
+	await page.change( 'Parent', '20' );
 	assert.deepEqual( page.edits.audience, [ rule( 4 ), rule( 6 ) ] );
 	assert.match( page.text(), /Audience of the page above: Department 4/ );
 	await page.press( TAKE );
@@ -339,14 +339,14 @@ test( 'an audience somebody has emptied is sent as empty', async () => {
 		await own.edit( { sender: SALES, audience: [ rule( 9 ) ] } );
 		assert.doesNotMatch( own.text(), /gets its audience/ );
 		await own.edit( { audience: [] } );
-		await own.change( 'Page above', '20' );
+		await own.change( 'Parent', '20' );
 		assert.deepEqual( own.sent(), { id: 7, sender: SALES, parent: 20, audience: [] } );
 	}
 } );
 
 test( 'a page that has an area keeps its audience', async () => {
 	const page = await open( { sender: SALES, audience: [ rule( 4 ) ], status: 'publish' }, ANSWERS );
-	await page.change( 'Page above', '20' );
+	await page.change( 'Parent', '20' );
 	await page.edit( { audience: [] } );
 	assert.deepEqual( page.sent(), { id: 7, parent: 20, audience: [] } );
 	const empty = await open( { sender: SALES, status: 'draft' }, ANSWERS );
@@ -364,14 +364,14 @@ test( 'with another area a page leaves the one above, and gets it back with the 
 	await page.edit( { sender: SALES } );
 	assert.deepEqual( page.edits, {} );
 	// The one that was chosen comes back as well, on both sides.
-	await page.change( 'Page above', '21' );
+	await page.change( 'Parent', '21' );
 	await page.edit( { sender: SUPPORT } );
-	await page.change( 'Page above', '20' );
+	await page.change( 'Parent', '20' );
 	await page.edit( { sender: SALES } );
 	assert.deepEqual( page.edits, { parent: 21 } );
 	await page.edit( { sender: SUPPORT } );
 	assert.deepEqual( page.edits, { sender: SUPPORT }, 'The one chosen there has the number that is stored.' );
-	await page.change( 'Page above', '0' );
+	await page.change( 'Parent', '0' );
 	// Once it is stored, the pages below have moved up already.
 	await page.store();
 	await page.edit( { sender: SALES } );
@@ -410,7 +410,7 @@ test( 'a page that gets its first area keeps the one above it', async () => {
 	const page = await open( { parent: 20, status: 'draft' }, ANSWERS );
 	await page.edit( { sender: SALES } );
 	assert.equal( page.edits.parent, undefined );
-	assert.equal( page.field( 'Page above' ).props.value, '20' );
+	assert.equal( page.field( 'Parent' ).props.value, '20' );
 	assert.deepEqual( page.edits.audience, [ rule( 4, false ) ] );
 } );
 
@@ -428,7 +428,7 @@ test( 'a person can be found and is there once', async () => {
 	const down = await open( { sender: SALES }, ANSWERS, { isDown: true } );
 	await down.find( 'Responsible person', 'ki' );
 	assert.match( down.text(), /Not today.*Not today/s, 'The pages above, and the people.' );
-	assert.equal( down.field( 'Page above' ), undefined, 'It does not say that there is none.' );
+	assert.equal( down.field( 'Parent' ), undefined, 'It does not say that there is none.' );
 } );
 
 test( 'a search that is given up is over', async () => {
@@ -484,7 +484,7 @@ test( 'a person who does not belong to the audience is said at the field', async
 test( 'nothing is shown for a pattern in the same editor, and the page is as it was afterwards', async () => {
 	const page = await open( {}, { ...ANSWERS, [ `${ SALES } 20` ]: compared } );
 	await page.edit( { sender: SALES } );
-	await page.change( 'Page above', '20' );
+	await page.change( 'Parent', '20' );
 	await page.edit( { audience: [ rule( 6 ) ] } );
 	assert.deepEqual( Object.keys( page.messages() ), [ ABOVE ] );
 	await page.change( 'Order', '0' );

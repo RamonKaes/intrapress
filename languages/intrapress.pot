@@ -8,7 +8,7 @@ msgstr ""
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "MIME-Version: 1.0\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
-"POT-Creation-Date: 2026-12-31T10:23:17+00:00\n"
+"POT-Creation-Date: 2026-12-31T10:34:18+00:00\n"
 "Project-Id-Version: IntraPress 0.1.0\n"
 "Report-Msgid-Bugs-To: https://wordpress.org/support/plugin/intrapress\n"
 "X-Domain: intrapress\n"
@@ -385,6 +385,9 @@ msgid "Departments"
 msgstr ""
 
 msgid "All departments at a location"
+msgstr ""
+
+msgid "It counts for a department only."
 msgstr ""
 
 msgid "Location of the department"
@@ -913,7 +916,7 @@ msgstr ""
 msgid "None, it stands at the top level"
 msgstr ""
 
-msgid "Page above"
+msgid "Parent"
 msgstr ""
 
 msgid "The pages of its area. With another area it goes to the top there."

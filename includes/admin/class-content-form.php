@@ -134,6 +134,30 @@ final class Content_Form {
 	}
 
 	/**
+	 * Shows the label of a field in a box, as WordPress does it in the box "Page Attributes".
+	 *
+	 * @since 0.1.0
+	 *
+	 * @param string $field_id ID of the field.
+	 * @param string $text     Label.
+	 */
+	public static function show_label( string $field_id, string $text ): void {
+		printf( '<p class="post-attributes-label-wrapper"><label class="post-attributes-label" for="%1$s">%2$s</label></p>', esc_attr( $field_id ), esc_html( $text ) );
+	}
+
+	/**
+	 * Shows the title of a group of fields in a box, in line with the labels. A `legend` stands further right and closer to what is above it, and the plugin has no styles of its own.
+	 *
+	 * @since 0.1.0
+	 *
+	 * @param string $title_id ID of the title. The group names it with `aria-labelledby`.
+	 * @param string $text     Title.
+	 */
+	public static function show_title( string $title_id, string $text ): void {
+		printf( '<p class="post-attributes-label-wrapper"><span class="post-attributes-label" id="%1$s">%2$s</span></p>', esc_attr( $title_id ), esc_html( $text ) );
+	}
+
+	/**
 	 * Has the fields of a type stored together with sender and audience. The content does not go live before, nor if they could not be stored. One that is there already for those it is meant for stays.
 	 *
 	 * @since 0.1.0

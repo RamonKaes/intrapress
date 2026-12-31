@@ -147,7 +147,10 @@ final class Audience_Box {
 		printf( '<input type="hidden" name="%1$s[sender_shown]" value="%2$s" />', esc_attr( self::FORM ), esc_attr( null === $chosen ? '' : Senders::key( $chosen ) ) );
 		self::show_list( 'sender', Senders::label( $type, 'sender_field' ), $areas );
 		if ( array() !== $choices->departments && array() !== $choices->places ) {
-			self::show_list( 'sender_place', __( 'Location of the department', 'intrapress' ), Choices::option( '', $choices->has_all_places || Scope_Type::Department === $chosen?->type ? __( 'All locations', 'intrapress' ) : __( '— Select —', 'intrapress' ), $values[1] ) . self::options( $choices->places, '', $values[1] ) );
+			$places = Choices::option( '', $choices->has_all_places || Scope_Type::Department === $chosen?->type ? __( 'All locations', 'intrapress' ) : __( '— Select —', 'intrapress' ), $values[1] ) . self::options( $choices->places, '', $values[1] );
+			// Without a script the list stays there for every sender.
+			$help = array() === $choices->whole && array() === $choices->locations ? '' : __( 'It counts for a department only.', 'intrapress' );
+			self::show_list( 'sender_place', __( 'Location of the department', 'intrapress' ), $places, $help );
 		}
 		echo '<p class="description" id="intrapress-audience-sender-help">' . esc_html( Senders::label( $type, 'sender_help' ) ) . '</p></fieldset>';
 	}
@@ -188,7 +191,8 @@ final class Audience_Box {
 			self::show_offer( $post );
 			return;
 		}
-		echo '<fieldset><legend class="post-attributes-label">' . esc_html__( 'Chosen audience', 'intrapress' ) . '</legend>';
+		printf( '<fieldset aria-labelledby="%s-chosen">', esc_attr( self::FORM ) );
+		Content_Form::show_title( self::FORM . '-chosen', __( 'Chosen audience', 'intrapress' ) );
 		foreach ( $rules as $rule ) {
 			printf(
 				'<p><input type="hidden" name="%1$s[shown][]" value="%2$s" /><label><input type="checkbox" name="%1$s[kept][]" value="%2$s" checked="checked" /> %3$s</label></p>',
@@ -235,7 +239,8 @@ final class Audience_Box {
 	 */
 	private static function show_new( Audience_Choices $choices ): void {
 		$select = __( '— Select —', 'intrapress' );
-		echo '<fieldset aria-describedby="intrapress-audience-help"><legend class="post-attributes-label">' . esc_html__( 'Add people by their work', 'intrapress' ) . '</legend>';
+		printf( '<fieldset aria-labelledby="%s-new" aria-describedby="intrapress-audience-help">', esc_attr( self::FORM ) );
+		Content_Form::show_title( self::FORM . '-new', __( 'Add people by their work', 'intrapress' ) );
 		echo '<p class="description" id="intrapress-audience-help">' . esc_html__( 'What you choose here has to apply together, such as Sales in Hamburg. Add others separately.', 'intrapress' ) . '</p>';
 		self::show_list( 'department', __( 'Department', 'intrapress' ), Choices::option( '', $choices->has_all_departments ? __( 'Any department', 'intrapress' ) : $select, null ) . self::options( $choices->departments ) );
 		printf( '<p><label><input type="checkbox" name="%1$s[sub_departments]" value="1" checked="checked" /> %2$s</label></p>', esc_attr( self::FORM ), esc_html__( 'With all sub-departments, also those that are added later', 'intrapress' ) );
@@ -258,10 +263,16 @@ final class Audience_Box {
 	 * @param string $name    Name of the field.
 	 * @param string $label   Label.
 	 * @param string $options Options, escaped.
+	 * @param string $help    What has to be known about it, or empty.
 	 */
-	private static function show_list( string $name, string $label, string $options ): void {
+	private static function show_list( string $name, string $label, string $options, string $help = '' ): void {
+		$field_id = self::FORM . "-$name";
+		Content_Form::show_label( $field_id, $label );
 		// phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- `Choices::option()` escapes the options.
-		printf( '<p><label for="%1$s-%2$s" class="post-attributes-label">%3$s</label><br /><select name="%1$s[%2$s]" id="%1$s-%2$s" class="widefat">%4$s</select></p>', esc_attr( self::FORM ), esc_attr( $name ), esc_html( $label ), $options );
+		printf( '<select name="%1$s[%2$s]" id="%3$s" class="widefat"%4$s>%5$s</select>', esc_attr( self::FORM ), esc_attr( $name ), esc_attr( $field_id ), '' === $help ? '' : sprintf( ' aria-describedby="%s-help"', esc_attr( $field_id ) ), $options );
+		if ( '' !== $help ) {
+			printf( '<p class="description" id="%1$s-help">%2$s</p>', esc_attr( $field_id ), esc_html( $help ) );
+		}
 	}
 
 	/**

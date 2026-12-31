@@ -207,7 +207,7 @@
 			Flex,
 			{ direction: 'column', gap: 2, align: 'stretch' },
 			el( ComboboxControl, {
-				label: __( 'Page above', 'intrapress' ),
+				label: __( 'Parent', 'intrapress' ),
 				help: __( 'A page of the same area.', 'intrapress' ),
 				value: String( isThere ? parent : 0 ),
 				options: [

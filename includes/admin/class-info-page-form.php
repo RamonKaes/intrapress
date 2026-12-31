@@ -214,8 +214,9 @@ final class Info_Page_Form implements Own_Fields {
 			foreach ( $places as $place ) {
 				$options .= Choices::option( $place['id'], str_repeat( "\u{00A0}", 3 * $place['level'] ) . $place['title'], $shown );
 			}
+			Content_Form::show_label( 'parent_id', __( 'Parent', 'intrapress' ) );
 			// phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- `Choices::option()` escapes the options.
-			printf( '<p><label for="parent_id" class="post-attributes-label">%1$s</label><br /><select name="parent_id" id="parent_id" class="widefat" aria-describedby="%2$s-above-help">%3$s</select></p>', esc_html__( 'Page above', 'intrapress' ), esc_attr( self::FORM ), $options );
+			printf( '<select name="parent_id" id="parent_id" class="widefat" aria-describedby="%1$s-above-help">%2$s</select>', esc_attr( self::FORM ), $options );
 			// Whoever saves an old form means what they have chosen in it, see `Tree_Changes`.
 			printf( '<input type="hidden" name="%1$s" value="%2$d" />', esc_attr( Tree_Queries::SHOWN ), (int) $shown );
 			$help = array(
@@ -227,9 +228,9 @@ final class Info_Page_Form implements Own_Fields {
 			$help = array( __( 'Choose an area and save. Then the pages it can stand below are here.', 'intrapress' ) );
 		}
 		printf( '<p class="description" id="%1$s-above-help">%2$s</p>', esc_attr( self::FORM ), esc_html( implode( ' ', array_filter( $help ) ) ) );
+		Content_Form::show_label( 'menu_order', __( 'Order', 'intrapress' ) );
 		printf(
-			'<p><label for="menu_order" class="post-attributes-label">%1$s</label><br /><input type="number" name="menu_order" id="menu_order" class="small-text" step="1" value="%2$s" aria-describedby="%3$s-order-help" /></p><p class="description" id="%3$s-order-help">%4$s</p>',
-			esc_html__( 'Order', 'intrapress' ),
+			'<input type="number" name="menu_order" id="menu_order" class="small-text" step="1" value="%1$s" aria-describedby="%2$s-order-help" /><p class="description" id="%2$s-order-help">%3$s</p>',
 			esc_attr( $is_new && 0 === $post->menu_order ? '' : (string) $post->menu_order ),
 			esc_attr( self::FORM ),
 			esc_html( $is_new ? __( 'The smallest number stands first. Without one the page comes behind the others.', 'intrapress' ) : __( 'The smallest number stands first.', 'intrapress' ) )
@@ -256,25 +257,26 @@ final class Info_Page_Form implements Own_Fields {
 		$rules       = Audiences::of( $post_id );
 		$is_outsider = null !== $person && is_array( $rules ) && array() !== $rules && false === Responsible::belongs_to( $person->ID, $rules );
 		self::show_shown( 'responsible', (string) ( $person->ID ?? '' ) );
+		Content_Form::show_label( self::FORM . '-responsible', Field::Responsible->label() );
 		// phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- `Choices::option()` escapes the options.
-		printf( '<p><label for="%1$s-responsible" class="post-attributes-label">%2$s</label><br /><select name="%1$s[responsible]" id="%1$s-responsible" class="widefat" aria-describedby="%4$s%1$s-responsible-help">%3$s</select></p>', esc_attr( self::FORM ), esc_html( Field::Responsible->label() ), $options, esc_attr( $is_outsider ? self::FORM . '-outsider ' : '' ) );
+		printf( '<select name="%1$s[responsible]" id="%1$s-responsible" class="widefat" aria-describedby="%3$s%1$s-responsible-help">%2$s</select>', esc_attr( self::FORM ), $options, esc_attr( $is_outsider ? self::FORM . '-outsider ' : '' ) );
 		if ( $is_outsider ) {
 			printf( '<p id="%1$s-outsider"><strong>%2$s</strong></p>', esc_attr( self::FORM ), esc_html( self::outsider( $person->display_name ) ) );
 		}
 		printf( '<p class="description" id="%1$s-responsible-help">%2$s</p>', esc_attr( self::FORM ), esc_html__( 'Readers see the name, so they know whom to tell about a mistake. It gives no right.', 'intrapress' ) );
 		if ( current_user_can( Capabilities::READ_SOME_ASSIGNMENTS ) ) {
+			Content_Form::show_label( self::FORM . '-person', __( 'Another responsible person', 'intrapress' ) );
 			printf(
-				'<p><label for="%1$s-person" class="post-attributes-label">%2$s</label><br /><input type="text" name="%1$s[person]" id="%1$s-person" class="widefat" autocapitalize="none" autocorrect="off" value="" aria-describedby="%1$s-person-help" /></p><p class="description" id="%1$s-person-help">%3$s</p>',
+				'<input type="text" name="%1$s[person]" id="%1$s-person" class="widefat" autocapitalize="none" autocorrect="off" value="" aria-describedby="%1$s-person-help" /><p class="description" id="%1$s-person-help">%2$s</p>',
 				esc_attr( self::FORM ),
-				esc_html__( 'Another responsible person', 'intrapress' ),
 				esc_html__( 'Username or email address.', 'intrapress' )
 			);
 		}
 		self::show_shown( 'review', $details->review_date );
+		Content_Form::show_label( self::FORM . '-review', Field::Review->label() );
 		printf(
-			'<p><label for="%1$s-review" class="post-attributes-label">%2$s</label><br /><input type="date" name="%1$s[review]" id="%1$s-review" min="%3$s" max="%4$s" value="%5$s" aria-describedby="%6$s%1$s-review-help" /></p>',
+			'<input type="date" name="%1$s[review]" id="%1$s-review" min="%2$s" max="%3$s" value="%4$s" aria-describedby="%5$s%1$s-review-help" />',
 			esc_attr( self::FORM ),
-			esc_html( Field::Review->label() ),
 			esc_attr( Days::FIRST ),
 			esc_attr( Days::LAST ),
 			esc_attr( $details->review_date ),

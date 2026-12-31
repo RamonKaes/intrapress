@@ -99,7 +99,7 @@ People change every day, and a hint that comes and goes with them would help nob
 
 The panel **Area and audience** is that of news with other words. The panel **Place and responsibility** has the rest. It asks the server as soon as an area is chosen, see [below](#what-an-editor-asks-before-saving).
 
-- **Page above** offers the pages of the area with the titles of those above each, also drafts, each with its state. With another area the page leaves the one above. What was chosen for an area comes back with it, until an area is saved. With its first area a page keeps the one above it, if that has the same area or none. The panel
+- **Parent** offers the pages of the area with the titles of those above each, also drafts, each with its state. With another area the page leaves the one above. What was chosen for an area comes back with it, until an area is saved. With its first area a page keeps the one above it, if that has the same area or none. The panel
   names the pages below it that stay in the old area and move up.
 - **The audience of a new page follows** its area and the page above, until somebody chooses another one. A page nobody has touched stays as it is, as in WordPress, and the panel says what it will get. With another area or page above, what it got for the old one is gone at once, so nobody saves it with the new one. An audience that was emptied is sent as empty, also one of their own: otherwise the server would take it for nothing said and fill it in again. The same goes for an order
   of 0 and a review date that was taken away.
@@ -115,7 +115,7 @@ The panel **Area and audience** is that of news with other words. The panel **Pl
 
 The boxes have the same names and fields.
 
-- **Page above** offers the pages of the area in the order of the tree, without the page itself and what stands below it. It has only pages somebody sees, and also drafts, each with its state: a set of pages is put in order before it goes out. WordPress offers published pages only. A title that somebody does not see is
+- **Parent** offers the pages of the area in the order of the tree, without the page itself and what stands below it. It has only pages somebody sees, and also drafts, each with its state: a set of pages is put in order before it goes out. WordPress offers published pages only. A title that somebody does not see is
   named nowhere. A page above that has no area yet stands in the list of the pages below it only.
 - **There is no script, so that choice cannot follow the area.** It has the pages of the area the page has, or of the only one somebody has. Whoever chooses another area can choose a page above after saving. The form says before that the page goes to the top there, and names the pages below it that stay and move up.
 - **A new page** shows what it gets: whoever writes is responsible, the first review is in a year, and the mark **The audience its area gives** stands for the audience. What is added beside the mark comes on top. Without the mark the page is only for what is added there, and for nobody if that is nothing. An empty order is the last place. The mark is gone as soon as the page has an area.

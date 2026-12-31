@@ -453,6 +453,8 @@ final class NewsFormTest extends WP_UnitTestCase {
 		$html = $this->box( array( Audience_Box::class, 'show' ), $this->open() );
 		$this->assertSame( array( '*', 'organization', 'human_resources', "department-$it", "department-$sales", "location-$berlin", "location-$munich" ), $options( $html, 'sender' ), 'Who may write in every name chooses one.' );
 		$this->assertSame( array( '*', "$berlin", "$munich" ), $options( $html, 'sender_place' ) );
+		$only = 'It counts for a department only.';
+		$this->assertStringContainsString( $only, $html, 'The list stays there for a location or the whole organization.' );
 
 		$this->log_in( 'head_of_department' );
 		$html = $this->box( array( Audience_Box::class, 'show' ), $this->open() );
@@ -464,6 +466,7 @@ final class NewsFormTest extends WP_UnitTestCase {
 		$html = $this->box( array( Audience_Box::class, 'show' ), $this->open() );
 		$this->assertSame( array( '', "department-$sales*" ), $options( $html, 'sender' ) );
 		$this->assertSame( array( '', "$munich*" ), $options( $html, 'sender_place' ) );
+		$this->assertStringNotContainsString( $only, $html, 'There is nothing but departments.' );
 
 		$whole = $this->box( array( Audience_Box::class, 'show' ), News::add( "department-$sales", array( "departments-$sales" ), array( 'post_status' => 'draft' ) ) );
 		$this->assertSame( array( '', "department-$sales*" ), $options( $whole, 'sender' ), 'The department is there once, also if somebody else has chosen it at all locations.' );

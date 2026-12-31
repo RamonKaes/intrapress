@@ -104,10 +104,10 @@ final class News_Form implements Own_Fields {
 		self::show_mark( Field::Urgent, $details->is_urgent, __( 'Stands in front of all others until its end.', 'intrapress' ) );
 		self::show_mark( Field::Pinned, $details->is_pinned, __( 'Stands in front of those that are not pinned.', 'intrapress' ) );
 		$is_missing = $details->is_urgent && null === $details->end;
+		Content_Form::show_label( self::FORM . '-end', Field::End->label() );
 		printf(
-			'<p><label for="%1$s-end" class="post-attributes-label">%2$s</label><br /><input type="datetime-local" name="%1$s[end]" id="%1$s-end" value="%3$s" aria-describedby="%1$s-end-help%4$s" /></p>',
+			'<input type="datetime-local" name="%1$s[end]" id="%1$s-end" value="%2$s" aria-describedby="%1$s-end-help%3$s" />',
 			esc_attr( self::FORM ),
-			esc_html( Field::End->label() ),
 			esc_attr( null === $details->end ? '' : get_date_from_gmt( $details->end, 'Y-m-d\TH:i' ) ),
 			esc_attr( $is_missing ? ' ' . self::FORM . '-end-missing' : '' )
 		);

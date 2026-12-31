@@ -23,6 +23,7 @@ use IntraPress\Tests\Support\Assignments;
 use IntraPress\Tests\Support\Departments;
 use IntraPress\Tests\Support\Grants;
 use IntraPress\Tests\Support\Info_Pages;
+use IntraPress\Tests\Support\Locations;
 use IntraPress\Tests\Support\News;
 use IntraPress\Visibility\Tree_Queries;
 use WP_Screen;
@@ -832,6 +833,32 @@ final class InfoPagesFormTest extends WP_UnitTestCase {
 		$this->assertStringStartsWith( 'Due for review From this day on', $read( 'review' ) );
 		$this->with( $page, array( "department-$this->sales" ) );
 		$this->assertStringStartsWith( 'Readers see the name', $read( 'responsible' ) );
+	}
+
+	/**
+	 * Labels, titles of groups and hints are named by an ID. One that is not there says nothing, and nobody sees that.
+	 */
+	public function test_every_field_and_group_has_its_name(): void {
+		$this->log_in();
+		Locations::add();
+		$page = $this->page( $this->sales, $this->page( $this->sales ) );
+		ob_start();
+		Audience_Box::show( get_post( $page ) );
+		$html = new \DOMDocument();
+		$html->loadHTML( '<?xml encoding="UTF-8"><body>' . ob_get_clean() . $this->box( $page ) . '</body>', LIBXML_NOERROR );
+		$path  = new \DOMXPath( $html );
+		$names = array();
+		foreach ( $path->query( '//*[@aria-labelledby or @aria-describedby]' ) as $element ) {
+			foreach ( explode( ' ', trim( $element->getAttribute( 'aria-labelledby' ) . ' ' . $element->getAttribute( 'aria-describedby' ) ) ) as $id ) {
+				$this->assertSame( 1, $path->query( "//*[@id='$id']" )->length, $id );
+			}
+		}
+		foreach ( $path->query( '//select | //fieldset | //input[not(@type="hidden")]' ) as $element ) {
+			$label   = $path->query( "//label[@for='{$element->getAttribute( 'id' )}'] | ancestor::label | legend | //*[@id='{$element->getAttribute( 'aria-labelledby' )}']", $element );
+			$names[] = trim( (string) $label->item( 0 )?->textContent ); // phpcs:ignore WordPress.NamingConventions.ValidVariableName -- A name of PHP.
+		}
+		$this->assertNotContains( '', $names );
+		$this->assertSame( array(), array_diff( array( 'Area', 'Location of the department', 'Chosen audience', 'Add people by their work', 'Parent', 'Order', 'Responsible person', 'Review date' ), $names ) );
 	}
 
 	/**
