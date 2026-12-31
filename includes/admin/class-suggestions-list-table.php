@@ -63,10 +63,12 @@ final class Suggestions_List_Table extends WP_List_Table {
 		$suggestions    = null === $set ? array() : Suggestions::of( $set );
 		$this->items    = $suggestions;
 		$this->existing = Creation::existing( $this->area, $suggestions );
+		// Not before the pages are known, since the first column depends on them.
+		$this->_column_headers = array( $this->get_columns(), get_hidden_columns( $this->screen ), array(), 'title' );
 	}
 
 	/**
-	 * Returns the columns.
+	 * Returns the columns. The box that selects all rows is absent as soon as one of the pages is there, or a single click would make them all once more.
 	 *
 	 * @since 0.1.0
 	 *
@@ -74,7 +76,7 @@ final class Suggestions_List_Table extends WP_List_Table {
 	 */
 	public function get_columns(): array {
 		return array(
-			'cb'          => '<input type="checkbox" />',
+			'cb'          => array() === array_filter( $this->existing ) ? '<input type="checkbox" />' : '',
 			'title'       => __( 'Page', 'intrapress' ),
 			'description' => __( 'Description', 'intrapress' ),
 		);
@@ -150,7 +152,7 @@ final class Suggestions_List_Table extends WP_List_Table {
 	protected function column_title( $item ): string {
 		$id    = $this->id( $item );
 		$title = sprintf( '<strong><label for="%1$s">%2$s</label></strong>', esc_attr( $id ), esc_html( $item->title ) );
-		$pages = array_map( array( self::class, 'page' ), $this->existing[ $item->key ] ?? array() );
+		$pages = array_map( static fn ( WP_Post $page ): string => self::page( $page, Places::title_with_state( $page ) ), $this->existing[ $item->key ] ?? array() );
 		if ( array() === $pages ) {
 			return $title;
 		}
@@ -164,11 +166,11 @@ final class Suggestions_List_Table extends WP_List_Table {
 	 *
 	 * @since 0.1.0
 	 *
-	 * @param WP_Post $page Page.
-	 * @return string
+	 * @param WP_Post $page  Page.
+	 * @param string  $title Title, escaped.
+	 * @return string HTML.
 	 */
-	private static function page( WP_Post $page ): string {
-		$title   = Places::title_with_state( $page );
+	public static function page( WP_Post $page, string $title ): string {
 		$address = get_edit_post_link( $page->ID, 'raw' ) ?? ( 'publish' === $page->post_status ? get_permalink( $page ) : null );
 
 		return is_string( $address ) ? sprintf( '<a href="%1$s">%2$s</a>', esc_url( $address ), $title ) : $title;

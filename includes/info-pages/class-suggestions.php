@@ -243,7 +243,7 @@ final class Suggestions {
 				),
 				'intrapress/page-getting-here'      => self::page(
 					__( 'Getting Here and Parking', 'intrapress' ),
-					__( 'The way by public transport, by car, by bicycle and on foot, parking, and access without steps.', 'intrapress' ),
+					__( 'How to get here by public transport, by car, by bicycle or on foot, parking, and step-free access.', 'intrapress' ),
 					self::heading( __( 'By Public Transport', 'intrapress' ) ),
 					self::question( __( 'Which line and which stop, and how far is it from there?', 'intrapress' ) ),
 					self::heading( __( 'By Car', 'intrapress' ) ),
@@ -252,7 +252,7 @@ final class Suggestions {
 					self::question( __( 'Where may staff and visitors park, and do they need a permit?', 'intrapress' ) ),
 					self::heading( __( 'By Bicycle and on Foot', 'intrapress' ) ),
 					self::question( __( 'Where can bicycles be parked, and which entrance is open?', 'intrapress' ) ),
-					self::heading( __( 'Access Without Steps', 'intrapress' ) ),
+					self::heading( __( 'Step-Free Access', 'intrapress' ) ),
 					self::question( __( 'Which entrance, elevators and parking spaces can be used without steps?', 'intrapress' ) )
 				),
 				'intrapress/page-canteen'           => self::page(
@@ -287,10 +287,10 @@ final class Suggestions {
 				),
 				'intrapress/page-tasks'               => self::page(
 					__( 'Tasks', 'intrapress' ),
-					__( 'What the department takes care of, and what others do.', 'intrapress' ),
+					__( 'What the department takes care of, and what others take care of.', 'intrapress' ),
 					self::heading( __( 'What We Take Care Of', 'intrapress' ) ),
 					self::item( __( 'Which task, and for whom?', 'intrapress' ) ),
-					self::heading( __( 'What Others Do', 'intrapress' ) ),
+					self::heading( __( 'What Others Take Care Of', 'intrapress' ) ),
 					self::question( __( 'Which requests often arrive here by mistake, and who takes care of them?', 'intrapress' ) )
 				),
 				'intrapress/page-instructions'        => self::page(

@@ -36,14 +36,15 @@ final class Creation {
 	 * @since 0.1.0
 	 *
 	 * @param int[]         $created IDs of the new pages.
-	 * @param int           $skipped Number of suggestions of which there is a page whoever chose them did not know of.
+	 * @param int[]         $skipped IDs of pages that are there by now, one for each suggestion no page was made from.
 	 * @param WP_Error|null $error   Why something was not made, or null.
 	 *
 	 * @phpstan-param list<int> $created
+	 * @phpstan-param list<int> $skipped
 	 */
 	private function __construct(
 		public readonly array $created = array(),
-		public readonly int $skipped = 0,
+		public readonly array $skipped = array(),
 		public readonly ?WP_Error $error = null,
 	) {}
 
@@ -145,10 +146,11 @@ final class Creation {
 			$existing = self::existing( $area, $chosen );
 			$order    = New_Page::order( $area, 0 );
 			$created  = array();
-			$skipped  = 0;
+			$skipped  = array();
 			foreach ( $chosen as $suggestion ) {
-				if ( array() !== array_diff( array_column( $existing[ $suggestion->key ], 'ID' ), $known[ $suggestion->key ] ?? array() ) ) {
-					++$skipped;
+				$new = array_values( array_diff( array_column( $existing[ $suggestion->key ], 'ID' ), $known[ $suggestion->key ] ?? array() ) );
+				if ( array() !== $new ) {
+					$skipped[] = $new[0];
 					continue;
 				}
 				$id = self::add( $suggestion, $area, $rules, $order + count( $created ) );

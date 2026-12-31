@@ -164,10 +164,10 @@ They are block patterns, one category for each kind of area. So WordPress offers
 
 **Info Pages > Create Pages** makes several of them at once: choose the area, select pages, create. A department and a location have a link to it in their lists. The choice has the areas in whose name somebody may write, and who has none does not see the screen.
 
-- **Each page is a draft at the top level of the area,** with what [a new page](#what-a-new-page-begins-with) gets there. The screen says for whom they are meant and when they are due for review. No page is put below another one, or publishing one would depend on the other.
-- **Pages that are there already are named,** with a link: those that were made from the same suggestion, whatever they are called now, and those with its title. It names only pages that whoever looks sees, and none in the Trash. Such a suggestion can be selected all the same.
-- **Two clicks make no second page.** The form sends which pages it named. If there is another one by the time the request has the lock, the page is not made, and the screen says so.
-- **If one cannot be stored,** nothing of it is left. Those before it stay, and the screen says how many there are.
+- **Each page is a draft at the top level of the area,** with what [a new page](#what-a-new-page-begins-with) gets there. The screen says who sees them until then, for whom they are meant and when they are due for review. No page is put below another one, or publishing one would depend on the other.
+- **Pages that are there already are named,** with a link: those that were made from the same suggestion, whatever they are called now, and those with its title. It names only pages that whoever looks sees, and none in the Trash. Such a suggestion can be selected all the same, but only by itself: the box that selects all of them is absent as soon as there is one.
+- **Two clicks make no second page.** The form sends which pages it named. If there is another one by the time the request has the lock, the page is not made, and the screen names the one that is there.
+- **If one cannot be stored,** nothing of it is left. Those before it stay, and the screen names them.
 
 There is no route of its own for it in the REST API. A program makes a page with `/intrapress/v1/info-pages` and finds the texts at `/wp/v2/block-patterns/patterns`, those of the site at `/wp/v2/blocks`. A page made there has no mark and is found by its title.
 

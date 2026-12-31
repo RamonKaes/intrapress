@@ -15,10 +15,12 @@ use IntraPress\Capabilities;
 use IntraPress\Info_Pages\Creation;
 use IntraPress\Info_Pages\Details;
 use IntraPress\Info_Pages\New_Page;
+use IntraPress\Info_Pages\Places;
 use IntraPress\Info_Pages\Post_Type;
 use IntraPress\Permissions\Module;
 use IntraPress\Permissions\Scope;
 use WP_Error;
+use WP_Post;
 use WP_Screen;
 
 defined( 'ABSPATH' ) || exit;
@@ -96,15 +98,15 @@ final class Create_Pages_Screen {
 	private static string $error = '';
 
 	/**
-	 * How many pages were made, and how many were not since there is one by now.
+	 * IDs of the pages that were made, and of those that are there by now, so that no second one was made.
 	 *
 	 * @since 0.1.0
 	 *
-	 * @var array{created: int, skipped: int}
+	 * @var array{created: list<int>, skipped: list<int>}
 	 */
 	private static array $result = array(
-		'created' => 0,
-		'skipped' => 0,
+		'created' => array(),
+		'skipped' => array(),
 	);
 
 	/**
@@ -122,8 +124,8 @@ final class Create_Pages_Screen {
 	 *
 	 * @since 0.1.0
 	 *
-	 * @param Scope|null         $area   Area, or null for the choice.
-	 * @param array<string, int> $result Numbers by `RESULTS`.
+	 * @param Scope|null            $area   Area, or null for the choice.
+	 * @param array<string, string> $result IDs of pages by `RESULTS`, separated by commas.
 	 * @return string
 	 */
 	public static function url( ?Scope $area = null, array $result = array() ): string {
@@ -209,8 +211,8 @@ final class Create_Pages_Screen {
 		self::$table   = null;
 		self::$error   = '';
 		self::$result  = array(
-			'created' => absint( self::asked( 'created' ) ),
-			'skipped' => absint( self::asked( 'skipped' ) ),
+			'created' => array_values( wp_parse_id_list( self::asked( 'created' ) ) ),
+			'skipped' => array_values( wp_parse_id_list( self::asked( 'skipped' ) ) ),
 		);
 
 		$screen = get_current_screen();
@@ -267,16 +269,16 @@ final class Create_Pages_Screen {
 		}
 		$creation     = Creation::run( $area, $chosen, $known );
 		self::$result = array(
-			'created' => count( $creation->created ),
+			'created' => $creation->created,
 			'skipped' => $creation->skipped,
 		);
 		if ( null === $creation->error ) {
-			wp_safe_redirect( self::url( $area, array_filter( self::$result ) ) );
+			wp_safe_redirect( self::url( $area, array_filter( array_map( static fn ( array $ids ): string => implode( ',', $ids ), self::$result ) ) ) );
 			exit;
 		}
 		self::$error = $creation->error->get_error_message();
 
-		return 0 === self::$result['created'] ? $chosen : array();
+		return array() === $creation->created ? $chosen : array();
 	}
 
 	/**
@@ -303,7 +305,7 @@ final class Create_Pages_Screen {
 		if ( $choices instanceof WP_Error ) {
 			wp_admin_notice( esc_html( $choices->get_error_message() ), array( 'type' => 'error' ) );
 		} elseif ( null !== $choices ) {
-			echo '<p>' . esc_html__( 'Begin with pages that most areas need. Each has headings and questions to answer in it.', 'intrapress' ) . '</p>';
+			echo '<p>' . esc_html__( 'Choose an area, select the pages it needs, and create them as drafts. Each page has headings, and questions for you to answer.', 'intrapress' ) . '</p>';
 			self::show_areas( $choices );
 			self::show_suggestions();
 		}
@@ -311,29 +313,48 @@ final class Create_Pages_Screen {
 	}
 
 	/**
-	 * Says what came of it.
+	 * Says what came of it. The IDs come from the address, so only pages of this area count that whoever is logged in sees.
 	 *
 	 * @since 0.1.0
 	 */
 	private static function show_result(): void {
-		list( 'created' => $created, 'skipped' => $skipped ) = self::$result;
-
-		$texts = array(
-			/* translators: %s: number of pages. */
-			'success' => 0 === $created ? '' : sprintf( _n( '%s draft created. Open it below, answer the questions, and publish it.', '%s drafts created. Open them below, answer the questions, and publish them.', $created, 'intrapress' ), number_format_i18n( $created ) ),
-			/* translators: %s: number of pages. */
-			'warning' => 0 === $skipped ? '' : sprintf( _n( '%s page was not created, because there is one by now. Select it again if you want another one.', '%s pages were not created, because there are some by now. Select them again if you want others.', $skipped, 'intrapress' ), number_format_i18n( $skipped ) ),
-			'error'   => self::$error,
+		$pages = null === self::$area || array() === array_filter( self::$result ) ? array() : array_column( Places::pages( self::$area ), null, 'ID' );
+		$links = array_map(
+			static fn ( array $ids ): array => array_map(
+				static fn ( WP_Post $page ): string => Suggestions_List_Table::page( $page, Places::title( $page ) ),
+				array_values( array_intersect_key( $pages, array_flip( $ids ) ) )
+			),
+			self::$result
 		);
-		foreach ( array_filter( $texts ) as $type => $text ) {
+		$texts = array(
+			/* translators: 1: number of pages, 2: their titles, such as "Overview, Tasks". */
+			'success' => self::sentence( _n( '%1$s draft created: %2$s. Answer the questions in it, and publish it.', '%1$s drafts created: %2$s. Answer the questions in them, and publish them.', count( $links['created'] ), 'intrapress' ), $links['created'] ),
+			/* translators: 1: number of pages, 2: their titles, such as "Overview, Tasks". */
+			'warning' => self::sentence( _n( '%1$s page was not created, because there is one by now: %2$s. Select it again if you want another one.', '%1$s pages were not created, because there are some by now: %2$s. Select them again if you want others.', count( $links['skipped'] ), 'intrapress' ), $links['skipped'] ),
+			'error'   => esc_html( self::$error ),
+		);
+		foreach ( array_filter( $texts ) as $type => $html ) {
 			wp_admin_notice(
-				esc_html( $text ),
+				$html,
 				array(
 					'type'        => $type,
 					'dismissible' => 'error' !== $type,
 				)
 			);
 		}
+	}
+
+	/**
+	 * Returns a sentence with a number of pages and links to them.
+	 *
+	 * @since 0.1.0
+	 *
+	 * @param string   $text  Sentence, with a place for the number and one for the links.
+	 * @param string[] $links Links, as HTML.
+	 * @return string HTML. Empty without a page.
+	 */
+	private static function sentence( string $text, array $links ): string {
+		return array() === $links ? '' : sprintf( esc_html( $text ), esc_html( number_format_i18n( count( $links ) ) ), implode( esc_html( wp_get_list_item_separator() ), $links ) );
 	}
 
 	/**
@@ -391,14 +412,11 @@ final class Create_Pages_Screen {
 		echo '<h2>' . esc_html( sprintf( __( 'Suggestions for %s', 'intrapress' ), Senders::name( self::$area ) ) ) . '</h2>';
 		$rules = New_Page::audience( self::$area, 0 );
 		$names = is_array( $rules ) ? array_map( static fn ( Rule $rule ): string => $rule->label(), $rules ) : array();
-		echo '<p>' . esc_html(
-			sprintf(
-				/* translators: 1: audience, such as "Everybody at Hamburg", 2: date. */
-				__( 'Each page you select becomes a draft at the top level of this area. Its audience is: %1$s. You are responsible for it, and it is due for review on %2$s. You can change all of this before you publish.', 'intrapress' ),
-				array() === $names ? __( 'Nobody', 'intrapress' ) : implode( wp_get_list_item_separator(), $names ),
-				Days::text( Details::first_review() )
-			)
-		) . '</p>';
+		$given = Details::of( 0 )->filled();
+		/* translators: 1: audience, such as "Sales with sub-departments", 2: date. */
+		$text = 0 === $given->responsible ? __( 'Each page gets the audience “%1$s” and the review date %2$s. It has no responsible person, since you do not belong to this site. You can change all of this before you publish.', 'intrapress' ) : __( 'Each page gets the audience “%1$s”, you as the responsible person, and the review date %2$s. You can change all of this before you publish.', 'intrapress' );
+		echo '<p>' . esc_html__( 'Each page you select is created as a draft at the top level of this area. Until you publish it, only you and others who may edit pages of this area see it.', 'intrapress' ) . '</p>';
+		echo '<p>' . esc_html( sprintf( $text, array() === $names ? __( 'Nobody', 'intrapress' ) : implode( wp_get_list_item_separator(), $names ), Days::text( $given->review_date ) ) ) . '</p>';
 		echo '<form method="post" action="' . esc_url( self::url( self::$area ) ) . '">';
 		wp_nonce_field( self::nonce( self::$area ) );
 		// It is there also if nothing is selected.
@@ -423,8 +441,8 @@ final class Create_Pages_Screen {
 				'id'      => 'overview',
 				'title'   => __( 'Overview', 'intrapress' ),
 				'content' => '<p>' . esc_html__( 'Here you create the first pages of an area. Choose the area, select the pages you need, and create them. Only you and those who may edit pages of this area see the drafts.', 'intrapress' ) . '</p>'
-					. '<p>' . esc_html__( 'The questions in a page are for you. Readers do not see them, also if you publish a page without an answer.', 'intrapress' ) . '</p>'
-					. '<p>' . esc_html__( 'All pages stand at the top level of the area. You can put one below another one when you edit it.', 'intrapress' ) . '</p>',
+					. '<p>' . esc_html__( 'The questions in a page are for you. Readers do not see them, even if you publish a page without answering them.', 'intrapress' ) . '</p>'
+					. '<p>' . esc_html__( 'All pages are created at the top level of the area. You can put one below another one when you edit it.', 'intrapress' ) . '</p>',
 			)
 		);
 		$screen->add_help_tab(

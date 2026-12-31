@@ -170,7 +170,20 @@ final class InfoPagesCreateTest extends WP_UnitTestCase {
 	private static function messages( string $html ): array {
 		preg_match_all( '/class="notice notice-(\w+)[^"]*"><p>(.*?)<\/p>/s', $html, $found );
 
-		return array_combine( $found[1], $found[2] );
+		return array_combine( $found[1], array_map( 'wp_strip_all_tags', $found[2] ) );
+	}
+
+	/**
+	 * Returns what came of a form, from the address it leads to.
+	 *
+	 * @param string $address Address.
+	 * @return array<string, string[]> Titles of the pages that were made, and of those that were there.
+	 */
+	private static function result( string $address ): array {
+		parse_str( (string) wp_parse_url( $address, PHP_URL_QUERY ), $query );
+		$titles = static fn ( string $ids ): array => array_map( static fn ( string $id ): string => get_post_field( 'post_title', (int) $id, 'raw' ), explode( ',', $ids ) );
+
+		return array_map( $titles, array_intersect_key( $query, array_flip( array( 'created', 'skipped' ) ) ) );
 	}
 
 	/**
@@ -212,19 +225,23 @@ final class InfoPagesCreateTest extends WP_UnitTestCase {
 		$html = $this->open();
 		$this->assertSame( array( 'Overview' => '', 'Tasks' => '', 'Instructions' => '' ), self::existing( $html ) ); // phpcs:ignore WordPress.Arrays.ArrayDeclarationSpacing -- One line.
 		$this->assertStringContainsString( 'Suggestions for Sales', $html );
-		$this->assertStringContainsString( 'Its audience is: Sales with sub-departments. You are responsible for it', $html );
+		$this->assertStringContainsString( 'Each page gets the audience “Sales with sub-departments”, you as the responsible person', $html );
+		$this->assertStringContainsString( 'only you and others who may edit pages of this area see it', $html );
+		$this->assertStringContainsString( 'cb-select-all', $html );
 
 		$heard = array();
 		$hear  = static function ( int $id ) use ( &$heard ): void {
 			$heard[] = array( get_post_type( $id ), Senders::key( Senders::of( $id ) ), Details::of( $id )->responsible );
 		};
 		add_action( 'wp_after_insert_post', $hear );
-		$this->assertSame( Create_Pages_Screen::url( Scope::department( $this->sales ), array( 'created' => 2 ) ), $this->open( array( 'area' => $area ), self::fields( $html, array( self::TASKS, self::OVERVIEW ) ) ) );
+		$address = $this->open( array( 'area' => $area ), self::fields( $html, array( self::TASKS, self::OVERVIEW ) ) );
 		remove_action( 'wp_after_insert_post', $hear );
 		$this->assertSame( array_fill( 0, 2, array( Post_Type::NAME, $area, $this->head ) ), $heard, 'Other plugins hear of a page that has everything.' );
 
 		$suggestions = array_column( Suggestions::of( Page_Set::Department ), null, 'key' );
 		$pages       = array_slice( self::pages(), 1 );
+		$ids         = implode( ',', array_column( $pages, 'ID' ) );
+		$this->assertSame( Create_Pages_Screen::url( Scope::department( $this->sales ), array( 'created' => $ids ) ), $address );
 		foreach ( array( self::OVERVIEW, self::TASKS ) as $number => $key ) {
 			$page = $pages[ $number ];
 			$this->assertSame( array( $suggestions[ $key ]->title, $suggestions[ $key ]->content, 'draft', $this->head, 0, 5 + $number ), array( $page->post_title, $page->post_content, $page->post_status, (int) $page->post_author, $page->post_parent, $page->menu_order ) );
@@ -233,10 +250,13 @@ final class InfoPagesCreateTest extends WP_UnitTestCase {
 			$this->assertSame( $key, get_post_meta( $page->ID, Suggestions::MARK, true ) );
 		}
 
-		$html = $this->open( array( 'area' => $area, 'created' => '2' ) ); // phpcs:ignore WordPress.Arrays.ArrayDeclarationSpacing -- One address.
-		$this->assertSame( array( 'success' => '2 drafts created. Open them below, answer the questions, and publish them.' ), self::messages( $html ) );
+		$html = $this->open( array( 'area' => $area, 'created' => $ids ) ); // phpcs:ignore WordPress.Arrays.ArrayDeclarationSpacing -- One address.
+		$this->assertSame( array( 'success' => '2 drafts created: Overview, Tasks. Answer the questions in them, and publish them.' ), self::messages( $html ) );
 		$this->assertSame( array( 'Overview' => 'Already there: Overview (Draft)', 'Tasks' => 'Already there: Tasks (Draft)', 'Instructions' => '' ), self::existing( $html ) ); // phpcs:ignore WordPress.Arrays.ArrayDeclarationSpacing -- One line.
-		$this->assertStringContainsString( sprintf( '<a href="%s">Overview (Draft)</a>', esc_url( get_edit_post_link( $pages[0]->ID, 'raw' ) ) ), $html );
+		foreach ( array( 'Overview', 'Overview (Draft)' ) as $text ) {
+			$this->assertMatchesRegularExpression( sprintf( '/<a href="[^"]*post\.php\?post=%d&[^"]*action=edit">%s<\/a>/', $pages[0]->ID, preg_quote( $text, '/' ) ), $html );
+		}
+		$this->assertStringNotContainsString( 'cb-select-all', $html, 'A single click would make a second one of each.' );
 	}
 
 	/**
@@ -263,7 +283,8 @@ final class InfoPagesCreateTest extends WP_UnitTestCase {
 			$this->assertSame( $first, array_key_first( self::existing( $html ) ), $name );
 			$this->assertStringContainsString( "<option value=\"{$query['area']}\" selected='selected'>", $html );
 		}
-		$this->assertSame( Create_Pages_Screen::url( Scope::team( $this->it, $this->hamburg ), array( 'created' => 1 ) ), $this->open( array( 'area' => "department-$this->it", 'place' => (string) $this->hamburg ), self::fields( $html, array( self::TASKS ) ), "department-$this->it-location-$this->hamburg" ) ); // phpcs:ignore WordPress.Arrays.ArrayDeclarationSpacing -- One address.
+		$address = $this->open( array( 'area' => "department-$this->it", 'place' => (string) $this->hamburg ), self::fields( $html, array( self::TASKS ) ), "department-$this->it-location-$this->hamburg" ); // phpcs:ignore WordPress.Arrays.ArrayDeclarationSpacing -- One address.
+		$this->assertSame( Create_Pages_Screen::url( Scope::team( $this->it, $this->hamburg ), array( 'created' => (string) self::pages()[0]->ID ) ), $address );
 		$this->assertSame( "department-$this->it-location-$this->hamburg", Senders::key( Senders::of( self::pages()[0]->ID ) ) );
 	}
 
@@ -340,8 +361,8 @@ final class InfoPagesCreateTest extends WP_UnitTestCase {
 		$add( 'What We Do', self::TASKS, 'publish' );
 		$add( ' INSTRUCTIONS ' );
 		$add( 'Instructions', '', 'trash' );
-		$add( 'Overview', self::OVERVIEW, 'draft', array( 'organization' ), "department-$this->it" );
-		$html = $this->open();
+		$elsewhere = $add( 'Overview', self::OVERVIEW, 'draft', array( 'organization' ), "department-$this->it" );
+		$html      = $this->open();
 		$this->assertSame( array( 'Overview' => '', 'Tasks' => 'Already there: What We Do', 'Instructions' => 'Already there: INSTRUCTIONS (Draft)' ), self::existing( $html ) ); // phpcs:ignore WordPress.Arrays.ArrayDeclarationSpacing -- One line.
 		$this->assertStringNotContainsString( 'checked', $html );
 		$this->assertSame( 2, preg_match_all( '/aria-describedby="(intrapress_create_pages-\w+-existing)"/', $html, $described ) );
@@ -356,7 +377,11 @@ final class InfoPagesCreateTest extends WP_UnitTestCase {
 		}
 		$this->assertSame( self::comparable( $html ), self::comparable( $this->open() ) );
 		$count = count( self::pages() );
-		$this->assertStringEndsWith( 'created=1', $this->open( array(), self::fields( $html, array( self::OVERVIEW ) ) ), 'Not a word that there is one.' );
+		$this->assertSame( array( 'created' => array( 'Overview' ) ), self::result( $this->open( array(), self::fields( $html, array( self::OVERVIEW ) ) ) ), 'Not a word that there is one.' );
+		// Nor if somebody writes its number into the address, or that of a page somewhere else.
+		foreach ( array( ...$hidden, $elsewhere ) as $id ) {
+			$this->assertSame( array(), self::messages( $this->open( array( 'created' => (string) $id, 'skipped' => (string) $id ) ) ) ); // phpcs:ignore WordPress.Arrays.ArrayDeclarationSpacing -- One address.
+		}
 		$this->assertCount( $count + 1, self::pages() );
 	}
 
@@ -372,32 +397,47 @@ final class InfoPagesCreateTest extends WP_UnitTestCase {
 
 	public function test_a_page_that_is_there_can_be_made_once_more_if_somebody_knows_of_it(): void {
 		$html = $this->open();
-		$this->assertStringEndsWith( 'created=1', $this->open( array(), self::fields( $html, array( self::TASKS ) ) ) );
+		$this->assertSame( array( 'created' => array( 'Tasks' ) ), self::result( $this->open( array(), self::fields( $html, array( self::TASKS ) ) ) ) );
 
 		// The same form once more, as after two clicks or in another window.
 		$address = $this->open( array(), self::fields( $html, array( self::TASKS, self::OVERVIEW ) ) );
-		$this->assertStringEndsWith( 'created=1&skipped=1', $address );
+		$this->assertSame( array( 'created' => array( 'Overview' ), 'skipped' => array( 'Tasks' ) ), self::result( $address ) ); // phpcs:ignore WordPress.Arrays.ArrayDeclarationSpacing -- One line.
 		$this->assertSame( array( 'Tasks', 'Overview' ), self::titles() );
 		$this->assertSame(
 			array(
-				'success' => '1 draft created. Open it below, answer the questions, and publish it.',
-				'warning' => '1 page was not created, because there is one by now. Select it again if you want another one.',
+				'success' => '1 draft created: Overview. Answer the questions in it, and publish it.',
+				'warning' => '1 page was not created, because there is one by now: Tasks. Select it again if you want another one.',
 			),
-			self::messages( $this->open( array( 'created' => '1', 'skipped' => '1' ) ) ) // phpcs:ignore WordPress.Arrays.ArrayDeclarationSpacing -- One address.
+			self::messages( $this->open( array( 'created' => (string) self::pages()[1]->ID, 'skipped' => (string) self::pages()[0]->ID ) ) ) // phpcs:ignore WordPress.Arrays.ArrayDeclarationSpacing -- One address.
 		);
 
 		// Now the form names it.
 		$html = $this->open();
-		$this->assertStringEndsWith( 'created=1', $this->open( array(), self::fields( $html, array( self::TASKS ) ) ) );
+		$this->assertSame( array( 'created' => array( 'Tasks' ) ), self::result( $this->open( array(), self::fields( $html, array( self::TASKS ) ) ) ) );
 		$this->assertSame( array( 'Tasks', 'Overview', 'Tasks' ), self::titles() );
 		// A page that is known for one suggestion is not known for another one.
 		$fields          = self::fields( $html, array( self::TASKS ) );
 		$fields['known'] = array_map( static fn ( string $known ): string => str_replace( self::TASKS, self::OVERVIEW, $known ), $fields['known'] );
-		$this->assertStringEndsWith( 'skipped=1', $this->open( array(), $fields ) );
+		$this->assertSame( array( 'skipped' => array( 'Tasks' ) ), self::result( $this->open( array(), $fields ) ) );
+		// The message names the one that is new, not the one that was known.
+		$new = Info_Pages::add( "department-$this->sales", array( "department-$this->sales" ), array( 'post_title' => 'What We Do', 'menu_order' => 99 ) ); // phpcs:ignore WordPress.Arrays.ArrayDeclarationSpacing -- One page.
+		update_post_meta( $new, Suggestions::MARK, self::TASKS );
+		$this->assertSame( array( 'skipped' => array( 'What We Do' ) ), self::result( $this->open( array(), self::fields( $this->form_without( $new ), array( self::TASKS ) ) ) ) );
+		wp_delete_post( $new, true );
 		// Whoever has changed the title of one in the meantime has made the other one.
 		wp_update_post( array( 'ID' => self::pages()[0]->ID, 'post_title' => 'Instructions' ) ); // phpcs:ignore WordPress.Arrays.ArrayDeclarationSpacing -- One line.
-		$this->assertStringEndsWith( 'skipped=1', $this->open( array(), self::fields( $html, array( 'intrapress/page-instructions' ) ) ) );
+		$this->assertSame( array( 'skipped' => array( 'Instructions' ) ), self::result( $this->open( array(), self::fields( $html, array( 'intrapress/page-instructions' ) ) ) ) );
 		$this->assertCount( 3, self::pages() );
+	}
+
+	/**
+	 * Returns the screen as it was before a page was there.
+	 *
+	 * @param int $id ID of the page.
+	 * @return string HTML.
+	 */
+	private function form_without( int $id ): string {
+		return (string) preg_replace( '/<input type="hidden" name="intrapress_create_pages\[known\]\[\]" value="' . $id . ' [^"]*" \/>/', '', $this->open() );
 	}
 
 	/**
@@ -417,7 +457,7 @@ final class InfoPagesCreateTest extends WP_UnitTestCase {
 			},
 			fn (): string => $this->open( array(), $fields )
 		);
-		$this->assertStringEndsWith( 'skipped=1', $answer );
+		$this->assertSame( array( 'skipped' => array( 'Tasks' ) ), self::result( $answer ) );
 		$this->assertCount( 1, self::pages() );
 	}
 
@@ -454,7 +494,7 @@ final class InfoPagesCreateTest extends WP_UnitTestCase {
 			if ( 'update_post_metadata' === $where ) {
 				$this->assertSame(
 					array(
-						'success' => '1 draft created. Open it below, answer the questions, and publish it.',
+						'success' => '1 draft created: Overview. Answer the questions in it, and publish it.',
 						'error'   => 'The responsible person and the review date could not be stored. Please try again.',
 					),
 					self::messages( $answer )
@@ -485,7 +525,7 @@ final class InfoPagesCreateTest extends WP_UnitTestCase {
 		}
 		$this->assertSame( array(), self::titles() );
 
-		$this->assertStringEndsWith( 'created=1', $this->open( array(), self::fields( $html, array( $own[0]->key ) ) ) );
+		$this->assertCount( 1, self::result( $this->open( array(), self::fields( $html, array( $own[0]->key ) ) ) )['created'] );
 		$page = self::pages()[0];
 		$this->assertSame( $own[0]->content, $page->post_content );
 		$this->assertSame( $own[0]->key, get_post_meta( $page->ID, Suggestions::MARK, true ) );
@@ -497,7 +537,7 @@ final class InfoPagesCreateTest extends WP_UnitTestCase {
 			$this->assertSame( array( 'error' => 'Select at least one page.' ), self::messages( $this->open( array(), $form ) ) );
 		}
 		foreach ( array( 'x', array( 'x' ), array( '12' ), array( '' ), array( array() ) ) as $known ) {
-			$this->assertStringContainsString( 'created=1', $this->open( array(), array( 'chosen' => array( self::TASKS ), 'known' => $known ) ) ); // phpcs:ignore WordPress.Arrays.ArrayDeclarationSpacing -- One form.
+			$this->assertSame( array( 'created' => array( 'Tasks' ) ), self::result( $this->open( array(), array( 'chosen' => array( self::TASKS ), 'known' => $known ) ) ) ); // phpcs:ignore WordPress.Arrays.ArrayDeclarationSpacing -- One form.
 			wp_delete_post( self::pages()[0]->ID, true );
 		}
 		$this->assertSame( array(), self::titles() );
@@ -547,6 +587,23 @@ final class InfoPagesCreateTest extends WP_UnitTestCase {
 		// Whoever comes by an old link is told why.
 		wp_set_current_user( Grants::administrator() );
 		$this->assertSame( array( 'error' => 'The department is archived, so no new content can be written in its name.' ), self::messages( $this->open( array( 'area' => "department-$old" ) ) ) );
+	}
+
+	/**
+	 * Whoever manages the network need not be a member of the site. Then nobody is responsible, and the screen must not say otherwise.
+	 *
+	 * @group ms-required
+	 */
+	public function test_somebody_from_outside_is_told_that_nobody_is_responsible(): void {
+		$super = Grants::administrator();
+		remove_user_from_blog( $super, get_current_blog_id() );
+		grant_super_admin( $super );
+		wp_set_current_user( $super );
+		$area = array( 'area' => "department-$this->sales" );
+		$html = $this->open( $area );
+		$this->assertStringContainsString( 'It has no responsible person, since you do not belong to this site.', $html );
+		$this->assertCount( 1, self::result( $this->open( $area, self::fields( $html, array( self::TASKS ) ) ) )['created'] );
+		$this->assertSame( 0, Details::of( self::pages()[0]->ID )->responsible );
 	}
 
 	/**
