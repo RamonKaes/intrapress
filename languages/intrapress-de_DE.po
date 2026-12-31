@@ -6,7 +6,7 @@ msgstr ""
 "Language-Team: German\n"
 "Last-Translator: Ramon Kaes\n"
 "MIME-Version: 1.0\n"
-"PO-Revision-Date: 2026-12-31T16:34:23+00:00\n"
+"PO-Revision-Date: 2026-12-31T16:42:05+00:00\n"
 "POT-Creation-Date: 2026-12-22T18:59:36+00:00\n"
 "Plural-Forms: nplurals=2; plural=(n != 1);\n"
 "Project-Id-Version: IntraPress 0.1.0\n"
@@ -2435,10 +2435,12 @@ msgstr "Geplante Aufgabe"
 msgid "%s, with excerpts"
 msgstr "%s, mit Auszügen"
 
+#. translators: %s: name of a list, such as "News of the Area of the Page".
 #, php-format
 msgid "%s, titles only"
 msgstr "%s, nur Titel"
 
+#. translators: %s: name of a list, such as "News for Everybody".
 #, php-format
 msgid "%s, titles and senders only"
 msgstr "%s, nur Titel und Absender"

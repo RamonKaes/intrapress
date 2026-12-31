@@ -357,13 +357,29 @@ final class Sections {
 	 * @since 0.1.0
 	 *
 	 * @param mixed $post_id ID of the content.
-	 * @return string Key as in `Senders`. Empty if it has none, and if the reader does not see the content: the list would tell which area it has.
+	 * @return string Key as in `Senders`. Empty if it has none, if it only happens to be the first of a list, and if the reader does not see it: the list would tell which area it has.
 	 */
 	private static function area_of( mixed $post_id ): string {
 		$id   = is_numeric( $post_id ) ? Known_Ids::post( (int) $post_id ) : 0;
-		$area = $id > 0 ? Senders::of( $id ) : null;
+		$area = $id > 0 && ! self::is_leftover( $id ) ? Senders::of( $id ) : null;
 
 		return $area instanceof Scope ? Senders::key( $area ) : '';
+	}
+
+	/**
+	 * Tells whether a content is only the first or the last item of an archive or a search. Outside of its loop WordPress keeps one of them as the current post, and tells each block that it stands there.
+	 *
+	 * @since 0.1.0
+	 *
+	 * @param int $post_id ID of the content.
+	 * @return bool
+	 */
+	private static function is_leftover( int $post_id ): bool {
+		$main = $GLOBALS['wp_query'] ?? null;
+		$post = $GLOBALS['post'] ?? null;
+
+		// An item of another loop is an object of its own, also if it is the same content.
+		return $main instanceof WP_Query && ! $main->is_singular() && ! $main->in_the_loop && $post instanceof WP_Post && $post->ID === $post_id && in_array( $post, (array) $main->posts, true );
 	}
 
 	/**

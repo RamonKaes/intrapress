@@ -934,6 +934,37 @@ final class NewsSectionsTest extends WP_UnitTestCase {
 		$this->assertSame( 'from sales', end( $names ) );
 	}
 
+	/**
+	 * In the template of an archive and in a widget beside it, WordPress tells a block the ID of the first item. The heading would stand above the news of whatever area that is from.
+	 */
+	public function test_an_archive_has_no_area(): void {
+		$keys  = $this->news_of_areas();
+		$pages = array( $keys['hamburg'] => self::page( $keys['hamburg'] ), $keys['sales'] => self::page( $keys['sales'] ) ); // phpcs:ignore WordPress.Arrays.ArrayDeclarationSpacing -- One line.
+		$list  = self::block( array( 'section' => 'area' ) );
+		$show  = static fn (): array => self::names( do_blocks( $list ) );
+		foreach ( array( '?post_type=intrapress_page', '?s=Page+of&post_type=intrapress_page', '?post_type=intrapress_news' ) as $address ) {
+			$this->go_to( home_url( "/$address" ) );
+			$this->assertGreaterThan( 1, count( $GLOBALS['wp_query']->posts ), $address );
+			$this->assertNotNull( get_post(), "$address: WordPress has one of them at hand." );
+			$this->assertSame( array(), $show(), "$address, before the loop" );
+			$found = array();
+			while ( have_posts() ) {
+				the_post();
+				$found[] = $show();
+			}
+			$this->assertContains( array( 'from hamburg' ), $found, "$address, at each item" );
+			$this->assertContains( array( 'from sales' ), $found, "$address, at each item" );
+			$this->assertSame( array(), $show(), "$address, after the loop" );
+			// A list of pages beside it has the areas of its own items, also of one that is in the archive as well.
+			$outer = '<!-- wp:query {"queryId":2,"query":{"postType":"intrapress_page","perPage":20,"order":"asc","orderBy":"date","inherit":false}} --><div class="wp-block-query"><!-- wp:post-template -->' . $list . '<!-- /wp:post-template --></div><!-- /wp:query -->';
+			$this->assertEqualSets( array( 'from hamburg', 'from sales' ), self::names( do_blocks( $outer ) ), "$address, a list of pages" );
+		}
+		foreach ( $pages as $page ) {
+			$this->go_to( get_permalink( $page ) );
+			$this->assertCount( 1, $show(), 'A widget on the page of an area.' );
+		}
+	}
+
 	public function test_the_news_of_an_area_follow_the_sender_at_once(): void {
 		$keys = $this->news_of_areas();
 		$page = self::page( $keys['hamburg'], self::block( array( 'section' => 'area' ) ) );

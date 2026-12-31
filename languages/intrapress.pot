@@ -8,7 +8,7 @@ msgstr ""
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "MIME-Version: 1.0\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
-"POT-Creation-Date: 2026-12-31T16:34:21+00:00\n"
+"POT-Creation-Date: 2026-12-31T16:42:03+00:00\n"
 "Project-Id-Version: IntraPress 0.1.0\n"
 "Report-Msgid-Bugs-To: https://wordpress.org/support/plugin/intrapress\n"
 "X-Domain: intrapress\n"
@@ -2435,10 +2435,12 @@ msgstr ""
 msgid "%s, with excerpts"
 msgstr ""
 
+#. translators: %s: name of a list, such as "News of the Area of the Page".
 #, php-format
 msgid "%s, titles only"
 msgstr ""
 
+#. translators: %s: name of a list, such as "News for Everybody".
 #, php-format
 msgid "%s, titles and senders only"
 msgstr ""

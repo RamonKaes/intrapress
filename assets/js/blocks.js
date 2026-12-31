@@ -470,7 +470,7 @@
 	/**
 	 * Shows the items of a list with the news of the area of the page. The editor knows the area before it is saved, so it gets into the request here, and never into the list itself.
 	 *
-	 * Where a design is chosen and no area is known, it shows the news for everybody, as a list without a channel does.
+	 * Where a design is chosen and no area is known, it shows the news for everybody, as a list without a channel does. WordPress shows the pages in a list of pages in the same way, except for one of them, but these are other pages than the one in the editor.
 	 *
 	 * @param {Object}   props           Properties.
 	 * @param {Function} props.BlockEdit What shows the block.
@@ -487,10 +487,17 @@
 			},
 			[ postId, postType ]
 		);
-		const isPreview = useSelect( isInPreview, [] );
+		const isDesign = useSelect(
+			( select ) => {
+				const editor = select( 'core/editor' );
+
+				return Boolean( isInPreview( select ) ) && ( ! postId || ( editor && editor.getCurrentPostId() === postId ) );
+			},
+			[ postId ]
+		);
 		const context = useMemo( () => ( { ...block.context, query: { ...block.context.query, ...( area ? { area } : { section: 'organization' } ) } } ), [ block.context, area ] );
 
-		return area || isPreview ? el( BlockEdit, { ...block, context } ) : el( NoArea, { canBe: undefined !== area } );
+		return area || isDesign ? el( BlockEdit, { ...block, context } ) : el( NoArea, { canBe: undefined !== area } );
 	}
 
 	wp.hooks.addFilter(

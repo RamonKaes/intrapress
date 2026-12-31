@@ -200,10 +200,11 @@ test( 'every other request stays as it is', async () => {
  *
  * @param {Object}      context   What the block gets from those around it.
  * @param {Object|null} page      Page in the editor with what is not saved yet, or null if there is none.
- * @param {boolean}     isPreview Whether a design is being chosen.
+ * @param {boolean}     isPreview Whether WordPress only shows the block, for a design or as one of several pages in a list.
+ * @param {number|null} edited    ID of the content in the editor, or null if there is no such editor.
  * @return {{text: string}|{query: Object}} Text in the place of the items, or what the block of WordPress is asked for.
  */
-function showArea( context, page, isPreview = false ) {
+function showArea( context, page, isPreview = false, edited = 7 ) {
 	const asked = [];
 	const { filters } = load( {
 		i18n: { __: ( text ) => text, sprintf: ( text ) => text },
@@ -211,7 +212,7 @@ function showArea( context, page, isPreview = false ) {
 		compose: { createHigherOrderComponent: ( wrap ) => wrap },
 		blockEditor: { useBlockProps: () => ( {} ) },
 		data: {
-			useSelect: ( select ) => select( () => ( {
+			useSelect: ( select ) => select( ( store ) => 'core/editor' === store ? edited && { getCurrentPostId: () => edited } : ( {
 				getEditedEntityRecord: ( ...record ) => {
 					asked.push( record );
 					return page;
@@ -248,6 +249,10 @@ test( 'the news of an area are those of the area the page has in the editor', ()
 		assert.match( showArea( where, page ).text, /On a page that belongs to an area/ );
 		assert.deepEqual( { ...showArea( where, page, true ).query }, { ...query, section: 'organization' }, 'Two designs would look the same with a text.' );
 	}
+
+	// WordPress shows the pages in a list of pages as it shows a design, and there the news for everybody would be wrong.
+	assert.match( showArea( { ...context, postId: 8 }, { sender: '' }, true ).text, /No area is chosen here yet/ );
+	assert.match( showArea( { ...context, postId: 8 }, null, true, null ).text, /On a page that belongs to an area/ );
 } );
 
 test( 'every other list stays as it is', () => {
