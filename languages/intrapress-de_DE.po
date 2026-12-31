@@ -6,7 +6,7 @@ msgstr ""
 "Language-Team: German\n"
 "Last-Translator: Ramon Kaes\n"
 "MIME-Version: 1.0\n"
-"PO-Revision-Date: 2026-12-31T08:41:22+00:00\n"
+"PO-Revision-Date: 2026-12-31T08:47:57+00:00\n"
 "POT-Creation-Date: 2026-12-22T18:59:36+00:00\n"
 "Plural-Forms: nplurals=2; plural=(n != 1);\n"
 "Project-Id-Version: IntraPress 0.1.0\n"
@@ -3776,6 +3776,44 @@ msgstr "Diesen Kanal zeigen"
 
 msgid "Change channel"
 msgstr "Kanal ändern"
+
+msgid "Choose an area first. Then you can choose a page of it that stands above."
+msgstr "Wähle zuerst einen Bereich. Dann kannst du eine Seite daraus wählen, die darüber steht."
+
+msgid "A page of the same area."
+msgstr "Eine Seite desselben Bereichs."
+
+msgid "With another area the page goes to the top there, unless you choose a page above."
+msgstr "Mit einem anderen Bereich steht die Seite dort ganz oben, außer du wählst eine Seite darüber."
+
+msgid "The audience was taken over. It is stored when you save."
+msgstr "Die Zielgruppe wurde übernommen. Gespeichert wird sie mit der Seite."
+
+msgid "Take over an audience"
+msgstr "Zielgruppe übernehmen"
+
+#. translators: %s: rules of an audience, such as "Sales, Hamburg".
+#, js-format
+msgid "As soon as you change something, the page gets this audience: %s"
+msgstr "Sobald du etwas änderst, bekommt die Seite diese Zielgruppe: %s"
+
+msgid "You may not edit the page above, so you do not see its whole audience. A new page gets that of its area."
+msgstr "Du darfst die Seite darüber nicht bearbeiten und siehst deshalb nicht ihre ganze Zielgruppe. Eine neue Seite bekommt die ihres Bereichs."
+
+msgid "Audience of the page above:"
+msgstr "Zielgruppe der Seite darüber:"
+
+msgid "Take over from above"
+msgstr "Von oben übernehmen"
+
+msgid "Audience the area gives:"
+msgstr "Zielgruppe, die der Bereich vorgibt:"
+
+msgid "Take over from the area"
+msgstr "Vom Bereich übernehmen"
+
+msgid "Type a name to find somebody else."
+msgstr "Tippe einen Namen, um jemand anderen zu finden."
 
 msgctxt "block title"
 msgid "Audience"

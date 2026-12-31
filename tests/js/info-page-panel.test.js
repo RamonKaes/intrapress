@@ -1,0 +1,334 @@
+/**
+ * Tests for what `assets/js/info-page-panel.js` puts into an info page before somebody saves it.
+ *
+ * What the panel shows and what is stored have to be the same. A new page gets its audience by itself, and one somebody has emptied must not get it back without a word.
+ *
+ * @package IntraPress
+ */
+
+'use strict';
+
+const assert = require( 'node:assert/strict' );
+const { readFileSync } = require( 'node:fs' );
+const { join } = require( 'node:path' );
+const { test } = require( 'node:test' );
+const vm = require( 'node:vm' );
+
+const SALES = 'department-4';
+const SUPPORT = 'department-6';
+
+/**
+ * Makes a rule as the REST API has it.
+ *
+ * @param {number}  department ID of the department.
+ * @param {boolean} isDeep     Whether its sub-departments belong to it.
+ * @return {Object} Rule.
+ */
+const rule = ( department, isDeep = true ) => ( { type: 'place', department, sub_departments: isDeep, location: 0, region: 0, position: 0, committee: 0, label: `Department ${ department }` } );
+
+/**
+ * Opens the editor with stand-ins for the packages of WordPress: a post with its changes, and components that run their effects as React does.
+ *
+ * @param {Object} stored  Page as it is stored.
+ * @param {Object} answers Answers to `info-page-audience`, by area and page above.
+ * @param {Object} more    Settings of the panel.
+ * @return {Object} What a test can do with it.
+ */
+async function open( stored, answers, more = {} ) {
+	const post = { id: 7, sender: '', parent: 0, menu_order: 0, audience: [], responsible: 0, responsible_name: '', review_date: '', status: 'auto-draft', ...stored };
+	const edits = {};
+	const filters = [];
+	const spoken = [];
+	const requests = [];
+	const timers = [];
+	let Panel = null;
+	let states = new Map();
+	let seen = null;
+	let current = null;
+	const same = ( one, other ) => one && other && one.length === other.length && one.every( ( value, index ) => Object.is( value, other[ index ] ) );
+	const editor = {
+		getCurrentPostId: () => post.id,
+		getEditedPostAttribute: ( name ) => ( name in edits ? edits[ name ] : post[ name ] ),
+		getCurrentPostAttribute: ( name ) => post[ name ],
+		isEditedPostNew: () => 'auto-draft' === post.status,
+		isCleanNewPost: () => 'auto-draft' === post.status && ! Object.keys( edits ).length,
+	};
+	const editPost = ( values ) => Object.entries( values ).forEach( ( [ name, value ] ) => {
+		// What is stored already is no change, as in the editor.
+		if ( JSON.stringify( value ) === JSON.stringify( post[ name ] ) ) {
+			delete edits[ name ];
+		} else {
+			edits[ name ] = value;
+		}
+	} );
+	const hook = ( make ) => {
+		const place = current.next++;
+		current.hooks[ place ] ??= make();
+		return current.hooks[ place ];
+	};
+	const useEffect = ( run, needs ) => {
+		const effect = hook( () => ( {} ) );
+		if ( ! needs || ! same( effect.needs, needs ) ) {
+			current.effects.push( () => {
+				effect.end?.();
+				effect.end = run();
+			} );
+		}
+		effect.needs = needs;
+	};
+	const wp = {
+		i18n: { __: ( text ) => text, sprintf: ( text, ...values ) => text.replace( /%s/g, () => values.shift() ) },
+		element: {
+			createElement: ( type, props, ...children ) => ( { type, props: props || {}, children } ),
+			useEffect,
+			useRef: ( value ) => hook( () => ( { current: value } ) ),
+			useState: ( value ) => {
+				const state = hook( () => ( { value } ) );
+				return [ state.value, ( next ) => {
+					state.value = next;
+				} ];
+			},
+		},
+		data: { useSelect: ( select ) => select( () => editor ), useDispatch: () => ( { editPost } ) },
+		a11y: { speak: ( text ) => spoken.push( text ) },
+		htmlEntities: { decodeEntities: ( text ) => text.replace( /&amp;/g, '&' ) },
+		components: Object.fromEntries( [ 'Button', 'ComboboxControl', 'Flex', 'Notice', 'Spinner', 'TextControl' ].map( ( name ) => [ name, name ] ) ),
+		editor: { PluginDocumentSettingPanel: 'PluginDocumentSettingPanel' },
+		hooks: { addFilter: ( name, by, filter ) => filters.push( [ name, filter ] ) },
+		plugins: { registerPlugin: ( name, { render } ) => {
+			Panel = render;
+		} },
+		apiFetch: ( { path, data } ) => {
+			requests.push( { path, data } );
+			if ( path.includes( 'info-page-places' ) ) {
+				return Promise.resolve( [ { id: 20, title: 'Tools', path: 'Tools &amp; Keys', level: 0 }, { id: 21, title: 'Prices', path: 'Tools &amp; Keys › Prices', level: 1 } ] );
+			}
+			if ( path.includes( 'assignments' ) ) {
+				return Promise.resolve( [ { user: 3, user_name: 'Kim' }, { user: 3, user_name: 'Kim' }, { user: 5, user_name: 'Robin' } ] );
+			}
+			const answer = answers[ `${ data.area } ${ data.parent }` ];
+			return answer ? Promise.resolve( { of_area: null, of_above: null, is_above_known: true, outsider: '', ...answer } ) : Promise.reject( new Error( 'No.' ) );
+		},
+	};
+	const settings = { separator: ', ', only: '', me: { id: 5, name: 'Robin' }, canSearch: true, staying: '', firstReview: '2027-12-31', today: '2026-12-31', first: '1000-01-01', last: '9999-12-31', ...more };
+	const setTimeout = ( run ) => timers.push( { run } );
+	const clearTimeout = ( id ) => {
+		timers[ id - 1 ].run = null;
+	};
+	const window = { wp, intrapressInfoPage: settings };
+	vm.runInNewContext( readFileSync( join( __dirname, '../../assets/js/info-page-panel.js' ), 'utf8' ), { window, setTimeout, clearTimeout, encodeURIComponent, console } );
+
+	/**
+	 * Runs a component and those in it, and gives a flat list of what they show.
+	 *
+	 * @param {*}      element Element.
+	 * @param {string} place   Place in the tree, by which its state is kept.
+	 * @param {Map}    kept    State of what is shown.
+	 * @return {Array} Elements without a component of their own.
+	 */
+	const render = ( element, place, kept ) => {
+		if ( Array.isArray( element ) ) {
+			return element.flatMap( ( child, index ) => render( child, `${ place }/${ index }`, kept ) );
+		}
+		if ( ! element || 'object' !== typeof element ) {
+			return element || 0 === element ? [ { text: String( element ) } ] : [];
+		}
+		if ( 'function' !== typeof element.type ) {
+			// A reference to something that is on the screen.
+			if ( element.props.ref ) {
+				element.props.ref.current = { focus: () => {} };
+			}
+			return [ { type: element.type, props: element.props }, ...render( element.children, `${ place }/${ element.type }`, kept ) ];
+		}
+		const own = `${ place }/${ element.type.name }`;
+		const before = current;
+		current = states.get( own ) || { hooks: [] };
+		current.next = 0;
+		current.effects = [];
+		kept.set( own, current );
+		const mine = current;
+		const shown = element.type( element.props );
+		current = before;
+		const inside = render( shown, own, kept );
+		mine.effects.forEach( ( effect ) => effect() );
+		return inside;
+	};
+	const settle = async () => {
+		for ( let turn = 0; turn < 12; turn++ ) {
+			const kept = new Map();
+			seen = render( { type: Panel, props: {}, children: [] }, '', kept );
+			states = kept;
+			timers.forEach( ( timer ) => {
+				const { run } = timer;
+				timer.run = null;
+				run?.();
+			} );
+			await new Promise( setImmediate );
+		}
+	};
+	const byLabel = ( label ) => seen.find( ( { props } ) => props && ( label === props.label ) );
+
+	await settle();
+
+	return {
+		edits,
+		requests,
+		spoken,
+		field: byLabel,
+		text: () => seen.map( ( { text } ) => text || '' ).join( '\n' ),
+		async edit( values ) {
+			editPost( values );
+			await settle();
+		},
+		async change( label, value ) {
+			byLabel( label ).props.onChange( value );
+			await settle();
+		},
+		async find( label, value ) {
+			byLabel( label ).props.onFilterValueChange( value );
+			await settle();
+		},
+		async press( label ) {
+			const index = seen.findIndex( ( { text } ) => label === text );
+			seen.slice( 0, index ).findLast( ( { type } ) => 'Button' === type ).props.onClick();
+			await settle();
+		},
+		/**
+		 * Saves as the editor does: with the changes, and with what the filters make of them.
+		 *
+		 * @param {Object} options Options.
+		 * @return {Object} What is sent.
+		 */
+		sent: ( options = {} ) => JSON.parse( JSON.stringify( filters.filter( ( [ name ] ) => 'editor.preSavePost' === name ).reduce( ( values, [ , filter ] ) => filter( values, options ), { id: post.id, ...edits } ) ) ),
+		async store() {
+			Object.assign( post, edits, { status: 'draft' } );
+			Object.keys( edits ).forEach( ( name ) => delete edits[ name ] );
+			await settle();
+		},
+	};
+}
+
+const ANSWERS = {
+	[ `${ SALES } 0` ]: { of_area: [ rule( 4 ) ] },
+	[ `${ SALES } 20` ]: { of_area: [ rule( 4 ) ], of_above: [ rule( 4, false ) ] },
+	[ `${ SALES } 21` ]: { of_area: [ rule( 4 ) ], of_above: [] },
+	[ `${ SUPPORT } 0` ]: { of_area: [ rule( 6 ) ] },
+};
+
+test( 'a page nobody has touched stays as it is', async () => {
+	const page = await open( {}, ANSWERS, { only: SALES } );
+	assert.deepEqual( page.edits, {} );
+	assert.match( page.text(), /the page gets this audience: Department 4/ );
+	assert.equal( page.field( 'Responsible person' ).props.value, '5' );
+	assert.equal( page.field( 'Review date' ).props.value, '2027-12-31' );
+	assert.deepEqual( page.sent(), { id: 7 } );
+} );
+
+test( 'the audience of a new page follows its area and the page above', async () => {
+	const page = await open( {}, ANSWERS );
+	assert.match( page.text(), /Choose an area first/ );
+	await page.edit( { sender: SALES } );
+	assert.deepEqual( page.edits.audience, [ rule( 4 ) ] );
+	assert.deepEqual( Array.from( page.field( 'Page above' ).props.options, ( { label } ) => label ), [ 'None, it stands at the top', 'Tools & Keys', 'Tools & Keys › Prices' ] );
+	await page.change( 'Page above', '20' );
+	assert.deepEqual( page.edits.audience, [ rule( 4, false ) ] );
+	await page.change( 'Page above', '21' );
+	assert.deepEqual( page.sent().audience, [], 'The page above is for nobody.' );
+	await page.change( 'Page above', '0' );
+	assert.deepEqual( page.edits.audience, [ rule( 4 ) ] );
+	await page.edit( { sender: SUPPORT } );
+	assert.deepEqual( page.edits.audience, [ rule( 6 ) ] );
+} );
+
+test( 'an audience somebody has chosen does not follow', async () => {
+	const page = await open( {}, ANSWERS );
+	await page.edit( { sender: SALES } );
+	await page.edit( { audience: [ rule( 4 ), rule( 6 ) ] } );
+	await page.change( 'Page above', '20' );
+	assert.deepEqual( page.edits.audience, [ rule( 4 ), rule( 6 ) ] );
+	await page.press( 'Take over from above' );
+	assert.deepEqual( page.edits.audience, [ rule( 4, false ) ] );
+	assert.equal( page.spoken.length, 1 );
+	assert.doesNotMatch( page.text(), /Take over/ );
+
+	const chosen = await open( { audience: [ rule( 9 ) ], status: 'draft' }, ANSWERS );
+	await chosen.edit( { sender: SALES } );
+	assert.equal( chosen.edits.audience, undefined );
+} );
+
+test( 'an audience somebody has emptied is sent as empty', async () => {
+	const page = await open( {}, ANSWERS );
+	await page.edit( { sender: SALES } );
+	await page.edit( { audience: [] } );
+	assert.deepEqual( page.edits, { sender: SALES } );
+	assert.deepEqual( page.sent(), { id: 7, sender: SALES, audience: [] } );
+	assert.deepEqual( page.sent( { isAutosave: true } ), { id: 7, sender: SALES } );
+	// As long as the server has not answered, it has not been shown either.
+	const silent = await open( {}, {} );
+	await silent.edit( { sender: SALES } );
+	assert.deepEqual( silent.sent(), { id: 7, sender: SALES } );
+} );
+
+test( 'a page that has an area keeps its audience', async () => {
+	const page = await open( { sender: SALES, audience: [ rule( 4 ) ], status: 'publish' }, ANSWERS );
+	await page.change( 'Page above', '20' );
+	await page.edit( { audience: [] } );
+	assert.deepEqual( page.sent(), { id: 7, parent: 20, audience: [] } );
+	const empty = await open( { sender: SALES, status: 'draft' }, ANSWERS );
+	assert.deepEqual( empty.sent(), { id: 7 } );
+	assert.match( empty.text(), /Take over from the area/ );
+} );
+
+test( 'with another area a page leaves the one above, and gets it back with the old one', async () => {
+	const page = await open( { sender: SALES, audience: [ rule( 4 ) ], parent: 20, status: 'publish' }, ANSWERS, { staying: 'Prices stays.' } );
+	assert.deepEqual( page.edits, {} );
+	assert.doesNotMatch( page.text(), /Prices stays/ );
+	await page.edit( { sender: SUPPORT } );
+	assert.equal( page.edits.parent, 0 );
+	assert.match( page.text(), /goes to the top there.*Prices stays/ );
+	await page.edit( { sender: SALES } );
+	assert.deepEqual( page.edits, {} );
+} );
+
+test( 'what somebody types about a new page is sent, also if it is nothing', async () => {
+	const page = await open( {}, ANSWERS );
+	await page.edit( { sender: SALES } );
+	assert.equal( page.field( 'Order' ).props.value, '' );
+	await page.change( 'Order', '0' );
+	await page.change( 'Review date', '' );
+	assert.equal( page.field( 'Order' ).props.value, '0' );
+	assert.equal( page.field( 'Review date' ).props.value, '' );
+	assert.deepEqual( page.sent(), { id: 7, sender: SALES, audience: [ rule( 4 ) ], menu_order: 0, review_date: '' } );
+	await page.change( 'Order', '' );
+	await page.change( 'Review date', '2027-02-01' );
+	assert.deepEqual( page.sent(), { id: 7, sender: SALES, audience: [ rule( 4 ) ], review_date: '2027-02-01' } );
+	await page.store();
+	assert.deepEqual( page.sent(), { id: 7 }, 'It is no longer new.' );
+	assert.equal( page.field( 'Order' ).props.value, '0', 'Now it shows what is stored.' );
+} );
+
+test( 'a person can be found and is there once', async () => {
+	const page = await open( { sender: SALES, responsible: 9, responsible_name: 'Alex', status: 'publish' }, ANSWERS );
+	assert.deepEqual( Array.from( page.field( 'Responsible person' ).props.options, ( { value } ) => value ), [ '9', '5' ] );
+	await page.find( 'Responsible person', 'ki' );
+	assert.deepEqual( Array.from( page.field( 'Responsible person' ).props.options, ( { label } ) => label ), [ 'Alex', 'Robin', 'Kim' ] );
+	await page.change( 'Responsible person', '3' );
+	assert.equal( page.edits.responsible, 3 );
+	assert.ok( page.requests.some( ( { path } ) => path.includes( 'assignments' ) ) );
+	const alone = await open( { sender: SALES }, ANSWERS, { canSearch: false } );
+	await alone.find( 'Responsible person', 'ki' );
+	assert.ok( ! alone.requests.some( ( { path } ) => path.includes( 'assignments' ) ) );
+} );
+
+test( 'a page is due on the day itself', async () => {
+	for ( const [ day, isDue ] of [ [ '2026-12-31', true ], [ '2027-01-01', false ] ] ) {
+		const page = await open( { sender: SALES, review_date: day, status: 'publish' }, ANSWERS );
+		assert.equal( page.text().includes( 'Due for review' ), isDue, day );
+	}
+} );
+
+test( 'nothing is offered if the audience could not be read', async () => {
+	const page = await open( { sender: null, audience: null, status: 'publish' }, ANSWERS );
+	assert.equal( page.text(), '' );
+	assert.deepEqual( page.sent(), { id: 7 } );
+} );

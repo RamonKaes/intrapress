@@ -2,7 +2,7 @@
 
 An info page holds what stays right for a long time: how to book a holiday, what the canteen offers, who to call when the heating fails. Like a news item it is meant for certain people. It belongs to an area, and one page can stand below another one.
 
-**This part is being built.** The module is off and has no switch yet, see [modules.md](modules.md). What stands here is there already: the type, its rights, its addresses, saving with the REST API, and the form of the classic editor.
+**This part is being built.** The module is off and has no switch yet, see [modules.md](modules.md). What stands here is there already: the type, its rights, its addresses, saving with the REST API, and the forms of both editors.
 
 What info pages share with news is described once: sender and audience in [audiences.md](audiences.md), who sees a page in [visibility.md](visibility.md), who may publish it in [permissions.md](permissions.md#sender-and-audience), how it goes live in
 [news.md](news.md#going-live), and who may change which one in [news.md](news.md#who-may-do-what).
@@ -75,9 +75,20 @@ Readers have to know whom to tell about a mistake, and somebody has to look at a
 | Erase Personal Data | Takes the person from all pages |
 | Privacy policy guide | Suggests a text |
 
+## In the block editor
+
+The panel **Area and audience** is that of news with other words. The panel **Place and responsibility** has the rest. It asks the server as soon as an area is chosen, see [below](#what-an-editor-asks-before-saving).
+
+- **Page above** offers the pages of the area with the titles of those above each, also drafts, each with its state. With another area the page leaves the one above, and gets it back if the old area is chosen again. The panel names the pages below it that stay in the old area and move up.
+- **The audience of a new page follows** its area and the page above, until somebody chooses another one. A page nobody has touched stays as it is, as in WordPress, and the panel says what it will get. An audience that was emptied is sent as empty: otherwise the server would take it for nothing said and fill it in again. The same goes for an order
+  of 0 and a review date that was taken away.
+- **A page that has an area** gets no other audience by itself. If it has another one than the page above, or than its area gives if there is none above, there is a button to take that over. It is an ordinary change and stored with the page.
+- **The responsible person** is found by name among those whose assignments somebody sees. Department and location stand behind the name for those who may read them.
+- What the panel says about the responsible person and the review date is the same as in the classic editor.
+
 ## In the classic editor
 
-The box **Area and audience** is that of news with other words. The box **Place and responsibility** has the rest.
+The boxes have the same names and fields.
 
 - **Page above** offers the pages of the area in the order of the tree, without the page itself and what stands below it. It has only pages somebody sees, and also drafts, each with its state: a set of pages is put in order before it goes out. WordPress offers published pages only. A title that somebody does not see is
   named nowhere.

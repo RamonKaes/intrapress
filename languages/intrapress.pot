@@ -8,7 +8,7 @@ msgstr ""
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "MIME-Version: 1.0\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
-"POT-Creation-Date: 2026-12-31T08:41:21+00:00\n"
+"POT-Creation-Date: 2026-12-31T08:47:56+00:00\n"
 "Project-Id-Version: IntraPress 0.1.0\n"
 "Report-Msgid-Bugs-To: https://wordpress.org/support/plugin/intrapress\n"
 "X-Domain: intrapress\n"
@@ -3775,6 +3775,44 @@ msgid "Show This Channel"
 msgstr ""
 
 msgid "Change channel"
+msgstr ""
+
+msgid "Choose an area first. Then you can choose a page of it that stands above."
+msgstr ""
+
+msgid "A page of the same area."
+msgstr ""
+
+msgid "With another area the page goes to the top there, unless you choose a page above."
+msgstr ""
+
+msgid "The audience was taken over. It is stored when you save."
+msgstr ""
+
+msgid "Take over an audience"
+msgstr ""
+
+#. translators: %s: rules of an audience, such as "Sales, Hamburg".
+#, js-format
+msgid "As soon as you change something, the page gets this audience: %s"
+msgstr ""
+
+msgid "You may not edit the page above, so you do not see its whole audience. A new page gets that of its area."
+msgstr ""
+
+msgid "Audience of the page above:"
+msgstr ""
+
+msgid "Take over from above"
+msgstr ""
+
+msgid "Audience the area gives:"
+msgstr ""
+
+msgid "Take over from the area"
+msgstr ""
+
+msgid "Type a name to find somebody else."
 msgstr ""
 
 msgctxt "block title"

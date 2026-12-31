@@ -50,6 +50,15 @@ final class Info_Page_Form implements Own_Fields {
 	private const FORM = 'intrapress_info_page';
 
 	/**
+	 * Handle of the script for the block editor.
+	 *
+	 * @since 0.1.0
+	 *
+	 * @var string
+	 */
+	public const SCRIPT = 'intrapress-info-page-panel';
+
+	/**
 	 * Pages that had no area when they were saved in this request.
 	 *
 	 * @since 0.1.0
@@ -74,11 +83,62 @@ final class Info_Page_Form implements Own_Fields {
 	 */
 	public static function register(): void {
 		add_action( 'add_meta_boxes_' . Post_Type::NAME, array( self::class, 'add' ) );
+		add_action( 'enqueue_block_editor_assets', array( self::class, 'enqueue' ) );
 		Content_Form::add_fields( Post_Type::NAME, self::class );
 		// Before `Tree_Views` adds something to it.
 		add_filter( 'wp_dropdown_pages', array( self::class, 'leave_out_parent' ), 5, 2 );
 		add_filter( 'post_updated_messages', array( self::class, 'add_messages' ) );
 		add_filter( 'bulk_post_updated_messages', array( self::class, 'add_bulk_messages' ), 10, 2 );
+	}
+
+	/**
+	 * Loads the panel of the block editor.
+	 *
+	 * @since 0.1.0
+	 */
+	public static function enqueue(): void {
+		$screen = function_exists( 'get_current_screen' ) ? get_current_screen() : null;
+		if ( 'post' !== $screen?->base || Post_Type::NAME !== $screen->post_type ) {
+			return;
+		}
+		wp_enqueue_script(
+			self::SCRIPT,
+			plugins_url( 'assets/js/info-page-panel.js', \IntraPress\PLUGIN_FILE ),
+			array( 'wp-a11y', 'wp-api-fetch', 'wp-components', 'wp-data', 'wp-editor', 'wp-element', 'wp-hooks', 'wp-html-entities', 'wp-i18n', 'wp-plugins' ),
+			\IntraPress\VERSION,
+			array( 'in_footer' => true )
+		);
+		wp_set_script_translations( self::SCRIPT, 'intrapress', \IntraPress\PLUGIN_DIR . '/languages' );
+		wp_add_inline_script( self::SCRIPT, 'window.intrapressInfoPage = ' . wp_json_encode( self::settings( (int) get_the_ID() ), JSON_HEX_TAG | JSON_HEX_AMP | JSON_UNESCAPED_SLASHES ) . ';', 'before' );
+	}
+
+	/**
+	 * Returns what the panel needs to know at once.
+	 *
+	 * @since 0.1.0
+	 *
+	 * @param int $post_id ID of the page.
+	 * @return array<string, mixed>
+	 */
+	private static function settings( int $post_id ): array {
+		$choices = Sender_Choices::of( get_current_user_id(), Module::Info_Pages );
+		$own     = wp_get_current_user();
+		$may     = Responsible::can_be_chosen( $own->ID );
+
+		return array(
+			'separator'   => wp_get_list_item_separator(),
+			'only'        => $choices instanceof WP_Error ? '' : $choices->only,
+			'me'          => array(
+				'id'   => $may ? $own->ID : 0,
+				'name' => $may ? $own->display_name : '',
+			),
+			'canSearch'   => current_user_can( Capabilities::READ_SOME_ASSIGNMENTS ),
+			'staying'     => Places::staying( $post_id ),
+			'firstReview' => Details::first_review(),
+			'today'       => current_datetime()->format( 'Y-m-d' ),
+			'first'       => Days::FIRST,
+			'last'        => Days::LAST,
+		);
 	}
 
 	/**
