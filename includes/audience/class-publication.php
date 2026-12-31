@@ -31,8 +31,8 @@ defined( 'ABSPATH' ) || exit;
 final class Publication {
 
 	/**
-	 * Argument of `register_post_type()`. Its value is a function that says what else a content of this type needs. It gets the ID of the content and the moment at which it goes live, or null if it is
-	 * out already and only gets another status, and returns a `WP_Error` or null.
+	 * Argument of `register_post_type()`. Its value is a function that says what else a content of this type needs. It gets the ID of the content, the moment at which it goes live, or null if it is
+	 * out already and only gets another status, and whether it was scheduled for that moment before. It returns a `WP_Error` or null.
 	 *
 	 * @since 0.1.0
 	 *
@@ -84,6 +84,15 @@ final class Publication {
 	 * @var array<int, string>
 	 */
 	private static array $before = array();
+
+	/**
+	 * Moments for which contents were scheduled that are a draft only while they are saved, in UTC, by their ID.
+	 *
+	 * @since 0.1.0
+	 *
+	 * @var array<int, string>
+	 */
+	private static array $planned = array();
 
 	/**
 	 * Contents that `withdraw()` takes back right now, by their ID.
@@ -153,6 +162,19 @@ final class Publication {
 	 */
 	public static function is_live( string $status ): bool {
 		return self::is_out( $status ) && 'future' !== $status;
+	}
+
+	/**
+	 * Tells whether another status lets a content out to those it is meant for, now or by itself later. A private one is not there for them yet, and one that was scheduled would go out later only.
+	 *
+	 * @since 0.1.0
+	 *
+	 * @param string $was    Status it has.
+	 * @param string $status Status it gets.
+	 * @return bool
+	 */
+	public static function goes_live( string $was, string $status ): bool {
+		return self::is_out( $status ) && 'private' !== $status && ( ! self::is_out( $was ) || 'private' === $was || ( 'future' === $was && 'future' !== $status ) );
 	}
 
 	/**
@@ -313,7 +335,7 @@ final class Publication {
 		}
 		if ( $was !== $new || ( 'future' === $new && null !== $old && self::date( $old->post_date, $old->post_date_gmt ) !== $date ) ) {
 			unset( self::$refused[ $id ] );
-			$error = self::check( $old, $type, $title, $was, $new, self::start( self::$before[ $id ] ?? $was, $new, $date ) );
+			$error = self::check( $old, $type, $title, $was, $new, self::start( self::$before[ $id ] ?? $was, $new, $date ), 'future' === $new && ( self::$planned[ $id ] ?? '' ) === $date );
 			if ( null !== $error ) {
 				self::$refused[ $id ] = $error;
 				$data                 = self::with_status( $data, $postarr, $old );
@@ -368,9 +390,10 @@ final class Publication {
 	 * @param string       $was    Status it has.
 	 * @param string       $status Status it would get.
 	 * @param int|null     $start  Moment at which it goes live, or null if it is there already.
+	 * @param bool         $is_planned Whether it was scheduled for that moment before.
 	 * @return WP_Error|null
 	 */
-	private static function check( ?WP_Post $old, string $type, string $title, string $was, string $status, ?int $start ): ?WP_Error {
+	private static function check( ?WP_Post $old, string $type, string $title, string $was, string $status, ?int $start, bool $is_planned ): ?WP_Error {
 		$id = $old->ID ?? 0;
 		if ( $id > 0 && in_array( 'trash', array( $was, $status ), true ) && ! current_user_can( 'delete_post', $id ) ) {
 			return self::not_allowed( __( 'Sorry, you are not allowed to move this to the Trash or out of it.', 'intrapress' ) );
@@ -382,7 +405,7 @@ final class Publication {
 		if ( null !== $error ) {
 			return $error;
 		}
-		$more = self::check_of( $type )?->__invoke( $id, $start );
+		$more = self::check_of( $type )?->__invoke( $id, $start, $is_planned );
 
 		return $more instanceof WP_Error ? $more : null;
 	}
@@ -485,7 +508,7 @@ final class Publication {
 	 * @return WP_Error|null Null if they may.
 	 */
 	public static function obstacle( WP_Post $post ): ?WP_Error {
-		return self::check( $post, $post->post_type, $post->post_title, $post->post_status, 'publish', self::start( $post->post_status, 'publish', $post->post_date_gmt ) );
+		return self::check( $post, $post->post_type, $post->post_title, $post->post_status, 'publish', self::start( $post->post_status, 'publish', $post->post_date_gmt ), false );
 	}
 
 	/**
@@ -529,23 +552,72 @@ final class Publication {
 	 * @param int    $post_id ID of the content, which is a draft now.
 	 * @param string $status  Status it gets.
 	 * @param string $was     Status it had before it was saved. One that was live already may have an end that is over.
+	 * @param string $planned Moment for which it was scheduled before, see `planned()`. Not needed if it is another one now.
 	 * @return WP_Error|null Null if it is out.
 	 */
-	public static function finish( int $post_id, string $status, string $was ): ?WP_Error {
-		self::$before[ $post_id ] = $was;
+	public static function finish( int $post_id, string $status, string $was, string $planned = '' ): ?WP_Error {
+		return self::let_out( array( 'post_status' => $status ), $post_id, $was, $planned );
+	}
+
+	/**
+	 * Gives a content the status and the date it had before it was saved. What else was stored stays.
+	 *
+	 * @since 0.1.0
+	 *
+	 * @param WP_Post $before Content as it was, private or scheduled.
+	 * @return WP_Error|null Null if it is as before.
+	 */
+	public static function restore( WP_Post $before ): ?WP_Error {
+		$data = array(
+			'post_status'   => $before->post_status,
+			'post_date'     => $before->post_date,
+			'post_date_gmt' => $before->post_date_gmt,
+			'edit_date'     => true,
+		);
+
+		return self::let_out( $data, $before->ID, $before->post_status, self::planned( $before ) );
+	}
+
+	/**
+	 * Returns the moment for which a content is scheduled.
+	 *
+	 * @since 0.1.0
+	 *
+	 * @param WP_Post $post Content.
+	 * @return string In UTC, empty if it is not scheduled.
+	 */
+	public static function planned( WP_Post $post ): string {
+		return 'future' === $post->post_status ? self::date( $post->post_date, $post->post_date_gmt ) : '';
+	}
+
+	/**
+	 * Stores the status of a content that is a draft only while it is saved.
+	 *
+	 * @since 0.1.0
+	 *
+	 * @param array<string, mixed> $data    Status, and the date if it changes.
+	 * @param int                  $post_id ID of the content.
+	 * @param string               $was     Status it had before.
+	 * @param string               $planned Moment for which it was scheduled before, empty if it was not.
+	 * @return WP_Error|null Null if it is out.
+	 *
+	 * @phpstan-param array{post_status: string, post_date?: string, post_date_gmt?: string, edit_date?: true} $data
+	 */
+	private static function let_out( array $data, int $post_id, string $was, string $planned ): ?WP_Error {
+		self::$before[ $post_id ]  = $was;
+		self::$planned[ $post_id ] = $planned;
 		unset( self::$refused[ $post_id ] );
 		try {
 			// If the template of a content is gone, WordPress would store the status and stop before it tells anybody.
 			$saved = wp_update_post(
-				array(
+				$data + array(
 					'ID'            => $post_id,
-					'post_status'   => $status,
 					'page_template' => '',
 				),
 				true
 			);
 		} finally {
-			unset( self::$before[ $post_id ] );
+			unset( self::$before[ $post_id ], self::$planned[ $post_id ] );
 		}
 
 		return $saved instanceof WP_Error ? $saved : self::refusal_of( $post_id );

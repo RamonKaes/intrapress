@@ -420,6 +420,108 @@ final class InfoPagesFormTest extends WP_UnitTestCase {
 	}
 
 	/**
+	 * What is stored above a page can be hidden from whoever saves it. They see the page further up, and nobody has moved anything.
+	 */
+	public function test_a_hidden_page_above_counts_as_the_one_somebody_sees(): void {
+		$legal = Departments::add( 'Legal' );
+		$user  = Grants::person( 'head_of_department', Scope::department( $this->sales ) );
+		Grants::add( $user, 'head_of_department', Scope::department( $legal ) );
+		Assignments::add( $user, array( 'department' => $this->sales ) );
+		$team   = "department-$this->sales";
+		$top    = $this->page( $this->sales, 0, array( 'post_title' => 'Top' ), array( $team ) );
+		$hidden = $this->page( $this->sales, $top, array(), array( "department-$this->it" ) );
+		wp_set_current_user( $user );
+		// A draft without an area. Its form names no page above, since the area is not chosen yet.
+		$new    = Info_Pages::add( '', array(), array( 'post_status' => 'draft', 'post_author' => $user, 'post_parent' => $hidden ) ); // phpcs:ignore WordPress.Arrays.ArrayDeclarationSpacing -- One page.
+		$fields = $this->untouched( $new );
+		$this->assertArrayNotHasKey( 'parent_id', $fields );
+		$this->assertSame( '', $this->send( $new, $fields, array( 'intrapress_audience' => array( 'sender' => $team ) ) ) );
+		$this->assertSame( array( array( $team ), array( $team ), $hidden, 1 ), array_slice( $this->stored( $new ), 0, 4 ) );
+
+		// With another area the page cannot stay below the hidden one, so what stands further up gives nothing.
+		wp_set_object_terms( $top, array(), Senders::TAXONOMY );
+		$GLOBALS['wpdb']->update( $GLOBALS['wpdb']->posts, array( 'post_status' => 'draft', 'post_author' => $user ), array( 'ID' => $top ) ); // phpcs:ignore WordPress.Arrays.ArrayDeclarationSpacing -- One post.
+		clean_post_cache( $top );
+		$page = $this->page( $this->sales, $hidden, array(), array( "departments-$this->sales" ) );
+		$this->assertNotSame( '', $this->offer( $page ) );
+		$this->assertStringContainsString( 'No audience was taken over', $this->send( $page, $this->untouched( $page ), array( 'intrapress_audience' => array( 'sender' => "department-$legal", 'given' => 'offered' ) ) ) ); // phpcs:ignore WordPress.Arrays.ArrayDeclarationSpacing -- Two fields.
+		$this->assertSame( array( array( "department-$legal" ), array( "departments-$this->sales" ), 0 ), array_slice( $this->stored( $page ), 0, 3 ) );
+	}
+
+	/**
+	 * A draft that has no area yet can stand above a page all the same.
+	 */
+	public function test_the_page_above_is_shown_also_without_an_area(): void {
+		$user  = $this->log_in( 'head_of_department' );
+		$above = Info_Pages::add( '', array(), array( 'post_status' => 'draft', 'post_author' => $user, 'post_title' => 'Without an area' ) ); // phpcs:ignore WordPress.Arrays.ArrayDeclarationSpacing -- One page.
+		$page  = $this->page( $this->sales, $above );
+		$this->page( $this->sales, 0, array( 'post_title' => 'Other' ) );
+		$this->assertSame( array( array( 'Other', 'Without an area (Draft)' ), 'Without an area (Draft)' ), $this->offered( $page ) );
+		$this->assertSame( '', $this->send( $page, $this->untouched( $page ) ) );
+		$this->assertSame( $above, $this->stored( $page )[2] );
+		// It is no choice for other pages.
+		$other = $this->page( $this->sales );
+		$this->assertNotContains( 'Without an area (Draft)', $this->offered( $other )[0] );
+	}
+
+	public function test_a_scheduled_page_can_be_saved_after_the_account_is_gone(): void {
+		$this->log_in();
+		$plan = static fn ( int $year ): array => array( 'post_status' => 'future', 'post_date' => "$year-01-01 10:00:00", 'post_date_gmt' => "$year-01-01 10:00:00" ); // phpcs:ignore WordPress.Arrays.ArrayDeclarationSpacing -- One date.
+		$page = $this->page( $this->sales, 0, $plan( 2040 ) );
+		( new Details( Grants::person(), '2041-01-01' ) )->store( $page );
+		$person = Details::of( $page )->responsible;
+		is_multisite() ? remove_user_from_blog( $person ) : wp_delete_user( $person );
+		$this->assertNull( Details::of( $page )->person() );
+
+		$this->assertSame( '', $this->send( $page, $this->untouched( $page ), array( 'post_title' => 'Another title' ) ) );
+		$this->assertSame( array( 'future', 'Another title', '2040-01-01 10:00:00' ), array( get_post_status( $page ), get_post( $page )->post_title, get_post( $page )->post_date_gmt ) );
+
+		// Another time is a new decision.
+		$date = array( 'aa' => '2042', 'mm' => '01', 'jj' => '01', 'hh' => '10', 'mn' => '00', 'ss' => '00', 'edit_date' => '1' ); // phpcs:ignore WordPress.Arrays.ArrayDeclarationSpacing -- One date.
+		$text = $this->send( $page, $this->untouched( $page ), $date );
+		$this->assertStringContainsString( 'Choose who is responsible for the page before you publish.', $text );
+		$this->assertStringContainsString( 'It is a draft now.', $text );
+		$this->assertSame( 'draft', get_post_status( $page ) );
+	}
+
+	/**
+	 * Those a page is meant for do not see a private or a scheduled one yet.
+	 */
+	public function test_no_page_goes_live_with_a_field_that_was_refused(): void {
+		$own    = $this->log_in();
+		$wrong  = array( 'intrapress_info_page' => array( 'person' => 'nobody' ) );
+		$now    = array( 'aa' => '2020', 'mm' => '01', 'jj' => '01', 'hh' => '10', 'mn' => '00', 'ss' => '00', 'edit_date' => '1' ); // phpcs:ignore WordPress.Arrays.ArrayDeclarationSpacing -- One date.
+		$later  = array( 'aa' => '2042' ) + $now;
+		$refuse = 'The responsible person was not changed. You can choose yourself, or somebody whose assignments you see.';
+		foreach ( array(
+			'private to published'   => array( 'private', 'publish', array(), 'private', '2019', " $refuse It was not published." ),
+			'private to scheduled'   => array( 'private', 'publish', $later, 'private', '2019', " $refuse It was not published." ),
+			'scheduled to published' => array( 'future', 'publish', $now, 'future', '2040', " $refuse It was not published." ),
+			'another time'           => array( 'future', 'publish', $later, 'future', '2042', " $refuse" ),
+			'scheduled to private'   => array( 'future', 'private', array(), 'private', '2040', " $refuse" ),
+			'published to private'   => array( 'publish', 'private', array(), 'private', '2019', " $refuse" ),
+		) as $case => list( $was, $wanted, $date, $status, $year, $said ) ) {
+			$old  = 'future' === $was ? '2040' : '2019';
+			$page = $this->page( $this->sales, 0, array( 'post_status' => $was, 'post_date' => "$old-05-05 10:00:00", 'post_date_gmt' => "$old-05-05 10:00:00" ) ); // phpcs:ignore WordPress.Arrays.ArrayDeclarationSpacing -- One page.
+			( new Details( $own, '2050-01-01' ) )->store( $page );
+			$this->published = array();
+			$visibility      = array( 'visibility' => 'private' === $wanted ? 'private' : 'public', 'publish' => 'Publish' ); // phpcs:ignore WordPress.Arrays.ArrayDeclarationSpacing -- Two fields.
+			$this->assertSame( trim( $said ), $this->send( $page, $this->untouched( $page ), array( 'post_status' => $wanted, 'post_title' => $case ) + $visibility + $date + $wrong ), $case ); // phpcs:ignore WordPress.Arrays.ArrayDeclarationSpacing -- Two fields.
+			$this->assertSame( array( $status, $case, $year ), array( get_post_status( $page ), get_post( $page )->post_title, substr( get_post( $page )->post_date_gmt, 0, 4 ) ), $case );
+			$this->assertSame( array(), $this->published, $case );
+			$this->assertSame( array( $own, '2050-01-01' ), array_slice( $this->stored( $page ), 4 ), $case );
+		}
+	}
+
+	public function test_a_page_that_becomes_a_draft_can_lose_its_review_date(): void {
+		$own  = $this->log_in();
+		$page = $this->page( $this->sales );
+		( new Details( $own, '2050-01-01' ) )->store( $page );
+		$this->assertSame( '', $this->send( $page, $this->untouched( $page ), array( 'post_status' => 'draft', 'intrapress_info_page' => array( 'review' => '' ) ) ) ); // phpcs:ignore WordPress.Arrays.ArrayDeclarationSpacing -- Two fields.
+		$this->assertSame( array( 'draft', '' ), array( get_post_status( $page ), $this->stored( $page )[5] ) );
+	}
+
+	/**
 	 * The first of the rules is allowed, and the last one is not.
 	 */
 	public function test_the_reason_is_also_told_with_many_rules(): void {

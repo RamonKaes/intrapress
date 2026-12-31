@@ -380,6 +380,19 @@ final class NewsFormTest extends WP_UnitTestCase {
 		$this->assertSame( 'private', get_post_status( $id ) );
 	}
 
+	/**
+	 * Those a private item is meant for do not see it yet.
+	 */
+	public function test_a_private_item_stays_private_if_its_end_was_not_stored(): void {
+		$this->log_in();
+		$id = News::add( $this->keys()[0], array( $this->keys()[1] ), array( 'post_status' => 'private' ) );
+		add_filter( 'add_post_metadata', '__return_false' );
+		$this->published = array();
+		$text            = $this->send( $id, array( 'post_status' => 'publish', 'visibility' => 'public', 'post_title' => 'New title' ), array(), array( 'end' => '2040-01-01T10:00' ) ); // phpcs:ignore WordPress.Arrays.ArrayDeclarationSpacing -- Three fields.
+		$this->assertSame( 'Not everything could be stored. Please look at what is here now. It was not published.', $text );
+		$this->assertSame( array( 'private', 'New title' ), array( get_post_status( $id ), get_post( $id )->post_title ) );
+	}
+
 	public function test_nobody_is_kept_from_withdrawing_an_item(): void {
 		$this->log_in( 'head_of_department' );
 		list( $sender, $rule ) = $this->keys();

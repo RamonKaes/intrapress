@@ -38,8 +38,11 @@
 	 * - `opened`: area it had when the editor was opened
 	 * - `area`, `stored`: area that is chosen, and the one that is stored
 	 * - `above`: pages above that were chosen, by the area
-	 * - `given`: rules it got by itself, or null
-	 * - `had`: whether it has had an audience
+	 * - `place`: area and page above for which it got rules by itself
+	 * - `given`: those rules, or null
+	 * - `had`: whether it has had others
+	 * - `typed`: order and review date as they were typed
+	 * - `people`: people who were chosen
 	 * - `left`: what somebody has left, by the ID of the message
 	 *
 	 * @type {Object}
@@ -140,6 +143,8 @@
 		const [ found, setFound ] = useState( { people: [], isLoading: false, error: '' } );
 		useEffect( () => {
 			if ( ! settings.canSearch || ! search.trim() ) {
+				// The answer of a search that is running does not count any more.
+				setFound( ( { people } ) => ( { people, isLoading: false, error: '' } ) );
 				return undefined;
 			}
 			let isCurrent = true;
@@ -256,7 +261,7 @@
 	 * Shows a message of the editor as soon as something is so that was not so before. What was stored like that when the editor was opened, and what somebody has left, is not said again.
 	 *
 	 * @param {string}      id       ID of the message.
-	 * @param {string|null} about    What it is about, empty if there is nothing to say, or null if that is not known yet.
+	 * @param {string|null} about    What it is about, empty if there is nothing to say, null while that is not known yet, or undefined if it will not be known.
 	 * @param {boolean}     isStored Whether it is about what is stored.
 	 * @param {Function}    make     Returns text and buttons. It gets a function that closes the message for good.
 	 */
@@ -264,6 +269,10 @@
 		const { createWarningNotice, removeNotice } = useDispatch( 'core/notices' );
 		useEffect( () => {
 			if ( null === about ) {
+				return;
+			}
+			if ( undefined === about ) {
+				removeNotice( id );
 				return;
 			}
 			const left = known.left[ id ] || ( isStored ? [ about ] : [] );
@@ -407,14 +416,14 @@
 	 * @param {string}   props.name     Name of whoever is stored.
 	 * @param {number}   props.stored   ID of whoever is stored.
 	 * @param {string}   props.outsider Sentence if they do not belong to the audience.
-	 * @param {Function} props.choose   Gets the ID of another account.
+	 * @param {Array}    props.chosen   People who were chosen before.
+	 * @param {Function} props.choose   Gets another person.
 	 * @return {Object} Element.
 	 */
-	function Person( { id, name, stored, outsider, choose } ) {
+	function Person( { id, name, stored, outsider, chosen, choose } ) {
 		const [ search, setSearch ] = useState( '' );
-		const [ chosen, setChosen ] = useState( null );
 		const { people: found, isLoading, error } = usePeople( search );
-		const people = [ stored && { id: stored, name, work: '' }, settings.me.id && settings.me, chosen, ...found ].filter( Boolean );
+		const people = [ stored && { id: stored, name, work: '' }, settings.me.id && settings.me, ...chosen, ...found ].filter( Boolean );
 		const shown = people.filter( ( person, index ) => people.findIndex( ( other ) => other.id === person.id ) === index );
 		/* translators: 1: name of a person, 2: where they work, such as "Sales, Hamburg". */
 		const withWork = __( '%1$s (%2$s)', 'intrapress' );
@@ -431,8 +440,7 @@
 			onChange: ( value ) => {
 				const person = shown.find( ( other ) => String( other.id ) === value );
 				if ( person ) {
-					setChosen( person );
-					choose( person.id );
+					choose( person );
 				}
 			},
 			allowReset: false,
@@ -486,24 +494,27 @@
 			};
 		}, [] );
 		const { editPost } = useDispatch( 'core/editor' );
-		// What was typed, as long as it is not stored: an empty field is not the same as one nobody has touched. After an undo it is not what the page has.
-		const [ typedOrder, setOrder ] = useState( null );
-		const [ typedDay, setDay ] = useState( null );
-		useEffect( () => setOrder( null ), [ page.storedOrder, page.storedArea ] );
-		useEffect( () => setDay( null ), [ page.storedReview, page.storedArea ] );
-		const order = null !== typedOrder && numberOf( typedOrder ) === page.order ? typedOrder : null;
-		const day = typedDay === page.review ? typedDay : null;
-
 		const isNew = '' === page.storedArea;
 		// The panel for the audience stores the only area somebody has with the first change.
 		const area = page.area || ( page.isUnsaved ? settings.only : '' );
+		if ( known.id !== page.id ) {
+			known = { id: page.id, opened: page.storedArea, area, stored: page.storedArea, above: {}, place: '', given: null, had: false, typed: {}, people: [], left: {} };
+		}
+		// What was typed, as long as it is not stored: an empty field is not the same as one nobody has touched. After an undo it is not what the page has.
+		const [ typed, setTyped ] = useState( known.typed );
+		const stored = { order: `${ page.storedOrder } ${ page.storedArea }`, day: `${ page.storedReview } ${ page.storedArea }` };
+		const typedText = ( name ) => ( typed[ name ] && typed[ name ].stored === stored[ name ] ? typed[ name ].text : null );
+		const type = ( name, text ) => {
+			known.typed = { ...known.typed, [ name ]: { text, stored: stored[ name ] } };
+			setTyped( known.typed );
+		};
+		const order = null !== typedText( 'order' ) && numberOf( typedText( 'order' ) ) === page.order ? typedText( 'order' ) : null;
+		const day = typedText( 'day' ) === page.review ? page.review : null;
+
 		const audience = Array.isArray( page.audience ) ? page.audience : [];
 		const responsible = page.responsible || ( isNew ? settings.me.id : 0 );
 		const review = null !== day ? day : page.review || ( isNew ? settings.firstReview : '' );
 		const { answer, hasFailed } = useAudiences( { area, page: page.id, parent: page.parent, audience, responsible } );
-		if ( known.id !== page.id ) {
-			known = { id: page.id, opened: page.storedArea, area, stored: page.storedArea, above: {}, given: null, had: false, left: {} };
-		}
 		known.had = known.had || audience.length > 0;
 
 		// A page of the old area cannot stay above it. What was chosen comes back with the area. With its first area a page keeps the one above it, as the server does if it fits.
@@ -519,16 +530,31 @@
 			}
 		}, [ area, page.storedArea ] );
 
+		// What a new page got by itself goes with the place it got it for. Whoever saves before the answer for the next one leaves it to the server.
+		const place = `${ area } ${ page.parent }`;
+		useEffect( () => {
+			const isGiven = isNew && known.given && key( audience ) === key( known.given );
+			if ( isGiven && known.place !== place ) {
+				known.given = null;
+				known.had = false;
+				editPost( { audience: page.storedAudience }, { undoIgnore: true } );
+			}
+			known.place = place;
+		}, [ place ] );
+
 		// The audience of a new page follows area and page above until somebody chooses another one. One nobody has touched stays as it is.
 		const given = answer && ( answer.of_above || answer.of_area || [] );
 		useEffect( () => {
 			if ( ! isNew || page.isUntouched || ! given ) {
 				return;
 			}
-			const isOwn = key( audience ) !== key( known.given || [] );
-			// Also if there is one already: whoever empties that one means nobody.
-			known.given = isOwn && known.given ? known.given : given;
-			if ( ! isOwn && key( audience ) !== key( given ) ) {
+			// Whoever has emptied one of their own means nobody.
+			const isOwn = known.given ? key( audience ) !== key( known.given ) : known.had;
+			if ( isOwn ) {
+				return;
+			}
+			known.given = given;
+			if ( key( audience ) !== key( given ) ) {
 				editPost( { audience: given }, { undoIgnore: true } );
 			}
 		}, [ isNew, page.isUntouched, given && key( given ) ] );
@@ -558,7 +584,7 @@
 		// The button of a message that is open takes what is offered now.
 		const latest = useRef( null );
 		latest.current = offered;
-		const about = ( text ) => ( hasFailed ? '' : answer && text( answer ) );
+		const about = ( text ) => ( hasFailed || ! area ? undefined : answer && text( answer ) );
 		useMessage( 'intrapress-more-readers', about( ( { more_readers: text } ) => text ), isStored, ( leave ) => ( {
 			text: decodeEntities( answer.more_readers ),
 			actions: [
@@ -637,13 +663,23 @@
 					step: 1,
 					value: null !== order ? order : ( isNew && ! page.order ? '' : String( page.order ) ),
 					onChange: ( value ) => {
-						setOrder( value );
+						type( 'order', value );
 						editPost( { menu_order: numberOf( value ) } );
 					},
 					__next40pxDefaultSize: true,
 					__nextHasNoMarginBottom: true,
 				} ),
-				el( Person, { id: responsible, name: page.name, stored: page.storedResponsible, outsider, choose: ( id ) => editPost( { responsible: id } ) } ),
+				el( Person, {
+					id: responsible,
+					name: page.name,
+					stored: page.storedResponsible,
+					outsider,
+					chosen: known.people,
+					choose: ( person ) => {
+						known.people = [ ...known.people, person ];
+						editPost( { responsible: person.id } );
+					},
+				} ),
 				el( TextControl, {
 					label: __( 'Review date', 'intrapress' ),
 					help: withHint( review && review <= settings.today ? __( 'Due for review', 'intrapress' ) : '', __( 'From this day on the page is marked as due for review. Readers see no difference.', 'intrapress' ) ),
@@ -652,7 +688,7 @@
 					max: settings.last,
 					value: review,
 					onChange: ( value ) => {
-						setDay( value );
+						type( 'day', value );
 						editPost( { review_date: value } );
 					},
 					__next40pxDefaultSize: true,

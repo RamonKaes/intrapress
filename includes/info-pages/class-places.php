@@ -35,7 +35,7 @@ final class Places {
 	private const NAMED = 5;
 
 	/**
-	 * Returns the pages of an area in the order of the tree, without a page and what stands below it.
+	 * Returns the pages of an area in the order of the tree, without a page and what stands below it. What stands above that page is there also if it has no area yet.
 	 *
 	 * @since 0.1.0
 	 *
@@ -44,7 +44,7 @@ final class Places {
 	 * @return list<array{id: int, title: string, path: string, level: int}> The title has the state, if the page is not published, and the path the titles of those above it before that. They are HTML, as WordPress has titles.
 	 */
 	public static function of( Scope $area, int $post_id = 0 ): array {
-		$pages    = self::find(
+		$pages = self::find(
 			array(
 				'tax_query' => array( // phpcs:ignore WordPress.DB.SlowDBQuery -- The pages of one area, for a form.
 					array(
@@ -55,6 +55,12 @@ final class Places {
 				),
 			)
 		);
+		$page  = $post_id > 0 && Post_Type::NAME === get_post_type( $post_id ) && current_user_can( 'edit_post', $post_id ) ? get_post( $post_id ) : null;
+		$above = null === $page ? 0 : New_Page::above( $area, (int) self::above( $page ) );
+		if ( $above > 0 && ! in_array( $above, array_column( $pages, 'ID' ), true ) ) {
+			// It has no area yet. Without it a form would say that the page stands at the top.
+			$pages = array( ...$pages, ...array_values( array_filter( array( get_post( $above ) ) ) ) );
+		}
 		$ids      = array_fill_keys( array_map( static fn ( WP_Post $page ): int => $page->ID, $pages ), true );
 		$children = array();
 		foreach ( $pages as $page ) {

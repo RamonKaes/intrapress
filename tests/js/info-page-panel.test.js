@@ -125,7 +125,7 @@ async function open( stored, answers, more = {} ) {
 					{ user: 3, user_name: 'Kim &amp; Co', status: 'current' },
 					{ user: 5, user_name: 'Robin', status: 'current' },
 					{ user: 6, user_name: 'Kimberly', status: 'ended' },
-				].filter( ( { status } ) => ! asked || asked[ 1 ] === status ) );
+				].filter( ( { status } ) => ! asked || asked[ 1 ] === status ).filter( ( { user_name: name } ) => name.toLowerCase().includes( decodeURIComponent( /[?&]search=([^&]*)/.exec( path )[ 1 ] ) ) ) );
 			}
 			const answer = answers[ `${ data.area } ${ data.parent }` ];
 			return answer ? new Promise( ( resolve ) => resolve( { of_area: null, of_above: null, is_above_known: true, more_readers: '', below: [], outsider: '', ...( 'function' === typeof answer ? answer( data ) : answer ) } ) ) : Promise.reject( new Error( 'No.' ) );
@@ -174,13 +174,13 @@ async function open( stored, answers, more = {} ) {
 		mine.effects.forEach( ( effect ) => effect() );
 		return inside;
 	};
-	const settle = async () => {
+	const settle = async ( isWaiting = false ) => {
 		for ( let turn = 0; turn < 12; turn++ ) {
 			const kept = new Map();
 			seen = render( { type: Panel, props: {}, children: [] }, '', kept );
 			states.forEach( ( { hooks }, own ) => kept.has( own ) || hooks.forEach( ( { end } ) => end?.() ) );
 			states = kept;
-			timers.forEach( ( timer ) => {
+			( isWaiting ? [] : timers ).forEach( ( timer ) => {
 				const { run } = timer;
 				timer.run = null;
 				run?.();
@@ -210,17 +210,18 @@ async function open( stored, answers, more = {} ) {
 			Object.assign( post, { type, id } );
 			await settle();
 		},
-		async edit( values ) {
+		// With `isWaiting` the server is not asked yet.
+		async edit( values, isWaiting = false ) {
 			editPost( values );
-			await settle();
+			await settle( isWaiting );
 		},
 		async change( label, value ) {
 			byLabel( label ).props.onChange( value );
 			await settle();
 		},
-		async find( label, value ) {
+		async find( label, value, isWaiting = false ) {
 			byLabel( label ).props.onFilterValueChange( value );
-			await settle();
+			await settle( isWaiting );
 		},
 		async press( label, isLast = false ) {
 			const index = seen[ isLast ? 'findLastIndex' : 'findIndex' ]( ( { text } ) => label === text );
@@ -272,6 +273,34 @@ test( 'the audience of a new page follows its area and the page above', async ()
 	assert.deepEqual( page.edits.audience, [ rule( 4 ) ] );
 	await page.edit( { sender: SUPPORT } );
 	assert.deepEqual( page.edits.audience, [ rule( 6 ) ] );
+} );
+
+test( 'what a page got for one place is not sent with another one', async () => {
+	const page = await open( {}, ANSWERS );
+	await page.edit( { sender: SALES } );
+	assert.deepEqual( page.sent().audience, [ rule( 4 ) ] );
+	await page.edit( { sender: SUPPORT }, true );
+	assert.deepEqual( page.sent(), { id: 7, sender: SUPPORT }, 'The server fills it in.' );
+	await page.edit( {} );
+	assert.deepEqual( page.sent().audience, [ rule( 6 ) ] );
+	await page.edit( { sender: SALES } );
+	await page.change( 'Page above', '20' );
+	assert.deepEqual( page.sent().audience, [ rule( 4, false ) ] );
+	// There is no answer for a page below this one.
+	await page.edit( { parent: 22 } );
+	assert.equal( page.sent().audience, undefined );
+	assert.match( page.text(), /could not be loaded. The page gets its audience when you save it/ );
+	// What somebody has chosen stays, also if they have chosen nobody before the first answer.
+	await page.edit( { audience: [ rule( 9 ) ] } );
+	await page.edit( { sender: SUPPORT } );
+	assert.deepEqual( page.sent().audience, [ rule( 9 ) ] );
+	const other = await open( {}, ANSWERS );
+	await other.edit( { sender: SALES, audience: [ rule( 9 ) ] }, true );
+	await other.edit( { audience: [] }, true );
+	await other.edit( {} );
+	assert.deepEqual( other.sent().audience, [] );
+	await other.edit( { sender: SUPPORT } );
+	assert.deepEqual( other.sent().audience, [] );
 } );
 
 test( 'an audience somebody has chosen does not follow', async () => {
@@ -402,6 +431,37 @@ test( 'a person can be found and is there once', async () => {
 	assert.equal( down.field( 'Page above' ), undefined, 'It does not say that there is none.' );
 } );
 
+test( 'a search that is given up is over', async () => {
+	const page = await open( { sender: SALES, status: 'draft' }, ANSWERS );
+	await page.find( 'Responsible person', 'ki', true );
+	assert.equal( page.field( 'Responsible person' ).props.isLoading, true );
+	await page.find( 'Responsible person', '' );
+	assert.equal( page.field( 'Responsible person' ).props.isLoading, false );
+	const failed = await open( { sender: SALES, status: 'draft' }, ANSWERS, { isDown: true } );
+	await failed.find( 'Responsible person', 'ki' );
+	const errors = failed.text().match( /Not today/g ).length;
+	await failed.find( 'Responsible person', '' );
+	assert.equal( ( failed.text().match( /Not today/g ) || [] ).length, errors - 1 );
+} );
+
+test( 'whoever was chosen keeps their name', async () => {
+	const page = await open( { sender: SALES, responsible: 9, responsible_name: 'Alex', status: 'draft' }, ANSWERS );
+	const shown = () => {
+		const { value, options } = page.field( 'Responsible person' ).props;
+		return Array.from( options ).filter( ( option ) => option.value === value ).map( ( { label } ) => label );
+	};
+	await page.find( 'Responsible person', 'ki' );
+	await page.change( 'Responsible person', '3' );
+	await page.find( 'Responsible person', 'rob' );
+	await page.change( 'Responsible person', '5' );
+	// As after an undo.
+	await page.edit( { responsible: 3 } );
+	assert.deepEqual( shown(), [ 'Kim & Co (Sales & more)' ] );
+	await page.go( 'wp_block', 30 );
+	await page.go( 'intrapress_page', 7 );
+	assert.deepEqual( shown(), [ 'Kim & Co (Sales & more)' ] );
+} );
+
 test( 'a page is due on the day itself', async () => {
 	for ( const [ day, isDue ] of [ [ '2026-12-31', true ], [ '2027-01-01', false ] ] ) {
 		const page = await open( { sender: SALES, review_date: day, status: 'publish' }, ANSWERS );
@@ -427,11 +487,21 @@ test( 'nothing is shown for a pattern in the same editor, and the page is as it 
 	await page.change( 'Page above', '20' );
 	await page.edit( { audience: [ rule( 6 ) ] } );
 	assert.deepEqual( Object.keys( page.messages() ), [ ABOVE ] );
+	await page.change( 'Order', '0' );
+	await page.change( 'Review date', '' );
+	const before = page.sent();
+	assert.deepEqual( [ before.menu_order, before.review_date ], [ 0, '' ] );
 	await page.go( 'wp_block', 30 );
 	assert.equal( page.text(), '' );
 	assert.deepEqual( page.messages(), {} );
 	assert.deepEqual( page.sent(), { id: 30, ...page.edits } );
 	await page.go( 'intrapress_page', 7 );
+	assert.deepEqual( page.sent(), before );
+	assert.deepEqual( Object.keys( page.messages() ), [ ABOVE ] );
+	// Without an area nothing stands above it.
+	await page.edit( { sender: '' } );
+	assert.deepEqual( page.messages(), {} );
+	await page.edit( { sender: SALES } );
 	assert.deepEqual( Object.keys( page.messages() ), [ ABOVE ] );
 	await page.answer( ABOVE, 'Leave it' );
 	await page.edit( { audience: [] } );
@@ -505,6 +575,18 @@ test( 'if the comparison fails, nothing old stays on the screen', async () => {
 	assert.deepEqual( page.messages(), {} );
 	assert.match( page.text(), /could not be loaded\./ );
 	assert.doesNotMatch( page.text(), /gets its audience|Not above/ );
+
+	// If it was the first one, the next answer still is about what is stored.
+	const other = await open( { ...STORED, audience: [ rule( 6 ) ] }, { [ `${ SALES } 20` ]: ( data ) => {
+		if ( isDown ) {
+			throw new Error( 'Not today.' );
+		}
+		return compared( data );
+	} } );
+	isDown = false;
+	await other.edit( { responsible: 5 } );
+	assert.match( other.text(), /Not above/ );
+	assert.deepEqual( other.messages(), {} );
 } );
 
 test( 'a page that is out cannot take over that it is for nobody', async () => {

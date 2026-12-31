@@ -101,7 +101,7 @@ The panel **Area and audience** is that of news with other words. The panel **Pl
 
 - **Page above** offers the pages of the area with the titles of those above each, also drafts, each with its state. With another area the page leaves the one above. What was chosen for an area comes back with it, until an area is saved. With its first area a page keeps the one above it, if that has the same area or none. The panel
   names the pages below it that stay in the old area and move up.
-- **The audience of a new page follows** its area and the page above, until somebody chooses another one. A page nobody has touched stays as it is, as in WordPress, and the panel says what it will get. An audience that was emptied is sent as empty, also one of their own: otherwise the server would take it for nothing said and fill it in again. The same goes for an order
+- **The audience of a new page follows** its area and the page above, until somebody chooses another one. A page nobody has touched stays as it is, as in WordPress, and the panel says what it will get. With another area or page above, what it got for the old one is gone at once, so nobody saves it with the new one. An audience that was emptied is sent as empty, also one of their own: otherwise the server would take it for nothing said and fill it in again. The same goes for an order
   of 0 and a review date that was taken away.
 - **A page that has an area** gets no other audience by itself. If it has another one than the page above, or than its area gives if there is none above, there is a button to take that over. It is an ordinary change and stored with the page.
 - **More readers** than the page above, or pages below with more than this one, are said in two messages as soon as it is so, before anything is saved. In the first one **Take over the audience of the page above** changes the audience in the editor, and **Leave it** closes the message. The second one links to five of the
@@ -116,22 +116,22 @@ The panel **Area and audience** is that of news with other words. The panel **Pl
 The boxes have the same names and fields.
 
 - **Page above** offers the pages of the area in the order of the tree, without the page itself and what stands below it. It has only pages somebody sees, and also drafts, each with its state: a set of pages is put in order before it goes out. WordPress offers published pages only. A title that somebody does not see is
-  named nowhere.
+  named nowhere. A page above that has no area yet stands in the list of the pages below it only.
 - **There is no script, so that choice cannot follow the area.** It has the pages of the area the page has, or of the only one somebody has. Whoever chooses another area can choose a page above after saving. The form says before that the page goes to the top there, and names the pages below it that stay and move up.
 - **A new page** shows what it gets: whoever writes is responsible, the first review is in a year, and the mark **The audience its area gives** stands for the audience. What is added beside the mark comes on top. Without the mark the page is only for what is added there, and for nobody if that is nothing. An empty order is the last place. The mark is gone as soon as the page has an area.
-- **The responsible person** is whoever is there now, or oneself. Everybody else is found by username or email address, as in the other forms of the plugin. The refusal is the same whether there is no account, one that somebody may not choose, or the one that is responsible already and may not be chosen: nobody learns from it whose address that is. Then a draft does not go live either, and the form
-  says so. A page that is out stays out with the person and the day it had, also if its status changes with the same form.
+- **The responsible person** is whoever is there now, or oneself. Everybody else is found by username or email address, as in the other forms of the plugin. The refusal is the same whether there is no account, one that somebody may not choose, or the one that is responsible already and may not be chosen: nobody learns from it whose address that is. Then the page does not go live either, and the form
+  says so: a draft stays a draft, a private page private, and a scheduled one scheduled. A page that is there already for those it is meant for stays with the person and the day it had. The same goes for a day that is none.
 - **If the responsible person does not belong to the audience,** the form says so to those who see all assignments of this person. To others it says nothing, as it would tell of assignments.
 - **More readers** than the page above, and pages below with more than this one, are said after each saving. In the box for the audience the one of the page above can be taken over with a checkbox, also if the page has none yet. It puts it in the place of the old one; a rule that is added in the same form comes on top. It is the audience of the page that
   stands above after saving: a page that was chosen there and is refused gives none.
 - **An old form does not take back** what a colleague has changed in the meantime of the area, the audience, the page above, the responsible person and the review date, unless somebody has changed the same field. Title, text and order are those of the form that was saved last, as in WordPress. A page above that was not taken is told on
-  the next page.
+  the next page. Nor does it move a page away from one above that is hidden from whoever saves it.
 - **A preview stores none of these five.** WordPress saves the form of one's own draft for it, and the form stays open. They count when somebody saves.
 - If the theme has templates for info pages, WordPress shows a choice of the parent beside them. It is left out: it would name pages of every area.
 
 ## The list in the admin
 
-It is the list WordPress has for pages, with each page at the level where somebody sees it. Area and audience stand there as for news. It adds:
+It is the list WordPress has for pages, with each page at the level where somebody sees it. It begins in the order of the pages, and its table says so to screen readers. Area and audience stand there as for news. It adds:
 
 | What | Who sees it |
 | --- | --- |
@@ -170,7 +170,7 @@ WordPress shows a page of any type but its own as an entry of a blog: with the d
 Both routes change nothing and decide nothing. They are for whoever may write in the name of the area, and for a page that is in it already for whoever may edit that one. Everybody else gets 403, also for an area that does not exist.
 
 `GET /intrapress/v1/info-page-places` with `area` (the key of the area) and `page` (the ID of the page, if it is stored) returns the pages it can stand below, in the order of the tree: `id`, `title` with the state of a page that is not published, `path` with the titles of those above it in front, and `level`. The page itself and
-those below it are left out.
+those below it are left out. The one above it is there also if it has no area yet.
 
 `POST /intrapress/v1/info-page-audience` takes `area`, `page`, `parent`, `audience` and `responsible` as they are in the form, and returns:
 

@@ -18,6 +18,7 @@ use IntraPress\Info_Pages\Details;
 use IntraPress\Info_Pages\Field;
 use IntraPress\Info_Pages\More_Readers;
 use IntraPress\Info_Pages\New_Page;
+use IntraPress\Info_Pages\Place;
 use IntraPress\Info_Pages\Places;
 use IntraPress\Info_Pages\Post_Type;
 use IntraPress\Info_Pages\Responsible;
@@ -429,9 +430,10 @@ final class Info_Page_Form implements Own_Fields {
 		$page   = get_post( $post_id );
 		$chosen = is_numeric( $postarr['post_parent'] ?? null ) ? (int) $postarr['post_parent'] : 0;
 		$shown  = $postarr[ Tree_Queries::SHOWN ] ?? null;
-		if ( null !== $page && is_numeric( $shown ) && (int) $shown === $chosen ) {
-			// An old form moves nothing, see `Tree_Changes`.
-			$chosen = (int) Places::above( $page );
+		if ( null !== $page && ( $chosen === $page->post_parent || ( is_numeric( $shown ) && (int) $shown === $chosen ) ) ) {
+			// Nobody moves it, see `Tree_Changes`. What is stored above it can be hidden, and with another area it cannot stay below that.
+			$is_staying = 0 === $page->post_parent || null === Place::refusal( array( Senders::key( $area ) ), $page->post_parent );
+			$chosen     = $is_staying ? (int) Places::above( $page ) : 0;
 		}
 		$above = $chosen > 0 ? get_post( $chosen ) : null;
 
@@ -484,11 +486,11 @@ final class Info_Page_Form implements Own_Fields {
 	 *
 	 * @since 0.1.0
 	 *
-	 * @param int  $post_id ID of the page.
-	 * @param bool $was_out Whether it was out before. Then it keeps a review date, whatever its status is just now.
+	 * @param int  $post_id   ID of the page.
+	 * @param bool $stays_out Whether it was out before and still is after this. Then it keeps a review date, whatever its status is just now.
 	 * @return bool False if it could not be stored as it was sent.
 	 */
-	public static function save( int $post_id, bool $was_out ): bool {
+	public static function save( int $post_id, bool $stays_out ): bool {
 		// phpcs:ignore WordPress.Security.NonceVerification.Missing, WordPress.Security.ValidatedSanitizedInput -- WordPress has checked its nonce, and it is only compared.
 		if ( $post_id < 1 || 'dopreview' === ( $_POST['wp-preview'] ?? '' ) ) {
 			// The form stays open after a preview. Whoever takes a choice back in it would seem to have changed nothing.
@@ -501,7 +503,7 @@ final class Info_Page_Form implements Own_Fields {
 		$sent    = false === wp_verify_nonce( $nonce, self::FORM . '_' . $post_id ) ? array() : wp_unslash( $_POST[ self::FORM ] ?? array() );
 		$sent    = is_array( $sent ) ? $sent : array();
 		$person  = self::sent_person( $before, $sent );
-		$review  = self::sent_review( $before, $sent, $was_out );
+		$review  = self::sent_review( $before, $sent, $stays_out );
 		$refused = array_keys(
 			array_filter(
 				array(

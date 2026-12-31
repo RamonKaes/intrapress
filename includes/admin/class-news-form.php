@@ -219,11 +219,11 @@ final class News_Form implements Own_Fields {
 	 *
 	 * @since 0.1.0
 	 *
-	 * @param int  $post_id ID of the item.
-	 * @param bool $was_out Not used: none of the fields is needed for it.
+	 * @param int  $post_id   ID of the item.
+	 * @param bool $stays_out Not used: none of the fields is needed for it.
 	 * @return bool False if it could not be stored as it was sent.
 	 */
-	public static function save( int $post_id, bool $was_out ): bool {
+	public static function save( int $post_id, bool $stays_out ): bool {
 		$nonce = sanitize_key( wp_unslash( $_POST[ self::FORM . '_nonce' ] ?? '' ) );
 		if ( $post_id < 1 || false === wp_verify_nonce( $nonce, self::FORM . '_' . $post_id ) ) {
 			return true;

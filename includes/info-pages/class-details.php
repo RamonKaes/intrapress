@@ -158,12 +158,13 @@ final class Details {
 	 *
 	 * @since 0.1.0
 	 *
-	 * @param int      $post_id ID of the page, 0 for one that is not stored yet.
-	 * @param int|null $start   Moment at which it goes live, as Unix time, or null if it is out already.
+	 * @param int      $post_id    ID of the page, 0 for one that is not stored yet.
+	 * @param int|null $start      Moment at which it goes live, as Unix time, or null if it is out already.
+	 * @param bool     $is_planned Whether it was scheduled for that moment before. Then it goes out also if the account is gone by now.
 	 * @return WP_Error|null
 	 */
-	public static function check( int $post_id, ?int $start = null ): ?WP_Error {
-		return $post_id > 0 ? self::of( $post_id )->refusal( $start ) : null;
+	public static function check( int $post_id, ?int $start = null, bool $is_planned = false ): ?WP_Error {
+		return $post_id > 0 ? self::of( $post_id )->refusal( $is_planned ? null : $start ) : null;
 	}
 
 	/**
