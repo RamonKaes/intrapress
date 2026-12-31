@@ -511,6 +511,35 @@ final class InfoPagesFormTest extends WP_UnitTestCase {
 	}
 
 	/**
+	 * WordPress shows a page by one of its two dates and publishes it by the other. Only one that is due by both goes out.
+	 */
+	public function test_a_scheduled_page_without_a_person_does_not_go_out_early_by_one_date(): void {
+		$this->log_in();
+		foreach ( array( array( 'post_date_gmt' => '2020-01-01 00:00:00' ), array( 'post_date_gmt' => '2020-01-01 00:00:00', 'post_status' => 'publish' ) ) as $sent ) { // phpcs:ignore WordPress.Arrays.ArrayDeclarationSpacing -- One form each.
+			$page = $this->page( $this->sales, 0, array( 'post_status' => 'future', 'post_date' => '2040-05-05 12:00:00', 'post_date_gmt' => '2040-05-05 12:00:00' ) ); // phpcs:ignore WordPress.Arrays.ArrayDeclarationSpacing -- One page.
+			( new Details( Grants::person(), '2041-01-01' ) )->store( $page );
+			$person = Details::of( $page )->responsible;
+			is_multisite() ? remove_user_from_blog( $person ) : wp_delete_user( $person );
+			$text = $this->send( $page, $this->untouched( $page ), $sent );
+			$this->assertNotSame( 'publish', get_post_status( $page ) );
+			$this->assertStringContainsString( 'responsible', $text );
+		}
+	}
+
+	public function test_a_draft_whose_area_is_refused_says_that_it_was_not_published(): void {
+		$this->log_in( 'head_of_department' );
+		$page   = $this->page( $this->sales, 0, array( 'post_status' => 'draft' ) );
+		$fields = $this->untouched( $page );
+		$rule   = array( 'post_status' => 'publish', 'intrapress_audience' => array( 'sender' => 'organization' ) ); // phpcs:ignore WordPress.Arrays.ArrayDeclarationSpacing -- Two fields.
+		$text   = $this->send( $page, $fields, $rule );
+		$this->assertSame( 'draft', get_post_status( $page ) );
+		$this->assertStringStartsWith( 'Area and audience were not changed.', $text );
+		$this->assertStringEndsWith( 'It was not published.', $text );
+		// Whoever saves the draft has not asked for it.
+		$this->assertStringNotContainsString( 'It was not published.', $this->send( $page, $fields, array( 'post_status' => 'draft' ) + $rule ) );
+	}
+
+	/**
 	 * What is taken back is the page as it was, with a moment that is the same in both time zones.
 	 */
 	public function test_a_page_that_is_held_is_scheduled_as_before(): void {

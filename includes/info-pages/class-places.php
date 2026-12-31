@@ -58,9 +58,20 @@ final class Places {
 		$page  = $post_id > 0 && Post_Type::NAME === get_post_type( $post_id ) && current_user_can( 'edit_post', $post_id ) ? get_post( $post_id ) : null;
 		$above = null === $page ? 0 : New_Page::above( $area, (int) self::above( $page ) );
 		$ids   = array_column( $pages, 'ID' );
+		if ( null !== $page && ! in_array( $post_id, $ids, true ) ) {
+			// It has no area yet, and what stands below it can have one.
+			$all_above = Tree::all_above_each( $ids );
+			$pages     = array_filter( $pages, static fn ( WP_Post $page ): bool => ! in_array( $post_id, $all_above[ $page->ID ], true ) );
+			$ids       = array_column( $pages, 'ID' );
+		}
 		if ( $above > 0 && ! in_array( $above, $ids, true ) ) {
-			// It has no area yet. Without it a form would say that the page stands at the top. A query puts it in order, and gives it the parent that is shown.
-			$pages = self::find( array( 'post__in' => array( ...$ids, $above ) ) );
+			// It has no area yet. Without it a form would say that the page stands at the top. A query puts it in order, and gives it the parent that is shown. Its state does not matter.
+			$pages = self::find(
+				array(
+					'post__in'    => array( ...$ids, $above ),
+					'post_status' => get_post_stati(),
+				)
+			);
 		}
 		$ids      = array_fill_keys( array_map( static fn ( WP_Post $page ): int => $page->ID, $pages ), true );
 		$children = array();

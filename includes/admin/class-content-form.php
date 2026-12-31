@@ -530,9 +530,11 @@ final class Content_Form {
 			$location = remove_query_arg( 'message', $location );
 		}
 
+		$is_out = null !== $post && Publication::is_out( $post->post_status );
+		// If sender or audience is refused, a draft stays one.
+		$is_held = ( $sent['is_held'] ?? false ) || ( null !== ( $sent['error'] ?? null ) && $sent['is_out'] && ! Publication::is_out( $sent['was'] ) );
 		// A refusal says so already, and of a draft the sentence for all fields does.
-		$is_told = in_array( 'publish', $refused, true ) || ( array() === $other && null !== $post && ! Publication::is_out( $post->post_status ) );
-		$is_held = $sent['is_held'] ?? false;
+		$is_told = in_array( 'publish', $refused, true ) || ( in_array( 'fields', $refused, true ) && ! $is_out );
 		$refused = array( ...$refused, ...$other, ...$is_held && ! $is_told ? array( 'held' ) : array() );
 
 		return array() === $refused ? $location : add_query_arg( self::REFUSED, implode( ',', $refused ), $location );

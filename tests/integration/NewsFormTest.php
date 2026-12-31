@@ -265,8 +265,8 @@ final class NewsFormTest extends WP_UnitTestCase {
 			'It was not published. Choose for whom it is meant before you publish. Without an audience nobody sees it.' => array( $publish, array( 'sender' => $this->keys()[0] ), array() ),
 			'It was not published. Choose an end for the urgent news item. Until then it stands in front of all others.' => array( $publish, $this->fields(), array( 'urgent' => '1' ) ),
 			'It was not published. Choose an end that is later than the moment of publishing. Otherwise nobody finds the news item in a list.' => array( $publish, $this->fields(), $dated( '2020-01-01T10:00' ) ),
-			'Sender and audience were not changed. You are not allowed to write in the name of this area.' => array( $publish, $this->fields( 1 ), array() ),
-			'Sender and audience were not changed. You are not allowed to write to everybody this content is meant for in the name of this area.' => array( $publish, array( 'organization' => '1', 'sender' => $this->keys()[0] ), array() ), // phpcs:ignore WordPress.Arrays.ArrayDeclarationSpacing -- A pair.
+			'Sender and audience were not changed. You are not allowed to write in the name of this area. It was not published.' => array( $publish, $this->fields( 1 ), array() ),
+			'Sender and audience were not changed. You are not allowed to write to everybody this content is meant for in the name of this area. It was not published.' => array( $publish, array( 'organization' => '1', 'sender' => $this->keys()[0] ), array() ), // phpcs:ignore WordPress.Arrays.ArrayDeclarationSpacing -- A pair.
 		);
 		foreach ( $cases as $text => list( $post, $audience, $details ) ) {
 			$id = $this->open();

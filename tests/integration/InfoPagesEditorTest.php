@@ -166,6 +166,39 @@ final class InfoPagesEditorTest extends WP_UnitTestCase {
 	}
 
 	/**
+	 * A page without an area is in no list, and what stands below it can have one already.
+	 */
+	public function test_nothing_below_a_page_without_an_area_is_offered(): void {
+		$user   = $this->log_in();
+		$draft  = array( 'post_status' => 'draft', 'post_author' => $user ); // phpcs:ignore WordPress.Arrays.ArrayDeclarationSpacing -- A pair.
+		$page   = Info_Pages::add( '', array(), array( 'post_title' => 'Page' ) + $draft );
+		$child  = Info_Pages::add( '', array(), array( 'post_title' => 'Child', 'post_parent' => $page ) + $draft ); // phpcs:ignore WordPress.Arrays.ArrayDeclarationSpacing -- A pair.
+		$hidden = $this->page( 'Hidden', $page, array( "departments-$this->support" ) );
+		$this->page( 'Below', $page );
+		$this->page( 'Below the child', $child );
+		$this->page( 'Below the hidden one', $hidden );
+		$this->page( 'Other' );
+
+		$this->assertSame( array( 'Other' ), array_column( $this->ask( 'places', compact( 'page' ) )[1], 'path' ) );
+		$this->assertCount( 4, $this->ask( 'places' )[1] );
+	}
+
+	/**
+	 * A plugin can have a state of its own that WordPress leaves out of `any`.
+	 */
+	public function test_the_page_above_is_offered_whatever_its_state_is(): void {
+		register_post_status( 'resting', array( 'label' => 'Resting', 'exclude_from_search' => true, 'protected' => true ) ); // phpcs:ignore WordPress.Arrays.ArrayDeclarationSpacing -- One status.
+		$user  = $this->log_in();
+		$above = Info_Pages::add( '', array(), array( 'post_title' => 'Above', 'post_status' => 'draft', 'post_author' => $user ) ); // phpcs:ignore WordPress.Arrays.ArrayDeclarationSpacing -- One page.
+		$page  = $this->page( 'Page', $above );
+		$GLOBALS['wpdb']->update( $GLOBALS['wpdb']->posts, array( 'post_status' => 'resting' ), array( 'ID' => $above ) );
+		clean_post_cache( $above );
+		$titles = array_column( $this->ask( 'places', compact( 'page' ) )[1], 'title' );
+		unset( $GLOBALS['wp_post_statuses']['resting'] );
+		$this->assertSame( array( 'Above (Resting)' ), $titles );
+	}
+
+	/**
 	 * What is offered is what a new page gets if nobody chooses.
 	 */
 	public function test_the_audiences_are_those_a_new_page_gets(): void {

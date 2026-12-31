@@ -335,8 +335,9 @@ final class Publication {
 		}
 		if ( $was !== $new || ( 'future' === $new && null !== $old && self::date( $old->post_date, $old->post_date_gmt ) !== $date ) ) {
 			unset( self::$refused[ $id ] );
-			// What is due in less than a minute, or was due already, is published by WordPress at once.
-			$is_planned = in_array( $new, array( 'future', 'publish' ), true ) && ( self::$planned[ $id ] ?? '' ) === $date;
+			// What is due in less than a minute, or was due already, is published by WordPress at once. It looks at the date in UTC only, and the other one can be later.
+			$is_due     = 'publish' === $new && strtotime( "$date UTC" ) - time() < MINUTE_IN_SECONDS;
+			$is_planned = ( 'future' === $new || $is_due ) && ( self::$planned[ $id ] ?? '' ) === $date;
 			$error      = self::check( $old, $type, $title, $was, $new, self::start( self::$before[ $id ] ?? $was, $new, $date ), $is_planned );
 			if ( null !== $error ) {
 				self::$refused[ $id ] = $error;
