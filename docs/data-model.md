@@ -391,6 +391,8 @@ question which items stand in front, 13 ms, which a persistent object cache keep
 | An intranet administrator | 45.1 / 47.2 ms | 79.8 / 81.5 ms |
 
 - **What stands in front is looked for first,** and the list is ordered by these IDs. To ask each item in the order took 65 to 305 ms.
+- **The ID decides between items with the same date,** in the direction of the date. That costs nothing: a list the database can read from the index of type, status and date still comes from there, since that index ends with the ID, and every other one is sorted in any case. Both statements were compared in turns on 2027-01-01, for the same readers, in the archive, the sections and the newest ten, with the newest and with the oldest first, on MariaDB 12.3 and MySQL 8.4. The
+  database read exactly as many rows each time, and the times showed no difference beyond their scatter.
 - **What has ended is left out with `NOT IN`,** after the audience. That adds 10 ms. With `NOT EXISTS` MariaDB asks for each item again as soon as the condition stands in a join: 180 to 230 ms for the archive in place of 40. The end is compared with a whole minute, so the statement stays the same for a minute and `WP_Query` can keep its result.
 - **A list names the status.** Without it WordPress asks for `post_status = 'publish' OR ( post_author = … AND post_status = 'private' )` as soon as somebody is logged in. No index has type, status, date and author, so the database reads all items: 351 ms for
   the first page and 854 ms for the newest ten, instead of 16 and 0.1, in WordPress alone and without an audience. The tables above name the status as well.

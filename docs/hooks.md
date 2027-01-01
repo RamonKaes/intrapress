@@ -41,7 +41,7 @@ A query for posts without an audience, such as blog posts, finds none of the con
 
 | Argument | Effect | Since |
 | --- | --- | --- |
-| `'intrapress_news_list' => true` | With `'post_type' => 'intrapress_news'`: urgent and pinned items first, without what has ended, see [news.md](news.md#lists). The archive and the block Query Loop have it by themselves. | 0.1.0 |
+| `'intrapress_news_list' => true` | With `'post_type' => 'intrapress_news'`: urgent and pinned items first, without what has ended, and with the ID as the last order behind the date, see [news.md](news.md#lists). The archive and the block Query Loop have it by themselves. | 0.1.0 |
 | `'intrapress_news_section' => 'own_area'` | Only the items of a section, `urgent`, `organization`, `own_area`, `channel` or `area`, see [news.md](news.md#sections). With the one above they come in the order of the pages and without what has ended, and alone in that of WordPress. For a channel, name it in `tax_query`, and for an area in the argument below. | 0.1.0 |
 | `'intrapress_news_area' => 'location-3'` | The area for the section `area`, as the REST API gives it in the field `sender`. Without one, and with one nobody has written for, the result is empty. | 0.1.0 |
 

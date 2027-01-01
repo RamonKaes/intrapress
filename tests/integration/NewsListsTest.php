@@ -13,6 +13,8 @@ use IntraPress\News\Details;
 use IntraPress\News\Field;
 use IntraPress\News\Lists;
 use IntraPress\News\Post_Type;
+use IntraPress\News\Section;
+use IntraPress\News\Sections;
 use IntraPress\Options;
 use IntraPress\Permissions\Scope;
 use IntraPress\Rewrite_Rules;
@@ -22,6 +24,7 @@ use IntraPress\Tests\Support\Grants;
 use IntraPress\Tests\Support\Locations;
 use IntraPress\Tests\Support\News;
 use IntraPress\Tests\Support\Query_Count;
+use WP_Post;
 use WP_Query;
 use WP_REST_Request;
 use WP_UnitTestCase;
@@ -151,6 +154,193 @@ final class NewsListsTest extends WP_UnitTestCase {
 		$this->assertSame( array(), $GLOBALS['wp_query']->posts, 'It has only one that is over.' );
 		$this->go_to( home_url( '/?post_type=' . Post_Type::NAME . '&m=202408' ) );
 		$this->assertSame( array( 'urgent, no end' ), $this->names( $GLOBALS['wp_query']->posts ) );
+	}
+
+	/**
+	 * Adds news with the same date, as if they had been scheduled for the same minute. They are newer than all others, and the two that stand in front were written first.
+	 *
+	 * @return array{front: list<int>, rest: list<int>} IDs in the order in which they were written, those in front as they stand there.
+	 */
+	private static function of_one_minute(): array {
+		$add = static fn ( ?Details $details = null ): int => News::add( post: array( 'post_date' => '2025-01-01 08:00:00' ), details: $details );
+
+		return array(
+			'front' => array( $add( new Details( true, false, Details::moment( time() + DAY_IN_SECONDS ) ) ), $add( new Details( false, true ) ) ),
+			'rest'  => array_map( static fn (): int => $add(), range( 1, 6 ) ),
+		);
+	}
+
+	/**
+	 * Has the database put rows that are equal to it in another order on every other page of a list. It may, and real ones do now and then, but nobody can tell when. So a list whose order leaves anything open is wrong here at once.
+	 */
+	private static function change_the_order_of_equal_rows(): void {
+		add_filter(
+			'query',
+			static fn ( string $query ): string => (string) preg_replace_callback(
+				'/(\S+)\.post_date (?:ASC|DESC)(?=\s+LIMIT (?:(\d+), )?(\d+))/',
+				static fn ( array $found ): string => "$found[0], $found[1].ID " . ( 0 === intdiv( (int) $found[2], (int) $found[3] ) % 2 ? 'ASC' : 'DESC' ),
+				$query
+			)
+		);
+	}
+
+	/**
+	 * Each way to a list of news, with the order it is asked for.
+	 *
+	 * @return array<string, array{string, string}>
+	 */
+	public function ways_to_a_list(): array {
+		return array(
+			'archive'                     => array( 'archive', 'desc' ),
+			'archive, the oldest first'   => array( 'archive', 'asc' ),
+			'block'                       => array( 'block', 'desc' ),
+			'block, the oldest first'     => array( 'block', 'asc' ),
+			'block of a section'          => array( 'section', 'desc' ),
+			'REST API with a section'     => array( 'rest', 'desc' ),
+			'REST API, the oldest first'  => array( 'rest', 'asc' ),
+			'list of a plugin or a theme' => array( 'query', 'desc' ),
+			'the same, the oldest first'  => array( 'query', 'asc' ),
+		);
+	}
+
+	/**
+	 * Each page is asked for on its own, as readers do it.
+	 *
+	 * @dataProvider ways_to_a_list
+	 *
+	 * @param string $way   Way.
+	 * @param string $order Order.
+	 */
+	public function test_news_with_the_same_date_stand_on_one_page_each_in_a_fixed_order( string $way, string $order ): void {
+		$of_one_minute = self::of_one_minute();
+		$page          = match ( $way ) {
+			'archive' => function ( int $page ) use ( $order ): array {
+				$this->go_to( home_url( '/?post_type=' . Post_Type::NAME . "&paged=$page" . ( 'asc' === $order ? '&orderby=date&order=asc' : '' ) ) );
+				return $GLOBALS['wp_query']->posts;
+			},
+			'query'   => static fn ( int $page ): array => ( new WP_Query( array( 'post_type' => Post_Type::NAME, 'posts_per_page' => 3, 'paged' => $page, 'order' => $order, Lists::VARIABLE => true ) ) )->posts, // phpcs:ignore WordPress.Arrays.ArrayDeclarationSpacing -- One query.
+			'rest'    => static function ( int $page ) use ( $order ): array {
+				$request = new WP_REST_Request( 'GET', '/intrapress/v1/news' );
+				$request->set_query_params( array( 'section' => Section::Organization->value, 'per_page' => 3, 'page' => $page, 'order' => $order ) ); // phpcs:ignore WordPress.Arrays.ArrayDeclarationSpacing -- One request.
+				$answer = rest_do_request( $request );
+				return $answer->is_error() ? array() : array_column( $answer->get_data(), 'id' );
+			},
+			default   => static function ( int $page ) use ( $order, $way ): array {
+				$_GET['query-1-page'] = (string) $page;
+				Sections::forget();
+				$query = array( 'postType' => Post_Type::NAME, 'perPage' => 3, 'inherit' => false, 'orderBy' => 'date', 'order' => $order ) + ( 'section' === $way ? array( Sections::PARAMETER => Section::Organization->value ) : array() ); // phpcs:ignore WordPress.Arrays.ArrayDeclarationSpacing -- One block.
+				$html  = do_blocks( '<!-- wp:query ' . wp_json_encode( array( 'queryId' => 1, 'query' => $query ) ) . ' --><!-- wp:post-template --><!-- wp:post-title /--><!-- /wp:post-template --><!-- /wp:query -->' ); // phpcs:ignore WordPress.Arrays.ArrayDeclarationSpacing -- One block.
+				unset( $_GET['query-1-page'] );
+				preg_match_all( '~<li class="wp-block-post post-(\d+) ~', $html, $found );
+				return $found[1];
+			},
+		};
+		update_option( 'posts_per_page', 3 );
+		self::change_the_order_of_equal_rows();
+		$found = array();
+		for ( $number = 1; $number < 10; $number++ ) {
+			$posts = $page( $number );
+			if ( array() === $posts ) {
+				break;
+			}
+			array_push( $found, ...array_map( static fn ( mixed $post ): int => (int) ( is_object( $post ) ? $post->ID : $post ), $posts ) );
+		}
+		$all = array_merge( ...array_values( $of_one_minute ) );
+		// Between them in front stand those of `set_up()`.
+		$this->assertSame(
+			'asc' === $order ? $all : array( ...$of_one_minute['front'], ...array_reverse( $of_one_minute['rest'] ) ),
+			array_values( array_intersect( $found, $all ) )
+		);
+		$this->assertCount( count( self::LISTED ) + count( $all ), $found );
+		$this->assertSame( array_unique( $found ), $found, 'None of the others stands on two pages either.' );
+		$this->assertGreaterThan( 4, $number, 'The list has several pages.' );
+	}
+
+	/**
+	 * Returns what WordPress tells the database about the order, without the items in front.
+	 *
+	 * @param callable $ask Asks for a list.
+	 * @return string
+	 */
+	private static function order_of( callable $ask ): string {
+		$statement = '';
+		$keep      = static function ( string $request, WP_Query $query ) use ( &$statement ): string {
+			$statement = Post_Type::NAME === $query->get( 'post_type' ) || array( Post_Type::NAME ) === $query->get( 'post_type' ) ? $request : $statement;
+			return $request;
+		};
+		add_filter( 'posts_request', $keep, 10, 2 );
+		$ask();
+		remove_filter( 'posts_request', $keep );
+		preg_match( '/ORDER BY (.*?)\s+LIMIT /s', $statement, $order );
+
+		return str_replace( $GLOBALS['wpdb']->posts . '.', '', (string) preg_replace( '/\S+\.ID IN \( [-\d, ]+ \) DESC, /', '', $order[1] ?? '' ) );
+	}
+
+	/**
+	 * The ID decides only where the date has the last word, and only in the lists of the plugin.
+	 */
+	public function test_an_order_that_somebody_has_chosen_stays_as_it_is(): void {
+		$orders = array(
+			'post_date DESC, ID DESC'                 => array(),
+			'post_date ASC, ID ASC'                   => array( 'order' => 'asc' ),
+			'post_title ASC, post_date DESC, ID DESC' => array( 'orderby' => array( 'title' => 'ASC', 'date' => 'DESC' ) ), // phpcs:ignore WordPress.Arrays.ArrayDeclarationSpacing -- A pair.
+			'post_title ASC'                          => array( 'orderby' => 'title', 'order' => 'asc' ), // phpcs:ignore WordPress.Arrays.ArrayDeclarationSpacing -- A pair.
+			'post_modified DESC'                      => array( 'orderby' => 'modified' ),
+			'post_date DESC, ID ASC'                  => array( 'orderby' => array( 'date' => 'DESC', 'ID' => 'ASC' ) ), // phpcs:ignore WordPress.Arrays.ArrayDeclarationSpacing -- A pair.
+			'ID ASC, post_date DESC'                  => array( 'orderby' => array( 'ID' => 'ASC', 'date' => 'DESC' ) ), // phpcs:ignore WordPress.Arrays.ArrayDeclarationSpacing -- A pair.
+			'RAND()'                                  => array( 'orderby' => 'rand' ),
+		);
+		foreach ( $orders as $expected => $query ) {
+			$this->assertSame( $expected, self::order_of( static fn () => new WP_Query( $query + array( 'post_type' => Post_Type::NAME, Lists::VARIABLE => true ) ) ) ); // phpcs:ignore WordPress.Arrays.ArrayDeclarationSpacing -- A pair.
+		}
+		$this->assertSame( 'post_date DESC, ID DESC', self::order_of( fn () => $this->go_to( get_post_type_archive_link( Post_Type::NAME ) ) ) );
+
+		// Another plugin has written the same, or its own, before the plugin comes.
+		foreach ( array( 'post_date DESC, ID DESC', 'ID DESC, post_date DESC', 'menu_order ASC', 'post_date DESC, comment_count DESC' ) as $theirs ) {
+			$change = static fn (): string => $GLOBALS['wpdb']->posts . '.' . str_replace( ', ', ', ' . $GLOBALS['wpdb']->posts . '.', $theirs );
+			add_filter( 'posts_orderby', $change );
+			$this->assertSame( $theirs, self::order_of( static fn () => new WP_Query( array( 'post_type' => Post_Type::NAME, Lists::VARIABLE => true ) ) ) ); // phpcs:ignore WordPress.Arrays.ArrayDeclarationSpacing -- A pair.
+			remove_filter( 'posts_orderby', $change );
+		}
+
+		// The lists of WordPress are as in WordPress.
+		$this->assertSame( 'post_date DESC', self::order_of( static fn () => new WP_Query( array( 'post_type' => Post_Type::NAME ) ) ) );
+		$this->assertSame( 'post_date DESC', self::order_of( static fn () => rest_do_request( new WP_REST_Request( 'GET', '/intrapress/v1/news' ) ) ) );
+		wp_set_current_user( Grants::administrator() );
+		$this->assertSame( 'post_date DESC', self::order_of( fn () => $this->admin_list() ) );
+	}
+
+	/**
+	 * Before 6.9 WordPress goes from an item to the next other date, and past those with the same one. It never goes back in the list.
+	 */
+	public function test_previous_and_next_go_through_news_with_the_same_date_as_the_list_does(): void {
+		$rest = array_reverse( self::of_one_minute()['rest'] );
+		$list = array( ...$rest, ...array_values( array_intersect( array_reverse( $this->items ), array( $this->items['new, for everybody'], $this->items['urgent, no end'], $this->items['old'] ) ) ) );
+		// Those in front stand at another place in the list than their date says.
+		$only = static fn ( string $where ): string => $where . ' AND p.ID IN ( ' . implode( ', ', $list ) . ' )';
+		$walk = static function ( int $post_id, callable $step ): array {
+			$found = array();
+			$post  = get_post( $post_id );
+			while ( $post instanceof WP_Post && ! in_array( $post->ID, $found, true ) ) {
+				$found[]         = $post->ID;
+				$GLOBALS['post'] = $post; // phpcs:ignore WordPress.WP.GlobalVariablesOverride.Prohibited -- That of the loop.
+				$post            = $step();
+			}
+			unset( $GLOBALS['post'] );
+			return $found;
+		};
+		add_filter( 'get_previous_post_where', $only );
+		add_filter( 'get_next_post_where', $only );
+		self::change_the_order_of_equal_rows();
+		$this->assertSame( $list, array_values( array_intersect( array_map( static fn ( mixed $post ): int => $post->ID, ( new WP_Query( array( 'post_type' => Post_Type::NAME, 'posts_per_page' => 50, Lists::VARIABLE => true ) ) )->posts ), $list ) ) ); // phpcs:ignore WordPress.Arrays.ArrayDeclarationSpacing -- One query.
+		$down = $walk( $list[0], 'get_previous_post' );
+		$up   = array_reverse( $walk( end( $list ), 'get_next_post' ) );
+		if ( version_compare( get_bloginfo( 'version' ), '6.9', '>=' ) ) {
+			$this->assertSame( array( $list, $list ), array( $down, $up ) );
+			return;
+		}
+		$this->assertSame( array( 4, 4 ), array( count( $down ), count( $up ) ), 'One of each date.' );
+		$this->assertSame( array( $down, $up ), array( array_values( array_intersect( $list, $down ) ), array_values( array_intersect( $list, $up ) ) ) );
 	}
 
 	public function test_what_has_ended_is_still_found_by_address_and_search(): void {
