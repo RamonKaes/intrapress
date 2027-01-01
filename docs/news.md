@@ -32,9 +32,10 @@ A list of news has the urgent items first, then the pinned ones, then the rest, 
 
 | Way | Ended items | Order |
 | --- | --- | --- |
-| Archive `/news/`, also of a month or an author | Left out | Urgent, pinned, date |
+| Archive `/news/`, also of a month or an author | Left out | Urgent, pinned, date, ID |
 | Block **Query Loop** that shows news only | Left out | The same, unless the block sorts in another way than from the newest |
-| Previous and next item, list of the months | Left out | Date |
+| Previous and next item | Left out | Date, and since WordPress 6.9 the ID |
+| List of the months | Left out | Date |
 | Search, address of an item, feed readers and programs with the REST API | Shown | As WordPress has it |
 | List in the admin | Shown, with a filter | As WordPress has it |
 
@@ -42,6 +43,8 @@ A list of news has the urgent items first, then the pinned ones, then the rest, 
 - **This is no protection.** Who sees an item is decided by [the audience](visibility.md) alone, and an item that has ended keeps its audience.
 - An end counts from the beginning of its minute, without a scheduled task. A page that a cache keeps for longer shows the item until the cache is over.
 - A plugin or theme gets the same list with `new WP_Query( array( 'post_type' => 'intrapress_news', 'intrapress_news_list' => true ) )`. The variable cannot be set with an address.
+- **News with the same date,** such as two that were scheduled for the same minute, come in the order of their IDs, in the direction of the date: where the newest stands first, the highest ID does as well. The date alone leaves their order open. The database may then put them in another one for each page of a list, and one item stands on two pages and another one on none. That goes for every list above that `News\Lists` puts in order, also with the oldest first. If somebody has chosen another order, such as that of the titles, it stays as it is. The ID follows only if the order WordPress made of it ends with the date and does not name the ID already.
+- **The previous and the next item** go by the date, and since WordPress 6.9 by the ID in the same direction. Older versions go to the next other date and leave out the other items with the same one.
 - If the database does not say which items stand in front, the list is in the order of the date.
 
 The times with 50,000 contents are in [data-model.md](data-model.md#news).

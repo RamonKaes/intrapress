@@ -89,7 +89,10 @@ final class Lists {
 	}
 
 	/**
-	 * Puts urgent and pinned items first unless somebody has asked for another order.
+	 * Puts urgent and pinned items first unless somebody has asked for another order, and has the ID decide between items with the same date.
+	 *
+	 * Without that the database may put them in another order for each page of a list: one of them stands on two pages then, and another one on none. `WP_Comment_Query` does the same if an order is named, and `get_adjacent_post()`
+	 * since WordPress 6.9, in the direction of the date as well. An order that does not end with the date, or that names the ID, is left to whoever chose it.
 	 *
 	 * @since 0.1.0
 	 *
@@ -101,8 +104,11 @@ final class Lists {
 		if ( ! $query instanceof WP_Query || true !== $query->get( self::VARIABLE ) || ! is_array( $clauses ) || ! is_string( $clauses['orderby'] ?? null ) ) {
 			return $clauses;
 		}
+		$posts = DB::wpdb()->posts;
+		if ( 1 === preg_match( "/\b$posts\.post_date (ASC|DESC)$/", $clauses['orderby'], $date ) && 1 !== preg_match( "/\b$posts\.ID (ASC|DESC)\b/", $clauses['orderby'] ) ) {
+			$clauses['orderby'] .= ", $posts.ID $date[1]";
+		}
 		if ( in_array( $query->get( 'orderby' ), array( '', 'date', 'post_date' ), true ) && 'ASC' !== $query->get( 'order' ) ) {
-			$posts = DB::wpdb()->posts;
 			// The numbers are in the statement for everybody. Which of them somebody sees is decided by the other conditions.
 			$first              = array_map( static fn ( array $ids ): string => "$posts.ID IN ( " . DB::numbers( $ids ) . ' ) DESC', array_filter( self::in_front() ) );
 			$clauses['orderby'] = implode( ', ', array_filter( array( ...array_values( $first ), $clauses['orderby'] ) ) );
