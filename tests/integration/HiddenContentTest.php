@@ -787,11 +787,12 @@ final class HiddenContentTest extends WP_UnitTestCase {
 	 * The form of the menus sends back the label it showed, and that would stay for everybody.
 	 */
 	public function test_saving_a_menu_changes_no_item_with_a_hidden_content(): void {
-		$menu  = wp_create_nav_menu( 'Main' );
-		$add   = fn ( string $title, int $id = 0 ): int => wp_update_nav_menu_item( $menu, $id, array( 'menu-item-type' => 'post_type', 'menu-item-object' => Notices::TYPE, 'menu-item-object-id' => $this->content, 'menu-item-title' => $title, 'menu-item-status' => 'publish' ) ); // phpcs:ignore WordPress.Arrays.ArrayDeclarationSpacing -- One line.
+		$menu = wp_create_nav_menu( 'Main' );
+		// The form sends the place of each item. Without one, WordPress puts an item behind those that whoever is logged in sees, so both would stand at the same place.
+		$add   = fn ( string $title, int $place, int $id = 0 ): int => wp_update_nav_menu_item( $menu, $id, array( 'menu-item-type' => 'post_type', 'menu-item-object' => Notices::TYPE, 'menu-item-object-id' => $this->content, 'menu-item-title' => $title, 'menu-item-position' => $place, 'menu-item-status' => 'publish' ) ); // phpcs:ignore WordPress.Arrays.ArrayDeclarationSpacing -- One line.
 		wp_set_current_user( $this->member );
-		$item  = $add( '' );
-		$named = $add( 'Own label' );
+		$item  = $add( '', 1 );
+		$named = $add( 'Own label', 2 );
 		wp_set_current_user( $this->other );
 		$shown = wp_get_nav_menu_items( $menu, array( 'post_status' => 'any' ) );
 		$this->assertSame( array(), $shown, 'It is left out of the menu.' );
@@ -799,12 +800,12 @@ final class HiddenContentTest extends WP_UnitTestCase {
 		$this->assertSame( "#$this->content (no title)", $as_edited->title );
 		$this->assertTrue( $as_edited->_invalid );
 		$this->assertSame( 'Own label', wp_setup_nav_menu_item( get_post( $named ) )->title );
-		$add( $as_edited->title, $item );
-		$add( 'New label', $named );
+		$add( $as_edited->title, 1, $item );
+		$add( 'New label', 2, $named );
 		wp_set_current_user( $this->member );
 		$titles = static fn (): array => wp_list_pluck( wp_get_nav_menu_items( $menu ), 'title' );
 		$this->assertSame( array( 'Notice', 'New label' ), $titles() );
-		$add( $as_edited->title, $named );
+		$add( $as_edited->title, 2, $named );
 		$this->assertSame( array( 'Notice', $as_edited->title ), $titles(), 'Whoever sees the content can call it what they want.' );
 	}
 
