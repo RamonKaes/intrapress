@@ -8,7 +8,7 @@ msgstr ""
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "MIME-Version: 1.0\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
-"POT-Creation-Date: 2027-01-01T08:34:25+00:00\n"
+"POT-Creation-Date: 2027-01-01T08:34:37+00:00\n"
 "Project-Id-Version: IntraPress 0.1.0\n"
 "Report-Msgid-Bugs-To: https://wordpress.org/support/plugin/intrapress\n"
 "X-Domain: intrapress\n"
@@ -1004,6 +1004,12 @@ msgid "Info page scheduled for %1$s, %2$s."
 msgstr ""
 
 msgid "Info page updated."
+msgstr ""
+
+msgid "Custom field updated."
+msgstr ""
+
+msgid "Custom field deleted."
 msgstr ""
 
 msgid "Info page restored to an earlier revision."

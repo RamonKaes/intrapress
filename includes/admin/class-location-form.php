@@ -413,6 +413,8 @@ final class Location_Form {
 			$messages[ Post_Type::NAME ] = array(
 				0  => '',
 				1  => __( 'Location saved.', 'intrapress' ),
+				2  => __( 'Custom field updated.', 'intrapress' ),
+				3  => __( 'Custom field deleted.', 'intrapress' ),
 				4  => __( 'Location saved.', 'intrapress' ),
 				// phpcs:ignore WordPress.Security.NonceVerification.Recommended -- Nothing is changed.
 				5  => isset( $_GET['revision'] ) ? __( 'Location restored to an earlier revision.', 'intrapress' ) : false,

@@ -243,7 +243,7 @@ An entry that fits no row is a new row.
     out of date, and broken stored values.
   - Failure: if the database does not answer, nothing is deleted. Missing: WordPress does not notice a post meta or term meta that could
     not be stored.
-  - Display: see the admin screens.
+  - Display: see the admin screens. `ContentTypeGuardTest` holds that each type with custom fields has the messages of WordPress for one that was changed or deleted in the classic editor.
   - Multisite: the suite runs on a network, `UninstallGuardTest` for a site of its own. Each site has its own
     locations. Missing: a test that looks for those of another site.
   - Core: post type, taxonomy, registered post meta, revisions and meta capabilities of WordPress.

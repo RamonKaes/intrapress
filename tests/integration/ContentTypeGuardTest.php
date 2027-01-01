@@ -518,4 +518,34 @@ final class ContentTypeGuardTest extends WP_UnitTestCase {
 		add_filter( 'user_has_cap', static fn ( array $all, array $needed, array $about ): array => $user_id !== (int) $about[1] || in_array( 'do_not_allow', $needed, true ) ? $all : array_fill_keys( $needed, true ) + $all, 10, 3 );
 	}
 
+	/**
+	 * Whoever changes a custom field in the classic editor without a script gets a page with the number 2 or 3, and only the messages of the type say what it means.
+	 */
+	public function test_every_type_with_custom_fields_says_what_happened_to_one(): void {
+		require_once ABSPATH . 'wp-admin/includes/admin.php';
+		wp_set_current_user( Grants::administrator() );
+		$types = array_filter( get_post_types(), static fn ( string $type ): bool => str_starts_with( $type, 'intrapress_' ) && post_type_supports( $type, 'custom-fields' ) );
+		$this->assertContains( 'intrapress_news', $types );
+		$go = static function ( string $address ): string {
+			throw new \RuntimeException( $address ); // phpcs:ignore WordPress.Security.EscapeOutput -- Read below.
+		};
+		add_filter( 'wp_redirect', $go );
+		foreach ( $types as $type ) {
+			$id              = self::factory()->post->create( array( 'post_type' => $type ) );
+			$GLOBALS['post'] = get_post( $id ); // phpcs:ignore WordPress.WP.GlobalVariablesOverride.Prohibited -- As in the editor.
+			foreach ( array( 'addmeta' => 'Custom field updated.', 'deletemeta' => 'Custom field deleted.' ) as $button => $text ) { // phpcs:ignore WordPress.Arrays.ArrayDeclarationSpacing -- Two buttons.
+				$_POST = array( $button => array( '1' => 'x' ) );
+				try {
+					redirect_post( $id );
+				} catch ( \RuntimeException $redirect ) {
+					wp_parse_str( (string) wp_parse_url( $redirect->getMessage(), PHP_URL_QUERY ), $query );
+				} finally {
+					$_POST = array();
+				}
+				$messages = apply_filters( 'post_updated_messages', array( 'post' => array() ) )[ $type ]; // phpcs:ignore WordPress.NamingConventions.PrefixAllGlobals -- A hook of WordPress.
+				$this->assertSame( $text, $messages[ (int) ( $query['message'] ?? 0 ) ] ?? '', "$type: $button" );
+			}
+		}
+		remove_filter( 'wp_redirect', $go );
+	}
 }

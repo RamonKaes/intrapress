@@ -669,6 +669,8 @@ final class Info_Page_Form implements Own_Fields {
 		$messages[ Post_Type::NAME ] = array(
 			0  => '',
 			1  => esc_html__( 'Info page updated.', 'intrapress' ) . $view,
+			2  => esc_html__( 'Custom field updated.', 'intrapress' ),
+			3  => esc_html__( 'Custom field deleted.', 'intrapress' ),
 			4  => esc_html__( 'Info page updated.', 'intrapress' ),
 			// phpcs:ignore WordPress.Security.NonceVerification.Recommended -- Nothing is changed.
 			5  => isset( $_GET['revision'] ) ? esc_html__( 'Info page restored to an earlier revision.', 'intrapress' ) : false,

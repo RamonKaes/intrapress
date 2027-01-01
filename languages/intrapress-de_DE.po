@@ -6,7 +6,7 @@ msgstr ""
 "Language-Team: German\n"
 "Last-Translator: Ramon Kaes\n"
 "MIME-Version: 1.0\n"
-"PO-Revision-Date: 2027-01-01T08:34:30+00:00\n"
+"PO-Revision-Date: 2027-01-01T08:34:41+00:00\n"
 "POT-Creation-Date: 2026-12-22T18:59:36+00:00\n"
 "Plural-Forms: nplurals=2; plural=(n != 1);\n"
 "Project-Id-Version: IntraPress 0.1.0\n"
@@ -1005,6 +1005,12 @@ msgstr "Infoseite geplant für %1$s, %2$s."
 
 msgid "Info page updated."
 msgstr "Infoseite aktualisiert."
+
+msgid "Custom field updated."
+msgstr "Individuelles Feld aktualisiert."
+
+msgid "Custom field deleted."
+msgstr "Individuelles Feld gelöscht."
 
 msgid "Info page restored to an earlier revision."
 msgstr "Infoseite auf eine frühere Revision zurückgesetzt."
