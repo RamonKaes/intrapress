@@ -274,7 +274,7 @@ An entry that fits no row is a new row.
   - Volume: measured with 5,000 people, 200 departments and 50 locations, see
     [data-model.md](data-model.md#assignments). Tests count the queries of each question, of the list, the profile, the list of users and the
     REST API, of both lists also for a Team Lead and a Head of Department. That the REST API read each assignment five times more for them, to say which methods are allowed, was a finding of
-    that test in step 11a, and that both lists of roles did the same was another one; `RolesControllerTest` counts them for the head and the administrator. Missing: a person with thousands of assignments, and the deletion of many accounts at once.
+    that test in step 11a, and that both lists of roles did the same was another one, see **Permissions**. Missing: a person with thousands of assignments, and the deletion of many accounts at once.
   - State: `AssignmentsTest` has assignments that begin and end without a write, days on which the clocks change, in nine cases, and places that are
     archived, drafts, in the Trash or gone. `AssignmentUpkeepTest` has deleted accounts, those deleted while the plugin was off,
     and time zones that change, also so that one day takes the moment of the next. `AssignmentListsTest` holds that a department that is moved, an inheritance that is switched, a transfer and the end of a
@@ -312,7 +312,8 @@ An entry that fits no row is a new row.
     a cluster of databases; the daily event removes what is left. A department whose inheritance is switched off in the moment in which somebody grants
     a role below it: the role stays, as one that was granted before.
   - Volume: measured with 20,000 grants, and with 14,000 roles by position that wait, see [data-model.md](data-model.md#granted-roles). `PermissionsTest` holds that a person is read once in a
-    request, whatever is asked, `RolesScreenTest` that the lists need the same number of queries with more entries. Missing: a list of people asks for the rights of each of them one by one; nothing does so yet.
+    request, whatever is asked, `RolesScreenTest` that the lists need the same number of queries with more entries, and `RolesControllerTest` that both lists of the REST API do, for an Intranet Administrator, a Head of Department and
+    a Head of Location. It also holds that an entry of these lists says the same methods as the header `Allow` of its route, for each role that may read one and for a person with their own. Missing: a list of people asks for the rights of each of them one by one; nothing does so yet.
   - State: `GrantsTest` has deleted accounts, those deleted while the plugin was off, people who leave a site, and time zones that change.
     `LastAdministratorTest` has each way WordPress offers to delete, remove or weaken the last one, a site that is deleted with
     its last one, a time zone that is chosen after the installation, and the ways back if there is none. `InheritanceTest` has a department that

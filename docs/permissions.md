@@ -451,6 +451,8 @@ the person is entered that way; the name behind a number in the address is not t
 - The `id` of a confirmation is that of the assignment. `status` can be set to `confirmed` or `declined`; `DELETE` withdraws the role. `first_day` and `last_day` are those on which it holds.
 - An assignment has `role` and `role_status`, for whoever may read it.
 - Whoever may not read a role gets the same answer as for one that does not exist: 403, or 401 for a visitor. Whoever may read all gets 404 for one in a committee.
+- **Both lists need the same number of queries however many entries they have,** about ten. Each entry says in the `targetHints` of its `self` link which methods whoever asks may use. The list works that out from the role it
+  has already, by the same rights its route asks for, so it is what the route says in the header `Allow`. Without that, WordPress asks the route of each entry, which reads the role again for each method: 100 entries took about 510 queries.
 
 ## Who may read the audit log
 
