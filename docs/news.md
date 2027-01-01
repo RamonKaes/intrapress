@@ -187,6 +187,8 @@ held back, it is a draft until everything is stored. Whoever writes such a plugi
 `/news/` has the list, and an item is at `/news/123/`. **The number is its ID, and the title is not in the address.** WordPress would add `-2` to the second item with the same title, and that tells whoever writes it that there is one they
 do not see. It also keeps titles out of the logs of servers and proxies. Nobody can type another address: neither editor offers it, and what other code sends is replaced.
 
+**Whoever is not logged in** sees an empty list there, whether there is news or not, and in a block theme below it the link "Log in to see the news that is meant for you.", which leads back to the page. It stands only in the list of the page itself and in the block **No Results** of it, so a template without that block has none. Neither has a classic theme, which says in its own words that nothing was found.
+
 If the site has a page with the address `/news/`, the list of the news is shown there and the page is not found any more. WordPress does the same with every post type that has an archive. Give that page another address. There are no feeds, since a program that reads one
 has no login.
 

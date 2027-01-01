@@ -8,7 +8,7 @@ msgstr ""
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "MIME-Version: 1.0\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
-"POT-Creation-Date: 2027-01-01T08:34:14+00:00\n"
+"POT-Creation-Date: 2027-01-01T08:34:25+00:00\n"
 "Project-Id-Version: IntraPress 0.1.0\n"
 "Report-Msgid-Bugs-To: https://wordpress.org/support/plugin/intrapress\n"
 "X-Domain: intrapress\n"
@@ -2547,6 +2547,9 @@ msgid "WP-CLI"
 msgstr ""
 
 msgid "Scheduled task"
+msgstr ""
+
+msgid "Log in to see the news that is meant for you."
 msgstr ""
 
 #. translators: %s: name of a list, such as "News for Everybody".

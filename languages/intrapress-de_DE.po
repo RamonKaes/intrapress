@@ -6,7 +6,7 @@ msgstr ""
 "Language-Team: German\n"
 "Last-Translator: Ramon Kaes\n"
 "MIME-Version: 1.0\n"
-"PO-Revision-Date: 2027-01-01T08:34:18+00:00\n"
+"PO-Revision-Date: 2027-01-01T08:34:30+00:00\n"
 "POT-Creation-Date: 2026-12-22T18:59:36+00:00\n"
 "Plural-Forms: nplurals=2; plural=(n != 1);\n"
 "Project-Id-Version: IntraPress 0.1.0\n"
@@ -2548,6 +2548,9 @@ msgstr "WP-CLI"
 
 msgid "Scheduled task"
 msgstr "Geplante Aufgabe"
+
+msgid "Log in to see the news that is meant for you."
+msgstr "Melde dich an, um die News zu sehen, die für dich bestimmt sind."
 
 #. translators: %s: name of a list, such as "News for Everybody".
 #, php-format
