@@ -103,13 +103,15 @@ final class InfoPagesNavigationTest extends WP_UnitTestCase {
 	 *
 	 * @param string               $title Title.
 	 * @param int                  $above ID of the page above.
-	 * @param bool                 $shown Whether it is meant for the reader.
+	 * @param bool|string          $shown Whether it is meant for the reader, or the area it is meant for.
 	 * @param array<string, mixed> $post  Data of the post.
 	 * @param string               $area  Another area.
 	 * @return int ID.
 	 */
-	private function page( string $title, int $above = 0, bool $shown = true, array $post = array(), string $area = 'sales' ): int {
-		return Info_Pages::add( $this->key( $area ), array( $shown ? 'organization' : $this->key( 'it' ) ), $post + array( 'post_title' => $title, 'post_parent' => $above ) ); // phpcs:ignore WordPress.Arrays.ArrayDeclarationSpacing -- A pair.
+	private function page( string $title, int $above = 0, bool|string $shown = true, array $post = array(), string $area = 'sales' ): int {
+		$rule = true === $shown ? 'organization' : $this->key( is_string( $shown ) ? $shown : 'it' );
+
+		return Info_Pages::add( $this->key( $area ), array( $rule ), $post + array( 'post_title' => $title, 'post_parent' => $above ) ); // phpcs:ignore WordPress.Arrays.ArrayDeclarationSpacing -- A pair.
 	}
 
 	/**
@@ -163,7 +165,7 @@ final class InfoPagesNavigationTest extends WP_UnitTestCase {
 			$link    = $xpath->query( './a', $item )->item( 0 );
 			$classes = preg_split( '/\s+/', $item->getAttribute( 'class' ) );
 			$depth   = $xpath->query( 'ancestor::li', $item )->length;
-			$lines[] = str_repeat( '-', $depth ) . $link->textContent . ( 'page' === $link->getAttribute( 'aria-current' ) ? '*' : '' ) . ( in_array( 'page_item_has_children', $classes, true ) ? '+' : '' );
+			$lines[] = str_repeat( '-', $depth ) . $link->textContent . ( 'page' === $link->getAttribute( 'aria-current' ) ? '*' : '' ) . ( in_array( 'page_item_has_children', $classes, true ) ? '+' : '' ); // phpcs:ignore WordPress.NamingConventions.ValidVariableName -- A property of PHP.
 		}
 
 		return $lines;
@@ -180,7 +182,7 @@ final class InfoPagesNavigationTest extends WP_UnitTestCase {
 			return array();
 		}
 
-		return array_map( static fn ( DOMElement $part ): string => 'a' === $part->nodeName ? $part->textContent : "[$part->textContent]", iterator_to_array( self::read( $html )->query( '//a | //*[@aria-current]' ), false ) );
+		return array_map( static fn ( DOMElement $part ): string => 'a' === $part->nodeName ? $part->textContent : "[$part->textContent]", iterator_to_array( self::read( $html )->query( '//a | //*[@aria-current]' ), false ) ); // phpcs:ignore WordPress.NamingConventions.ValidVariableName -- Properties of PHP.
 	}
 
 	/**
@@ -226,20 +228,26 @@ final class InfoPagesNavigationTest extends WP_UnitTestCase {
 	 */
 	public function test_a_draft_between_two_pages_is_left_out_for_everybody(): void {
 		$first = $this->page( 'First' );
-		$draft = $this->page( 'Draft', $first, true, array( 'post_status' => 'draft' ) );
-		$other = $this->page( 'Another draft', $draft, true, array( 'post_status' => 'draft' ) );
-		$below = $this->page( 'Below', $other );
-		$trash = $this->page( 'Trash', $first, true, array( 'post_status' => 'trash' ) );
-		$later = $this->page( 'Below the Trash', $trash );
-		$this->page( 'Private', 0, true, array( 'post_status' => 'private' ) );
-		$all   = array( 'hasAllLevels' => true );
-		$names = array( 'First+', '-Below', '-Below the Trash' );
-		$look  = static fn (): array => array( self::outline( self::show( $first, $all ) ), self::outline( self::show( $below ) ), self::way( self::show( $below, array(), 'intrapress/breadcrumbs' ) ), self::way( self::show( $later, array(), 'intrapress/breadcrumbs' ) ) );
+		// The head of Sales may edit what is meant for Sales alone.
+		$draft   = $this->page( 'Draft', $first, 'sales', array( 'post_status' => 'draft' ) );
+		$other   = $this->page( 'Another draft', $draft, 'sales', array( 'post_status' => 'draft' ) );
+		$below   = $this->page( 'Below', $other );
+		$trash   = $this->page( 'Trash', $first, 'sales', array( 'post_status' => 'trash' ) );
+		$later   = $this->page( 'Below the Trash', $trash );
+		$private = $this->page( 'Private', 0, 'sales', array( 'post_status' => 'private' ) );
+		$all     = array( 'hasAllLevels' => true );
+		$names   = array( 'First+', '-Below', '-Below the Trash' );
+		$look    = static fn (): array => array( self::outline( self::show( $first, $all ) ), self::outline( self::show( $below ) ), self::way( self::show( $below, array(), 'intrapress/breadcrumbs' ) ), self::way( self::show( $later, array(), 'intrapress/breadcrumbs' ) ) );
 		$this->assertSame( array( 'First*+', '-Below', '-Below the Trash' ), $look()[0] );
-		$reader = $look();
-		foreach ( array( Grants::person( 'head_of_department', Scope::department( $this->places['sales'] ) ), Grants::person( 'administrator', Scope::organization() ) ) as $user_id ) {
+		$reader  = $look();
+		$head    = Grants::person( 'head_of_department', Scope::department( $this->places['sales'] ) );
+		// Without an assignment nobody belongs to the whole organization, and the head would not see the published pages.
+		Assignments::add( $head, array( 'department' => $this->places['sales'] ) );
+		foreach ( array( $head, Grants::person( 'administrator', Scope::organization() ) ) as $user_id ) {
 			wp_set_current_user( $user_id );
-			$this->assertTrue( current_user_can( 'read_post', $draft ) );
+			foreach ( array( $draft, $other, $trash, $private ) as $page ) {
+				$this->assertTrue( current_user_can( 'read_post', $page ), 'They see each of those that are left out.' );
+			}
 			$this->assertSame( $reader, $look() );
 			$this->assertSame( $names, self::outline( self::show( $draft, $all ) ), 'On the draft itself no page is the current one.' );
 			$this->assertSame( array( 'Info Pages', 'Sales', 'First', '[Another draft]' ), self::way( self::show( $other, array(), 'intrapress/breadcrumbs' ) ) );
@@ -327,7 +335,7 @@ final class InfoPagesNavigationTest extends WP_UnitTestCase {
 		foreach ( array( 'organization', 'human_resources', "department-$sub", "department-$sub-location-{$this->places['hamburg']}", $key, $this->key( 'sales' ), $this->key( 'it' ), $this->key( 'hamburg' ), "location-{$this->places['munich']}" ) as $area ) {
 			Info_Pages::add( $area, array( 'organization' ), array( 'post_title' => "Page of $area" ) );
 		}
-		$names = static fn (): array => array_values( array_filter( self::outline( self::show( 0, array( 'area' => 'own' ) ) ), static fn ( string $line ): bool => ! str_starts_with( $line, '-' ) ) );
+		$names   = static fn (): array => array_values( array_filter( self::outline( self::show( 0, array( 'area' => 'own' ) ) ), static fn ( string $line ): bool => ! str_starts_with( $line, '-' ) ) );
 		$this->assertSame( array( 'Hamburg+', 'Sales+', 'Sales, Hamburg+' ), $names() );
 		$user_id = self::factory()->user->create();
 		wp_set_current_user( $user_id );
@@ -350,9 +358,9 @@ final class InfoPagesNavigationTest extends WP_UnitTestCase {
 		$this->page( 'From hamburg', 0, true, array(), 'hamburg' );
 		$hidden = $this->page( 'Hidden', 0, false, array(), 'munich' );
 		$news   = News::add( $this->key( 'hamburg' ), array( 'organization' ) );
-		$other = self::factory()->post->create( array( 'post_type' => 'page' ) );
-		$show  = static fn (): array => self::outline( self::show() );
-		$at    = function ( string $address ) use ( $show ): array {
+		$other  = self::factory()->post->create( array( 'post_type' => 'page' ) );
+		$show   = static fn (): array => self::outline( self::show() );
+		$at     = function ( string $address ) use ( $show ): array {
 			$this->go_to( $address );
 
 			return $show();

@@ -71,7 +71,9 @@ final class InfoPagesAreaTest extends WP_UnitTestCase {
 	 * @param string $structure Form of the addresses, empty for plain ones.
 	 */
 	private function use_addresses( string $structure ): void {
-		$GLOBALS['wp_rewrite']->extra_rules_top = array();
+		// What an earlier registration in this process has left behind. A request begins without it.
+		$GLOBALS['wp_rewrite']->extra_rules_top    = array();
+		$GLOBALS['wp_rewrite']->extra_permastructs = array();
 		$this->set_permalink_structure( $structure );
 		create_initial_taxonomies();
 		Post_Type::register_type();
@@ -136,17 +138,26 @@ final class InfoPagesAreaTest extends WP_UnitTestCase {
 	}
 
 	/**
+	 * Returns what WordPress sends so that no cache keeps an answer, as the filter gets it.
+	 *
+	 * @return array<string, mixed>
+	 */
+	private static function not_cached(): array {
+		return array_diff_key( wp_get_nocache_headers(), array( 'Last-Modified' => false ) );
+	}
+
+	/**
 	 * Returns the forms of addresses, and how the list of an area is found with each of them.
 	 *
 	 * @return array<string, array{string, callable(string): string}>
 	 */
 	public static function forms(): array {
 		return array(
-			'pretty'           => array( '/%postname%/', static fn ( string $key ): string => "/info/$key/" ),
-			'without a slash'  => array( '/%postname%', static fn ( string $key ): string => "/info/$key" ),
-			'with a front'     => array( '/blog/%postname%/', static fn ( string $key ): string => "/info/$key/" ),
-			'with index.php'   => array( '/index.php/%year%/%postname%/', static fn ( string $key ): string => "/index.php/info/$key/" ),
-			'plain'            => array( '', static fn ( string $key ): string => "/?post_type=intrapress_page&intrapress_area=$key" ),
+			'pretty'          => array( '/%postname%/', static fn ( string $key ): string => "/info/$key/" ),
+			'without a slash' => array( '/%postname%', static fn ( string $key ): string => "/info/$key" ),
+			'with a front'    => array( '/blog/%postname%/', static fn ( string $key ): string => "/info/$key/" ),
+			'with index.php'  => array( '/index.php/%year%/%postname%/', static fn ( string $key ): string => "/index.php/info/$key/" ),
+			'plain'           => array( '', static fn ( string $key ): string => "/?post_type=intrapress_page&intrapress_area=$key" ),
 		);
 	}
 
@@ -155,7 +166,7 @@ final class InfoPagesAreaTest extends WP_UnitTestCase {
 	 *
 	 * @dataProvider forms
 	 *
-	 * @param string                    $structure Form of the addresses.
+	 * @param string                   $structure Form of the addresses.
 	 * @param callable(string): string $address   Makes the address from a key.
 	 */
 	public function test_an_area_has_a_list_of_its_pages( string $structure, callable $address ): void {
@@ -172,11 +183,12 @@ final class InfoPagesAreaTest extends WP_UnitTestCase {
 		$this->assertSame( home_url( $address( $this->keys['hamburg'] ) ), $link );
 		update_option( 'posts_per_page', 3 );
 		$shown = $this->open( $link );
-		$this->assertSame( array( array( 200 ), false, array( 'B', 'B 1 a', 'B 2' ), array( 3, 5, 2 ) ), array( $shown['sent'], $shown['is_404'], $shown['titles'], $shown['numbers'] ) );
+		// To whoever is logged in WordPress sends each page with the headers against caches.
+		$this->assertSame( array( array( 200, self::not_cached() ), false, array( 'B', 'B 1 a', 'B 2' ), array( 3, 5, 2 ) ), array( $shown['sent'], $shown['is_404'], $shown['titles'], $shown['numbers'] ) );
 		$this->assertSame( array( 'Info Pages: Hamburg &#8211; ' . get_bloginfo( 'name' ), 'Info Pages: <span>Hamburg</span>', null ), array( $shown['document'], $shown['archive'], $shown['canonical'] ) );
 		$next = get_pagenum_link( 2, false );
 		$this->assertSame( array( 'C', 'A' ), $this->open( $next )['titles'], $next );
-		$this->assertSame( array( array( 404 ), true ), array_values( array_intersect_key( $this->open( get_pagenum_link( 3, false ) ), array_flip( array( 'sent', 'is_404' ) ) ) ) );
+		$this->assertSame( array( array( 404, self::not_cached() ), true ), array_values( array_intersect_key( $this->open( get_pagenum_link( 3, false ) ), array_flip( array( 'sent', 'is_404' ) ) ) ) );
 		wp_set_current_user( 1 );
 		$this->assertSame( array( 'B', 'B 1', 'B 1 a' ), $this->open( $link )['titles'], 'No draft for whoever may edit it.' );
 	}
@@ -186,29 +198,31 @@ final class InfoPagesAreaTest extends WP_UnitTestCase {
 	 *
 	 * @dataProvider forms
 	 *
-	 * @param string                    $structure Form of the addresses.
+	 * @param string                   $structure Form of the addresses.
 	 * @param callable(string): string $address   Makes the address from a key.
 	 */
 	public function test_an_area_without_a_page_for_somebody_is_not_there( string $structure, callable $address ): void {
 		$this->use_addresses( $structure );
-		$this->page( 'it', 'Hidden', false );
+		$hidden = $this->page( 'it', 'Hidden', false );
 		$this->page( 'hamburg', 'Draft', true, array( 'post_status' => 'draft' ) );
 		$this->page( 'organization', 'Scheduled', true, array( 'post_status' => 'future', 'post_date' => '2040-01-01 00:00:00' ) ); // phpcs:ignore WordPress.Arrays.ArrayDeclarationSpacing -- One page.
 		$this->page( 'human_resources', 'Trash', true, array( 'post_status' => 'trash' ) );
 		wp_set_object_terms( $this->page( 'sales', 'Two areas' ), $this->keys['it'], Senders::TAXONOMY, true );
 		$missing = $this->open( home_url( $address( 'location-999999' ) ) );
 		$this->assertSame( array( true, array(), array( 0, 0, 0 ), null ), array( $missing['is_404'], $missing['titles'], $missing['numbers'], $missing['archive'] ) );
-		$this->assertSame( 404, $missing['sent'][0] );
-		$this->assertCount( 2, $missing['sent'], 'As for every other address, no cache keeps it.' );
+		$this->assertSame( array( 404, self::not_cached() ), $missing['sent'] );
 		$this->assertContains( 'error404', $missing['class'] );
 		foreach ( array( $this->keys['it'], $this->keys['hamburg'], $this->keys['team'], $this->keys['sales'], 'organization', 'human_resources', 'department-999999', 'committee-3', 'location-99999999999999999999' ) as $key ) {
 			$this->assertSame( $missing, $this->open( home_url( $address( $key ) ) ), $key );
 		}
-		// The answer of WordPress for an address it does not know, as a page that is hidden or missing.
-		$other = $this->open( home_url( '' === $structure ? '/?p=999999' : "/$structure/info/999999/" ) );
-		unset( $other['canonical'], $missing['canonical'] );
-		$this->assertSame( $missing, $other );
-		$this->assertSame( $missing, array_diff_key( $this->open( home_url( $address( $this->keys['it'] ) ) . ( str_contains( $address( '' ), '?' ) ? '&paged=2' : '' ) ), array( 'canonical' => 1 ) ) );
+		// WordPress answers the same for an info page that is missing, and `Visibility` for one that is hidden.
+		foreach ( array( 999999, $hidden ) as $page ) {
+			$this->assertSame( $missing, $this->open( home_url( '' === $structure ? "/?post_type=intrapress_page&p=$page" : $address( (string) $page ) ) ), (string) $page );
+		}
+		$second = static fn ( string $key ): string => home_url( $address( $key ) ) . ( '' === $structure ? '&paged=2' : ( str_ends_with( $structure, '/' ) ? 'page/2/' : '/page/2' ) );
+		foreach ( array( 'location-999999', $this->keys['it'], $this->keys['hamburg'], $this->keys['sales'] ) as $key ) {
+			$this->assertSame( $missing, $this->open( $second( $key ) ), $second( $key ) );
+		}
 	}
 
 	/**
@@ -267,7 +281,7 @@ final class InfoPagesAreaTest extends WP_UnitTestCase {
 		$this->assertSame( array( 'human_resources', $this->keys['hamburg'], $this->keys['sales'] ), array_keys( Page_Areas::names() ) );
 		$shown = $this->open( home_url( '/info/' ) );
 		preg_match_all( '~<a href="([^"]+)">([^<]+)</a>~', $shown['description'], $links );
-		$this->assertSame( array( Area_Page::link( 'human_resources' ) => 'Human resources', Area_Page::link( $this->keys['hamburg'] ) => 'Hamburg', Area_Page::link( $this->keys['sales'] ) => 'Sales' ), array_combine( $links[1], $links[2] ) ); // phpcs:ignore WordPress.Arrays.ArrayDeclarationSpacing -- One line.
+		$this->assertSame( array( Area_Page::link( 'human_resources' ) => 'Human Resources', Area_Page::link( $this->keys['hamburg'] ) => 'Hamburg', Area_Page::link( $this->keys['sales'] ) => 'Sales' ), array_combine( $links[1], $links[2] ) ); // phpcs:ignore WordPress.Arrays.ArrayDeclarationSpacing -- One line.
 		$this->assertStringContainsString( get_post_type_object( Post_Type::NAME )->description, wp_strip_all_tags( $shown['description'] ) );
 		$this->assertCount( 4, $shown['titles'] );
 		$this->assertStringStartsWith( 'Info Pages &#8211; ', $shown['document'] );

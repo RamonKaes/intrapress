@@ -41,6 +41,71 @@ trait Tree_Ways {
 	}
 
 	/**
+	 * Returns keys of areas by a name that does not say what is there: that of most contents, and two in which nothing is but what is hidden.
+	 *
+	 * @return array<string, string>
+	 */
+	private function areas(): array {
+		return array(
+			'most of them' => $this->sender,
+			'one page'     => 'human_resources',
+			'one draft'    => 'organization',
+			'nothing'      => 'location-999999',
+		);
+	}
+
+	/**
+	 * Returns a way that begins with each hidden content in the area `areas()` has for it, and few contents on a page.
+	 *
+	 * @param Closure $way Way.
+	 * @return Closure
+	 */
+	private static function divided( Closure $way ): Closure {
+		return static function () use ( $way ): mixed {
+			foreach ( array( Secret::TOP => 'human_resources', Secret::DRAFT => 'organization' ) as $id => $area ) { // phpcs:ignore WordPress.Arrays.ArrayDeclarationSpacing -- A pair.
+				if ( null !== get_post( $id ) ) {
+					Notices::send_as( $id, $area );
+				}
+			}
+			update_option( 'posts_per_page', 2 );
+
+			return $way();
+		};
+	}
+
+	/**
+	 * Returns a way on which all contents are in the area of whoever asks, or only the hidden ones.
+	 *
+	 * @param bool    $has_all Whether all of them are.
+	 * @param Closure $way     Way.
+	 * @return Closure
+	 */
+	private function at_home( bool $has_all, Closure $way ): Closure {
+		return function () use ( $has_all, $way ): mixed {
+			foreach ( array( Secret::TOP, Secret::CONTENT, Secret::DRAFT, ...( $has_all ? $this->places : array() ) ) as $id ) {
+				if ( null !== get_post( $id ) ) {
+					Notices::send_as( $id, $this->home );
+				}
+			}
+
+			return $way();
+		};
+	}
+
+	/**
+	 * Shows what the plugin has for the readers of a page: the navigation in both forms, as a shortcode, and the breadcrumbs.
+	 *
+	 * @param int    $id   ID of the page on which they stand, or 0 for none.
+	 * @param string $area Key of an area, `own`, or empty for that of the page.
+	 * @return string
+	 */
+	private static function navigation( int $id, string $area = '' ): string {
+		$GLOBALS['post'] = $id > 0 ? get_post( $id ) : null; // phpcs:ignore WordPress.WP.GlobalVariablesOverride.Prohibited -- As in the loop.
+
+		return do_blocks( self::block( 'intrapress/info-pages', array( 'area' => $area ) ) . self::block( 'intrapress/info-pages', array( 'area' => $area, 'hasAllLevels' => true ) ) . self::block( 'intrapress/breadcrumbs' ) ) . do_shortcode( "[intrapress_info_pages area='$area' levels='all']" ); // phpcs:ignore WordPress.Arrays.ArrayDeclarationSpacing -- One line.
+	}
+
+	/**
 	 * Returns addresses that sort by the parent or name a way down to a content, and the lists of pages next to one.
 	 *
 	 * @return array<string, Closure>
@@ -63,6 +128,26 @@ trait Tree_Ways {
 		);
 		foreach ( $addresses as $name => $address ) {
 			$ways[ "tree, $name" ] = fn (): string => $this->page( $address );
+		}
+		foreach ( Info_Pages::NAME === $type ? $this->areas() : array() as $name => $key ) {
+			$plain = "/?post_type=$type&intrapress_area=$key";
+			foreach ( array(
+				''                => $plain,
+				', page 2'        => "$plain&paged=2",
+				', page 9'        => "$plain&paged=9",
+				', search'        => "$plain&s=Visible",
+				', by parent'     => "$plain&orderby=parent",
+				', feed'          => "$plain&feed=rss2",
+				', pretty'        => "/$base/$key/",
+				', pretty page 2' => "/$base/$key/page/2/",
+				', pretty feed'   => "/$base/$key/feed/",
+			) as $form => $address ) {
+				$ways[ "change: tree, area with $name$form" ] = self::divided( fn (): string => $this->page( $address ) );
+			}
+		}
+		if ( Info_Pages::NAME === $type ) {
+			$ways['change: tree, all areas']         = self::divided( fn (): string => $this->page( "/?post_type=$type" ) );
+			$ways['change: tree, all areas, pretty'] = self::divided( fn (): string => $this->page( "/$base/" ) );
 		}
 		foreach ( $this->places as $place => $id ) {
 			$ways[ "tree, next to $place" ] = fn (): string => $this->page( str_replace( home_url(), '', (string) get_permalink( $id ) ) ) . wp_list_pages( array( 'post_type' => $type, 'echo' => false, 'title_li' => '' ) ); // phpcs:ignore WordPress.Arrays.ArrayDeclarationSpacing -- One line.
@@ -142,6 +227,19 @@ trait Tree_Ways {
 				$GLOBALS['post'] = get_post( $id ); // phpcs:ignore WordPress.WP.GlobalVariablesOverride.Prohibited -- As in the loop.
 				return do_blocks( self::block( 'core/breadcrumbs' ) );
 			};
+		}
+		if ( Info_Pages::NAME !== $type ) {
+			return $ways;
+		}
+		foreach ( array( ...$this->places, 'the hidden one' => Secret::CONTENT, 'the hidden draft' => Secret::DRAFT, 'the one at the top' => Secret::TOP ) as $place => $id ) { // phpcs:ignore WordPress.Arrays.ArrayDeclarationSpacing -- One line.
+			$ways[ "tree, navigation of $place" ]                   = static fn (): string => self::navigation( $id );
+			$ways[ "change: tree, navigation of $place, divided" ]  = self::divided( static fn (): string => self::navigation( $id ) );
+			$ways[ "change: tree, navigation of $place, at home" ]  = $this->at_home( true, static fn (): string => self::navigation( $id, 'own' ) );
+			$ways[ "change: tree, navigation of $place, one area" ] = $this->at_home( false, static fn (): string => self::navigation( $id, 'own' ) . self::navigation( $id ) );
+		}
+		foreach ( $this->areas() as $name => $key ) {
+			$ways[ "change: tree, navigation of an area with $name" ]             = self::divided( static fn (): string => self::navigation( 0, $key ) );
+			$ways[ "change: tree, navigation of an area with $name next to one" ] = self::divided( fn (): string => self::navigation( $this->places['above'], $key ) );
 		}
 
 		return $ways;
@@ -346,6 +444,23 @@ trait Tree_Ways {
 				$ways[ "tree, $place in the context $context" ] = static fn (): array => self::dispatch( 'GET', "$base/$id", array( 'context' => $context ) );
 			}
 		}
+		if ( Info_Pages::NAME !== $this->secret->type ) {
+			return $ways;
+		}
+		// The editor shows blocks with it.
+		$render = '/wp/v2/block-renderer/intrapress/';
+		foreach ( $this->places as $place => $id ) {
+			foreach ( array( 'info-pages', 'breadcrumbs' ) as $name ) {
+				$ways[ "tree, $name of $place in the editor" ] = static fn (): array => self::dispatch( 'GET', $render . $name, array( 'context' => 'edit', 'post_id' => $id ) ); // phpcs:ignore WordPress.Arrays.ArrayDeclarationSpacing -- One line.
+			}
+		}
+		foreach ( $this->areas() as $name => $key ) {
+			$ways[ "change: tree, pages of an area with $name" ]               = self::divided( static fn (): array => self::dispatch( 'GET', $base, array( 'area' => $key ) ) );
+			$ways[ "change: tree, pages of an area with $name, page 2" ]       = self::divided( static fn (): array => self::dispatch( 'GET', $base, array( 'area' => $key, 'per_page' => 1, 'page' => 2 ) ) ); // phpcs:ignore WordPress.Arrays.ArrayDeclarationSpacing -- One line.
+			$ways[ "change: tree, pages of an area with $name, some of them" ] = self::divided( static fn (): array => self::dispatch( 'GET', $base, array( 'area' => $key, 'include' => array( Secret::TOP, Secret::CONTENT, $id ) ) ) ); // phpcs:ignore WordPress.Arrays.ArrayDeclarationSpacing -- One line.
+			$ways[ "change: tree, pages of an area with $name in the editor" ] = self::divided( static fn (): array => self::dispatch( 'GET', "{$render}info-pages", array( 'context' => 'edit', 'attributes' => array( 'area' => $key, 'hasAllLevels' => true ) ) ) ); // phpcs:ignore WordPress.Arrays.ArrayDeclarationSpacing -- One line.
+		}
+		$ways['change: tree, all areas'] = self::divided( static fn (): array => self::dispatch( 'GET', '/intrapress/v1/info-page-areas', array() ) );
 
 		return $ways;
 	}
