@@ -518,6 +518,15 @@ final class SeveralSendersTest extends WP_UnitTestCase {
 				? new WP_Query( array( 'post_type' => $type, Sections::VARIABLE => 'area', Sections::AREA => $this->key( 'sales' ) ) ) // phpcs:ignore WordPress.Arrays.ArrayDeclarationSpacing -- One query.
 				: (object) array( 'posts' => Places::pages( $sales ) );
 			$this->assertSame( array(), $query->posts );
+			// WordPress asks for the term in the address, in the admin also of a taxonomy that is not public.
+			foreach ( array( array( Senders::TAXONOMY, $this->key( 'sales' ) ), array( Senders::TAXONOMY, $this->key( 'it' ) ), array( Audiences::TAXONOMY, $this->key( 'it' ) ), array( Senders::TAXONOMY, 'department-999999' ) ) as list( $taxonomy, $term ) ) {
+				set_current_screen( "edit-$type" );
+				$_GET = array( 'post_type' => $type, 'taxonomy' => $taxonomy, 'term' => $term ); // phpcs:ignore WordPress.Arrays.ArrayDeclarationSpacing -- One line.
+				wp_edit_posts_query();
+				$this->assertContains( $id, array_column( $GLOBALS['wp_query']->posts, 'ID' ), "$taxonomy $term is not asked for, as if it were not there." );
+			}
+			$_GET = array();
+			set_current_screen( 'front' );
 		}
 		Editor::send_as( $id, $sales );
 		$query = News_Item::NAME === $type

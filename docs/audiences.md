@@ -132,7 +132,7 @@ WordPress adds the new sender before it takes the old one away. If the request d
 | Put an info page below another one, or another one below it | No, see [info-pages.md](info-pages.md#a-page-with-two-areas) |
 
 - Both editors name the two and ask for a choice. None is suggested, and a form in which nobody has chosen one leaves both. The REST API answers 409 with `intrapress_sender_several` to what is not possible. Quick Edit says the same, bulk edit counts it among those that kept their status, and with XML-RPC it stays a draft.
-- **Nobody else is told who they are.** Readers find the words for an unknown area, and the list in the admin says that it could not be read. It stands in no list of an area, neither in that of the news nor in the filter of the info pages, since that would name one of them (`Audience\One_Area`).
+- **Nobody else is told who they are.** Readers find the words for an unknown area, and the list in the admin says that it could not be read. It stands in no list of an area, neither in that of the news nor in the filter of the info pages, since that would name one of them (`Audience\One_Area`). WordPress can list contents by a term in the admin, also for a hidden taxonomy. For the two of the plugin it does not (`Term_Store::leave_out_of_address()`).
 
 ## Counterparts in WordPress
 
