@@ -482,8 +482,9 @@ final class InfoPagesNavigationTest extends WP_UnitTestCase {
 		$this->assertSame( array( 'Home', 'Page', '[Child]' ), $way(), 'Pages of WordPress are left alone.' );
 		$this->go_to( get_permalink( News::add( $this->key( 'sales' ), array( 'organization' ) ) ) );
 		$this->assertNotContains( 'Sales', $way() );
-		// A list tells each block the first of its items. It is no page that is open.
-		foreach ( array( '/?s=Below', '/?s=nothing', '/?post_type=post', '/' ) as $address ) {
+		// A list tells each block the first of its items. It is no page that is open. The one of a month has the year above it.
+		self::factory()->post->create( array( 'post_date' => '2026-05-04 10:00:00' ) );
+		foreach ( array( '/?m=202605', '/?s=Below', '/?s=nothing', '/' ) as $address ) {
 			$this->go_to( home_url( $address ) );
 			$GLOBALS['post'] = get_post( $below ); // phpcs:ignore WordPress.WP.GlobalVariablesOverride.Prohibited -- As WordPress leaves it behind.
 			$shown           = $way();
