@@ -7,14 +7,22 @@
 
 namespace IntraPress\Tests\Integration;
 
+use IntraPress\Info_Pages\Field as Page_Field;
+use IntraPress\Info_Pages\Suggestions;
 use IntraPress\News\Field;
 use IntraPress\Options;
+use IntraPress\Permissions\Scope;
 use IntraPress\Tests\Support\Departments;
+use IntraPress\Tests\Support\Grants;
+use IntraPress\Tests\Support\Info_Pages;
 use IntraPress\Tests\Support\Leak_Audit;
 use IntraPress\Tests\Support\Locations;
+use IntraPress\Tests\Support\News;
 use IntraPress\User_Options;
+use IntraPress\Visibility\Files;
 use WP_Block_Type_Registry;
 use WP_UnitTestCase;
+use wp_xmlrpc_server;
 
 /**
  * Holds that content of the intranet has rights of its own, is reached through the REST
@@ -326,4 +334,188 @@ final class ContentTypeGuardTest extends WP_UnitTestCase {
 		);
 		$this->assertSame( array(), array_diff( array( 'links of the editor', 'XML-RPC: wp.getPost', 'XML-RPC: wp.getPosts', 'XML-RPC: wp.getTerm', 'XML-RPC: wp.getTerms' ), $leaks['editor'] ) );
 	}
+
+	/**
+	 * Registers all fields again. WordPress forgets them after each test.
+	 */
+	private static function restore_fields(): void {
+		Locations::restore_fields();
+		Departments::restore_fields();
+		Field::register_all();
+		Page_Field::register_all();
+		Suggestions::register_mark();
+	}
+
+	/**
+	 * Returns what somebody may do with the fields of the plugin although the field itself refuses it, for each field of its types, of files and of its terms.
+	 *
+	 * @param int $user_id ID of the person.
+	 * @return array{fields: string[], open: string[]} All fields that refuse it, and the rights that are open all the same.
+	 */
+	private function open_fields( int $user_id ): array {
+		$fields = array();
+		$open   = array();
+		$own    = static fn ( string $name ): bool => str_starts_with( $name, 'intrapress_' );
+		$things = array( 'post' => array( ...array_filter( get_post_types(), $own ), 'attachment' ), 'term' => array_filter( get_taxonomies(), $own ) ); // phpcs:ignore WordPress.Arrays.ArrayDeclarationSpacing -- One line.
+		foreach ( $things as $kind => $names ) {
+			foreach ( $names as $name ) {
+				$id   = 'term' === $kind ? self::factory()->term->create( array( 'taxonomy' => $name ) ) : self::factory()->post->create( array( 'post_type' => $name ) );
+				$keys = array_keys( get_registered_meta_keys( $kind, $name ) );
+				// One nobody has registered, as the mark of a file whose content was deleted.
+				foreach ( array( ...$keys, Files::MARK, strtoupper( Files::MARK ) ) as $key ) {
+					// phpcs:ignore WordPress.NamingConventions.PrefixAllGlobals -- A hook of WordPress.
+					if ( apply_filters( "auth_{$kind}_meta_{$key}_for_{$name}", false, $key, $id, $user_id, "edit_{$kind}_meta", array() ) ) {
+						continue;
+					}
+					$fields[] = "$name: $key";
+					foreach ( array( 'add', 'edit', 'delete' ) as $does ) {
+						if ( user_can( $user_id, "{$does}_{$kind}_meta", $id, $key ) ) {
+							$open[] = "$name: $does $key";
+						}
+					}
+				}
+			}
+		}
+
+		return compact( 'fields', 'open' );
+	}
+
+	/**
+	 * WordPress asks for a capability nobody has if a field refuses somebody, but an administrator of a network has every capability. Ways such as XML-RPC then hand the field out and delete it, past all rules.
+	 *
+	 * Not seen: fields whose name does not begin as those of the plugin, and those of accounts.
+	 */
+	public function test_a_field_that_refuses_somebody_is_closed_to_an_administrator_of_a_network_as_well(): void {
+		self::restore_fields();
+		$user_id = Grants::administrator();
+		$this->allow_everything( $user_id );
+		$found = $this->open_fields( $user_id );
+		foreach ( array( ...array_map( static fn ( Field $field ): string => "intrapress_news: {$field->key()}", Field::cases() ), ...array_map( static fn ( Page_Field $field ): string => "intrapress_page: {$field->key()}", Page_Field::cases() ), 'intrapress_page: ' . Suggestions::MARK, 'attachment: ' . Files::MARK ) as $known ) {
+			$this->assertContains( $known, $found['fields'] );
+		}
+		$this->assertSame( array(), $found['open'] );
+	}
+
+	/**
+	 * The same by XML-RPC: the fields are not in the answer, and sending one back without a value does not delete it.
+	 */
+	public function test_xmlrpc_neither_shows_nor_deletes_the_fields_of_a_content(): void {
+		require_once ABSPATH . 'wp-admin/includes/admin.php';
+		require_once ABSPATH . WPINC . '/class-IXR.php';
+		require_once ABSPATH . WPINC . '/class-wp-xmlrpc-server.php';
+		add_filter( 'xmlrpc_enabled', '__return_true' );
+		$user_id = Grants::administrator();
+		$this->allow_everything( $user_id );
+		wp_set_password( 'password', $user_id );
+		$name   = get_userdata( $user_id )->user_login;
+		$server = new wp_xmlrpc_server();
+		self::restore_fields();
+		foreach ( array( News::add(), Info_Pages::add() ) as $id ) {
+			// WordPress has one of its own for footnotes.
+			$keys = array_filter( array_keys( get_registered_meta_keys( 'post', get_post_type( $id ) ) ), static fn ( string $key ): bool => str_starts_with( $key, '_intrapress_' ) );
+			$this->assertGreaterThan( 2, count( $keys ) );
+			foreach ( $keys as $key ) {
+				global $wpdb;
+				delete_post_meta( $id, $key );
+				$wpdb->insert( $wpdb->postmeta, array( 'post_id' => $id, 'meta_key' => $key, 'meta_value' => '1' ) ); // phpcs:ignore WordPress.Arrays.ArrayDeclarationSpacing, WordPress.DB.SlowDBQuery -- Written, not searched.
+				$meta_id = $wpdb->insert_id;
+				wp_cache_delete( $id, 'post_meta' );
+				$server->error = null;
+				$post          = $server->wp_getPost( array( 1, $name, 'password', $id ) );
+				$this->assertIsArray( $post, $key );
+				$this->assertNotContains( $key, array_column( $post['custom_fields'], 'key' ) );
+				$this->assertTrue( $server->wp_editPost( array( 1, $name, 'password', $id, array( 'custom_fields' => array( array( 'id' => $meta_id ) ) ) ) ), $key );
+				$this->assertSame( '1', get_post_meta( $id, $key, true ), $key );
+			}
+		}
+	}
+
+	/**
+	 * For terms WordPress asks for a right without the name of the field, and takes a number without asking whose field it is. A Head of Department could give a position the role of an administrator that way.
+	 */
+	public function test_xmlrpc_neither_shows_nor_changes_the_fields_of_a_term(): void {
+		require_once ABSPATH . 'wp-admin/includes/admin.php';
+		require_once ABSPATH . WPINC . '/class-IXR.php';
+		require_once ABSPATH . WPINC . '/class-wp-xmlrpc-server.php';
+		add_filter( 'xmlrpc_enabled', '__return_true' );
+		self::restore_fields();
+		$own      = static fn ( string $name ): bool => str_starts_with( $name, 'intrapress_' );
+		$category = self::factory()->term->create( array( 'taxonomy' => 'category' ) );
+		$sales    = Departments::add( 'Sales' );
+		$server   = new wp_xmlrpc_server();
+		$send     = static function ( int $user_id, string $method, mixed ...$arguments ) use ( $server ): mixed {
+			$server->error = null;
+			return $server->{"wp_$method"}( array( 1, get_userdata( $user_id )->user_login, 'password', ...$arguments ) );
+		};
+		$people   = array(
+			'head'          => Grants::person( 'head_of_department', Scope::department( $sales ) ),
+			'editor'        => Grants::person( 'editor', null, array( 'role' => 'editor' ) ),
+			'administrator' => Grants::administrator(),
+		);
+		array_walk( $people, static fn ( int $user_id ) => wp_set_password( 'password', $user_id ) );
+		$seen = array();
+		foreach ( array_filter( get_taxonomies(), $own ) as $taxonomy ) {
+			foreach ( array_filter( array_keys( get_registered_meta_keys( 'term', $taxonomy ) ), static fn ( string $key ): bool => str_starts_with( $key, '_intrapress_' ) ) as $key ) {
+				$id = self::factory()->term->create( array( 'taxonomy' => $taxonomy ) );
+				global $wpdb;
+				delete_term_meta( $id, $key );
+				$wpdb->insert( $wpdb->termmeta, array( 'term_id' => $id, 'meta_key' => $key, 'meta_value' => '1' ) ); // phpcs:ignore WordPress.Arrays.ArrayDeclarationSpacing, WordPress.DB.SlowDBQuery -- Written, not searched.
+				$meta_id = $wpdb->insert_id;
+				wp_cache_delete( $id, 'term_meta' );
+				$state = static fn (): array => $wpdb->get_results( $wpdb->prepare( 'SELECT term_id, meta_key, meta_value FROM %i WHERE meta_key = %s ORDER BY meta_id', $wpdb->termmeta, $key ), ARRAY_N );
+				$was   = $state();
+				foreach ( array( 'head' => array( $sales, 'intrapress_department' ), 'editor' => array( $category, 'category' ), 'administrator' => array( $category, 'category' ), 'administrator, its own' => array( $id, $taxonomy ) ) as $who => list( $term_id, $of ) ) { // phpcs:ignore WordPress.Arrays.ArrayDeclarationSpacing -- One line.
+					$user_id = $people[ strtok( $who, ',' ) ];
+					$fields  = array( array( 'id' => $meta_id, 'key' => $key, 'value' => '2' ), array( 'id' => $meta_id ) ); // phpcs:ignore WordPress.Arrays.ArrayDeclarationSpacing -- Changed, then deleted.
+					if ( $of === $taxonomy ) {
+						$fields[] = array( 'key' => $key, 'value' => '3' ); // phpcs:ignore WordPress.Arrays.ArrayDeclarationSpacing -- Added.
+					}
+					$result = $send( $user_id, 'editTerm', $term_id, array( 'taxonomy' => $of, 'custom_fields' => $fields ) ); // phpcs:ignore WordPress.Arrays.ArrayDeclarationSpacing -- One line.
+					$this->assertSame( $was, $state(), "$who: $taxonomy, $key" );
+					$seen[ $who ][ $key ] = true === $result;
+				}
+				$this->assertFalse( user_can( $people['administrator'], 'edit_term_meta', $id, null ), 'Nothing is no name either.' );
+				$shown                 = $send( $people['administrator'], 'getTerm', $taxonomy, $id );
+				$seen['shown'][ $key ] = is_array( $shown );
+				$this->assertNotContains( $key, is_array( $shown ) ? array_column( $shown['custom_fields'], 'key' ) : array(), "$taxonomy, $key" );
+				// What is deleted takes its fields with it, also right after in the same request.
+				if ( current_user_can( 'delete_term', $id ) ) {
+					$this->assertTrue( $send( $people['administrator'], 'deleteTerm', $taxonomy, $id ) );
+					$this->assertSame( array(), $state(), "$taxonomy, $key" );
+					$seen['deleted'][ $key ] = true;
+				}
+			}
+		}
+		// Whoever may not edit the term at all would prove nothing.
+		foreach ( array( 'head', 'editor', 'administrator' ) as $who ) {
+			$this->assertGreaterThan( 3, count( array_filter( $seen[ $who ] ) ), $who );
+		}
+		foreach ( array( 'administrator, its own', 'shown', 'deleted' ) as $case ) {
+			$this->assertContains( true, $seen[ $case ] ?? array(), $case );
+		}
+
+		// A new term with the number of a field of another one, and another plugin that deletes a term while that is written.
+		list( $one, $other ) = array( Departments::add_position( 'One', 'team_lead' ), Departments::add_position( 'Other', 'team_lead' ) );
+		$meta_id             = (int) $wpdb->get_var( $wpdb->prepare( 'SELECT meta_id FROM %i WHERE term_id = %d AND meta_key = %s', $wpdb->termmeta, $one, '_intrapress_role' ) );
+		$this->assertGreaterThan( 0, $meta_id );
+		add_action( 'created_category', static fn () => wp_delete_term( $other, 'intrapress_position' ) );
+		$fields = array( array( 'id' => $meta_id, 'key' => '_intrapress_role', 'value' => 'editor' ), array( 'id' => $meta_id ) ); // phpcs:ignore WordPress.Arrays.ArrayDeclarationSpacing -- Changed, then deleted.
+		$this->assertIsNumeric( $send( $people['administrator'], 'newTerm', array( 'taxonomy' => 'category', 'name' => 'New', 'custom_fields' => $fields ) ) ); // phpcs:ignore WordPress.Arrays.ArrayDeclarationSpacing -- One line.
+		$this->assertSame( array( 'team_lead' ), get_term_meta( $one, '_intrapress_role', false ) );
+		$this->assertSame( '0', $wpdb->get_var( $wpdb->prepare( 'SELECT COUNT(*) FROM %i WHERE term_id = %d', $wpdb->termmeta, $other ) ), 'The fields of a term that is deleted go with it.' );
+	}
+
+	/**
+	 * Makes somebody an administrator of a network. On a single site they get every capability as such a one would have it.
+	 *
+	 * @param int $user_id ID of the person.
+	 */
+	private function allow_everything( int $user_id ): void {
+		if ( is_multisite() ) {
+			grant_super_admin( $user_id );
+			return;
+		}
+		add_filter( 'user_has_cap', static fn ( array $all, array $needed, array $about ): array => $user_id !== (int) $about[1] || in_array( 'do_not_allow', $needed, true ) ? $all : array_fill_keys( $needed, true ) + $all, 10, 3 );
+	}
+
 }

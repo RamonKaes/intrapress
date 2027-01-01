@@ -476,7 +476,8 @@ positions and channels there without a role in the intranet. So the export has o
 - **An assignment is refused to nobody because of the role.** Human Resources could not do their work if each Team Lead needed an administrator first.
 - **What moves rights needs the whole organization.** The parent of a department and its inheritance decide who gets the
   rights of others. A Head of Department can rename their department, but not move it. This holds in the filter through which
-  WordPress stores a parent, so for every way in which somebody who is logged in can change it.
+  WordPress stores a parent, so for every way in which somebody who is logged in can change it. The inheritance and the role of a position are fields of a term, and each way asks for the right to that field.
+  XML-RPC asks for none in particular and takes the number of a field of any term, so it neither shows nor changes the fields the plugin has for terms (`Visibility\Fields`). The REST API and the forms do.
 
 ## What is open
 
