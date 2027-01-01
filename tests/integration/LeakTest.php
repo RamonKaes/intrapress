@@ -23,6 +23,7 @@ use IntraPress\Tests\Support\Notices;
 use IntraPress\Tests\Support\Secret;
 use IntraPress\Tests\Support\Ways;
 use IntraPress\Tests\Support\Widening;
+use IntraPress\Visibility\Addresses;
 use IntraPress\Visibility\Tree_Queries;
 use WP_UnitTestCase;
 
@@ -72,7 +73,6 @@ final class LeakTest extends WP_UnitTestCase {
 		'/feed| by other comments$/'              => 'A feed has no login, so no content is in it, nor the date of its last comment.',
 		'/^(sitemaps|last changes)$/'             => 'They are made for everybody at once.',
 		'/^calendar of the type$/'                => 'WordPress keeps one for everybody.',
-		'/oembed|parse-embed/'                    => 'WordPress keeps an embed for everybody.',
 		'/getTrackbackPings/'                     => 'It asks without a login.',
 		'/dim-comment|comments\/\d+ with parent/' => 'The number of a post, but as that of a comment that does not exist.',
 		'/^tree, parent.*, nothing/'              => 'A number of nothing is written as that of something hidden.',
@@ -706,13 +706,16 @@ final class LeakTest extends WP_UnitTestCase {
 	}
 
 	/**
-	 * Takes away every hook that limits what somebody sees.
+	 * Takes away every hook that limits what somebody sees. Contents have no embed for anybody, so the hook for that one stays. WordPress keeps the note that there is none with the page, which hid the difference as long as nothing took the note away.
 	 */
 	private function leave_it_to_wordpress(): void {
 		$count = 0;
 		foreach ( $GLOBALS['wp_filter'] as $name => $hook ) {
 			foreach ( $hook->callbacks as $priority => $callbacks ) {
 				foreach ( $callbacks as $callback ) {
+					if ( array( Addresses::class, 'refuse_embed' ) === $callback['function'] ) {
+						continue;
+					}
 					$class = is_array( $callback['function'] ) ? $callback['function'][0] : '';
 					if ( str_starts_with( is_object( $class ) ? $class::class : $class, 'IntraPress\\Visibility\\' ) ) {
 						remove_filter( $name, $callback['function'], $priority );

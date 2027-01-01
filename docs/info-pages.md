@@ -218,7 +218,7 @@ The block **Info Pages** and the shortcode `[intrapress_info_pages]` show the pa
 | One area | `area="location-3"` | That area, by its key as in the [REST API](#with-the-rest-api) |
 | All levels | `levels="all"` | Every page with everything below it |
 
-**Without all levels, the branch of the page is open.** The list has the first level, and below the page itself and each page above it what stands directly below that one. So on every page the ones beside it can be reached, and the ones below. Whether something stands below a page that is not open is said by the class
+**Without all levels, the branch of the page is open.** The list has the first level, and below the page itself and each page above it what stands directly below that one. So on every page the ones beside it can be reached, and the ones below. Without those beside it, whoever reads the rules for one kind of leave would have to go up first to get to the next one. Whether something stands below a page that is not open is said by the class
 `page_item_has_children`.
 
 **An area without a page for somebody, one that does not exist and one this version does not know give the same: nothing,** no heading and no empty list. In the editor a note stands there, the same in all three cases.
@@ -234,7 +234,7 @@ of its own, in a theme that knows nothing of it, and the plugin brings no styles
 
 ### The areas and their lists
 
-- **`/info/`** is the archive of the type. Its description has the list of the areas with a page for whoever reads, and below it a theme shows all pages with the newest first, as WordPress does it. The organization and human resources stand first, then departments and locations by name.
+- **`/info/`** is the archive of the type. Its description has the list of the areas with a page for whoever reads, and below it a theme shows all pages with the newest first, as WordPress does it. A theme with blocks has no place for that description: WordPress has a block for that of a term only. There the block **Info Pages** shows the areas, and the template that has it is not part of the module yet. The organization and human resources stand first, then departments and locations by name.
 - **`/info/location-3/`** is the list of one area, `/info/location-3/page/2/` its second page, and without pretty addresses `/?post_type=intrapress_page&intrapress_area=location-3`. The part after `/info/` is the key of the area and nothing else, so a page of WordPress with the address `info` can still have pages below it. The pages come in the order of
   the navigation, each followed by those below it. The title is the name of the area.
 - **An area without a published page for somebody answers with 404,** whether it has hidden pages, only drafts, or does not exist. There is one question for all of them, which is whether somebody finds a page there, so the answer cannot differ. `/info/` itself is there also without any page, as every archive is.
@@ -251,7 +251,7 @@ of its own, in a theme that knows nothing of it, and the plugin brings no styles
 
 `area` limits the list to one area by its key, as in the field `sender`: `/intrapress/v1/info-pages?area=location-3`. The list is empty for an area without a page for somebody and for one that does not exist.
 
-`GET /intrapress/v1/info-page-areas` returns the areas with a published page for whoever asks: `key`, `name` and `link`, in the order of `/info/` and all at once. It is for whoever is logged in.
+`GET /intrapress/v1/info-page-areas` returns the areas with a published page for whoever asks: `key`, `name` and `link`, in the order of `/info/` and all at once. Whoever may read the list of the pages may read it.
 
 ### What an editor asks before saving
 

@@ -19,6 +19,11 @@ use IntraPress\Audience\Rule;
 use IntraPress\Audience\Senders;
 use IntraPress\Audience\Term_Store;
 use IntraPress\Database\Schema;
+use IntraPress\Info_Pages\Area_Page;
+use IntraPress\Info_Pages\Breadcrumbs;
+use IntraPress\Info_Pages\Navigation;
+use IntraPress\Info_Pages\Page_Areas;
+use IntraPress\Info_Pages\Post_Type as Info_Pages;
 use IntraPress\Locations\Post_Type;
 use IntraPress\Options;
 use IntraPress\Organization\Departments;
@@ -27,13 +32,14 @@ use IntraPress\Permissions\Access;
 use IntraPress\Permissions\Role;
 use IntraPress\Permissions\Roles;
 use IntraPress\Permissions\Scope;
+use IntraPress\Tests\Measure\Area_Pages;
 use IntraPress\Tests\Measure\Bench;
 use IntraPress\Tests\Measure\Rows;
 use IntraPress\Tests\Measure\Stock;
 use IntraPress\Visibility\Reader;
 use IntraPress\Visibility\Tree;
 
-foreach ( array( 'bench', 'stock', 'rows' ) as $intrapress_file ) {
+foreach ( array( 'bench', 'stock', 'rows', 'area-pages' ) as $intrapress_file ) {
 	require_once __DIR__ . "/class-$intrapress_file.php";
 }
 
@@ -467,6 +473,67 @@ foreach ( array( 'bench', 'stock', 'rows' ) as $intrapress_file ) {
 	foreach ( array( 'measure_news', 'measure_document' ) as $type ) {
 		register_taxonomy_for_object_type( Audiences::TAXONOMY, $type );
 	}
+
+	// The documents are info pages from here on, with a tree in each area.
+	Info_Pages::register_type();
+	$pages = new Area_Pages( $documents, $senders, $is_seen );
+	$by    = static function ( array $people, Closure $request ): Closure {
+		return static function ( int $round ) use ( $people, $request ): mixed {
+			$person = $people[ $round % count( $people ) ];
+			Access::forget();
+			wp_set_current_user( 0 );
+			wp_set_current_user( $person );
+			return $request( $person );
+		};
+	};
+	$ids   = static function ( string $html ): array {
+		preg_match_all( '/page-item-(\d+)/', $html, $found );
+		return array_map( 'intval', $found[1] );
+	};
+	foreach ( array(
+		'an employee'               => $ordinary,
+		'an intranet administrator' => array( $administrator ),
+	) as $who => $people ) {
+		foreach ( array_keys( Area_Pages::SIZES ) as $location ) {
+			$key   = "location-$location";
+			$size  = count( $pages->outline( $administrator, $key ) );
+			$place = array_combine( $people, array_map( static fn ( int $person ): int => $pages->page( $person, $key ), $people ) );
+			$bench->compare( "Navigation of an area with $size pages, next to one: $who", array( 'plugin' => $by( $people, static fn ( int $person ): array => $ids( Navigation::of( $key, false, $place[ $person ] )['list'] ) ) ), array_map( static fn ( int $person ): array => $pages->outline( $person, $key, $place[ $person ] ), $people ) );
+			$bench->compare( "Navigation of an area with $size pages, all levels: $who", array( 'plugin' => $by( $people, static fn ( int $person ): array => $ids( Navigation::of( $key, true, $place[ $person ] )['list'] ) ) ), array_map( static fn ( int $person ): array => $pages->outline( $person, $key ), $people ) );
+			$bench->compare( "Breadcrumbs in an area with $size pages: $who", array( 'plugin' => $by( $people, static fn ( int $person ): int => substr_count( Breadcrumbs::html( $place[ $person ] ), '<a ' ) ) ), array_map( static fn ( int $person ): int => 2 + count( $pages->way( $person, $key, $place[ $person ] ) ), $people ) );
+			$bench->compare(
+				"List of an area with $size pages, page 1, counted: $who",
+				array(
+					'plugin' => $by(
+						$people,
+						static function () use ( $key ): array {
+							$GLOBALS['wp_the_query'] = new WP_Query(); // phpcs:ignore WordPress.WP.GlobalVariablesOverride.Prohibited -- As at the beginning of a request.
+							$GLOBALS['wp_query']     = $GLOBALS['wp_the_query']; // phpcs:ignore WordPress.WP.GlobalVariablesOverride.Prohibited -- As at the beginning of a request.
+							$found                   = $GLOBALS['wp_query']->query( array( 'post_type' => Info_Pages::NAME, Area_Page::VARIABLE => $key, 'posts_per_page' => 10 ) ); // phpcs:ignore WordPress.Arrays.ArrayDeclarationSpacing -- One question.
+							return array( wp_list_pluck( $found, 'ID' ), (int) $GLOBALS['wp_query']->found_posts );
+						}
+					),
+				),
+				array_map( static fn ( int $person ): array => $page( $pages->outline( $person, $key ) ), $people )
+			);
+		}
+		$GLOBALS['wp_query'] = new WP_Query(); // phpcs:ignore WordPress.WP.GlobalVariablesOverride.Prohibited -- No area any more.
+		$bench->compare(
+			'Areas with one of ' . number_format( count( $documents ) ) . " pages: $who",
+			array(
+				'plugin' => $by(
+					$people,
+					static function (): array {
+						$keys = array_keys( Page_Areas::names() );
+						sort( $keys );
+						return $keys;
+					}
+				),
+			),
+			array_map( static fn ( int $person ): array => $pages->areas( $person ), $people )
+		);
+	}
+	$wpdb->update( $wpdb->posts, array( 'post_type' => 'measure_document' ), array( 'post_type' => Info_Pages::NAME ) );
 
 	$bench->compare(
 		'Does somebody belong to a content, and why',

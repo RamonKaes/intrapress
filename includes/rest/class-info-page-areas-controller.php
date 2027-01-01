@@ -11,6 +11,7 @@ namespace IntraPress\REST;
 use IntraPress\Info_Pages\Area_Page;
 use IntraPress\Info_Pages\Page_Areas;
 use IntraPress\Permissions\Module;
+use IntraPress\Visibility\Reader;
 use WP_Error;
 use WP_REST_Controller;
 use WP_REST_Request;
@@ -62,7 +63,7 @@ final class Info_Page_Areas_Controller extends WP_REST_Controller {
 	}
 
 	/**
-	 * Checks whether somebody is logged in. Nobody else sees a page.
+	 * Checks whether somebody may read, as for the list of the pages. If it cannot be found out what they see, it says so, since an empty list would say that there is nothing.
 	 *
 	 * @since 0.1.0
 	 *
@@ -72,7 +73,7 @@ final class Info_Page_Areas_Controller extends WP_REST_Controller {
 	 * @phpstan-param WP_REST_Request<array<string, mixed>> $request
 	 */
 	public function get_items_permissions_check( $request ): true|WP_Error { // phpcs:ignore Generic.CodeAnalysis.UnusedFunctionParameter -- As in WordPress.
-		return is_user_logged_in() ? true : self::forbidden();
+		return current_user_can( 'read' ) ? Reader::unreadable( get_current_user_id() ) ?? true : self::forbidden();
 	}
 
 	/**
