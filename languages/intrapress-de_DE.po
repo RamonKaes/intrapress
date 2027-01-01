@@ -6,7 +6,7 @@ msgstr ""
 "Language-Team: German\n"
 "Last-Translator: Ramon Kaes\n"
 "MIME-Version: 1.0\n"
-"PO-Revision-Date: 2027-01-01T08:34:07+00:00\n"
+"PO-Revision-Date: 2027-01-01T08:34:18+00:00\n"
 "POT-Creation-Date: 2026-12-22T18:59:36+00:00\n"
 "Plural-Forms: nplurals=2; plural=(n != 1);\n"
 "Project-Id-Version: IntraPress 0.1.0\n"
@@ -2151,6 +2151,9 @@ msgstr "Du darfst dies nicht zurückziehen."
 
 msgid "You are not allowed to know how many people this audience has."
 msgstr "Du darfst nicht wissen, wie viele Personen zu dieser Zielgruppe gehören."
+
+msgid "Reaches nobody now. Whoever belongs to the audience later will see it."
+msgstr "Erreicht jetzt niemanden. Wer später zur Zielgruppe gehört, sieht es dann."
 
 #. translators: %s: number.
 #, php-format

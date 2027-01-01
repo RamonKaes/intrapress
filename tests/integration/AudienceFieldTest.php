@@ -752,6 +752,50 @@ final class AudienceFieldTest extends WP_UnitTestCase {
 		);
 	}
 
+	/**
+	 * The classic editor asks nothing before it publishes. It says in the box what is stored, and above the form what has just gone out.
+	 */
+	public function test_the_form_warns_whoever_publishes_for_nobody(): void {
+		$sales = Departments::add( 'Sales' );
+		$id    = Notices::add( array( "departments-$sales" ) );
+		$text  = 'Reaches nobody now. Whoever belongs to the audience later will see it.';
+		$warn  = static function ( string $query = 'message=6', bool $has_blocks = false ) use ( $id ): string {
+			set_current_screen( 'post' );
+			get_current_screen()->is_block_editor( $has_blocks );
+			$GLOBALS['post'] = get_post( $id ); // phpcs:ignore WordPress.WP.GlobalVariablesOverride.Prohibited -- As in the form.
+			wp_parse_str( $query, $_GET ); // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- As in the address of the form.
+			ob_start();
+			Audience_Box::warn();
+			$_GET = array();
+
+			return trim( wp_strip_all_tags( (string) ob_get_clean() ) );
+		};
+		// May write to everybody, but not see who works where.
+		$this->log_in();
+		$this->assertStringContainsString( 'Reaches fewer than 10 people now, or nobody.', $this->box( $id ) );
+		wp_publish_post( $id );
+		$this->assertSame( '', $warn(), 'That it is nobody is not said to whoever may not know it.' );
+
+		Grants::add( get_current_user_id(), 'human_resources', Scope::organization() );
+		$rules = wp_get_object_terms( $id, Audiences::TAXONOMY, array( 'fields' => 'ids' ) );
+		wp_set_object_terms( $id, array(), Audiences::TAXONOMY );
+		$this->assertSame( '', $warn(), 'Without an audience nobody belongs to it later.' );
+		wp_set_object_terms( $id, $rules, Audiences::TAXONOMY );
+		$this->assertStringContainsString( $text, $this->box( $id ) );
+		$this->assertStringContainsString( 'notice-warning', $this->box( $id ) );
+		$this->assertSame( $text, $warn() );
+		$this->assertSame( '', $warn( '' ), 'Only after it was saved.' );
+		$this->assertSame( '', $warn( 'message=6', true ), 'The block editor says it before.' );
+		$this->assertSame( 10, has_action( 'admin_notices', array( Audience_Box::class, 'warn' ) ) );
+		wp_update_post( array( 'ID' => $id, 'post_status' => 'draft' ) ); // phpcs:ignore WordPress.Arrays.ArrayDeclarationSpacing -- A pair.
+		$this->assertSame( '', $warn( 'message=10' ), 'The box says it for a draft.' );
+
+		wp_publish_post( $id );
+		Assignments::add( self::factory()->user->create(), array( 'department' => $sales ) );
+		$this->assertStringContainsString( 'Reaches 1 person now.', $this->box( $id ) );
+		$this->assertSame( '', $warn() );
+	}
+
 	public function test_the_box_says_that_a_committee_stays(): void {
 		$sales  = Departments::add( 'Sales' );
 		$member = $this->log_in();

@@ -123,6 +123,28 @@ final class Reach {
 	}
 
 	/**
+	 * Tells whether the audience has nobody, as far as somebody may know it. With a number that is not exact it can also be a few people.
+	 *
+	 * @since 0.1.0
+	 *
+	 * @return bool
+	 */
+	public function is_nobody(): bool {
+		return $this->is_exact && 0 === $this->people;
+	}
+
+	/**
+	 * Returns what somebody should know who publishes for nobody. It is a warning only: an item can be meant for those who begin next week.
+	 *
+	 * @since 0.1.0
+	 *
+	 * @return string
+	 */
+	public static function warning(): string {
+		return __( 'Reaches nobody now. Whoever belongs to the audience later will see it.', 'intrapress' );
+	}
+
+	/**
 	 * Returns the number as a sentence.
 	 *
 	 * @since 0.1.0

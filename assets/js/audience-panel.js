@@ -18,6 +18,7 @@
 	const { BaseControl, Button, CheckboxControl, Flex, FlexBlock, FlexItem, Notice, SelectControl } = wp.components;
 	const { PluginDocumentSettingPanel, PluginPrePublishPanel } = wp.editor;
 
+	const UNKNOWN = { text: '', isNobody: false };
 	const NOTHING = { department: '', sub_departments: true, place: '', position: '' };
 
 	/**
@@ -111,21 +112,24 @@
 	 * @param {Array|null} audience  Rules.
 	 * @param {string}     sender    Key of the sender, or empty.
 	 * @param {boolean}    canChoose Whether whoever is logged in may write to anybody. Nobody else gets an answer.
-	 * @return {string} Sentence, or an empty text while nothing is known.
+	 * @return {Object} `text`, a sentence, or an empty text while nothing is known, and `isNobody`. Whoever may not know the exact number is not told that it is nobody.
 	 */
 	function useReach( audience, sender, canChoose ) {
-		const [ text, setText ] = useState( '' );
+		const [ reach, setReach ] = useState( UNKNOWN );
 		const asked = JSON.stringify( [ audience, sender, canChoose ] );
 		useEffect( () => {
 			if ( ! canChoose || ! audience || ! audience.length ) {
-				setText( '' );
+				setReach( UNKNOWN );
 				return undefined;
 			}
 			let isCurrent = true;
 			const timer = setTimeout( () => {
 				wp.apiFetch( { path: '/intrapress/v1/audience-reach', method: 'POST', data: sender ? { audience, sender } : { audience } } )
-					.then( ( reach ) => reach.text, ( error ) => error.message || '' )
-					.then( ( answer ) => isCurrent && setText( answer ) );
+					.then(
+						( { text, people, is_exact: isExact } ) => ( { text, isNobody: isExact && 0 === people } ),
+						( error ) => ( { text: error.message || '', isNobody: false } )
+					)
+					.then( ( answer ) => isCurrent && setReach( answer ) );
 			}, 400 );
 
 			return () => {
@@ -135,7 +139,7 @@
 			// The rules are compared by what they say, since the editor makes a new list with every change of the content.
 		}, [ asked ] );
 
-		return text;
+		return reach;
 	}
 
 	/**
@@ -471,7 +475,7 @@
 				'div',
 				{ ref: list, tabIndex: -1, role: 'group', 'aria-label': __( 'Chosen audience', 'intrapress' ) },
 				el( Chosen, { rules, remove } ),
-				el( 'p', { 'aria-live': 'polite', style: { marginBottom: 0 } }, reach )
+				el( 'p', { 'aria-live': 'polite', style: { marginBottom: 0 } }, reach.text )
 			),
 			! choices && el( 'p', { style: { margin: 0 } }, settings.reason ),
 			choices && choices.hasOrganization && ! has( organization ) && el(
@@ -493,7 +497,10 @@
 			),
 			rules.length > 0 && el( 'p', null, __( 'Meant for:', 'intrapress' ) ),
 			el( Chosen, { rules } ),
-			el( 'p', null, reach )
+			// WordPress asks nothing before it publishes but what stands here. It is no reason to refuse: an item can be meant for those who begin next week.
+			reach.isNobody
+				? el( 'div', { style: { marginTop: '1em' } }, el( Notice, { status: 'warning', isDismissible: false }, __( 'Reaches nobody now. Whoever belongs to the audience later will see it.', 'intrapress' ) ) )
+				: el( 'p', null, reach.text )
 		);
 
 		return el( Fragment, null, panel, check );
