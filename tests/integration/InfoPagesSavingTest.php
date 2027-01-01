@@ -680,6 +680,27 @@ final class InfoPagesSavingTest extends WP_UnitTestCase {
 		}
 	}
 
+	/**
+	 * Such a page is left behind by a request that died. The one below it is put right as if that one had been deleted.
+	 */
+	public function test_a_page_below_a_hidden_one_of_another_area_goes_where_it_is_shown(): void {
+		$this->log_in( 'head_of_department', Scope::department( $this->sales ) );
+		foreach ( array( 'REST API', 'WordPress' ) as $way ) {
+			foreach ( array( $this->sales, $this->it ) as $area ) {
+				$above  = $this->page( $area, 0, array(), array( 'organization' ) );
+				$hidden = $this->page( $this->it, $above );
+				$page   = $this->page( $this->sales, $hidden );
+				$this->assertFalse( current_user_can( 'read_post', $hidden ) );
+				if ( 'REST API' === $way ) {
+					$this->assertSame( 200, $this->send( array( 'title' => 'Beta 2' ), "/$page" )[0] );
+				} else {
+					wp_update_post( array( 'ID' => $page, 'post_title' => 'Beta 2' ) ); // phpcs:ignore WordPress.Arrays.ArrayDeclarationSpacing -- One page.
+				}
+				$this->assertSame( $area === $this->sales ? $above : 0, $this->above( $page ), "$way, $area" );
+			}
+		}
+	}
+
 	public function test_a_preview_gives_no_other_area_and_moves_nothing(): void {
 		$user_id = $this->log_in();
 		$tree    = $this->plant();

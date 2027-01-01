@@ -38,7 +38,7 @@ If a page gets another area, the pages below it stay in the old one. They and th
 - **A page that fits already stays,** and so does one below it. That is so if the page had no area before.
 - **What somebody sees above the page counts,** as everywhere in a [tree with hidden contents](visibility.md#contents-below-others): the page stays below that one or leaves it, as the form and the panel say.
 
-Nothing is moved before area and audience are both stored. **If one of them is refused, the page keeps its place,** and so do those below it. A page that had no area has none again then. If a request dies in between, the next one that saves the page puts the rest right. If it dies while the area itself is stored, the page can have both, see [below](#a-page-with-two-areas). That a page above cannot be seen is no reason to refuse anything, or the answer would tell of it.
+Nothing is moved before area and audience are both stored. **If one of them is refused, the page keeps its place,** and so do those below it. A page that had no area has none again then. If a request dies in between, the next one that saves the page or one below it puts the rest right, by what whoever saves sees above it. If it dies while the area itself is stored, the page can have both, see [below](#a-page-with-two-areas). That a page above cannot be seen is no reason to refuse anything, or the answer would tell of it.
 
 #### A page with two areas
 

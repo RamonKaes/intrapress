@@ -12,6 +12,7 @@ use IntraPress\Audience\Place_Of_Block;
 use IntraPress\Audience\Senders;
 use IntraPress\Permissions\Scope;
 use IntraPress\Visibility\Reader;
+use IntraPress\Visibility\Single;
 use WP_Block_Type_Registry;
 use WP_Post;
 
@@ -138,7 +139,14 @@ final class Breadcrumbs {
 			return $items;
 		}
 		// The questions of the block, in its order. Only after them does it look at the post.
-		$page = is_home() || is_front_page() || is_search() || is_404() || is_archive() ? null : self::page( $block['postId'] );
+		if ( is_home() || is_front_page() || is_search() || is_404() || is_archive() ) {
+			return $items;
+		}
+		// For a post that is not there WordPress shows nothing.
+		if ( Single::is_hidden( $block['postId'] ) ) {
+			return array();
+		}
+		$page = self::page( $block['postId'] );
 		if ( null === $page ) {
 			return $items;
 		}

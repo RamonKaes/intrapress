@@ -373,7 +373,7 @@ final class Tree_Changes {
 	/**
 	 * Puts a content where it can stand after its area was stored, by the function its type has for that. What stands below it and does not fit moves up, as if the content had been deleted. The content itself goes to the top, unless something that fits was chosen above it.
 	 *
-	 * Whoever gives a content its area can see another one above it than the one that is stored, with a hidden one in between. What they see counts then: the content goes to the top if that does not fit, and stays below it if it does. Somebody who only saves it moves nothing that fits.
+	 * Whoever gives a content its area can see another one above it than the one that is stored, with a hidden one in between. What they see counts then: the content goes to the top if that does not fit, and stays below it if it does. Somebody who only saves it moves nothing that fits. If the stored one does not fit, what they see counts as well, or the content would leave its place only because of something hidden.
 	 *
 	 * It goes by what is stored, so it moves nothing if everything fits, and whatever a request has left behind is put right by the next one. The content itself comes last: until then it says where the others have to go.
 	 * The caller has the lock.
@@ -413,7 +413,7 @@ final class Tree_Changes {
 		$is_possible = null !== $chosen && ( 0 === $chosen || ( null === self::refusal( $type, $post_id, $chosen ) && ! self::is_circle( $post_id, self::way_up( $chosen ) ?? array( $post_id ) ) ) );
 		$is_staying  = self::fits( $type, $post_id, $above );
 		$post        = get_post( $post_id );
-		$shown       = $is_new && $above > 0 && $post instanceof WP_Post ? (int) Tree::above( $post ) : 0;
+		$shown       = ( $is_new || ! $is_staying ) && $above > 0 && $post instanceof WP_Post ? (int) Tree::above( $post ) : 0;
 		$is_other    = $shown > 0 && $shown !== $above && 'trash' !== get_post_status( $shown );
 		$place       = match ( true ) {
 			$is_possible                                         => $chosen,
