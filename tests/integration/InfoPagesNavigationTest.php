@@ -348,6 +348,9 @@ final class InfoPagesNavigationTest extends WP_UnitTestCase {
 		$this->assertSame( array( "-Page of department-{$this->places['sales']}+", '--Below*' ), array_slice( self::outline( $html ), -2 ), 'The branch of the page is open.' );
 		$this->assertStringContainsString( 'href="' . Area_Page::link( $this->key( 'sales' ) ) . '">Sales</a><ul class="children">', $html );
 		$this->assertStringContainsString( 'aria-label="Info pages of your areas"', $html );
+		$this->assertStringNotContainsString( '" aria-current="page">Sales</a>', $html );
+		$this->go_to( Area_Page::link( $this->key( 'sales' ) ) );
+		$this->assertStringContainsString( '" aria-current="page">Sales</a>', self::show( 0, array( 'area' => 'own' ) ), 'The list of the area is open.' );
 	}
 
 	/**
@@ -479,6 +482,15 @@ final class InfoPagesNavigationTest extends WP_UnitTestCase {
 		$this->assertSame( array( 'Home', 'Page', '[Child]' ), $way(), 'Pages of WordPress are left alone.' );
 		$this->go_to( get_permalink( News::add( $this->key( 'sales' ), array( 'organization' ) ) ) );
 		$this->assertNotContains( 'Sales', $way() );
+		// A list tells each block the first of its items. It is no page that is open.
+		foreach ( array( '/?s=Below', '/?s=nothing', '/?post_type=post', '/' ) as $address ) {
+			$this->go_to( home_url( $address ) );
+			$GLOBALS['post'] = get_post( $below ); // phpcs:ignore WordPress.WP.GlobalVariablesOverride.Prohibited -- As WordPress leaves it behind.
+			$shown           = $way();
+			remove_filter( 'block_core_breadcrumbs_items', array( Breadcrumbs::class, 'complete' ), PHP_INT_MIN );
+			$this->assertSame( $way(), $shown, $address );
+			add_filter( 'block_core_breadcrumbs_items', array( Breadcrumbs::class, 'complete' ), PHP_INT_MIN );
+		}
 	}
 
 	/**

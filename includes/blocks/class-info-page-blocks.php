@@ -98,9 +98,6 @@ final class Info_Page_Blocks {
 	 * @return string
 	 */
 	public static function render_navigation( array $attributes, string $content, WP_Block $block ): string {
-		if ( ! Module::Info_Pages->is_on() ) {
-			return '';
-		}
 		$area  = $attributes['area'] ?? '';
 		$found = Navigation::of( is_string( $area ) ? $area : '', ! empty( $attributes['hasAllLevels'] ), $block->context['postId'] ?? 0 );
 
@@ -118,7 +115,7 @@ final class Info_Page_Blocks {
 	 * @return string
 	 */
 	public static function render_breadcrumbs( array $attributes, string $content, WP_Block $block ): string {
-		return Module::Info_Pages->is_on() ? self::wrap( Breadcrumbs::html( $block->context['postId'] ?? 0 ), _x( 'Breadcrumbs', 'aria label', 'intrapress' ) ) : '';
+		return self::wrap( Breadcrumbs::html( $block->context['postId'] ?? 0 ), _x( 'Breadcrumbs', 'aria label', 'intrapress' ) );
 	}
 
 	/**
@@ -167,7 +164,7 @@ final class Info_Page_Blocks {
 	}
 
 	/**
-	 * Puts the list of the areas below the description of all info pages, where themes without blocks show it above the newest ones.
+	 * Puts the list of the areas below the description of all info pages, where themes without blocks show it above the newest ones. The list of one area has no description: that text is about all of them, and would stand in front of its pages.
 	 *
 	 * @since 0.1.0
 	 *
@@ -178,6 +175,10 @@ final class Info_Page_Blocks {
 	public static function name_areas( mixed $description, mixed $type = null ): mixed {
 		$is_archive = is_string( $description ) && $type instanceof WP_Post_Type && Post_Type::NAME === $type->name && is_post_type_archive( Post_Type::NAME );
 
-		return $is_archive && null === Area_Page::current() ? $description . self::render_shortcode( array() ) : $description;
+		if ( ! $is_archive ) {
+			return $description;
+		}
+
+		return null === Area_Page::current() ? $description . self::render_shortcode( array() ) : '';
 	}
 }

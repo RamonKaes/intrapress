@@ -93,7 +93,7 @@ trait Tree_Ways {
 	}
 
 	/**
-	 * Shows what the plugin has for the readers of a page: the navigation in both forms, as a shortcode, and the breadcrumbs.
+	 * Shows what the plugin has for the readers of a page: the navigation in both forms, as a shortcode, and the breadcrumbs, also those of WordPress.
 	 *
 	 * @param int    $id   ID of the page on which they stand, or 0 for none.
 	 * @param string $area Key of an area, `own`, or empty for that of the page.
@@ -102,7 +102,7 @@ trait Tree_Ways {
 	private static function navigation( int $id, string $area = '' ): string {
 		$GLOBALS['post'] = $id > 0 ? get_post( $id ) : null; // phpcs:ignore WordPress.WP.GlobalVariablesOverride.Prohibited -- As in the loop.
 
-		return do_blocks( self::block( 'intrapress/info-pages', array( 'area' => $area ) ) . self::block( 'intrapress/info-pages', array( 'area' => $area, 'hasAllLevels' => true ) ) . self::block( 'intrapress/breadcrumbs' ) ) . do_shortcode( "[intrapress_info_pages area='$area' levels='all']" ); // phpcs:ignore WordPress.Arrays.ArrayDeclarationSpacing -- One line.
+		return do_blocks( self::block( 'intrapress/info-pages', array( 'area' => $area ) ) . self::block( 'intrapress/info-pages', array( 'area' => $area, 'hasAllLevels' => true ) ) . self::block( 'intrapress/breadcrumbs' ) . self::block( 'core/breadcrumbs' ) ) . do_shortcode( "[intrapress_info_pages area='$area' levels='all']" ); // phpcs:ignore WordPress.Arrays.ArrayDeclarationSpacing -- One line.
 	}
 
 	/**

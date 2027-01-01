@@ -205,6 +205,7 @@ navigation, the breadcrumbs and the list of an area cannot say different things.
 
 - **A page stands below the next one above it that is published and that somebody sees,** or at the top. The levels in between are not mentioned, neither one that is hidden nor a draft. See [contents below others](visibility.md#contents-below-others).
 - **The order is that of the pages:** by their number, then by title, then by ID.
+- **If the database does not answer,** the lists are empty and an area answers with 404. The REST API says so.
 - **A page with two areas is in none of them,** as in every [list of an area](audiences.md#the-sender).
 
 ### The navigation of an area
@@ -236,7 +237,7 @@ of its own, in a theme that knows nothing of it, and the plugin brings no styles
 
 - **`/info/`** is the archive of the type. Its description has the list of the areas with a page for whoever reads, and below it a theme shows all pages with the newest first, as WordPress does it. A theme with blocks has no place for that description: WordPress has a block for that of a term only. There the block **Info Pages** shows the areas, and the template that has it is not part of the module yet. The organization and human resources stand first, then departments and locations by name.
 - **`/info/location-3/`** is the list of one area, `/info/location-3/page/2/` its second page, and without pretty addresses `/?post_type=intrapress_page&intrapress_area=location-3`. The part after `/info/` is the key of the area and nothing else, so a page of WordPress with the address `info` can still have pages below it. The pages come in the order of
-  the navigation, each followed by those below it. The title is the name of the area.
+  the navigation, each followed by those below it. The title is the name of the area. It has no description, as that of the type is about all of them.
 - **An area without a published page for somebody answers with 404,** whether it has hidden pages, only drafts, or does not exist. There is one question for all of them, which is whether somebody finds a page there, so the answer cannot differ. `/info/` itself is there also without any page, as every archive is.
 
 `Info_Pages\Page_Areas` knows which areas have a page for somebody, `Info_Pages\Area_Page` has the addresses, the title and the 404.

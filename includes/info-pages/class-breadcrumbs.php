@@ -10,7 +10,6 @@ namespace IntraPress\Info_Pages;
 
 use IntraPress\Audience\Place_Of_Block;
 use IntraPress\Audience\Senders;
-use IntraPress\Permissions\Module;
 use IntraPress\Permissions\Scope;
 use IntraPress\Visibility\Reader;
 use WP_Block_Type_Registry;
@@ -129,7 +128,7 @@ final class Breadcrumbs {
 	public static function complete( mixed $items ): mixed {
 		$block       = self::$block;
 		self::$block = null;
-		if ( null === $block || ! is_array( $items ) || ! Module::Info_Pages->is_on() ) {
+		if ( null === $block || ! is_array( $items ) ) {
 			return $items;
 		}
 		$start = empty( $block['showHomeItem'] ) ? 0 : 1;

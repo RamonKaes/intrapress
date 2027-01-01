@@ -15,6 +15,7 @@ A module without a content type is not there yet and has no switch. One that is 
 
 - **Nobody sees its contents, their files and comments,** not even whoever wrote them, an intranet administrator or a super admin. On every way they are as if they did not exist, see [visibility.md](visibility.md).
 - **Nobody has a right in it.** No role gives one, so everything that asks for a right is closed as well: menus, screens, forms, routes of the REST API.
+- **What leads readers to its contents is empty or not there:** the blocks and shortcodes show nothing, and an address such as that of the list of an area is one WordPress does not know.
 - **Nothing is deleted.** Contents, audiences, granted roles and the entries of the audit log stay. When the module is switched on again, everything is as before, and days that have ended in the meantime have ended.
 - The switch itself is in the audit log.
 

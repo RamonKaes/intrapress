@@ -41,7 +41,7 @@ final class Navigation {
 	 * @param string $choice    Empty for the area of the place, `OWN`, or the key of an area.
 	 * @param bool   $has_all   Whether to show all levels.
 	 * @param mixed  $post_id   ID of the post in which the list stands.
-	 * @return array{name: string, list: string} HTML of the list, and a text that says what it has. Both are empty if there is nothing to show: nobody learns why.
+	 * @return array{name: string, list: string} HTML of the list, and a text that says what it has. The list is empty if there is nothing to show, and the text must not be shown then: it can name an area with hidden pages only.
 	 */
 	public static function of( string $choice, bool $has_all, mixed $post_id ): array {
 		$current = Place_Of_Block::content( $post_id );
@@ -66,7 +66,7 @@ final class Navigation {
 	}
 
 	/**
-	 * Returns a list with its name, or neither of them.
+	 * Puts items into a list, and adds its name.
 	 *
 	 * @since 0.1.0
 	 *
@@ -76,7 +76,7 @@ final class Navigation {
 	 */
 	private static function named( string $name, string $items ): array {
 		return array(
-			'name' => '' === $items ? '' : $name,
+			'name' => $name,
 			'list' => '' === $items ? '' : "<ul>$items</ul>",
 		);
 	}

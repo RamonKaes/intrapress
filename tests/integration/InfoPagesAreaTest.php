@@ -223,6 +223,14 @@ final class InfoPagesAreaTest extends WP_UnitTestCase {
 		foreach ( array( 'location-999999', $this->keys['it'], $this->keys['hamburg'], $this->keys['sales'] ) as $key ) {
 			$this->assertSame( $missing, $this->open( $second( $key ) ), $second( $key ) );
 		}
+		// Without a login no area is there. The headers against caches cannot be seen here: WordPress sends them only as long as nothing is printed.
+		$this->page( 'hamburg', 'For all' );
+		wp_set_current_user( 0 );
+		$missing = $this->open( home_url( '' === $structure ? '/?post_type=intrapress_page&p=999999' : $address( '999999' ) ) );
+		$this->assertSame( array( 404 ), $missing['sent'] );
+		foreach ( array( 'location-999999', $this->keys['it'], $this->keys['hamburg'] ) as $key ) {
+			$this->assertSame( $missing, $this->open( home_url( $address( $key ) ) ), $key );
+		}
 	}
 
 	/**
@@ -286,7 +294,7 @@ final class InfoPagesAreaTest extends WP_UnitTestCase {
 		$this->assertCount( 4, $shown['titles'] );
 		$this->assertStringStartsWith( 'Info Pages &#8211; ', $shown['document'] );
 		foreach ( array_keys( array_flip( $links[1] ) ) as $address ) {
-			$this->assertStringNotContainsString( '<nav', $this->open( $address )['description'] );
+			$this->assertSame( '', $this->open( $address )['description'], 'The text is about all areas.' );
 		}
 	}
 
@@ -338,6 +346,9 @@ final class InfoPagesAreaTest extends WP_UnitTestCase {
 
 	public function test_the_rest_api_names_the_areas(): void {
 		$this->page( 'it', 'Hidden', false );
+		// A page with two areas is in the list of neither, so none of them is named for it.
+		$two = $this->page( 'hamburg', 'Two areas' );
+		wp_set_object_terms( $two, $this->keys['team'], Senders::TAXONOMY, true );
 		$this->assertSame( array( 200, array() ), array( self::ask( 'info-page-areas' )->get_status(), self::ask( 'info-page-areas' )->get_data() ) );
 		$this->page( 'sales', 'One' );
 		$this->page( 'organization', 'Two' );
@@ -350,6 +361,9 @@ final class InfoPagesAreaTest extends WP_UnitTestCase {
 		);
 		$this->assertSame( array( array( 'name' => 'Organization' ), array( 'name' => 'Sales' ) ), self::ask( 'info-page-areas', array( '_fields' => 'name' ) )->get_data() ); // phpcs:ignore WordPress.Arrays.ArrayDeclarationSpacing -- One line.
 		$this->assertTrue( rest_validate_value_from_schema( self::ask( 'info-page-areas' )->get_data()[0], rest_get_server()->get_route_options( '/intrapress/v1/info-page-areas' )['schema']() ) );
+		$this->page( 'human_resources', 'Draft', true, array( 'post_status' => 'draft' ) );
+		wp_set_current_user( 1 );
+		$this->assertSame( array( 'Organization', 'IT', 'Sales' ), array_column( self::ask( 'info-page-areas' )->get_data(), 'name' ), 'No area for a draft, also for whoever sees it.' );
 		wp_set_current_user( 0 );
 		$this->assertSame( 401, self::ask( 'info-page-areas' )->get_status() );
 		update_option( Options::MODULE_INFO_PAGES, '0' );
@@ -365,13 +379,14 @@ final class InfoPagesAreaTest extends WP_UnitTestCase {
 		$first = $this->page( 'hamburg', 'First' );
 		$this->page( 'hamburg', 'Second', true, array( 'post_parent' => $first ) );
 		$this->page( 'sales', 'Third' );
+		wp_set_object_terms( $this->page( 'sales', 'Two areas' ), $this->keys['hamburg'], Senders::TAXONOMY, true );
 		$answer = static function ( array $query ): array {
 			$answer = self::ask( 'info-pages', $query );
 
 			return array( $answer->get_status(), array_column( array_column( $answer->get_data(), 'title' ), 'rendered' ), $answer->get_headers()['X-WP-Total'] ?? null, $answer->get_headers()['X-WP-TotalPages'] ?? null );
 		};
 		$list   = array( 'orderby' => 'title', 'order' => 'asc' ); // phpcs:ignore WordPress.Arrays.ArrayDeclarationSpacing -- A pair.
-		$this->assertSame( array( 200, array( 'First', 'Second', 'Third' ), 3, 1 ), $answer( $list ) );
+		$this->assertSame( array( 200, array( 'First', 'Second', 'Third', 'Two areas' ), 4, 1 ), $answer( $list ) );
 		$this->assertSame( array( 200, array( 'First', 'Second' ), 2, 1 ), $answer( $list + array( 'area' => $this->keys['hamburg'] ) ) );
 		$this->assertSame( array( 200, array( 'Second' ), 1, 1 ), $answer( $list + array( 'area' => $this->keys['hamburg'], 'parent' => array( $first ) ) ) ); // phpcs:ignore WordPress.Arrays.ArrayDeclarationSpacing -- A pair.
 		foreach ( array( $this->keys['it'], $this->keys['team'], 'location-999999', 'no area', 'committee-1' ) as $key ) {
