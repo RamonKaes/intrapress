@@ -8,7 +8,7 @@ msgstr ""
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "MIME-Version: 1.0\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
-"POT-Creation-Date: 2027-01-01T08:34:37+00:00\n"
+"POT-Creation-Date: 2027-01-01T11:38:26+00:00\n"
 "Project-Id-Version: IntraPress 0.1.0\n"
 "Report-Msgid-Bugs-To: https://wordpress.org/support/plugin/intrapress\n"
 "X-Domain: intrapress\n"
@@ -947,6 +947,9 @@ msgid "The smallest number stands first. Without one the page comes behind the o
 msgstr ""
 
 msgid "The smallest number stands first."
+msgstr ""
+
+msgid "The page above and the pages below stay where they are if they belong to the area you choose. Otherwise this page goes to the top, and those below it move up."
 msgstr ""
 
 msgid "Readers see the name, so they know whom to tell about a mistake. It gives no right."
@@ -2104,6 +2107,9 @@ msgstr ""
 msgid "Name of the area in whose name the content is written."
 msgstr ""
 
+msgid "Names of the areas if several are stored by mistake, for whoever may edit the content. Then one of them has to be chosen. Empty otherwise."
+msgstr ""
+
 msgid "Rules that say for whom the content is meant. One of them is enough, and without any it is for nobody."
 msgstr ""
 
@@ -2282,7 +2288,15 @@ msgstr ""
 msgid "Sender and audience were not changed. %s"
 msgstr ""
 
-msgid "This content has several senders, or one that this version does not know."
+msgid "This content has a sender that this version does not know."
+msgstr ""
+
+#. translators: %s: names of areas, such as "Sales; IT".
+#, js-format,php-format
+msgid "Several areas are stored here: %s. Choose one. Before that, nobody can be added to the audience, and nobody can publish it."
+msgstr ""
+
+msgid "Several areas are stored for this content. Choose one of them first."
 msgstr ""
 
 msgid "Organization"
@@ -2693,6 +2707,9 @@ msgid "You may not edit the page above, so nothing is said here about whether th
 msgstr ""
 
 msgid "An info page can only stand below another info page."
+msgstr ""
+
+msgid "Several areas are stored for the page above. Nothing can be put below it until one of them is chosen there."
 msgstr ""
 
 msgid "The page above belongs to another area. Choose one of the same area, or none."

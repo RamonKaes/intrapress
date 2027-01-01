@@ -8,9 +8,11 @@
 
 namespace IntraPress\Info_Pages;
 
+use IntraPress\Audience\One_Area;
 use IntraPress\Audience\Senders;
 use IntraPress\Permissions\Scope;
 use IntraPress\Visibility\Tree;
+use WP_Error;
 use WP_Post;
 use WP_Query;
 
@@ -43,17 +45,7 @@ final class Places {
 	 * @return list<WP_Post>
 	 */
 	public static function pages( Scope $area ): array {
-		return self::find(
-			array(
-				'tax_query' => array( // phpcs:ignore WordPress.DB.SlowDBQuery -- The pages of one area, for a form.
-					array(
-						'taxonomy' => Senders::TAXONOMY,
-						'field'    => 'slug',
-						'terms'    => Senders::key( $area ),
-					),
-				),
-			)
-		);
+		return self::find( One_Area::arguments( $area ) );
 	}
 
 	/**
@@ -214,21 +206,21 @@ final class Places {
 	}
 
 	/**
-	 * Says below which page a page without an area stands, and what another area does to that. The choice of the page above has only pages of one area, so it would not show there.
+	 * Says below which page a page stands if the choice of the page above does not show it, and what another area does to that. The choice has only pages of one area: it leaves out what stands above a page without an area, and a page with several ones.
 	 *
 	 * @since 0.1.0
 	 *
 	 * @param WP_Post $page Page.
-	 * @return string Sentences, or an empty text if it has an area, or if whoever is logged in sees no page above it. It is no HTML.
+	 * @return string Sentences, or an empty text if the choice shows it, or if whoever is logged in sees no page above it. It is no HTML.
 	 */
 	public static function standing( WP_Post $page ): string {
-		$above_id = New_Page::is_new( $page->ID ) ? (int) self::above( $page ) : 0;
+		$above_id = (int) self::above( $page );
 		$above    = $above_id > 0 ? get_post( $above_id ) : null;
-		if ( ! $above instanceof WP_Post ) {
+		$area     = $above_id > 0 ? Senders::of( $above_id ) : null;
+		if ( ! $above instanceof WP_Post || ( ! $area instanceof WP_Error && ! New_Page::is_new( $page->ID ) ) ) {
 			return '';
 		}
 		$title = html_entity_decode( self::title( $above ), ENT_QUOTES, 'UTF-8' );
-		$area  = Senders::of( $above->ID );
 		if ( ! $area instanceof Scope ) {
 			/* translators: %s: title of a page. */
 			return sprintf( __( 'It stands below “%s”.', 'intrapress' ), $title );

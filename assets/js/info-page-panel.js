@@ -28,7 +28,7 @@
 	/**
 	 * What the panel has to know of the page that is open. The panel itself goes and comes back if somebody edits a pattern, a template or another page in between.
 	 *
-	 * - `opened`: area it had when the editor was opened
+	 * - `opened`, `openedBelow`: area it had when the editor was opened, and the page above it
 	 * - `area`, `stored`: area that is chosen, and the one that is stored
 	 * - `above`: pages above that were chosen, by the area
 	 * - `place`: area and page above it has now
@@ -189,17 +189,18 @@
 	 * @param {Object}   props            Properties.
 	 * @param {string}   props.area       Key of the area, or empty.
 	 * @param {boolean}  props.isAnother  Whether the page has another area so far.
-	 * @param {string}   props.standing   Below which page it stands as long as it has no area, and what another area does to that.
+	 * @param {string}   props.standing   Below which page it stands if the choice does not show that, and what another area does to that.
 	 * @param {string}   props.staying    What becomes of the pages below it then.
+	 * @param {string}   props.several    What becomes of the tree if one of several areas is chosen, or empty if it has one.
 	 * @param {number}   props.id         ID of the page.
 	 * @param {number}   props.parent     ID of the page above.
 	 * @param {Function} props.choose     Gets the ID of another one.
 	 * @return {Object} Element.
 	 */
-	function Above( { area, isAnother, standing, staying, id, parent, choose } ) {
+	function Above( { area, isAnother, standing, staying, several, id, parent, choose } ) {
 		const { places, error } = usePlaces( area, id );
 		if ( ! area ) {
-			return el( 'p', { style: { margin: 0 } }, [ standing, __( 'Choose an area first. Then you can choose a page of it that stands above.', 'intrapress' ) ].filter( Boolean ).join( ' ' ) );
+			return el( 'p', { style: { margin: 0 } }, [ standing, several, __( 'Choose an area first. Then you can choose a page of it that stands above.', 'intrapress' ) ].filter( Boolean ).join( ' ' ) );
 		}
 		if ( ! places ) {
 			return el( 'div', null, el( Spinner ) );
@@ -228,6 +229,7 @@
 			} ),
 			// The page above belongs to another area, so it is not among the pages to choose from.
 			standing && ! isThere && el( Notice, { status: 'warning', isDismissible: false }, standing ),
+			several && el( Notice, { status: 'warning', isDismissible: false }, several ),
 			isAnother && el(
 				Notice,
 				{ status: 'warning', isDismissible: false },
@@ -486,6 +488,7 @@
 				id: editor.getCurrentPostId(),
 				area: now( 'sender' ),
 				storedArea: stored( 'sender' ),
+				isSeveral: null === stored( 'sender' ) && ( stored( 'sender_names' ) || [] ).length > 1,
 				storedAudience: stored( 'audience' ) || [],
 				parent: now( 'parent' ) || 0,
 				storedParent: stored( 'parent' ) || 0,
@@ -506,7 +509,7 @@
 		const isNew = '' === page.storedArea;
 		// The panel for the audience stores the only area somebody has with the first change.
 		const area = page.area || ( page.isUnsaved ? settings.only : '' );
-		pages[ page.id ] = pages[ page.id ] || { opened: page.storedArea, area, stored: page.storedArea, above: {}, place: '', gave: {}, own: null, had: false, said: {}, typed: {}, people: [], left: {} };
+		pages[ page.id ] = pages[ page.id ] || { opened: page.storedArea, openedBelow: page.storedParent, area, stored: page.storedArea, above: {}, place: '', gave: {}, own: null, had: false, said: {}, typed: {}, people: [], left: {} };
 		known = pages[ page.id ];
 		// What was typed, as long as it is not stored: an empty field is not the same as one nobody has touched. After an undo it is not what the page has.
 		const [ typed, setTyped ] = useState( known.typed );
@@ -534,7 +537,7 @@
 			if ( known.area !== area ) {
 				known.above[ known.area ] = page.parent;
 				known.area = area;
-				editPost( { parent: known.above[ area ] ?? ( isNew || area === page.storedArea ? page.storedParent : 0 ) }, { undoIgnore: true } );
+				editPost( { parent: known.above[ area ] ?? ( isNew || page.isSeveral || area === page.storedArea ? page.storedParent : 0 ) }, { undoIgnore: true } );
 			}
 		}, [ area, page.storedArea ] );
 
@@ -623,7 +626,7 @@
 		const [ taken, setTaken ] = useState( null );
 		const isTaken = taken === key( audience );
 
-		if ( null === page.area || null === page.audience ) {
+		if ( ( null === page.area && ! page.isSeveral ) || null === page.audience ) {
 			// The panel for the audience says that it could not be read.
 			return null;
 		}
@@ -651,8 +654,10 @@
 				{ direction: 'column', gap: 4, align: 'stretch' },
 				el( Above, {
 					area,
-					isAnother: ! isNew && area !== page.storedArea,
-					standing: settings.id === page.id && isNew && page.parent === page.storedParent ? settings.standing : '',
+					several: page.isSeveral ? settings.several : '',
+					isAnother: ! isNew && ! page.isSeveral && area !== page.storedArea,
+					// It is about the place the page had then, and another area can have taken it away from there.
+					standing: settings.id === page.id && known.opened === page.storedArea && [ page.parent, page.storedParent ].every( ( parent ) => parent === known.openedBelow ) ? settings.standing : '',
 					// Once another area is stored, nothing stands below the page any more.
 					staying: settings.id === page.id && known.opened === page.storedArea ? settings.staying : '',
 					id: page.id,

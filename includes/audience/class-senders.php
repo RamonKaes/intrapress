@@ -159,6 +159,57 @@ final class Senders {
 	}
 
 	/**
+	 * Returns every sender a content has. One is the rule. Two are left if a request dies while one takes the place of the other, or if other code adds one. Whoever asks for a right asks for each of them.
+	 *
+	 * @since 0.1.0
+	 *
+	 * @param string[]|WP_Error $keys Keys.
+	 * @return list<Scope>|WP_Error An error if this version does not know one of them, since nobody has a right for that.
+	 *
+	 * @phpstan-param list<string>|WP_Error $keys
+	 */
+	public static function all( array|WP_Error $keys ): array|WP_Error {
+		if ( $keys instanceof WP_Error ) {
+			return $keys;
+		}
+		$senders = array_values( array_filter( array_map( array( self::class, 'from_key' ), $keys ) ) );
+
+		return count( $senders ) === count( $keys ) ? $senders
+			: new WP_Error( 'intrapress_sender_unclear', __( 'This content has a sender that this version does not know.', 'intrapress' ), array( 'status' => 500 ) );
+	}
+
+	/**
+	 * Returns the names of the senders if a content has several, so that somebody can choose one of them.
+	 *
+	 * Readers are not told them, and whoever may not change the content neither.
+	 *
+	 * @since 0.1.0
+	 *
+	 * @param int $post_id ID of the content.
+	 * @return list<string> None if it has one, or none, or one this version does not know.
+	 */
+	public static function several( int $post_id ): array {
+		$senders = self::all( Term_Store::keys( $post_id, self::TAXONOMY ) );
+
+		return $senders instanceof WP_Error || count( $senders ) < 2 || ! current_user_can( 'edit_post', $post_id ) ? array() : array_map( array( self::class, 'name' ), $senders );
+	}
+
+	/**
+	 * Says what has to be done with a content that has several senders, for both editors.
+	 *
+	 * @since 0.1.0
+	 *
+	 * @param string[] $names Their names.
+	 * @return string It is no HTML.
+	 *
+	 * @phpstan-param list<string> $names
+	 */
+	public static function advice( array $names ): string {
+		/* translators: %s: names of areas, such as "Sales; IT". */
+		return sprintf( __( 'Several areas are stored here: %s. Choose one. Before that, nobody can be added to the audience, and nobody can publish it.', 'intrapress' ), implode( '; ', $names ) );
+	}
+
+	/**
 	 * Returns the sender of a content from the keys it has.
 	 *
 	 * @since 0.1.0
@@ -169,12 +220,12 @@ final class Senders {
 	 * @phpstan-param list<string> $keys
 	 */
 	public static function from_keys( array $keys ): Scope|WP_Error|null {
-		if ( array() === $keys ) {
-			return null;
+		$senders = self::all( $keys );
+		if ( $senders instanceof WP_Error || count( $senders ) < 2 ) {
+			return $senders instanceof WP_Error ? $senders : $senders[0] ?? null;
 		}
 
-		return ( 1 === count( $keys ) ? self::from_key( $keys[0] ) : null )
-			?? new WP_Error( 'intrapress_sender_unclear', __( 'This content has several senders, or one that this version does not know.', 'intrapress' ), array( 'status' => 500 ) );
+		return new WP_Error( 'intrapress_sender_several', __( 'Several areas are stored for this content. Choose one of them first.', 'intrapress' ), array( 'status' => 409 ) );
 	}
 
 	/**

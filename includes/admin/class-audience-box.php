@@ -160,7 +160,22 @@ final class Audience_Box {
 	 * @param Sender_Choices      $choices What can be chosen.
 	 */
 	private static function show_sender( WP_Post $post, Scope|WP_Error|null $sender, Sender_Choices $choices ): void {
-		$type = $post->post_type;
+		$type    = $post->post_type;
+		$several = $sender instanceof WP_Error ? Senders::several( $post->ID ) : array();
+		if ( array() !== $several ) {
+			wp_admin_notice(
+				esc_html( Senders::advice( $several ) ),
+				array(
+					'type'               => 'warning',
+					'additional_classes' => array( 'inline' ),
+				)
+			);
+			if ( $choices->is_empty() ) {
+				return;
+			}
+			// None of them is chosen, so a form nobody has touched leaves both.
+			$sender = null;
+		}
 		if ( $sender instanceof WP_Error || $choices->is_empty() ) {
 			echo '<p>' . esc_html( sprintf( Senders::label( $type, 'sender_is' ), null === $sender ? __( 'Nobody', 'intrapress' ) : Labels::area( $sender instanceof Scope ? $sender : null ) ) ) . '</p>';
 			return;

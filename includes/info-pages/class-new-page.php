@@ -12,6 +12,7 @@ use IntraPress\Audience\Areas;
 use IntraPress\Audience\Audiences;
 use IntraPress\Audience\Rule;
 use IntraPress\Audience\Rules;
+use IntraPress\Audience\One_Area;
 use IntraPress\Audience\Senders;
 use IntraPress\Audience\Term_Store;
 use IntraPress\Capabilities;
@@ -195,14 +196,7 @@ final class New_Page {
 				'orderby'        => 'menu_order',
 				'order'          => 'DESC',
 				'no_found_rows'  => true,
-				'tax_query'      => array( // phpcs:ignore WordPress.DB.SlowDBQuery -- One page of one area, and only when a page is new.
-					array(
-						'taxonomy' => Senders::TAXONOMY,
-						'field'    => 'slug',
-						'terms'    => Senders::key( $area ),
-					),
-				),
-			)
+			) + One_Area::arguments( $area )
 		);
 		$last  = $query->posts[0] ?? null;
 

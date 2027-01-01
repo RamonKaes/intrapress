@@ -112,7 +112,7 @@ final class SendersTest extends WP_UnitTestCase {
 		);
 
 		wp_set_object_terms( $id, 'location-3', Senders::TAXONOMY, true );
-		$this->assertSame( 'intrapress_sender_unclear', Senders::of( $id )->get_error_code(), 'Other code gave it a second one.' );
+		$this->assertSame( 'intrapress_sender_several', Senders::of( $id )->get_error_code(), 'Other code gave it a second one.' );
 		Editor::send_as( $id, Scope::organization() );
 		$this->assertSame( array( 'organization' ), self::keys( $id ) );
 		Notices::send_as( $id, 'project_group-4' );

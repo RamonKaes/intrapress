@@ -625,6 +625,35 @@ test( 'a page that gets its first area keeps the one above it', async () => {
 	assert.deepEqual( page.edits.audience, [ rule( 4, false ) ] );
 } );
 
+test( 'a page with several areas keeps the one above it until the server knows better', async () => {
+	const page = await open( { sender: null, sender_names: [ 'Sales', 'Support' ], audience: [ rule( 4 ) ], parent: 20, status: 'draft' }, ANSWERS, { several: 'It stays if it fits.' } );
+	assert.match( page.text(), /It stays if it fits\. Choose an area first/ );
+	assert.deepEqual( page.edits, {} );
+	await page.edit( { sender: SUPPORT } );
+	assert.deepEqual( page.edits, { sender: SUPPORT }, 'A parent that is sent would be a choice.' );
+	assert.match( page.text(), /It stays if it fits/ );
+	assert.doesNotMatch( page.text(), /goes to the top there/ );
+	await page.edit( { sender: SALES } );
+	assert.deepEqual( page.edits, { sender: SALES } );
+	await page.store( { sender_names: [] } );
+	assert.doesNotMatch( page.text(), /It stays if it fits/ );
+	// A page below it is not in the choice of its own area either, and says so.
+	const below = await open( { sender: SALES, audience: [ rule( 4 ) ], parent: 30, status: 'publish' }, ANSWERS, { standing: 'It stands below “Tools”.' } );
+	assert.match( below.text(), /It stands below “Tools”/ );
+	assert.deepEqual( below.edits, {} );
+	// Saving something else leaves it there. Once it has gone to the top, the sentence is over.
+	await below.store( { title: 'New' } );
+	assert.match( below.text(), /It stands below “Tools”/ );
+	await below.store( { parent: 0 } );
+	assert.doesNotMatch( below.text(), /It stands below/ );
+	const moved = await open( { sender: SALES, audience: [ rule( 4 ) ], parent: 30, status: 'publish' }, ANSWERS, { standing: 'It stands below “Tools”.' } );
+	await moved.store( { sender: 'organization', parent: 0 } );
+	assert.doesNotMatch( moved.text(), /It stands below/, 'With another area it has left the place.' );
+	// One that could not be read is not taken for several.
+	const unknown = await open( { sender: null, sender_names: [], status: 'draft' }, ANSWERS );
+	assert.equal( unknown.text(), '' );
+} );
+
 test( 'a page without an area says below which page it stands, and what another area does', async () => {
 	const settings = { standing: 'It stands below “Tools”.' };
 	const page = await open( { parent: 30, status: 'draft' }, ANSWERS, settings );

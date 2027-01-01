@@ -101,8 +101,7 @@ A content is written in the name of an area, and everybody who reads it can see 
 | A department at one location | `department-12-location-3` |
 | A committee, from step 13 on | `committee-9` |
 
-- A content has one. If other code gave it several, a right is needed for each of them to see it before it is published and to choose another sender, and nothing can be added to its audience until it has one again. One this version does not know
-  is nobody's.
+- A content has one. It can have two by mistake, see [below](#a-content-with-two-senders). One this version does not know is nobody's.
 - It is a term of the hidden taxonomy `intrapress_sender`, since the condition for a list needs it, and lists load the terms of all contents at once. `Audience\Editor::send_as()` writes it, under the lock, and
   asks for the right for the old and the new sender, each with everybody the content is meant for already. Otherwise whoever may write to everybody in the name of human resources could give the content another name afterwards.
   `Capabilities::may_send_as()` is that question. Whether somebody may edit the content is asked by the caller, also for the first sender of a content.
@@ -115,6 +114,25 @@ A content is written in the name of an area, and everybody who reads it can see 
 - **Whatever hides one of the two taxonomies hides both.** `Audience\Term_Store::names()` is the list. Menus, lists of terms, counts, export, import and uninstall ask it.
 
 Who may write in whose name, and to whom, stands in [permissions.md](permissions.md#sender-and-audience).
+
+### A content with two senders
+
+WordPress adds the new sender before it takes the old one away. If the request dies in between, both are stored. Other code can do the same. Nothing says which one is right, so somebody has to choose.
+
+- **Whoever has the right for each of them may edit, publish or delete it,** for each with everybody it is meant for, and to edit what is out takes both rights for each. So nobody gets more than with one of them alone, and the right for one of the two is not enough. `Audience\Content_Rights` asks `Senders::all()`. If one of them is not known to this version, it is nobody's.
+- **Another sender** can be chosen as well, with the right for it. One that is archived cannot be chosen, also if it is one of the two.
+
+| Before one is chosen | |
+| --- | --- |
+| Change title, text and the other fields | Yes. In the block editor and with the REST API only as long as it is not out: what is out is stored there only as a whole, so one has to be chosen in the same step |
+| Take rules away from the audience | Yes |
+| Withdraw it, move it to the Trash and out of it | Yes |
+| Add rules to the audience | No, unless one is chosen in the same step |
+| Publish or schedule it | No, unless one is chosen in the same step. What was scheduled before it got the second one goes out on its day: for these people it was approved already |
+| Put an info page below another one, or another one below it | No, see [info-pages.md](info-pages.md#a-page-with-two-areas) |
+
+- Both editors name the two and ask for a choice. None is suggested, and a form in which nobody has chosen one leaves both. The REST API answers 409 with `intrapress_sender_several` to what is not possible. Quick Edit says the same, bulk edit counts it among those that kept their status, and with XML-RPC it stays a draft.
+- **Nobody else is told who they are.** Readers find the words for an unknown area, and the list in the admin says that it could not be read. It stands in no list of an area, neither in that of the news nor in the filter of the info pages, since that would name one of them (`Audience\One_Area`). WordPress can list contents by a term in the admin, also for a hidden taxonomy. For the two of the plugin it does not (`Term_Store::leave_out_of_address()`).
 
 ## Counterparts in WordPress
 
@@ -180,6 +198,7 @@ A connected content type has the field `audience`, in the context `edit` only: w
 | --- | --- |
 | `sender` | [Key](#the-sender) of the area, empty as long as none is chosen. In the context `edit` only, since it has IDs readers cannot look up. It can be changed but not taken away. |
 | `sender_name` | Its name, for everybody who gets the content. Read only. |
+| `sender_names` | The names if [several are stored](#a-content-with-two-senders), otherwise empty. In the context `edit` and for whoever may edit the content. `sender` is `null` then. Read only. |
 
 `audience` and `sender` in one request are checked and stored together. Each rule in the answer has two more fields, which are read only: `label` names it as the admin screens do ("Sales without sub-departments, Hamburg"), and `text` as its readers see it ("Sales at Hamburg").
 

@@ -46,6 +46,7 @@ final class Plugin {
 		Organization\Term_Deletion::register();
 		Organization\Hidden_Terms::register();
 		Audience\Term_Store::register();
+		Audience\One_Area::register();
 		Audience\Field::register();
 		Audience\Authors::register();
 		Audience\Publication::register();

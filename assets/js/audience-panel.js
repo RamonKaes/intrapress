@@ -359,12 +359,14 @@
 	 * @param {string}   props.stored Key of the one that is stored.
 	 * @param {string}   props.name   Name of the one that is stored.
 	 * @param {Function} props.choose Gets the key of another one.
+	 * @param {string}   props.advice What has to be done if several are stored, or empty.
 	 * @return {Object} Element.
 	 */
-	function Sender( { sender, stored, name, choose } ) {
+	function Sender( { sender, stored, name, choose, advice } ) {
 		const { whole, departments, locations, places, hasAllPlaces } = settings.senders;
+		const notice = advice && el( Notice, { status: 'warning', isDismissible: false }, advice );
 		if ( ! whole.length && ! departments.length && ! locations.length ) {
-			return el( 'p', { style: { margin: 0 } }, sprintf( settings.senders.is, decodeEntities( name ) || __( 'Nobody', 'intrapress' ) ) );
+			return notice || el( 'p', { style: { margin: 0 } }, sprintf( settings.senders.is, decodeEntities( name ) || __( 'Nobody', 'intrapress' ) ) );
 		}
 		const lists = listsOf( sender );
 		const [ area, place ] = lists || [ sender, '' ];
@@ -374,6 +376,7 @@
 		return el(
 			Flex,
 			{ direction: 'column', gap: 4, align: 'stretch' },
+			notice,
 			el(
 				SelectControl,
 				{
@@ -411,7 +414,7 @@
 	 * @return {Object} Element.
 	 */
 	function AudiencePanel() {
-		const { audience, sender, stored, name, isNew, isUntouched } = useSelect( ( select ) => {
+		const { audience, sender: edited, stored, name, names, isNew, isUntouched } = useSelect( ( select ) => {
 			const editor = select( 'core/editor' );
 
 			return {
@@ -419,12 +422,19 @@
 				sender: editor.getEditedPostAttribute( 'sender' ),
 				stored: editor.getCurrentPostAttribute( 'sender' ),
 				name: editor.getCurrentPostAttribute( 'sender_name' ) || '',
+				names: editor.getCurrentPostAttribute( 'sender_names' ),
 				isNew: editor.isEditedPostNew(),
 				isUntouched: editor.isCleanNewPost(),
 			};
 		}, [] );
 		const { editPost } = useDispatch( 'core/editor' );
 		const list = useRef( null );
+		// If a request died while the sender changed, both are stored, and somebody has to choose one.
+		const isSeveral = null === stored && Array.isArray( names ) && names.length > 1;
+		const sender = isSeveral && null === edited ? '' : edited;
+		const isOpen = isSeveral && '' === sender;
+		/* translators: %s: names of areas, such as "Sales; IT". */
+		const advice = isOpen ? sprintf( __( 'Several areas are stored here: %s. Choose one. Before that, nobody can be added to the audience, and nobody can publish it.', 'intrapress' ), names.map( decodeEntities ).join( '; ' ) ) : '';
 		// Whoever can write in one name only has nothing to choose for a new content. It is stored with what they write, and one nobody has touched stays as it is.
 		const only = settings.senders && isNew ? settings.senders.only : '';
 		useEffect( () => {
@@ -433,7 +443,7 @@
 			}
 		}, [ only, sender, isUntouched ] );
 		const choices = settings.senders && sender && ! settings.everybody.includes( sender ) ? settings.own : settings.all;
-		const reach = useReach( audience, sender || only, !! choices );
+		const reach = useReach( audience, sender || only, !! choices && ! isOpen );
 		const rules = Array.isArray( audience ) ? audience : [];
 		const organization = { type: 'organization', department: 0, sub_departments: false, location: 0, region: 0, position: 0, committee: 0, label: __( 'The whole organization', 'intrapress' ) };
 		const has = ( rule ) => rules.some( ( other ) => key( other ) === key( rule ) );
@@ -470,7 +480,7 @@
 		}
 
 		const panel = show(
-			settings.senders && el( Sender, { sender: sender || only, stored, name, choose: ( value ) => editPost( { sender: value } ) } ),
+			settings.senders && el( Sender, { sender: sender || only, stored, name, advice, choose: ( value ) => editPost( { sender: value } ) } ),
 			el(
 				'div',
 				{ ref: list, tabIndex: -1, role: 'group', 'aria-label': __( 'Chosen audience', 'intrapress' ) },
@@ -478,19 +488,20 @@
 				el( 'p', { 'aria-live': 'polite', style: { marginBottom: 0 } }, reach.text )
 			),
 			! choices && el( 'p', { style: { margin: 0 } }, settings.reason ),
-			choices && choices.hasOrganization && ! has( organization ) && el(
+			choices && ! isOpen && choices.hasOrganization && ! has( organization ) && el(
 				'div',
 				null,
 				el( Button, { variant: 'secondary', __next40pxDefaultSize: true, onClick: () => add( organization ) }, __( 'Add the whole organization', 'intrapress' ) )
 			),
-			choices && el( NewRule, { choices, add } )
+			choices && ! isOpen && el( NewRule, { choices, add } )
 		);
 		// Whoever publishes looks at it once more.
 		const check = el(
 			PluginPrePublishPanel,
 			// Without this it would get the icon of the plugin behind its title.
 			{ title, initialOpen: true, icon: false },
-			settings.senders && el(
+			advice && el( Notice, { status: 'warning', isDismissible: false }, advice ),
+			settings.senders && ! advice && el(
 				'p',
 				null,
 				sprintf( settings.senders.is, senderName( sender || only, stored, name ) || __( 'Nobody', 'intrapress' ) )

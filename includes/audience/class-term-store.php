@@ -57,6 +57,7 @@ final class Term_Store {
 		add_action( 'init', array( self::class, 'register_types' ), 5 );
 		add_action( 'added_term_relationship', array( self::class, 'forget_queries' ), 10, 3 );
 		add_action( 'deleted_term_relationships', array( self::class, 'forget_queries' ), 10, 3 );
+		add_filter( 'request', array( self::class, 'leave_out_of_address' ) );
 		add_filter( 'wp_import_post_terms', array( self::class, 'leave_out' ) );
 		add_filter( 'terms_clauses', array( self::class, 'leave_out_of_lists' ), PHP_INT_MAX, 3 );
 	}
@@ -122,6 +123,22 @@ final class Term_Store {
 				)
 			);
 		}
+	}
+
+	/**
+	 * Leaves out a question for the contents with one of these terms from the address of a list in the admin. Whoever tries the keys would learn sender and audience of a content they may only read. Everywhere else WordPress does the same for every taxonomy that is not public.
+	 *
+	 * @since 0.1.0
+	 *
+	 * @param mixed $variables Variables from the address.
+	 * @return mixed
+	 */
+	public static function leave_out_of_address( mixed $variables ): mixed {
+		if ( is_array( $variables ) && self::has( $variables['taxonomy'] ?? null ) ) {
+			unset( $variables['taxonomy'], $variables['term'] );
+		}
+
+		return $variables;
 	}
 
 	/**

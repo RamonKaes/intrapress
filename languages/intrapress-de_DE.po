@@ -6,7 +6,7 @@ msgstr ""
 "Language-Team: German\n"
 "Last-Translator: Ramon Kaes\n"
 "MIME-Version: 1.0\n"
-"PO-Revision-Date: 2027-01-01T08:34:41+00:00\n"
+"PO-Revision-Date: 2027-01-01T11:38:28+00:00\n"
 "POT-Creation-Date: 2026-12-22T18:59:36+00:00\n"
 "Plural-Forms: nplurals=2; plural=(n != 1);\n"
 "Project-Id-Version: IntraPress 0.1.0\n"
@@ -948,6 +948,9 @@ msgstr "Die kleinste Zahl steht vorn. Ohne Zahl kommt die Seite hinter die ander
 
 msgid "The smallest number stands first."
 msgstr "Die kleinste Zahl steht vorn."
+
+msgid "The page above and the pages below stay where they are if they belong to the area you choose. Otherwise this page goes to the top, and those below it move up."
+msgstr "Die Seite darüber und die Seiten darunter bleiben, wo sie sind, wenn sie zu dem Bereich gehören, den du wählst. Sonst kommt diese Seite nach ganz oben, und die darunter rücken auf."
 
 msgid "Readers see the name, so they know whom to tell about a mistake. It gives no right."
 msgstr "Alle, die die Seite lesen, sehen den Namen und wissen so, wem sie einen Fehler melden können. Ein Recht gibt das nicht."
@@ -2104,6 +2107,9 @@ msgstr "Bereich, in dessen Namen der Inhalt geschrieben ist, etwa „organizatio
 msgid "Name of the area in whose name the content is written."
 msgstr "Name des Bereichs, in dessen Namen der Inhalt geschrieben ist."
 
+msgid "Names of the areas if several are stored by mistake, for whoever may edit the content. Then one of them has to be chosen. Empty otherwise."
+msgstr "Namen der Bereiche, wenn versehentlich mehrere gespeichert sind, für alle, die den Inhalt bearbeiten dürfen. Dann muss einer davon gewählt werden. Sonst leer."
+
 msgid "Rules that say for whom the content is meant. One of them is enough, and without any it is for nobody."
 msgstr "Regeln, die sagen, für wen der Inhalt bestimmt ist. Eine davon genügt, und ohne Regel ist er für niemanden."
 
@@ -2282,8 +2288,16 @@ msgstr "Wähle, in wessen Namen du schreibst, bevor du veröffentlichst."
 msgid "Sender and audience were not changed. %s"
 msgstr "Absender und Zielgruppe wurden nicht geändert. %s"
 
-msgid "This content has several senders, or one that this version does not know."
-msgstr "Dieser Inhalt hat mehrere Absender oder einen, den diese Version nicht kennt."
+msgid "This content has a sender that this version does not know."
+msgstr "Dieser Inhalt hat einen Absender, den diese Version nicht kennt."
+
+#. translators: %s: names of areas, such as "Sales; IT".
+#, js-format,php-format
+msgid "Several areas are stored here: %s. Choose one. Before that, nobody can be added to the audience, and nobody can publish it."
+msgstr "Für diesen Inhalt sind mehrere Bereiche gespeichert: %s. Wähle einen davon. Vorher kann niemand zur Zielgruppe hinzukommen, und niemand kann ihn veröffentlichen."
+
+msgid "Several areas are stored for this content. Choose one of them first."
+msgstr "Für diesen Inhalt sind mehrere Bereiche gespeichert. Wähle zuerst einen davon."
 
 msgid "Organization"
 msgstr "Organisation"
@@ -2694,6 +2708,9 @@ msgstr "Du darfst die Seite darüber nicht bearbeiten. Deshalb steht hier nicht,
 
 msgid "An info page can only stand below another info page."
 msgstr "Eine Infoseite kann nur unter einer anderen Infoseite stehen."
+
+msgid "Several areas are stored for the page above. Nothing can be put below it until one of them is chosen there."
+msgstr "Für die übergeordnete Seite sind mehrere Bereiche gespeichert. Erst wenn dort einer davon gewählt ist, kann etwas unter ihr stehen."
 
 msgid "The page above belongs to another area. Choose one of the same area, or none."
 msgstr "Die Seite darüber gehört zu einem anderen Bereich. Wähle eine aus demselben Bereich oder keine."

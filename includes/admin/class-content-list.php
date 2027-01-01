@@ -149,7 +149,9 @@ final class Content_List {
 		// Who else gets it is only for those who work on it.
 		$is_hidden = self::AUDIENCE === $column && ! current_user_can( 'edit_post', $post_id );
 		$rules     = self::AUDIENCE === $column && ! $is_hidden ? Audiences::of( $post_id ) : array();
+		$several   = $sender instanceof WP_Error ? Senders::several( $post_id ) : array();
 		$texts     = match ( true ) {
+			array() !== $several => $several,
 			$sender instanceof WP_Error || $rules instanceof WP_Error => array( __( 'It could not be read.', 'intrapress' ) ),
 			null !== $sender => array( Senders::name( $sender ) ),
 			default          => array_map( static fn ( Rule $rule ): string => $rule->label(), $rules ),
@@ -193,12 +195,9 @@ final class Content_List {
 		// Nothing is left to ask if `expect()` has done it.
 		Term_Store::prime( $ids );
 		foreach ( $ids as $id ) {
-			$rules  = Audiences::of( $id );
-			$sender = Senders::of( $id );
-			array_push( $parts, ...( $rules instanceof WP_Error ? array() : $rules ) );
-			if ( $sender instanceof Scope ) {
-				$parts[] = $sender;
-			}
+			$rules   = Audiences::of( $id );
+			$senders = Senders::all( Term_Store::keys( $id, Senders::TAXONOMY ) );
+			array_push( $parts, ...( $rules instanceof WP_Error ? array() : $rules ), ...( $senders instanceof WP_Error ? array() : $senders ) );
 		}
 		$departments = array_map( static fn ( Rule|Scope $part ): int => $part instanceof Rule ? $part->department_id : ( $part->is_in_department() ? $part->id : 0 ), $parts );
 		$rules       = array_filter( $parts, static fn ( Rule|Scope $part ): bool => $part instanceof Rule );
