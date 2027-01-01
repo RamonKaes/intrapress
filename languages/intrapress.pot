@@ -8,7 +8,7 @@ msgstr ""
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "MIME-Version: 1.0\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
-"POT-Creation-Date: 2027-01-01T11:38:26+00:00\n"
+"POT-Creation-Date: 2027-01-01T18:22:39+00:00\n"
 "Project-Id-Version: IntraPress 0.1.0\n"
 "Report-Msgid-Bugs-To: https://wordpress.org/support/plugin/intrapress\n"
 "X-Domain: intrapress\n"
@@ -2569,6 +2569,10 @@ msgstr ""
 msgid "Scheduled task"
 msgstr ""
 
+msgctxt "aria label"
+msgid "Breadcrumbs"
+msgstr ""
+
 msgid "Log in to see the news that is meant for you."
 msgstr ""
 
@@ -2682,6 +2686,23 @@ msgstr ""
 msgid "Somebody else is changing the organization right now, so nothing was changed. Please try again."
 msgstr ""
 
+msgid "Info Pages:"
+msgstr ""
+
+#. translators: %s: name of an area, such as "Sales, Hamburg".
+#, php-format
+msgid "Info Pages: %s"
+msgstr ""
+
+#. translators: %s: number of a page of a list, or of a part of a long text.
+#, php-format
+msgid "Page %s"
+msgstr ""
+
+#. translators: Separator between the titles of a page and the one below it.
+msgid " › "
+msgstr ""
+
 msgid "A page you have chosen is not suggested any more, so it was not created."
 msgstr ""
 
@@ -2706,6 +2727,17 @@ msgstr[1] ""
 msgid "You may not edit the page above, so nothing is said here about whether this page has more readers."
 msgstr ""
 
+msgid "Info pages of your areas"
+msgstr ""
+
+msgid "Areas with info pages"
+msgstr ""
+
+#. translators: %s: name of an area, such as "Sales, Hamburg".
+#, php-format
+msgid "Info pages: %s"
+msgstr ""
+
 msgid "An info page can only stand below another info page."
 msgstr ""
 
@@ -2713,10 +2745,6 @@ msgid "Several areas are stored for the page above. Nothing can be put below it 
 msgstr ""
 
 msgid "The page above belongs to another area. Choose one of the same area, or none."
-msgstr ""
-
-#. translators: Separator between the titles of a page and the one below it.
-msgid " › "
 msgstr ""
 
 #. translators: %s: number of pages.
@@ -4056,6 +4084,15 @@ msgstr ""
 msgid "Limit results to roles that hold now, later or no longer."
 msgstr ""
 
+msgid "Key of the area, as in the field sender of a page, such as location-3."
+msgstr ""
+
+msgid "Name of the area."
+msgstr ""
+
+msgid "URL of the list of its pages."
+msgstr ""
+
 msgid "Area of the page, as key."
 msgstr ""
 
@@ -4111,6 +4148,9 @@ msgid "The name of whoever is responsible for the page, empty for nobody."
 msgstr ""
 
 msgid "The day from which the page is due for review, as 2027-12-31. Empty for none."
+msgstr ""
+
+msgid "Limit the result to the pages of an area, by its key as in the field sender, such as location-3. With one that has no pages for the current user the result is empty."
 msgstr ""
 
 msgid "This person cannot be chosen. Choose yourself, or somebody whose assignments you see."
@@ -4310,6 +4350,35 @@ msgstr ""
 msgid "No area is chosen here yet. As soon as there is one, its news appears in this place."
 msgstr ""
 
+msgid "The area of this page"
+msgstr ""
+
+msgid "The areas of whoever reads"
+msgstr ""
+
+msgid "Loading…"
+msgstr ""
+
+msgid "You can choose the areas with published info pages that are meant for you."
+msgstr ""
+
+msgid "Show all levels"
+msgstr ""
+
+msgid "Without this, the list shows the first level and the pages around the one that is open."
+msgstr ""
+
+msgid "Info pages: nothing to show for you here."
+msgstr ""
+
+msgid "The info pages of the area appear here, on a page that belongs to one."
+msgstr ""
+
+#. translators: %s: name of a block, such as "Breadcrumbs of an Info Page".
+#, js-format
+msgid "%s: shown on info pages"
+msgstr ""
+
 msgid "Choose an area first. Then you can choose a page of it that stands above."
 msgstr ""
 
@@ -4378,6 +4447,38 @@ msgstr ""
 
 msgctxt "block keyword"
 msgid "recipients"
+msgstr ""
+
+msgctxt "block title"
+msgid "Breadcrumbs of an Info Page"
+msgstr ""
+
+msgctxt "block description"
+msgid "The way to an info page: its area and the pages above it."
+msgstr ""
+
+msgctxt "block keyword"
+msgid "navigation"
+msgstr ""
+
+msgctxt "block keyword"
+msgid "path"
+msgstr ""
+
+msgctxt "block title"
+msgid "Info Pages"
+msgstr ""
+
+msgctxt "block description"
+msgid "The info pages of an area as a list, each with those below it. Everybody sees only the ones meant for them."
+msgstr ""
+
+msgctxt "block keyword"
+msgid "menu"
+msgstr ""
+
+msgctxt "block keyword"
+msgid "area"
 msgstr ""
 
 msgctxt "block title"
