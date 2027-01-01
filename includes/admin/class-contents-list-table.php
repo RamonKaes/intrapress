@@ -9,6 +9,7 @@
 namespace IntraPress\Admin;
 
 use ArrayObject;
+use IntraPress\Audience\Term_Store;
 use IntraPress\Info_Pages\Post_Type;
 use IntraPress\Visibility\Single;
 use IntraPress\Visibility\Tree;
@@ -73,7 +74,10 @@ final class Contents_List_Table extends WP_Posts_List_Table {
 		parent::display_rows( $posts, $level );
 		ob_end_clean();
 		$this->rows = null;
-		$above      = Tree::all_above_each( array_map( static fn ( array $row ): int => $row[0]->ID, $rows->getArrayCopy() ) );
+		// Whether somebody sees a row is asked for all of them together, or the database would be asked about each one without a sender or an audience.
+		Term_Store::prime( array_map( static fn ( array $row ): int => $row[0]->ID, $rows->getArrayCopy() ) );
+		$rows  = array_values( array_filter( $rows->getArrayCopy(), static fn ( array $row ): bool => ! Single::is_hidden( $row[0] ) ) );
+		$above = Tree::all_above_each( array_map( static fn ( array $row ): int => $row[0]->ID, $rows ) );
 		// The title of each one above is shown, and WordPress asks for its audience.
 		_prime_post_caches( array_values( array_unique( array_merge( ...array_values( $above ) ) ) ), true, false );
 		$first   = isset( $rows[0] ) ? $rows[0][0]->ID : 0;
@@ -136,13 +140,14 @@ final class Contents_List_Table extends WP_Posts_List_Table {
 	 */
 	public function single_row( $post, $level = 0 ): void {
 		$post = get_post( $post );
-		if ( ! $post instanceof WP_Post || Single::is_hidden( $post ) ) {
+		if ( ! $post instanceof WP_Post ) {
 			return;
 		}
-		if ( null === $this->rows ) {
-			$this->show( $post, (int) $level, Tree::all_above( $post ) );
-		} else {
+		if ( null !== $this->rows ) {
+			// `display_rows()` leaves out what is hidden.
 			$this->rows[] = array( $post, (int) $level );
+		} elseif ( ! Single::is_hidden( $post ) ) {
+			$this->show( $post, (int) $level, Tree::all_above( $post ) );
 		}
 	}
 

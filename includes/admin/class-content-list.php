@@ -13,6 +13,7 @@ use IntraPress\Audience\Audiences;
 use IntraPress\Audience\Publication;
 use IntraPress\Audience\Rule;
 use IntraPress\Audience\Senders;
+use IntraPress\Audience\Term_Store;
 use IntraPress\Permissions\Scope;
 use WP_Error;
 use WP_Post;
@@ -170,6 +171,8 @@ final class Content_List {
 	public static function expect( array $ids ): void {
 		self::$rows   = $ids;
 		self::$loaded = null;
+		// Before the first row: its title already asks for the rights, and those for the sender.
+		Term_Store::prime( $ids );
 	}
 
 	/**
@@ -186,7 +189,10 @@ final class Content_List {
 		$ids          = self::$rows ?? array_map( static fn ( mixed $post ): int => $post instanceof WP_Post ? $post->ID : 0, (array) $query->posts );
 		self::$rows   = null;
 		$parts        = array();
-		foreach ( array_filter( $ids ) as $id ) {
+		$ids          = array_filter( $ids );
+		// Nothing is left to ask if `expect()` has done it.
+		Term_Store::prime( $ids );
+		foreach ( $ids as $id ) {
 			$rules  = Audiences::of( $id );
 			$sender = Senders::of( $id );
 			array_push( $parts, ...( $rules instanceof WP_Error ? array() : $rules ) );
