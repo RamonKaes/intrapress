@@ -2,7 +2,7 @@
 
 An info page holds what stays right for a long time: how to book a holiday, what the canteen offers, who to call when the heating fails. Like a news item it is meant for certain people. It belongs to an area, and one page can stand below another one.
 
-**This part is being built.** The module is off and has no switch yet, see [modules.md](modules.md). What stands here is there already: the type, its rights, its addresses, saving with the REST API, the forms of both editors, the list in the admin, and the pages an area can begin with.
+**This part is being built.** The module is off and has no switch yet, see [modules.md](modules.md). What stands here is there already: the type, its rights, its addresses, saving with the REST API, the forms of both editors, the list in the admin, the pages an area can begin with, and how readers find their way.
 
 What info pages share with news is described once: sender and audience in [audiences.md](audiences.md), who sees a page in [visibility.md](visibility.md), who may publish it in [permissions.md](permissions.md#sender-and-audience), how it goes live in
 [news.md](news.md#going-live), and who may change which one in [news.md](news.md#who-may-do-what).
@@ -198,6 +198,49 @@ WordPress shows a page of any type but its own as an entry of a blog: with the d
 - **The template for pages comes before the one for entries,** in classic themes (`page.php` before `single.php`) and in block themes (`page` before `single`). A template of the theme that is made for info pages, `single-intrapress_page`, or one that was chosen for this page, stays before both.
 - **There is no page before or after it.** WordPress takes the one that was written before, of any area. That leads nowhere, so `get_previous_post()` and `get_next_post()` find nothing.
 
+## How readers find their way
+
+Readers go through the pages area by area. Only published pages are part of it, also for those who see drafts: the navigation shows an editor what the others get. Whoever does not see a page finds no trace of it. **Everything below asks one place,** `Info_Pages\Branches`, so the
+navigation, the breadcrumbs and the list of an area cannot say different things.
+
+- **A page stands below the next one above it that is published and that somebody sees,** or at the top. The levels in between are not mentioned, neither one that is hidden nor a draft. See [contents below others](visibility.md#contents-below-others).
+- **The order is that of the pages:** by their number, then by title, then by ID.
+- **A page with two areas is in none of them,** as in every [list of an area](audiences.md#the-sender).
+
+### The navigation of an area
+
+The block **Info Pages** and the shortcode `[intrapress_info_pages]` show the pages of an area as a nested list, with a link for each.
+
+| Setting | In the shortcode | What it shows |
+| --- | --- | --- |
+| Of this place | nothing | The pages of the area to which the page belongs. On a news item it is the area in whose name it is written, on the list of an area that one, and on `/info/` the list of all areas. Nothing where no area is known. |
+| The areas of the reader | `area="own"` | The departments and locations of whoever reads, each with its pages: those of all assignments that hold now, with the departments above and the local team. The organization and human resources are not among them, as they are the same for everybody. |
+| One area | `area="location-3"` | That area, by its key as in the [REST API](#with-the-rest-api) |
+| All levels | `levels="all"` | Every page with everything below it |
+
+**Without all levels, the branch of the page is open.** The list has the first level, and below the page itself and each page above it what stands directly below that one. So on every page the ones beside it can be reached, and the ones below. Whether something stands below a page that is not open is said by the class
+`page_item_has_children`.
+
+**An area without a page for somebody, one that does not exist and one this version does not know give the same: nothing,** no heading and no empty list. In the editor a note stands there, the same in all three cases.
+
+The list has no styles and no script. It is made by `walk_page_tree()`, so it has the classes of `wp_list_pages()` and `aria-current="page"`, and a theme that styles one styles the other. It stands in a `nav` with the name of the area, so that a screen reader can tell several of them apart.
+
+### Breadcrumbs
+
+They lead from **Info Pages** to the area, the pages above, and the page itself. The area is missing as long as there is no list for it, as with the first draft of an area, and so it is for a page with two areas or without one.
+
+WordPress has a block for breadcrumbs since 7.0. There it is used, and gets the area and the pages above from the plugin. For older versions the plugin has the block **Breadcrumbs of an Info Page**, which is not offered where WordPress has its own, but still works in a page that has it. It is a line of links in a `nav`. A list would stand there with numbers, each item on a line
+of its own, in a theme that knows nothing of it, and the plugin brings no styles.
+
+### The areas and their lists
+
+- **`/info/`** is the archive of the type. Its description has the list of the areas with a page for whoever reads, and below it a theme shows all pages with the newest first, as WordPress does it. The organization and human resources stand first, then departments and locations by name.
+- **`/info/location-3/`** is the list of one area, `/info/location-3/page/2/` its second page, and without pretty addresses `/?post_type=intrapress_page&intrapress_area=location-3`. The part after `/info/` is the key of the area and nothing else, so a page of WordPress with the address `info` can still have pages below it. The pages come in the order of
+  the navigation, each followed by those below it. The title is the name of the area.
+- **An area without a published page for somebody answers with 404,** whether it has hidden pages, only drafts, or does not exist. There is one question for all of them, which is whether somebody finds a page there, so the answer cannot differ. `/info/` itself is there also without any page, as every archive is.
+
+`Info_Pages\Page_Areas` knows which areas have a page for somebody, `Info_Pages\Area_Page` has the addresses, the title and the 404.
+
 ## With the REST API
 
 `/intrapress/v1/info-pages` works as `/intrapress/v1/news`, without what only news have. `parent` is the ID of the page above. It names the one somebody sees, and one they do not see is refused like one that does not exist.
@@ -205,6 +248,10 @@ WordPress shows a page of any type but its own as an entry of a blog: with the d
 `menu_order` is the place in the order, in the context `edit` only. Everybody can ask for the list in that order with `orderby=menu_order`, but not for the pages with one number.
 
 `responsible` is the ID of an account, 0 for nobody, and `review_date` a day such as `2027-12-31`, both in the context `edit` only. `responsible_name` is for everybody and cannot be written.
+
+`area` limits the list to one area by its key, as in the field `sender`: `/intrapress/v1/info-pages?area=location-3`. The list is empty for an area without a page for somebody and for one that does not exist.
+
+`GET /intrapress/v1/info-page-areas` returns the areas with a published page for whoever asks: `key`, `name` and `link`, in the order of `/info/` and all at once. It is for whoever is logged in.
 
 ### What an editor asks before saving
 
@@ -243,6 +290,10 @@ The model is the type `page`. `InfoPagesTest` compares the arguments of both and
 | Its address can be written as `/?intrapress_page=123` as well | `/?page_id=123` |
 | An excerpt, for lists and the search | None |
 | An archive, `/info/` | None |
+| The navigation, by area and with the levels of whoever reads | Block **Page List** and `wp_list_pages()`. The block knows only the type `page`. The function takes any type, but it shows all areas at once and puts a page whose parent is missing at the end, without what stands below it |
+| `/info/location-3/`, with rules of its own for the address, as `register_post_type()` makes them for an archive | The archive of a term. The area is a term, but of a hidden taxonomy, which also has the areas of hidden pages |
+| 404 for an area without a page for somebody | The archive of a term without posts is there and says that nothing was found |
+| Breadcrumbs: the block of WordPress since 7.0, before that one of its own | The block **Breadcrumbs** |
 | The ID in the address | The titles of all pages above |
 | No comments | Closed at first, can be opened |
 | Suggestions for a kind of area, and a screen that makes several pages at once | Starter patterns, one for each new page |

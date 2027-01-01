@@ -1,0 +1,53 @@
+{
+	"$schema": "https://schemas.wp.org/trunk/block.json",
+	"apiVersion": 3,
+	"name": "intrapress/info-pages",
+	"title": "Info Pages",
+	"category": "theme",
+	"icon": "list-view",
+	"description": "The info pages of an area as a list, each with those below it. Everybody sees only the ones meant for them.",
+	"keywords": [
+		"navigation",
+		"menu",
+		"area"
+	],
+	"textdomain": "intrapress",
+	"attributes": {
+		"area": {
+			"type": "string",
+			"default": ""
+		},
+		"hasAllLevels": {
+			"type": "boolean",
+			"default": false
+		}
+	},
+	"usesContext": [
+		"postId",
+		"postType"
+	],
+	"supports": {
+		"anchor": true,
+		"align": [
+			"wide",
+			"full"
+		],
+		"html": false,
+		"color": {
+			"gradients": true,
+			"link": true
+		},
+		"spacing": {
+			"margin": true,
+			"padding": true
+		},
+		"typography": {
+			"fontSize": true,
+			"lineHeight": true
+		},
+		"interactivity": {
+			"clientNavigation": true
+		}
+	},
+	"editorScript": "intrapress-info-page-blocks"
+}

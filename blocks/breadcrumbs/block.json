@@ -1,0 +1,42 @@
+{
+	"$schema": "https://schemas.wp.org/trunk/block.json",
+	"apiVersion": 3,
+	"name": "intrapress/breadcrumbs",
+	"title": "Breadcrumbs of an Info Page",
+	"category": "theme",
+	"icon": "arrow-right-alt",
+	"description": "The way to an info page: its area and the pages above it.",
+	"keywords": [
+		"navigation",
+		"path"
+	],
+	"textdomain": "intrapress",
+	"usesContext": [
+		"postId",
+		"postType"
+	],
+	"supports": {
+		"anchor": true,
+		"align": [
+			"wide",
+			"full"
+		],
+		"html": false,
+		"color": {
+			"gradients": true,
+			"link": true
+		},
+		"spacing": {
+			"margin": true,
+			"padding": true
+		},
+		"typography": {
+			"fontSize": true,
+			"lineHeight": true
+		},
+		"interactivity": {
+			"clientNavigation": true
+		}
+	},
+	"editorScript": "intrapress-info-page-blocks"
+}

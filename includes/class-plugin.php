@@ -57,6 +57,8 @@ final class Plugin {
 		Info_Pages\Post_Type::register();
 		Info_Pages\Suggestions::register();
 		Info_Pages\Page_View::register();
+		Info_Pages\Area_Page::register();
+		Info_Pages\Breadcrumbs::register();
 		Info_Pages\Place::register();
 		Info_Pages\Responsible::register();
 		Info_Pages\Privacy::register();
@@ -67,6 +69,7 @@ final class Plugin {
 		Blocks\Log_In_Link::register();
 		Blocks\Theme_Details::register();
 		Blocks\Shortcode::register();
+		Blocks\Info_Page_Blocks::register();
 		Visibility\Queries::register();
 		Visibility\Tree_Queries::register();
 		Visibility\Tree_Views::register();
@@ -96,6 +99,7 @@ final class Plugin {
 		REST\Confirmations_Controller::register();
 		REST\Audience_Reach_Controller::register();
 		REST\Info_Page_Editor_Controller::register();
+		REST\Info_Page_Areas_Controller::register();
 		Admin\Settings_Screen::register();
 		Admin\Administrator_Offer::register();
 		Admin\Audit_Log_Screen::register();
