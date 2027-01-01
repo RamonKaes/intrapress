@@ -6,7 +6,7 @@ msgstr ""
 "Language-Team: German\n"
 "Last-Translator: Ramon Kaes\n"
 "MIME-Version: 1.0\n"
-"PO-Revision-Date: 2027-01-01T08:33:55+00:00\n"
+"PO-Revision-Date: 2027-01-01T08:34:07+00:00\n"
 "POT-Creation-Date: 2026-12-22T18:59:36+00:00\n"
 "Plural-Forms: nplurals=2; plural=(n != 1);\n"
 "Project-Id-Version: IntraPress 0.1.0\n"
@@ -877,6 +877,11 @@ msgstr "Zeitraum geändert."
 
 msgid "Role withdrawn."
 msgstr "Rolle entzogen."
+
+#. translators: %s: name of a person.
+#, php-format
+msgid "Grant role to %s"
+msgstr "Rolle an %s vergeben"
 
 msgid "A role says what somebody may do in the intranet, in which area, and from when to when. It has nothing to do with the role of their account in WordPress."
 msgstr "Eine Rolle sagt, was jemand im Intranet darf, in welchem Bereich, und von wann bis wann. Mit der Rolle des Kontos in WordPress hat sie nichts zu tun."

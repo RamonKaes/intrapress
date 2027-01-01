@@ -268,6 +268,34 @@ final class RolesScreenTest extends WP_UnitTestCase {
 		return array_map( static fn ( string $name ): string => trim( html_entity_decode( $name ), " \u{00A0}" ), $options[2] );
 	}
 
+	/**
+	 * After a role is granted the list shows who got it. Whoever grants the next one from there means somebody else, unless they choose the link with the name.
+	 */
+	public function test_the_next_role_is_not_for_the_same_person(): void {
+		$address = $this->open( 'grants', array( 'do' => 'add' ), $this->fields() );
+		$this->assertStringContainsString( "user=$this->ann&message=add", $address );
+		wp_parse_str( (string) wp_parse_url( $address, PHP_URL_QUERY ), $after );
+		foreach ( array( $after, array( 'user' => (string) $this->ann ) ) as $query ) {
+			$html = $this->open( 'grants', $query );
+			$this->assertSame( 1, preg_match( '/<a href="([^"]*)" class="page-title-action">Grant Role</', $html, $button ) );
+			wp_parse_str( (string) wp_parse_url( html_entity_decode( $button[1] ), PHP_URL_QUERY ), $add );
+			$this->assertStringContainsString( 'name="intrapress_grant[person]"', $this->open( 'grants', $add ) );
+			$this->assertSame( 1, preg_match( '/<a href="([^"]*)">Grant role to Ann &amp; Archer</', $html, $link ) );
+			wp_parse_str( (string) wp_parse_url( html_entity_decode( $link[1] ), PHP_URL_QUERY ), $add );
+			$form = $this->open( 'grants', $add );
+			$this->assertStringContainsString( 'Ann &amp; Archer', $form );
+			$this->assertStringNotContainsString( 'name="intrapress_grant[person]"', $form );
+		}
+		foreach ( array( array(), array( 'user' => '999999' ) ) as $query ) {
+			$this->assertStringNotContainsString( 'do=add&#038;user=', $this->open( 'grants', $query ) );
+		}
+		// The head of a department enters whom they know, and the form would not take a person from the address.
+		wp_set_current_user( $this->head );
+		$html = $this->open( 'grants', array( 'user' => (string) $this->ann ) );
+		$this->assertStringContainsString( 'page-title-action', $html );
+		$this->assertStringNotContainsString( 'do=add&#038;user=', $html );
+	}
+
 	public function test_a_role_is_granted_changed_and_withdrawn(): void {
 		wp_set_current_user( $this->head );
 		$this->assertStringContainsString( "user=$this->ann&message=add", $this->open( 'grants', array( 'do' => 'add' ), $this->fields() ) );

@@ -320,7 +320,7 @@ An entry that fits no row is a new row.
   - Failure: if the database does not answer, the answer is no for everybody, nobody is deleted and nothing is granted. A connection that is lost
     is an error as well and not an empty list, and no list is empty because the table could not be read. An upgrade that stops after the first administrator appoints the others the next time. Site Health names a missing table and a
     missing administrator. Missing: on a screen of WordPress somebody then reads that they are not allowed, and not that the rights cannot be read.
-  - Display: see the admin screens.
+  - Display: see the admin screens. `RolesScreenTest` holds the same for the next role.
   - Multisite: both suites run it. Each site has its own grants and its own last administrator, and nobody can be deleted from the network
     who is the last one of any site. A site can be deleted all the same: that it could not was a finding of the cross-check. The tests
     had deleted sites without an administrator only.

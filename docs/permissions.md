@@ -417,6 +417,8 @@ person in it.
 | **Users > Profile** | The own roles, granted and by position. In the profile of somebody else only for those who may read all roles, and without those in committees. |
 | **Users > All Users** | A link to the roles of a person, for the same people |
 
+**Grant Role** opens an empty form also while the list shows one person. For one more role of theirs there is a link with their name below: **Grant role to Ann**.
+
 The first two are open to everybody who may read roles in at least one area, also to somebody who is only a subscriber in WordPress.
 
 | Who | Sees |
