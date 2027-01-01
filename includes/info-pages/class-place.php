@@ -124,7 +124,8 @@ final class Place {
 		foreach ( array( $area, Term_Store::stored( $above, Senders::TAXONOMY ) ) as $keys ) {
 			$known = $keys instanceof WP_Error ? $keys : Senders::from_keys( $keys );
 			if ( $known instanceof WP_Error ) {
-				return $known;
+				return array() === $areas || 'intrapress_sender_several' !== $known->get_error_code() ? $known
+					: new WP_Error( 'intrapress_sender_several', __( 'Several areas are stored for the page above. Nothing can be put below it until one of them is chosen there.', 'intrapress' ), array( 'status' => 409 ) );
 			}
 			$areas[] = $known;
 		}

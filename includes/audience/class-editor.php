@@ -137,7 +137,7 @@ final class Editor {
 			if ( null !== $error || $senders instanceof WP_Error ) {
 				return $error;
 			}
-			$change = static fn (): ?WP_Error => null === $sender ? null : self::replace_sender( $post_id, $senders, $sender );
+			$change = static fn (): ?WP_Error => null === $sender ? null : self::replace_sender( $post_id, $senders, array( Senders::key( $sender ) ) );
 			if ( null === $rules || $before instanceof WP_Error ) {
 				$stored = $change();
 			} else {
@@ -260,6 +260,11 @@ final class Editor {
 			return null === $rules || ! $before instanceof WP_Error ? null : $before;
 		}
 
+		if ( null !== $may && $from instanceof WP_Error && 'intrapress_sender_several' === $from->get_error_code() && array() !== array_diff( array_map( static fn ( Rule $rule ): string => $rule->key(), $rules ), $before ) ) {
+			// Nobody can have the right to add somebody, and that is the reason.
+			return $from;
+		}
+
 		// As long as there is no sender, each area is asked for in its own name.
 		return Rules::check(
 			$rules,
@@ -346,21 +351,24 @@ final class Editor {
 	}
 
 	/**
-	 * Takes away the first sender of a content again, for `Exchange`, if the audience that came with it could not be stored.
+	 * Takes the sender of a content away again, for `Exchange`, if the audience that came with it could not be stored.
 	 *
-	 * Nobody is asked for a right, since the content had none right before.
+	 * Nobody is asked for a right, since the content had none right before, or the several ones it gets back.
 	 *
 	 * @since 0.1.0
 	 *
-	 * @param int $post_id ID of the content.
+	 * @param int      $post_id ID of the content.
+	 * @param string[] $keys    Keys of the several senders it had, or none.
+	 *
+	 * @phpstan-param list<string> $keys
 	 */
-	public static function forget_sender( int $post_id ): void {
+	public static function forget_sender( int $post_id, array $keys = array() ): void {
 		if ( ! self::lock() ) {
 			return;
 		}
 		$before = Term_Store::stored( $post_id, Senders::TAXONOMY );
 		if ( ! $before instanceof WP_Error ) {
-			self::replace_sender( $post_id, $before, null );
+			self::replace_sender( $post_id, $before, $keys );
 		}
 		Lock::release();
 	}
@@ -386,22 +394,22 @@ final class Editor {
 	 *
 	 * @since 0.1.0
 	 *
-	 * @param int        $post_id ID of the content.
-	 * @param string[]   $before  Keys it has.
-	 * @param Scope|null $sender  New sender, or null for none.
+	 * @param int      $post_id ID of the content.
+	 * @param string[] $before  Keys it has.
+	 * @param string[] $keys    Key of the new sender, or none. Several only if it had them before.
 	 * @return WP_Error|null Null if it is stored.
 	 *
 	 * @phpstan-param list<string> $before
+	 * @phpstan-param list<string> $keys
 	 */
-	private static function replace_sender( int $post_id, array $before, ?Scope $sender ): ?WP_Error {
-		$keys = null === $sender ? array() : array( Senders::key( $sender ) );
+	private static function replace_sender( int $post_id, array $before, array $keys ): ?WP_Error {
 		if ( $keys === $before ) {
 			return null;
 		}
-		$id = array() === $keys ? array() : Term_Store::term( $keys[0], Senders::TAXONOMY );
-		if ( 0 !== $id ) {
-			// WordPress adds the new one before it takes away the old one. If the request dies in between, a right is needed for both.
-			wp_set_object_terms( $post_id, $id, Senders::TAXONOMY );
+		$ids = array_map( static fn ( string $key ): int => Term_Store::term( $key, Senders::TAXONOMY ), $keys );
+		if ( ! in_array( 0, $ids, true ) ) {
+			// WordPress adds the new one before it takes away the old one. If the request dies in between, a right is needed for both, and whoever has it chooses one, see `Senders::all()`.
+			wp_set_object_terms( $post_id, $ids, Senders::TAXONOMY );
 		}
 
 		// As with the audience, the log says what is true now.
@@ -412,7 +420,7 @@ final class Editor {
 		}
 		Audience_Changes::sender_changed( $post_id, $before, $after );
 
-		return $keys === $after ? null : new WP_Error( 'intrapress_sender_unwritten', __( 'The sender could not be stored. Please look at which one the content has now.', 'intrapress' ), array( 'status' => 500 ) );
+		return array() === array_diff( $keys, $after ) && count( $keys ) === count( $after ) ? null : new WP_Error( 'intrapress_sender_unwritten', __( 'The sender could not be stored. Please look at which one the content has now.', 'intrapress' ), array( 'status' => 500 ) );
 	}
 
 	/**

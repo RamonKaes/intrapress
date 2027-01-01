@@ -14,6 +14,7 @@ use IntraPress\Audience\Field;
 use IntraPress\Audience\Rule;
 use IntraPress\Audience\Rules;
 use IntraPress\Audience\Senders;
+use IntraPress\Audience\Term_Store;
 use IntraPress\Capabilities;
 use IntraPress\Info_Pages\More_Readers;
 use IntraPress\Info_Pages\New_Page;
@@ -190,12 +191,13 @@ final class Info_Page_Editor_Controller extends WP_REST_Controller {
 		}
 		$user_id  = self::id( $request, 'responsible' );
 		$page_id  = self::id( $request, 'page' );
-		$stored   = $page_id > 0 ? Senders::of( $page_id ) : null;
+		$stored   = $page_id > 0 ? Term_Store::keys( $page_id, Senders::TAXONOMY ) : array();
 		$is_known = self::is_known( $rules, $area, $page_id );
 		$rules    = $is_known ? $rules : array();
-		// With another area nothing stands below it any more: the pages there stay in the old one.
-		$below = $is_known && $stored instanceof Scope && $stored->equals( $area ) ? More_Readers::below( $page_id, $rules ) : array();
-		$name  = array() !== $rules && false === Responsible::belongs_to( $user_id, $rules ) ? get_userdata( $user_id ) : false;
+		// With another area nothing stands below it any more: the pages there stay in the old one. If several are stored, they stay with each of them that is chosen.
+		$is_same = is_array( $stored ) && in_array( Senders::key( $area ), $stored, true );
+		$below   = $is_known && $is_same ? More_Readers::below( $page_id, $rules ) : array();
+		$name    = array() !== $rules && false === Responsible::belongs_to( $user_id, $rules ) ? get_userdata( $user_id ) : false;
 
 		return new WP_REST_Response(
 			$given + array(

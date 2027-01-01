@@ -38,7 +38,16 @@ If a page gets another area, the pages below it stay in the old one. They and th
 - **A page that fits already stays,** and so does one below it. That is so if the page had no area before.
 - **What somebody sees above the page counts,** as everywhere in a [tree with hidden contents](visibility.md#contents-below-others): the page stays below that one or leaves it, as the form and the panel say.
 
-Nothing is moved before area and audience are both stored. **If one of them is refused, the page keeps its place,** and so do those below it. A page that had no area has none again then. If a request dies in between, the next one that saves the page puts the rest right. If it dies while the area itself is stored, the page can have both: nobody can save it then, and a program has to give it one of them with `Audience\Editor::send_as()`. That a page above cannot be seen is no reason to refuse anything, or the answer would tell of it.
+Nothing is moved before area and audience are both stored. **If one of them is refused, the page keeps its place,** and so do those below it. A page that had no area has none again then. If a request dies in between, the next one that saves the page puts the rest right. If it dies while the area itself is stored, the page can have both, see [below](#a-page-with-two-areas). That a page above cannot be seen is no reason to refuse anything, or the answer would tell of it.
+
+#### A page with two areas
+
+Who may change it and what is possible stands in [audiences.md](audiences.md#a-content-with-two-senders). Its place is the same until somebody has chosen one of the two:
+
+- **Saving moves nothing,** neither the page nor those below it. It can go to the top, but not below another page, and no other page below it: nobody can say whether they belong to the same area.
+- **Once one is chosen, the rules above count.** With the old area everything fits and stays. With the new one the page goes to the top and those below it move up, as if the first request had not died. Both editors say so before, and the block editor sends no page above unless somebody has chosen one.
+- It is not among the pages that can be chosen as the one above, nor in the filter of the list. The form of a page below it says where that one stands.
+- **A page below it that gets another area stays as well,** whichever that is, unless it is moved in the same step. If it left with some areas only, it would tell which two are stored above it. The block editor moves it to the top with every other area. What does not fit goes up once one is chosen for the page above.
 
 ## What a new page begins with
 

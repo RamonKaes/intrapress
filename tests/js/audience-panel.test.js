@@ -20,9 +20,11 @@ const RULE = { type: 'place', department: 4, sub_departments: true, location: 0,
  *
  * @param {Function} answer   Returns what the server says about the reach, or throws.
  * @param {Array}    audience Rules of the item.
- * @return {Object} What stands in the check before publishing: the text of warnings, the other text, and the questions to the server.
+ * @param {Object}   stored   What else is stored about it.
+ * @param {Object}   edited   What was chosen since then.
+ * @return {Object} What stands in the check before publishing: the text of warnings, the other text, and the questions to the server. And `panel` with all that stands in the panel.
  */
-async function check( answer, audience = [ RULE ] ) {
+async function check( answer, audience = [ RULE ], stored = {}, edited = {} ) {
 	const requests = [];
 	const states = new Map();
 	let Panel = null;
@@ -32,11 +34,11 @@ async function check( answer, audience = [ RULE ] ) {
 		own.hooks[ place ] ??= make();
 		return own.hooks[ place ];
 	};
-	const post = { audience, sender: 'department-4', sender_name: 'Sales' };
+	const post = { audience, sender: 'department-4', sender_name: 'Sales', ...stored };
 	const editor = {
 		getCurrentPostId: () => 7,
 		getCurrentPostType: () => 'intrapress_news',
-		getEditedPostAttribute: ( name ) => post[ name ],
+		getEditedPostAttribute: ( name ) => ( { ...post, ...edited } )[ name ],
 		getCurrentPostAttribute: ( name ) => post[ name ],
 		isEditedPostNew: () => false,
 		isCleanNewPost: () => false,
@@ -78,7 +80,7 @@ async function check( answer, audience = [ RULE ] ) {
 	};
 	wp.components.BaseControl = { VisualLabel: 'VisualLabel' };
 	const choices = { departments: [], locations: [], regions: [], positions: [], hasAllDepartments: true, hasAllLocations: true, hasOrganization: true };
-	const senders = { whole: [], departments: [], locations: [], places: [], hasAllPlaces: true, only: '', is: 'From: %s', title: 'Sender and audience', field: '', help: '' };
+	const senders = { whole: [], departments: stored.sender_names ? [ { value: 4, label: 'Sales', name: 'Sales' }, { value: 6, label: 'IT', name: 'IT' } ] : [], locations: [], places: [], hasAllPlaces: true, only: '', is: 'From: %s', title: 'Sender and audience', field: '', help: '' };
 	const settings = { type: 'intrapress_news', separator: ', ', all: choices, own: choices, everybody: [], reason: '', senders };
 	vm.runInNewContext( readFileSync( join( __dirname, '../../assets/js/audience-panel.js' ), 'utf8' ), { window: { wp, intrapressAudience: settings }, setTimeout: ( run ) => run(), clearTimeout() {} } );
 
@@ -123,6 +125,7 @@ async function check( answer, audience = [ RULE ] ) {
 		warnings: before.filter( isWarning ).map( ( { text } ) => text ),
 		texts: before.filter( ( part ) => ! isWarning( part ) ).map( ( { text } ) => text ),
 		requests,
+		panel: seen.filter( ( { above } ) => above.includes( 'PluginDocumentSettingPanel' ) ).map( ( { text, above } ) => ( above.includes( 'Notice warning' ) ? `Warning: ${ text }` : text ) ),
 	};
 }
 
@@ -154,4 +157,26 @@ test( 'without an audience the panel says so, and asks nothing', async () => {
 	assert.deepEqual( warnings, [] );
 	assert.match( texts.at( -1 ), /^Choose for whom it is meant before you publish/ );
 	assert.equal( requests.length, 0 );
+} );
+
+test( 'one of several senders has to be chosen before somebody is added', async () => {
+	const advice = 'Several areas are stored here: Sales; IT. Choose one. Before that, nobody can be added to the audience, and nobody can publish it.';
+	const both = { sender: null, sender_name: 'Unknown', sender_names: [ 'Sales', 'IT' ] };
+	const open = await check( () => assert.fail(), [ RULE ], both );
+	assert.deepEqual( open.warnings, [ advice ] );
+	assert.deepEqual( open.texts, [ 'Meant for:', 'Sales with sub-departments' ] );
+	assert.deepEqual( open.panel.slice( 0, 4 ), [ `Warning: ${ advice }`, '— Select —', 'Sales', 'IT' ] );
+	assert.ok( open.panel.includes( 'Remove' ), 'Fewer people are possible.' );
+	assert.ok( ! open.panel.includes( 'Add' ) && ! open.panel.includes( 'Add the whole organization' ) );
+
+	const { warnings, texts, panel, requests } = await check( () => ( { people: 3, is_exact: true, text: 'Reaches 3 people now.' } ), [ RULE ], both, { sender: 'department-6' } );
+	assert.deepEqual( warnings, [] );
+	assert.deepEqual( texts, [ 'From: IT', 'Meant for:', 'Sales with sub-departments', 'Reaches 3 people now.' ] );
+	assert.ok( panel.includes( 'Add' ) );
+	assert.equal( requests[ 0 ].data.sender, 'department-6' );
+} );
+
+test( 'a sender that could not be read is not taken for several', async () => {
+	const { panel } = await check( () => assert.fail(), [ RULE ], { sender: null, sender_names: [] } );
+	assert.deepEqual( panel, [ 'The audience could not be read. Reload the page before you change it.' ] );
 } );

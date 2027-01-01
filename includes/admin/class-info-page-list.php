@@ -10,6 +10,7 @@ namespace IntraPress\Admin;
 
 use IntraPress\Assignments\Days;
 use IntraPress\Assignments\Labels;
+use IntraPress\Audience\One_Area;
 use IntraPress\Audience\Senders;
 use IntraPress\Info_Pages\Details;
 use IntraPress\Info_Pages\Field;
@@ -265,13 +266,14 @@ final class Info_Page_List {
 	private static function areas(): array {
 		$pages = new WP_Query(
 			array(
-				'post_type'      => Post_Type::NAME,
+				'post_type'        => Post_Type::NAME,
 				// The Trash is a list of its own.
-				'post_status'    => 'trash' === ( $_GET['post_status'] ?? '' ) ? 'trash' : 'any', // phpcs:ignore WordPress.Security.NonceVerification.Recommended, WordPress.Security.ValidatedSanitizedInput -- Nothing is changed, and it is only compared.
-				'posts_per_page' => -1,
-				'fields'         => 'ids',
-				'orderby'        => 'none',
-				'no_found_rows'  => true,
+				'post_status'      => 'trash' === ( $_GET['post_status'] ?? '' ) ? 'trash' : 'any', // phpcs:ignore WordPress.Security.NonceVerification.Recommended, WordPress.Security.ValidatedSanitizedInput -- Nothing is changed, and it is only compared.
+				'posts_per_page'   => -1,
+				'fields'           => 'ids',
+				'orderby'          => 'none',
+				'no_found_rows'    => true,
+				One_Area::VARIABLE => true,
 			)
 		);
 		$ids   = array_values( array_filter( (array) $pages->posts, 'is_int' ) );
@@ -306,11 +308,8 @@ final class Info_Page_List {
 			return;
 		}
 		$others = $query->get( 'tax_query' );
-		$ours   = array(
-			'taxonomy' => Senders::TAXONOMY,
-			'field'    => 'slug',
-			'terms'    => Senders::key( $area ),
-		);
-		$query->set( 'tax_query', is_array( $others ) && array() !== $others ? array( 'relation' => 'AND', $others, $ours ) : array( $ours ) ); // phpcs:ignore WordPress.Arrays.ArrayDeclarationSpacing -- One line.
+		$ours   = One_Area::arguments( $area )['tax_query'];
+		$query->set( 'tax_query', is_array( $others ) && array() !== $others ? array( 'relation' => 'AND', $others, ...$ours ) : $ours ); // phpcs:ignore WordPress.Arrays.ArrayDeclarationSpacing -- One line.
+		$query->set( One_Area::VARIABLE, true );
 	}
 }

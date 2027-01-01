@@ -11,6 +11,7 @@ namespace IntraPress\News;
 use IntraPress\Audience\Audiences;
 use IntraPress\Audience\Contents;
 use IntraPress\Audience\Rule;
+use IntraPress\Audience\One_Area;
 use IntraPress\Audience\Senders;
 use IntraPress\Database\DB;
 use IntraPress\Permissions\Module;
@@ -438,7 +439,7 @@ final class Sections {
 		// WordPress would find an area by other forms of its key as well.
 		$term = is_string( $key ) && Senders::from_key( $key ) instanceof Scope ? get_term_by( 'slug', $key, Senders::TAXONOMY ) : null;
 
-		return $term instanceof WP_Term ? self::has_term( $posts, array( $term->term_taxonomy_id ), $term->count > self::FEW ) : '( 1 = 0 )';
+		return $term instanceof WP_Term ? One_Area::without_others( $posts, $term->term_taxonomy_id ) . ' AND ' . self::has_term( $posts, array( $term->term_taxonomy_id ), $term->count > self::FEW ) : '( 1 = 0 )';
 	}
 
 	/**

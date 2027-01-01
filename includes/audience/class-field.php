@@ -57,6 +57,15 @@ final class Field {
 	private const SENDER_NAME = 'sender_name';
 
 	/**
+	 * Name of the field with the names of several senders.
+	 *
+	 * @since 0.1.0
+	 *
+	 * @var string
+	 */
+	private const SENDER_NAMES = 'sender_names';
+
+	/**
 	 * Registers the hooks.
 	 *
 	 * @since 0.1.0
@@ -105,6 +114,22 @@ final class Field {
 						'description' => __( 'Name of the area in whose name the content is written.', 'intrapress' ),
 						'type'        => 'string',
 						'context'     => array( 'view', 'edit', 'embed' ),
+						'readonly'    => true,
+					),
+				)
+			);
+		}
+		foreach ( Senders::types() as $type ) {
+			register_rest_field(
+				$type,
+				self::SENDER_NAMES,
+				array(
+					'get_callback' => array( self::class, 'get_sender_names' ),
+					'schema'       => array(
+						'description' => __( 'Names of the areas if several are stored by mistake, for whoever may edit the content. Then one of them has to be chosen. Empty otherwise.', 'intrapress' ),
+						'type'        => 'array',
+						'items'       => array( 'type' => 'string' ),
+						'context'     => array( 'edit' ),
 						'readonly'    => true,
 					),
 				)
@@ -211,7 +236,7 @@ final class Field {
 	 * @since 0.1.0
 	 *
 	 * @param array<mixed> $content Prepared content.
-	 * @return string|null Key, empty if none is chosen yet, or null if it could not be read or this version does not know it.
+	 * @return string|null Key, empty if none is chosen yet, or null if it could not be read, if there are several or if this version does not know it.
 	 */
 	public static function get_sender( array $content ): ?string {
 		$sender = Senders::of( is_numeric( $content['id'] ?? null ) ? (int) $content['id'] : 0 );
@@ -231,6 +256,18 @@ final class Field {
 		$sender = Senders::of( is_numeric( $content['id'] ?? null ) ? (int) $content['id'] : 0 );
 
 		return null === $sender ? '' : Senders::name( $sender instanceof WP_Error ? null : $sender );
+	}
+
+	/**
+	 * Returns the names of the senders if a content has several.
+	 *
+	 * @since 0.1.0
+	 *
+	 * @param array<mixed> $content Prepared content.
+	 * @return list<string>
+	 */
+	public static function get_sender_names( array $content ): array {
+		return Senders::several( is_numeric( $content['id'] ?? null ) ? (int) $content['id'] : 0 );
 	}
 
 	/**

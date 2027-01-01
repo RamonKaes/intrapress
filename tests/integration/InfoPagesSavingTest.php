@@ -152,7 +152,7 @@ final class InfoPagesSavingTest extends WP_UnitTestCase {
 
 		foreach ( array( $other, $news, $two ) as $above ) {
 			list( $status, $answer ) = $this->send( array( 'parent' => $above ), "/$page" );
-			$this->assertSame( $two === $above ? array( 500, 'intrapress_sender_unclear' ) : array( 400, 'intrapress_parent_refused' ), array( $status, $answer['code'] ) );
+			$this->assertSame( $two === $above ? array( 409, 'intrapress_sender_several' ) : array( 400, 'intrapress_parent_refused' ), array( $status, $answer['code'] ) );
 			$this->assertSame( 0, $this->above( $page ) );
 			// Any other way cannot say why. The page stays where it is, and the rest is stored.
 			$this->assertSame( $page, wp_update_post( array( 'ID' => $page, 'post_parent' => $above, 'post_title' => "Not below $above" ) ) ); // phpcs:ignore WordPress.Arrays.ArrayDeclarationSpacing -- One page.

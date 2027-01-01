@@ -375,13 +375,19 @@ final class Audit_Log_List_Table extends WP_List_Table {
 				$parts[] = $rule instanceof Rule ? $rule->parts() : array();
 			}
 		}
+		$named  = array();
 		$scopes = array();
 		foreach ( array_unique( array_filter( $senders, 'is_string' ) ) as $value ) {
-			$scopes[ $value ] = Senders::from_key( $value );
+			// Several are there if a request has left two, see `Senders::all()`.
+			$named[ $value ] = array_filter( explode( ', ', $value ) );
+			foreach ( $named[ $value ] as $key ) {
+				$scopes[ $key ] = Senders::from_key( $key );
+			}
 		}
 		$scopes = array_filter( $scopes );
 		Labels::load( array( ...array_column( $parts, 'department' ), ...array_column( $scopes, 'id' ) ), array( ...array_column( $parts, 'location' ), ...array_column( $scopes, 'location_id' ) ), array( ...array_column( $parts, 'position' ), ...array_column( $parts, 'region' ) ) );
-		$this->senders = array_map( array( Labels::class, 'area' ), $scopes );
+		$names         = array_map( array( Labels::class, 'area' ), $scopes );
+		$this->senders = array_map( static fn ( array $keys ): string => implode( '; ', array_map( static fn ( string $key ): string => $names[ $key ] ?? $key, $keys ) ), array_filter( $named ) );
 		foreach ( array_filter( $lists ) as $value => $rules ) {
 			$this->audiences[ $value ] = implode( ' ' . _x( 'or', 'between the rules of an audience', 'intrapress' ) . ' ', array_map( static fn ( Rule|string $rule ): string => $rule instanceof Rule ? $rule->label() : $rule, $rules ) );
 		}

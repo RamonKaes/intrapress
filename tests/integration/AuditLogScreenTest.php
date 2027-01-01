@@ -17,6 +17,7 @@ use IntraPress\Admin\Suggested_Info_Pages_Screen;
 use IntraPress\Assignments\Editor;
 use IntraPress\Assignments\Labels;
 use IntraPress\Audience\Editor as Audience_Editor;
+use IntraPress\Audience\Senders;
 use IntraPress\Audience\Rule;
 use IntraPress\Audit\Retention;
 use IntraPress\Capabilities;
@@ -521,6 +522,12 @@ final class AuditLogScreenTest extends WP_UnitTestCase {
 			Audience_Editor::send_as( $notice, $sender );
 		}
 		$this->assertSame( array( 'Sender: Human Resources (before: Sales, Hamburg &lt;i&gt;)', 'Sender: Sales, Hamburg &lt;i&gt; (before: None)' ), array_map( static fn ( string $change ): string => explode( ' | ', $change )[1], array_slice( $this->cells( $this->show(), 'change' ), 0, 2 ) ) );
+		// As a request leaves it that dies while the sender changes.
+		wp_set_object_terms( $notice, "department-$sales", Senders::TAXONOMY, true );
+		Audience_Editor::send_as( $notice, Scope::organization() );
+		$this->assertMatchesRegularExpression( '/Sender: Whole organization \(before: (Sales[^;]*; Human Resources|Human Resources; Sales[^;]*)\)/', $this->cells( $this->show(), 'change' )[0] );
+		Audience_Editor::send_as( $notice, Scope::team( $sales, $hamburg ) );
+		Audience_Editor::send_as( $notice, Scope::human_resources() );
 		$deny = static fn ( array $caps, string $cap ): array => Capabilities::READ_LOCATIONS === $cap ? array( 'do_not_allow' ) : $caps;
 		add_filter( 'map_meta_cap', $deny, 20, 2 );
 		$this->assertStringContainsString( "Sender: human_resources (before: department-$sales-location-$hamburg)", $this->cells( $this->show(), 'change' )[0] );

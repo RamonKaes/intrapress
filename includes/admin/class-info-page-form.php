@@ -151,6 +151,7 @@ final class Info_Page_Form implements Own_Fields {
 			'canSearch'   => current_user_can( Capabilities::READ_SOME_ASSIGNMENTS ),
 			'standing'    => $page instanceof WP_Post ? Places::standing( $page ) : '',
 			'staying'     => Places::staying( $post_id ),
+			'several'     => self::several(),
 			'firstReview' => Details::first_review(),
 			'today'       => current_datetime()->format( 'Y-m-d' ),
 			'first'       => Days::FIRST,
@@ -235,7 +236,7 @@ final class Info_Page_Form implements Own_Fields {
 				$shown > 0 && ! $is_new && ! current_user_can( 'edit_post', $shown ) ? More_Readers::unknown() : '',
 			);
 		} else {
-			$help = array( Places::standing( $post ), __( 'Choose an area and save. Then the pages it can stand below are here.', 'intrapress' ) );
+			$help = array( Places::standing( $post ), $area instanceof WP_Error && array() !== Senders::several( $post->ID ) ? self::several() : '', __( 'Choose an area and save. Then the pages it can stand below are here.', 'intrapress' ) );
 		}
 		printf( '<p class="description" id="%1$s-above-help">%2$s</p>', esc_attr( self::FORM ), esc_html( implode( ' ', array_filter( $help ) ) ) );
 		Content_Form::show_label( 'menu_order', __( 'Order', 'intrapress' ) );
@@ -245,6 +246,17 @@ final class Info_Page_Form implements Own_Fields {
 			esc_attr( self::FORM ),
 			esc_html( $is_new ? __( 'The smallest number stands first. Without one the page comes behind the others.', 'intrapress' ) : __( 'The smallest number stands first.', 'intrapress' ) )
 		);
+	}
+
+	/**
+	 * Says what becomes of the tree once one of several areas is chosen for a page, for both editors.
+	 *
+	 * @since 0.1.0
+	 *
+	 * @return string It is no HTML.
+	 */
+	private static function several(): string {
+		return __( 'The page above and the pages below stay where they are if they belong to the area you choose. Otherwise this page goes to the top, and those below it move up.', 'intrapress' );
 	}
 
 	/**

@@ -53,6 +53,15 @@ final class Exchange {
 	private bool $is_without_sender = false;
 
 	/**
+	 * Keys of the senders the content had before if it had several, otherwise none.
+	 *
+	 * @since 0.1.0
+	 *
+	 * @var list<string>
+	 */
+	private array $several = array();
+
+	/**
 	 * Whether somebody else had said before that the content gets another sender, who takes that back as well.
 	 *
 	 * @since 0.1.0
@@ -144,7 +153,9 @@ final class Exchange {
 		$this->is_locked         = true;
 		$before                  = Audiences::keys( $this->post_id );
 		$this->before            = $before instanceof WP_Error ? null : $before;
-		$sender                  = Senders::of( $this->post_id, true );
+		$keys                    = Term_Store::stored( $this->post_id, Senders::TAXONOMY );
+		$sender                  = $keys instanceof WP_Error ? $keys : Senders::from_keys( $keys );
+		$this->several           = is_array( $keys ) && count( $keys ) > 1 ? $keys : array();
 		$this->sender            = $sender instanceof Scope ? $sender : null;
 		$this->is_without_sender = null === $sender;
 		$this->texts             = $this->texts();
@@ -184,7 +195,7 @@ final class Exchange {
 	}
 
 	/**
-	 * Ends the change, and gives the content back the sender and the rules it has lost if the new ones are not stored. If it had no sender, it has none again. It does nothing the second time.
+	 * Ends the change, and gives the content back the sender and the rules it has lost if the new ones are not stored. If it had no sender, it has none again, and if it had several, it has them again. It does nothing the second time.
 	 *
 	 * Nobody is asked for a right, since both were there before. If the new text is out and cannot be taken back, they stay away.
 	 *
@@ -196,9 +207,9 @@ final class Exchange {
 		$rules     = null === $this->before ? null : Audiences::keys( $this->post_id );
 		$lost      = is_array( $rules ) ? array_diff( $this->before ?? array(), $rules ) : array();
 		$new       = is_array( $rules ) ? array_diff( $rules, $this->before ?? array() ) : array();
-		$is_known  = null !== $this->before && ( null !== $this->sender || $this->is_without_sender );
+		$is_known  = null !== $this->before && ( null !== $this->sender || $this->is_without_sender || array() !== $this->several );
 		$now       = $is_known ? Senders::of( $this->post_id, true ) : null;
-		$is_first  = $this->is_without_sender && $now instanceof Scope;
+		$is_first  = null === $this->sender && $now instanceof Scope;
 		$is_theirs = ! $is_known || null === $this->sender || $now instanceof WP_Error || true === $now?->equals( $this->sender );
 		if ( array() !== $lost || ! $is_theirs || $is_first ) {
 			// With the old sender it stays where it is, whatever was chosen for the new one.
@@ -206,7 +217,7 @@ final class Exchange {
 			if ( ! $is_written || $this->is_withdrawn() ) {
 				Editor::address( $this->post_id, $is_theirs ? null : $this->sender, array() === $lost && array() === $new ? null : Audiences::chosen( Audiences::rules( $lost ), $new ) );
 				if ( $is_first ) {
-					Editor::forget_sender( $this->post_id );
+					Editor::forget_sender( $this->post_id, $this->several );
 				}
 			}
 		}
