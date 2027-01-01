@@ -152,7 +152,7 @@ Head of Department in their area. Only the first two delete.
 | Whoever has another role with the right to read assignments in an area | The list of these. No role of the plugin has that right for a location, but the list is ready for one that does. |
 | Everybody else | No screen. Their own assignments are in their profile. |
 
-After a change the list shows the person it was about, as far as the user may see their assignments. The person is entered by username or email address, so the form says whether an account exists.
+After a change the list shows the person it was about, as far as the user may see their assignments. **Add Assignment** above it opens an empty form all the same, since the next one is mostly for somebody else. For one more of the same person there is a link with their name below: **Add assignment for Ann**. The person is entered by username or email address, so the form says whether an account exists.
 
 **Add Main Location** is only for those who may assign at a whole location, which no role but the first two can.
 

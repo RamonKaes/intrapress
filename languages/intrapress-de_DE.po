@@ -6,7 +6,7 @@ msgstr ""
 "Language-Team: German\n"
 "Last-Translator: Ramon Kaes\n"
 "MIME-Version: 1.0\n"
-"PO-Revision-Date: 2026-12-31T18:49:53+00:00\n"
+"PO-Revision-Date: 2027-01-01T08:33:55+00:00\n"
 "POT-Creation-Date: 2026-12-22T18:59:36+00:00\n"
 "Plural-Forms: nplurals=2; plural=(n != 1);\n"
 "Project-Id-Version: IntraPress 0.1.0\n"
@@ -305,6 +305,16 @@ msgstr "Die Rolle %s, die zur Position gehört, gilt nur an den bestätigten Tag
 #, php-format
 msgid "The role %s that comes with the position was declined. The person is assigned without it."
 msgstr "Die Rolle %s, die zur Position gehört, wurde abgelehnt. Die Person ist ohne sie zugeordnet."
+
+#. translators: %s: name of a person.
+#, php-format
+msgid "Add assignment for %s"
+msgstr "Zuordnung für %s hinzufügen"
+
+#. translators: %s: name of a person.
+#, php-format
+msgid "Add main location for %s"
+msgstr "Hauptstandort für %s hinzufügen"
 
 msgid "Overview"
 msgstr "Übersicht"

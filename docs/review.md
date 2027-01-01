@@ -282,7 +282,7 @@ An entry that fits no row is a new row.
   - Failure: if the database does not answer, there is an error and never an empty list, in all classes, on the screen, in the REST
     API and in the privacy tools, also if only the tree of the departments cannot be read. A refusal names the field, and what was typed stays. Missing: a form names one mistake
     at a time; and if the database fails between the end of the old assignment and the removal of the new one, both are there.
-  - Display: see the admin screens.
+  - Display: see the admin screens. `AssignmentsScreenTest` holds that the button for the next assignment does not stay with the person the list shows, which it did.
   - Multisite: the suite runs on a network, and `AssignmentUpkeepTest` holds that somebody who leaves a site keeps the assignments of the
     others. Missing: a guard that asks the classes on two sites.
   - Core: the counterparts stand in the document. `DataModelGuardTest` holds that each column, option and user meta is documented.

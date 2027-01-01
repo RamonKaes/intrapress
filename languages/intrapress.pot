@@ -1,4 +1,4 @@
-# Copyright (C) 2026 Ramon Kaes
+# Copyright (C) 2027 Ramon Kaes
 # This file is distributed under the GPL-2.0-or-later.
 msgid ""
 msgstr ""
@@ -8,7 +8,7 @@ msgstr ""
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "MIME-Version: 1.0\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
-"POT-Creation-Date: 2026-12-31T18:49:51+00:00\n"
+"POT-Creation-Date: 2027-01-01T08:33:51+00:00\n"
 "Project-Id-Version: IntraPress 0.1.0\n"
 "Report-Msgid-Bugs-To: https://wordpress.org/support/plugin/intrapress\n"
 "X-Domain: intrapress\n"
@@ -304,6 +304,16 @@ msgstr ""
 #. translators: %s: name of a role.
 #, php-format
 msgid "The role %s that comes with the position was declined. The person is assigned without it."
+msgstr ""
+
+#. translators: %s: name of a person.
+#, php-format
+msgid "Add assignment for %s"
+msgstr ""
+
+#. translators: %s: name of a person.
+#, php-format
+msgid "Add main location for %s"
 msgstr ""
 
 msgid "Overview"
