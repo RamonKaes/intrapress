@@ -86,6 +86,9 @@ final class Branches {
 	 * @return list<int> IDs, the next one first.
 	 */
 	public static function above( WP_Post $page, ?Scope $area ): array {
+		// So the database says once for all of them whether somebody sees them, and not for one level after the other.
+		$stored = array( $page->ID, ...get_post_ancestors( $page->ID ) );
+		Tree::shown( array_combine( $stored, $stored ) );
 		$all_above = Tree::all_above( $page );
 		_prime_post_caches( $all_above, null !== $area, false );
 

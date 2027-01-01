@@ -13,6 +13,7 @@ use DOMXPath;
 use IntraPress\Audience\Senders;
 use IntraPress\Blocks\Info_Page_Blocks;
 use IntraPress\Info_Pages\Area_Page;
+use IntraPress\Info_Pages\Branches;
 use IntraPress\Info_Pages\Breadcrumbs;
 use IntraPress\Info_Pages\Post_Type;
 use IntraPress\Options;
@@ -525,5 +526,24 @@ final class InfoPagesNavigationTest extends WP_UnitTestCase {
 			$this->page( "Below $i", $this->page( "More $i" ) );
 		}
 		$this->assertSame( array(), Query_Count::grown( $before, $count() ) );
+	}
+
+	/**
+	 * Whether somebody sees the pages above one is asked once for all levels. WordPress itself reads each of them on its own, by its ID.
+	 */
+	public function test_the_way_up_is_asked_for_once(): void {
+		$page = 0;
+		for ( $i = 0; $i < 6; $i++ ) {
+			$page = $this->page( "Level $i", $page, 2 !== $i );
+		}
+		wp_set_current_user( $this->reader );
+		$found      = array();
+		$statements = Query_Count::of(
+			static function () use ( $page, &$found ): void {
+				$found = Branches::above( get_post( $page ), null );
+			}
+		);
+		$this->assertCount( 4, $found );
+		$this->assertSame( 1, array_sum( array_filter( $statements, static fn ( string $statement ): bool => str_contains( $statement, 'AS is_seen' ), ARRAY_FILTER_USE_KEY ) ) );
 	}
 }
