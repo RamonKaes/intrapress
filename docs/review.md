@@ -83,7 +83,7 @@ An entry that fits no row is a new row.
 ## What holds the cells
 
 - **Source files:** `SourceGuardTest` finds files that run when requested directly (Rights) and
-  declarations without `@since` (Core). The rest of the coding standards is held by
+  declarations without `@since` (Core), and `PrivateNamesTest` functions and classes that WordPress marks with `@access private`, by the source of the version the tests run with. Not seen: a private method of a class that is not marked itself, and a name that is put together. The rest of the coding standards is held by
   `composer lint` and `composer analyse`. The other questions do not apply to a file as such.
 - **Hooks for others:** `SourceGuardTest` finds callbacks nobody can remove, and hooks that are
   not documented where they fire or in [hooks.md](hooks.md). The only hook hands on no value, so
