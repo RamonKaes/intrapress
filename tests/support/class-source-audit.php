@@ -525,4 +525,88 @@ final class Source_Audit {
 
 		return $found;
 	}
+
+	/**
+	 * Finds the functions and classes a source of WordPress marks with `@access private`. They are for WordPress alone and may change with any version. Not seen: a private method of a class that is not marked itself.
+	 *
+	 * @param string $source PHP source.
+	 * @return string[] Names in lower case.
+	 */
+	public static function private_names( string $source ): array {
+		if ( ! str_contains( $source, '@access' ) ) {
+			return array();
+		}
+		$names      = array();
+		$tokens     = PhpToken::tokenize( $source );
+		$is_private = false;
+		$attribute  = 0;
+		$depth      = 0;
+		// Depth of the class the place is in, or null, and whether its brace is still to come.
+		$in_class = null;
+		$is_head  = false;
+		foreach ( $tokens as $index => $token ) {
+			if ( $attribute > 0 || $token->is( T_ATTRIBUTE ) ) {
+				// Stands between the comment and what it is about.
+				$attribute += $token->is( T_ATTRIBUTE ) || '[' === $token->text ? 1 : 0;
+				$attribute -= ']' === $token->text ? 1 : 0;
+				continue;
+			}
+			if ( $token->is( T_DOC_COMMENT ) ) {
+				$is_private = 1 === preg_match( '/@access\s+private\b/', $token->text );
+				continue;
+			}
+			if ( $token->isIgnorable() || $token->is( array( T_FINAL, T_ABSTRACT, T_READONLY ) ) ) {
+				continue;
+			}
+			if ( in_array( $token->text, array( '{', '{$', '${' ), true ) ) {
+				++$depth;
+				if ( $is_head ) {
+					$in_class = $depth;
+					$is_head  = false;
+				}
+			} elseif ( '}' === $token->text ) {
+				$in_class = $in_class === $depth ? null : $in_class;
+				--$depth;
+			} elseif ( null === $in_class && $token->is( array( T_FUNCTION, T_CLASS, T_INTERFACE, T_TRAIT, T_ENUM ) ) ) {
+				$name    = current( array_filter( array_slice( $tokens, $index + 1, 4 ), static fn ( PhpToken $next ): bool => ! $next->isIgnorable() && '&' !== $next->text ) );
+				$is_name = false !== $name && $name->is( T_STRING );
+				$is_head = $is_head || ( $is_name && ! $token->is( T_FUNCTION ) );
+				if ( $is_private && $is_name ) {
+					$names[] = strtolower( $name->text );
+				}
+			}
+			$is_private = false;
+		}
+
+		return $names;
+	}
+
+	/**
+	 * Finds where a source uses functions and classes, also with their name as a text, as for a callback.
+	 *
+	 * @param string              $source PHP source.
+	 * @param array<string, true> $names  Names in lower case, as keys.
+	 * @return string[] Name and line.
+	 */
+	public static function uses_of( string $source, array $names ): array {
+		$found  = array();
+		$tokens = self::tokens( $source );
+		foreach ( $tokens as $index => $token ) {
+			$is_text = $token->is( T_CONSTANT_ENCAPSED_STRING );
+			if ( ! $is_text && ! $token->is( array( T_STRING, T_NAME_FULLY_QUALIFIED ) ) ) {
+				continue;
+			}
+			// A method, a property or a constant may have the same name.
+			$before = $tokens[ $index - 1 ] ?? null;
+			if ( null !== $before && $before->is( array( T_OBJECT_OPERATOR, T_NULLSAFE_OBJECT_OPERATOR, T_DOUBLE_COLON, T_FUNCTION, T_CONST ) ) ) {
+				continue;
+			}
+			$name = strtolower( ltrim( $is_text ? (string) strtok( self::text_of( $token->text ), ':' ) : $token->text, '\\' ) );
+			if ( isset( $names[ $name ] ) ) {
+				$found[] = "$name, line {$token->line}";
+			}
+		}
+
+		return $found;
+	}
 }

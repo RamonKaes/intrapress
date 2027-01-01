@@ -555,6 +555,36 @@ final class AssignmentsScreenTest extends WP_UnitTestCase {
 		$this->assertStringNotContainsString( 'do=add', $html );
 	}
 
+	/**
+	 * After a change the list shows the person it was about. Whoever adds the next assignment from there means somebody else, unless they choose the link with the name.
+	 */
+	public function test_the_next_assignment_is_not_for_the_same_person(): void {
+		$address = $this->send( array( 'do' => 'add' ), $this->fields( array( 'person' => 'ann' ) ) );
+		wp_parse_str( (string) wp_parse_url( $address, PHP_URL_QUERY ), $after );
+		$this->assertSame( (string) $this->ann, $after['user'] ?? '' );
+		// WordPress takes the message out of the address, so the page can also be opened again without it.
+		foreach ( array( $after, array( 'user' => (string) $this->ann ) ) as $query ) {
+			$html = $this->show( $query );
+			preg_match_all( '/<a href="([^"]*)" class="page-title-action">([^<]*)</', $html, $buttons );
+			$this->assertSame( array( 'Add Assignment', 'Add Main Location' ), $buttons[2] );
+			foreach ( $buttons[1] as $button ) {
+				wp_parse_str( (string) wp_parse_url( html_entity_decode( $button ), PHP_URL_QUERY ), $add );
+				$this->assertStringContainsString( 'name="intrapress_assignment[person]"', $this->show( $add ) );
+			}
+			preg_match_all( '/<a href="([^"]*)">(Add [a-z ]+ for [^<]*)</', $html, $links );
+			$this->assertSame( array( 'Add assignment for Ann &amp; Archer', 'Add main location for Ann &amp; Archer' ), $links[2] );
+			foreach ( $links[1] as $index => $link ) {
+				wp_parse_str( (string) wp_parse_url( html_entity_decode( $link ), PHP_URL_QUERY ), $add );
+				$form = $this->show( $add );
+				$this->assertStringContainsString( 'Ann &amp; Archer', $form );
+				$this->assertStringNotContainsString( 'name="intrapress_assignment[person]"', $form );
+				$this->assertSame( 1 === $index, ! str_contains( $form, 'name="intrapress_assignment[department]"' ) );
+			}
+		}
+		$this->assertStringNotContainsString( 'do=add&#038;user=', $this->show() );
+		$this->assertStringNotContainsString( 'do=add&#038;user=', $this->show( array( 'user' => '999999' ) ), 'Nobody is assigned who is not there.' );
+	}
+
 	public function test_help_and_the_names_of_the_options_are_there(): void {
 		$this->show( array( 'do' => 'add' ) );
 		$this->assertSame( 'Add Assignment', $GLOBALS['title'], 'What the tab of the browser says.' );

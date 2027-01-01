@@ -341,6 +341,8 @@ final class InfoPagesListTest extends WP_UnitTestCase {
 			// The filter loads the names of the areas.
 			$other = Departments::add( "Other $number" );
 			$this->page( "Below $number", $above, array( "departments-$other" ), array(), $area );
+			// Somebody has begun it, and has not chosen anything yet.
+			$this->page( "Begun $number", 0, array(), array( 'post_status' => 'draft' ), '' );
 		};
 		wp_set_current_user( Grants::administrator() );
 		$add( 0 );
@@ -351,9 +353,10 @@ final class InfoPagesListTest extends WP_UnitTestCase {
 		};
 		$show();
 		$few = Query_Count::of( $show );
-		array_map( $add, range( 2, 7 ) );
+		// All of them fit on the first page of the list.
+		array_map( $add, range( 2, 5 ) );
 		$many = Query_Count::of( $show );
-		$this->assertCount( 8, array_filter( self::rows( $html, "~<span class='post-state'>(.*?)</span>~" ), static fn ( string $states ): bool => 'More readers than above' === $states ) );
+		$this->assertCount( 6, array_filter( self::rows( $html, "~<span class='post-state'>(.*?)</span>~" ), static fn ( string $states ): bool => 'More readers than above' === $states ) );
 		$this->assertSame( array(), Query_Count::grown( $few, $many ) );
 	}
 }

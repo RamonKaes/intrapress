@@ -472,6 +472,8 @@ final class NewsListsTest extends WP_UnitTestCase {
 			$department = Departments::add( uniqid( 'Department ' ), Departments::add( uniqid( 'Division ' ) ) );
 			$location   = Locations::add( post: array( 'post_title' => uniqid( 'Location ' ) ) );
 			News::add( "department-$department-location-$location", array( "departments-$department", "location-$location" ) );
+			// Somebody has begun it, and has not chosen anything yet.
+			News::add( '', array(), array( 'post_status' => 'draft' ) );
 		};
 		$add();
 		$add();

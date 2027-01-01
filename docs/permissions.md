@@ -417,6 +417,8 @@ person in it.
 | **Users > Profile** | The own roles, granted and by position. In the profile of somebody else only for those who may read all roles, and without those in committees. |
 | **Users > All Users** | A link to the roles of a person, for the same people |
 
+**Grant Role** opens an empty form also while the list shows one person. For one more role of theirs there is a link with their name below: **Grant role to Ann**.
+
 The first two are open to everybody who may read roles in at least one area, also to somebody who is only a subscriber in WordPress.
 
 | Who | Sees |
@@ -449,6 +451,8 @@ the person is entered that way; the name behind a number in the address is not t
 - The `id` of a confirmation is that of the assignment. `status` can be set to `confirmed` or `declined`; `DELETE` withdraws the role. `first_day` and `last_day` are those on which it holds.
 - An assignment has `role` and `role_status`, for whoever may read it.
 - Whoever may not read a role gets the same answer as for one that does not exist: 403, or 401 for a visitor. Whoever may read all gets 404 for one in a committee.
+- **Both lists need the same number of queries however many entries they have,** about ten. Each entry says in the `targetHints` of its `self` link which methods whoever asks may use. The list works that out from the role it
+  has already, by the same rights its route asks for, so it is what the route says in the header `Allow`. Without that, WordPress asks the route of each entry, which reads the role again for each method: 100 entries took about 510 queries.
 
 ## Who may read the audit log
 
@@ -472,7 +476,8 @@ positions and channels there without a role in the intranet. So the export has o
 - **An assignment is refused to nobody because of the role.** Human Resources could not do their work if each Team Lead needed an administrator first.
 - **What moves rights needs the whole organization.** The parent of a department and its inheritance decide who gets the
   rights of others. A Head of Department can rename their department, but not move it. This holds in the filter through which
-  WordPress stores a parent, so for every way in which somebody who is logged in can change it.
+  WordPress stores a parent, so for every way in which somebody who is logged in can change it. The inheritance and the role of a position are fields of a term, and each way asks for the right to that field.
+  XML-RPC asks for none in particular and takes the number of a field of any term, so it neither shows nor changes the fields the plugin has for terms (`Visibility\Fields`). The REST API and the forms do.
 
 ## What is open
 

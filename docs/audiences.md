@@ -164,6 +164,9 @@ A number tells something about people: who asks for "Sales in Hamburg in the pos
 
 Whoever may see the assignments could count them. For an author the order of magnitude is what matters before publishing.
 
+**If it is nobody,** and whoever writes may know the exact number, a warning says so: in the block editor in what WordPress shows before publishing, in the classic editor in the box, and above the form once it is out.
+Nothing is refused, since a content can be meant for those who begin next week. Whoever may not know the exact number reads "fewer than 10 people, or nobody" as before, because the warning would tell them that it is nobody.
+
 **What this does not prevent.** Rounding hides a number from whoever asks once, and not from whoever asks often. They add a small group to other rules that have nothing to do with it, and see
 whether the number jumps to the next ten. In a test with 14 departments the first jump, which says that there is somebody in the group, came after 4 to 10 requests, and 120 requests gave the
 size of groups of one, two and four people, one person more or less. Repeated on another day, that shows when somebody comes or goes. And the exact number for a team counts those who are assigned to its

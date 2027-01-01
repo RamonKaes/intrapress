@@ -612,15 +612,16 @@ final class AssignmentListsTest extends WP_UnitTestCase {
 		$this->assertSame( 'organization' === $area ? 0 : 1, substr_count( $html, 'You see the assignments in your area:' ) );
 
 		$found = array();
-		preg_match_all( '/<a href="([^"]*)" class="page-title-action"/', $this->show( array( 'user' => (string) $ann ) ), $links );
+		$html  = $this->show( array( 'user' => (string) $ann ) );
+		preg_match_all( '/<a href="([^"]*)" class="page-title-action"/', $html, $links );
 		foreach ( $links[1] as $link ) {
 			wp_parse_str( (string) wp_parse_url( html_entity_decode( $link ), PHP_URL_QUERY ), $query );
 			$found[] = $query['kind'] ?? 'add';
-			// Only whoever may change all assignments of the person gets a form that names them.
-			$this->assertSame( 'organization' === $area ? (string) $ann : '', $query['user'] ?? '' );
-			$this->assertStringContainsString( 'intrapress_assignment[person]', $this->show( array_diff_key( $query, array( 'user' => 1 ) ) ), 'The button leads to a form.' );
+			$this->assertStringContainsString( 'intrapress_assignment[person]', $this->show( $query ), 'The button leads to a form that asks for the person.' );
 		}
 		$this->assertSame( $buttons, $found );
+		// Only whoever may change all assignments of the person gets links to forms that name them.
+		$this->assertSame( 'organization' === $area ? 2 : 0, preg_match_all( "/do=add&#038;user=$ann\\b/", $html ) );
 	}
 
 	public function test_several_areas_are_listed_above_the_list(): void {

@@ -781,7 +781,7 @@ final class NewsSectionsTest extends WP_UnitTestCase {
 	}
 
 	/**
-	 * Adds news of several areas, all of 2025. The numbers of the areas are those of `$areas`.
+	 * Adds news of several areas, all of 2025, the first one the newest. The numbers of the areas are those of `$areas`.
 	 *
 	 * @return array<string, string> Keys of the areas by a name.
 	 */
@@ -793,9 +793,12 @@ final class NewsSectionsTest extends WP_UnitTestCase {
 			'sales, hamburg' => "department-{$this->areas['sales']}-location-{$this->areas['hamburg']}",
 			'hr'             => 'human_resources',
 		);
+		$hour = 20;
 		foreach ( $keys as $name => $key ) {
-			$this->items[ "from $name" ]     = News::add( $key, array( 'organization' ), array( 'post_title' => "from $name", 'post_date' => '2025-02-02 12:00:00' ) ); // phpcs:ignore WordPress.Arrays.ArrayDeclarationSpacing -- One item.
-			$this->items[ "from $name, it" ] = News::add( $key, array( "department-{$this->areas['it']}" ), array( 'post_title' => "from $name, it", 'post_date' => '2025-02-01 12:00:00' ) ); // phpcs:ignore WordPress.Arrays.ArrayDeclarationSpacing -- One item.
+			// With the same date the database puts them in any order.
+			--$hour;
+			$this->items[ "from $name" ]     = News::add( $key, array( 'organization' ), array( 'post_title' => "from $name", 'post_date' => "2025-02-02 $hour:00:00" ) ); // phpcs:ignore WordPress.Arrays.ArrayDeclarationSpacing -- One item.
+			$this->items[ "from $name, it" ] = News::add( $key, array( "department-{$this->areas['it']}" ), array( 'post_title' => "from $name, it", 'post_date' => "2025-02-01 $hour:00:00" ) ); // phpcs:ignore WordPress.Arrays.ArrayDeclarationSpacing -- One item.
 		}
 
 		return $keys;

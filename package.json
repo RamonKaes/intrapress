@@ -29,6 +29,7 @@
 		"plugin-check": "npm run build:archive && wp-env run cli wp plugin check /var/www/html/wp-content/plugins/intrapress/dist/intrapress --include-experimental"
 	},
 	"overrides": {
-		"qs@6": "^6.16.1"
+		"qs@6": "^6.16.1",
+		"ws@8": "^8.23.4"
 	}
 }

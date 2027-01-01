@@ -51,6 +51,7 @@ $GLOBALS['wpdb']->query( $GLOBALS['wpdb']->prepare( 'ALTER TABLE %i AUTO_INCREME
 // The guards ask each route of the REST API for the ID of a term. If a menu item had the same number, they would find that one.
 $GLOBALS['wpdb']->query( $GLOBALS['wpdb']->prepare( 'ALTER TABLE %i AUTO_INCREMENT = 200000', $GLOBALS['wpdb']->terms ) );
 
+require_once dirname( __DIR__ ) . '/support/class-source-audit.php';
 require_once dirname( __DIR__ ) . '/support/class-rest-audit.php';
 require_once dirname( __DIR__ ) . '/support/class-table-audit.php';
 require_once dirname( __DIR__ ) . '/support/class-log-data.php';

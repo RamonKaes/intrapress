@@ -63,6 +63,7 @@ final class Plugin {
 		Blocks\Variations::register();
 		Blocks\Patterns::register();
 		Blocks\Templates::register();
+		Blocks\Log_In_Link::register();
 		Blocks\Theme_Details::register();
 		Blocks\Shortcode::register();
 		Visibility\Queries::register();

@@ -83,7 +83,7 @@ An entry that fits no row is a new row.
 ## What holds the cells
 
 - **Source files:** `SourceGuardTest` finds files that run when requested directly (Rights) and
-  declarations without `@since` (Core). The rest of the coding standards is held by
+  declarations without `@since` (Core), and `PrivateNamesTest` functions and classes that WordPress marks with `@access private`, by the source of the version the tests run with. Not seen: a private method of a class that is not marked itself, and a name that is put together. The rest of the coding standards is held by
   `composer lint` and `composer analyse`. The other questions do not apply to a file as such.
 - **Hooks for others:** `SourceGuardTest` finds callbacks nobody can remove, and hooks that are
   not documented where they fire or in [hooks.md](hooks.md). The only hook hands on no value, so
@@ -221,7 +221,7 @@ An entry that fits no row is a new row.
     by itself and never ran the checks of that file. `TermFormTest` runs `term.php` and `edit-tags.php` themselves. It takes the taxonomies and roles from the plugin and holds that whoever gets a form can
     save it, and nobody else; and it has 16 other requests of a head to that file, such as the list, another department, a new one, a deletion and a filter in the address, which stay closed.
     That a head who got the address of the form from the list was led back to that list after saving, and refused, was another finding of the handbook. The same guard asks for the link for each role.
-    Not seen: the beginning of `admin.php` with the login and the menu.
+    Not seen: the beginning of `admin.php` with the login and the menu. `ContentTypeGuardTest` takes each registered field that refuses somebody and asks as an administrator of a network, whom WordPress otherwise lets do everything: such a one could read and delete the fields of news and info pages with XML-RPC until 2027-01-01. It also sends each field of a department, a region and a position by XML-RPC, as a head, an editor and an administrator, on their own term and by the number of another one. There WordPress does not say which field it means, so until then a Head of Department could change the inheritance and the role of a position; the reading after the change found that, as the first guard always named the field. Not seen: fields of accounts, and other plugins that write fields by their number.
   - Input: one rule for each field, `Field::normalize()` and `Department_Field::normalize()`. `LocationsTest` and
     `DepartmentsTest` hold it for wrong types, unknown, too
     long and not UTF-8, and that everything offered is accepted; `RestGuardTest` tries every parameter.
@@ -243,7 +243,7 @@ An entry that fits no row is a new row.
     out of date, and broken stored values.
   - Failure: if the database does not answer, nothing is deleted. Missing: WordPress does not notice a post meta or term meta that could
     not be stored.
-  - Display: see the admin screens.
+  - Display: see the admin screens. `ContentTypeGuardTest` holds that each type with custom fields has the messages of WordPress for one that was changed or deleted in the classic editor.
   - Multisite: the suite runs on a network, `UninstallGuardTest` for a site of its own. Each site has its own
     locations. Missing: a test that looks for those of another site.
   - Core: post type, taxonomy, registered post meta, revisions and meta capabilities of WordPress.
@@ -274,7 +274,7 @@ An entry that fits no row is a new row.
   - Volume: measured with 5,000 people, 200 departments and 50 locations, see
     [data-model.md](data-model.md#assignments). Tests count the queries of each question, of the list, the profile, the list of users and the
     REST API, of both lists also for a Team Lead and a Head of Department. That the REST API read each assignment five times more for them, to say which methods are allowed, was a finding of
-    that test in step 11a, and that both lists of roles did the same was another one; `RolesControllerTest` counts them for the head and the administrator. Missing: a person with thousands of assignments, and the deletion of many accounts at once.
+    that test in step 11a, and that both lists of roles did the same was another one, see **Permissions**. Missing: a person with thousands of assignments, and the deletion of many accounts at once.
   - State: `AssignmentsTest` has assignments that begin and end without a write, days on which the clocks change, in nine cases, and places that are
     archived, drafts, in the Trash or gone. `AssignmentUpkeepTest` has deleted accounts, those deleted while the plugin was off,
     and time zones that change, also so that one day takes the moment of the next. `AssignmentListsTest` holds that a department that is moved, an inheritance that is switched, a transfer and the end of a
@@ -282,7 +282,7 @@ An entry that fits no row is a new row.
   - Failure: if the database does not answer, there is an error and never an empty list, in all classes, on the screen, in the REST
     API and in the privacy tools, also if only the tree of the departments cannot be read. A refusal names the field, and what was typed stays. Missing: a form names one mistake
     at a time; and if the database fails between the end of the old assignment and the removal of the new one, both are there.
-  - Display: see the admin screens.
+  - Display: see the admin screens. `AssignmentsScreenTest` holds that the button for the next assignment does not stay with the person the list shows, which it did.
   - Multisite: the suite runs on a network, and `AssignmentUpkeepTest` holds that somebody who leaves a site keeps the assignments of the
     others. Missing: a guard that asks the classes on two sites.
   - Core: the counterparts stand in the document. `DataModelGuardTest` holds that each column, option and user meta is documented.
@@ -312,7 +312,8 @@ An entry that fits no row is a new row.
     a cluster of databases; the daily event removes what is left. A department whose inheritance is switched off in the moment in which somebody grants
     a role below it: the role stays, as one that was granted before.
   - Volume: measured with 20,000 grants, and with 14,000 roles by position that wait, see [data-model.md](data-model.md#granted-roles). `PermissionsTest` holds that a person is read once in a
-    request, whatever is asked, `RolesScreenTest` that the lists need the same number of queries with more entries. Missing: a list of people asks for the rights of each of them one by one; nothing does so yet.
+    request, whatever is asked, `RolesScreenTest` that the lists need the same number of queries with more entries, and `RolesControllerTest` that both lists of the REST API do, for an Intranet Administrator, a Head of Department and
+    a Head of Location. It also holds that an entry of these lists says the same methods as the header `Allow` of its route, for each role that may read one and for a person with their own. Missing: a list of people asks for the rights of each of them one by one; nothing does so yet.
   - State: `GrantsTest` has deleted accounts, those deleted while the plugin was off, people who leave a site, and time zones that change.
     `LastAdministratorTest` has each way WordPress offers to delete, remove or weaken the last one, a site that is deleted with
     its last one, a time zone that is chosen after the installation, and the ways back if there is none. `InheritanceTest` has a department that
@@ -320,7 +321,7 @@ An entry that fits no row is a new row.
   - Failure: if the database does not answer, the answer is no for everybody, nobody is deleted and nothing is granted. A connection that is lost
     is an error as well and not an empty list, and no list is empty because the table could not be read. An upgrade that stops after the first administrator appoints the others the next time. Site Health names a missing table and a
     missing administrator. Missing: on a screen of WordPress somebody then reads that they are not allowed, and not that the rights cannot be read.
-  - Display: see the admin screens.
+  - Display: see the admin screens. `RolesScreenTest` holds the same for the next role.
   - Multisite: both suites run it. Each site has its own grants and its own last administrator, and nobody can be deleted from the network
     who is the last one of any site. A site can be deleted all the same: that it could not was a finding of the cross-check. The tests
     had deleted sites without an administrator only.
@@ -356,7 +357,7 @@ An entry that fits no row is a new row.
     list, and it is not kept for the next request. That WordPress keeps an empty list of terms after an error does not show the editor an empty audience, which it did. If the rights cannot be read, choosing an audience or a sender is refused as without a right. A change whose result cannot be read counts as a missing entry of the log. A refused rule keeps the REST API from saving the content at all. Missing: the box of the classic editor saves the content all the same, since WordPress knows no refusal there; the old audience stays, and the page says so.
   - Display: tried by hand on 2026-12-26 in Chromium, in English and German, with 1,280 and 320 pixels: the panel, the box and the settings with WordPress 7.2 and 6.7. With 7.2 also the
     panel with the keyboard, and as a head of a department and of a location. The cross-check went through the panel and the box again with the keyboard alone at 320 pixels: the order, the focus after a rule is added or removed, and what is spoken. Names with `&` come from the REST API as WordPress stores them, and the panel decodes them, which no
-    test holds. The plugin has no styles of its own for them. Missing: a test in a browser, and a screen reader.
+    test holds. The plugin has no styles of its own for them. Missing: a test in a browser, and a screen reader. `AudienceFieldTest` and `tests/js/audience-panel.test.js` hold the warning if nobody is reached, and that it is not shown to somebody who may not know the exact number.
   - Multisite: the suite runs on a network. Each site has its own rules, and `NetworkTest` asks for the same person and the same IDs on two sites.
   - Core: the counterparts stand in the document. `DataModelGuardTest` and `ContentTypeGuardTest` hold that the taxonomy and the option are documented and go with the uninstall.
 - **Ways to a content:** lists, search, archives, feeds, sitemaps, single pages, numbers, comments, the REST API, `admin-ajax.php`, screens, XML-RPC, menus, blocks, redirects, embeds, exports. What is done on each of them stands in
@@ -410,7 +411,7 @@ An entry that fits no row is a new row.
     a link to a file, and an item that becomes a draft and loses its audience in one step. `NewsSavingTest` holds each of them, with both editors and every change of the status. Missing: two people who publish and change the same item at the same moment. Each of them needs the right for
     what is stored when their request asks; what the other one stores after that question has been asked with the right of the other one. `NewsFormTest` has an old form that is saved after a colleague has changed sender and audience: it took back the sender. The first correction took a sender for unchanged that was chosen again after a preview, and one that was only suggested for chosen; the test has both now. A rule that was marked for a preview and taken back afterwards stayed; a preview stores neither sender nor audience now.
   - Volume: `NewsListsTest` counts the queries of a list with pictures and of the list in the admin with more items. That each picture took two queries more, and that a list without a status read all items, were findings of step 12, see [data-model.md](data-model.md#news).
-    Missing: the time on MySQL.
+    Missing: the time on MySQL. `NewsListsTest` and `InfoPagesListTest` have drafts without a sender and an audience among the rows since 2027-01-01: the list asked the database twice for each of them.
   - Channels: `ChannelsTest` holds who reads a name, who adds a channel and who chooses one, that no block, menu or address of WordPress shows a name, nor to an account without a role, that nothing gives a number, and that items keep their channels while they are off. `LeakTest` gives the hidden
     item a channel and asks for its items on every way. That the block Terms Query showed the names of all terms if it named no taxonomy, those of departments and regions included, was a finding of step 12; a query without a taxonomy finds nothing of the plugin now, which `DepartmentsTest` and `ContentTypeGuardTest` hold. Missing: channels in the quick edit in a browser, and an import.
   - Sections and blocks: `NewsSectionsTest` holds what stands in each section and for whom, that the pages of a list have the right number, that an item does not stand on a page twice, that an urgent block nobody sees leaves nothing out, that what one has shown counts for no other page, reader or site, and that an unknown section is empty. `ContentBlocksTest` holds what each block says to whom, that it says nothing
@@ -430,7 +431,7 @@ An entry that fits no row is a new row.
     with the place in the lists with the keyboard; each field has its label and its help. That WordPress 7.2 hides the reason of a refusal behind **Show details** was seen there. The list and the panels were seen with WordPress 6.7 as well. Missing for the admin: a test in a browser, a screen reader, right to left.
     The choice of a channel for a list was tried with mouse and keyboard in both versions by somebody else than its author, who found that the arrow keys chose at once, that "Undo" took two steps and that the focus was lost. The tests in `tests/js` hold what the script does with the requests of the editor. Missing: an automatic test for everything else it does, the choice of a channel included.
     The pages of the site were seen the same day with WordPress 7.2 and Twenty Twenty-Five and with 6.7 and Twenty Twenty-One, by somebody who does not know the code: lists, shortcode, archive, items and search, at 320 pixels, right to left, with the keyboard, and as the accessibility tree says them to a
-    screen reader. Missing: a real screen reader.
+    screen reader. Missing: a real screen reader. `NewsPagesTest` holds that a visitor finds a link to log in at `/news/`, and that the page is the same to the letter with and without news.
   - Multisite: the suite and the leak test run on a network. `NetworkTest` holds that every site makes its addresses again. Missing: news on two sites.
   - Core: the counterparts stand in the document: `wp_insert_post_data`, `save_post`, post states, the date panel of the block editor.
 - **Info pages:** the type, its rights and its addresses; the rules stand in [info-pages.md](info-pages.md). The module is not finished, off and not offered. Its routes, its screens and its fields are held by the guards of the REST API, of the menu and of the content types.

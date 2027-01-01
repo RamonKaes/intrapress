@@ -548,37 +548,47 @@ final class RolesControllerTest extends WP_UnitTestCase {
 	 */
 	public function test_the_lists_need_no_more_queries_for_more_entries_and_say_what_their_routes_allow(): void {
 		$add  = function ( int $number ): void {
-			$user_id = self::factory()->user->create();
-			Grants::add( $user_id, 0 === $number % 2 ? 'editor' : 'head_of_department', Scope::department( $this->sales ), '2020-01-01', $number > 2 ? Assignments::day( $number ) : '' );
-			Assignments::add(
-				$user_id,
-				array(
-					'department' => $this->sales,
-					'position'   => $this->position,
-					'last_day'   => $number > 2 ? Assignments::day( $number ) : '',
-				)
-			);
+			$last_day = $number > 2 ? Assignments::day( $number ) : '';
+			foreach ( array( 0, $this->hamburg ) as $location_id ) {
+				$user_id = self::factory()->user->create();
+				Grants::add( $user_id, 0 === $number % 2 ? 'editor' : 'head_of_department', Scope::of_place( $this->sales, $location_id ), '2020-01-01', $last_day );
+				Assignments::add(
+					$user_id,
+					array(
+						'department' => $this->sales,
+						'location'   => $location_id,
+						'position'   => $this->position,
+						'last_day'   => $last_day,
+					)
+				);
+			}
 		};
 		$seen = array();
 		$add( 1 );
 		$add( 2 );
 		$people = array(
-			'administrator' => Grants::administrator(),
-			'head'          => $this->head,
-			'limited head'  => $this->limited_head(),
+			'administrator'    => Grants::administrator(),
+			'head'             => $this->head,
+			'limited head'     => $this->limited_head(),
+			'head of location' => Grants::person( 'head_of_location', Scope::location( $this->hamburg ) ),
 		);
-		$ask    = fn ( string $path, string $about = 'department' ): WP_REST_Response => $this->send( 'GET', $path, array( $about => 'user' === $about ? $this->ann : $this->sales, 'per_page' => 100 ) ); // phpcs:ignore WordPress.Arrays.ArrayDeclarationSpacing -- One line.
-		$count  = static function () use ( $people, $ask ): array {
+		// Each asks for what they may read.
+		$lists = array(
+			'head of location' => array( 'location' => $this->hamburg ),
+			'Ann'              => array( 'user' => $this->ann ),
+		);
+		$ask   = fn ( string $path, string $who ): WP_REST_Response => $this->send( 'GET', $path, ( $lists[ $who ] ?? array( 'department' => $this->sales ) ) + array( 'per_page' => 100 ) );
+		$count = static function () use ( $people, $ask ): array {
 			$counts = array();
 			foreach ( $people as $who => $user_id ) {
 				foreach ( array( 'grants', 'confirmations' ) as $path ) {
 					wp_set_current_user( $user_id );
-					$counts[ "$who, $path" ] = Query_Count::of( static fn (): array => rest_get_server()->response_to_data( $ask( $path ), false ) );
+					$counts[ "$who, $path" ] = Query_Count::of( static fn (): array => rest_get_server()->response_to_data( $ask( $path, $who ), false ) );
 				}
 			}
 			return $counts;
 		};
-		$few    = $count();
+		$few   = $count();
 		array_map( $add, range( 3, 30, 3 ) );
 		foreach ( $count() as $case => $many ) {
 			$this->assertSame( array(), Query_Count::grown( $few[ $case ], $many ), $case );
@@ -590,15 +600,37 @@ final class RolesControllerTest extends WP_UnitTestCase {
 		foreach ( $people + array( 'Ann' => $this->ann ) as $who => $user_id ) {
 			foreach ( array( 'grants', 'confirmations' ) as $path ) {
 				wp_set_current_user( $user_id );
-				foreach ( rest_get_server()->response_to_data( $ask( $path, 'Ann' === $who ? 'user' : 'department' ), false ) as $item ) {
+				foreach ( rest_get_server()->response_to_data( $ask( $path, $who ), false ) as $item ) {
 					$request  = new WP_REST_Request( 'GET', "/intrapress/v1/$path/{$item['id']}" );
 					$expected = rest_send_allow_header( rest_do_request( $request ), rest_get_server(), $request )->get_headers()['Allow'];
 					$this->assertSame( $expected, implode( ', ', $item['_links']['self'][0]['targetHints']['allow'] ), "$who, $path, {$item['id']}" );
-					$seen[ $path ][ $expected ] = true;
+					$seen[ $path ][ $who ][ $expected ] = true;
 				}
 			}
 		}
-		$this->assertEqualSets( array( 'GET', 'GET, POST, PUT, PATCH, DELETE' ), array_keys( $seen['grants'] ) );
-		$this->assertEqualSets( array( 'GET', 'GET, DELETE', 'GET, POST, PUT, PATCH, DELETE' ), array_keys( $seen['confirmations'] ), 'Whoever is head for a limited time may take a role away but not give it.' );
+		$all  = 'GET, POST, PUT, PATCH, DELETE';
+		$some = array( 'GET', $all );
+		foreach ( array(
+			// A Head of Department gives no Heads of Department, and a Head of Location gives Editors only.
+			'grants'        => array(
+				'administrator'    => array( $all ),
+				'head'             => $some,
+				'limited head'     => $some,
+				'head of location' => $some,
+				'Ann'              => array( 'GET' ),
+			),
+			// Whoever is head for a limited time may take a role away but not give it for longer.
+			'confirmations' => array(
+				'administrator'    => array( $all ),
+				'head'             => array( $all ),
+				'limited head'     => array( 'GET, DELETE', $all ),
+				'head of location' => array( 'GET' ),
+				'Ann'              => array( 'GET' ),
+			),
+		) as $path => $expected ) {
+			foreach ( $expected as $who => $methods ) {
+				$this->assertEqualSets( $methods, array_keys( $seen[ $path ][ $who ] ?? array() ), "$who, $path" );
+			}
+		}
 	}
 }

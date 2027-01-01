@@ -214,6 +214,36 @@ final class NewsPagesTest extends WP_UnitTestCase {
 		$html = $this->page( home_url( '/?post_type=' . Post_Type::NAME ), 'archive' );
 		$this->assertStringContainsString( 'There is nothing new for you at the moment.', $html );
 		$this->assertStringNotContainsString( 'Sales', $html );
+		$this->assertStringNotContainsString( 'Log in', $html );
+	}
+
+	/**
+	 * A visitor would only read that nothing is new. What stands there instead must not say whether there is news.
+	 */
+	public function test_visitors_find_a_link_to_log_in_whether_there_is_news_or_not(): void {
+		$this->use_theme( 'twentytwentyfive' );
+		$address              = home_url( '/?post_type=' . Post_Type::NAME . '&x=%22%3E' );
+		$host                 = $_SERVER['HTTP_HOST'] ?? null; // phpcs:ignore WordPress.Security.ValidatedSanitizedInput -- Put back below.
+		$_SERVER['HTTP_HOST'] = (string) preg_replace( '~^https?://([^/]+).*$~', '$1', home_url() );
+		// Before 6.7.2 the template of the theme shows the news. Its list is a pattern, which WordPress registers when it starts.
+		$template = is_wp_version_compatible( '6.7.2' ) ? null : '<!-- wp:query {"query":{"inherit":true}} --><div class="wp-block-query"><!-- wp:query-no-results --><!-- wp:paragraph --><p>Nothing was found.</p><!-- /wp:paragraph --><!-- /wp:query-no-results --></div><!-- /wp:query -->';
+		$show     = fn (): string => $this->page( $address, 'archive', $template );
+		$link     = '<p><a href="' . esc_url( wp_login_url( $address ) ) . '">Log in to see the news that is meant for you.</a></p>';
+		$this->assertStringNotContainsString( $link, $show(), 'Somebody who sees news needs none.' );
+
+		wp_set_current_user( 0 );
+		$with = $show();
+		$this->assertSame( 1, substr_count( $with, $link ) );
+		$this->assertStringNotContainsString( 'We move in May.', $with );
+		// A list beside it, as on a home page, has none.
+		$list = Markup::of( array( array( 'core/query', array( 'queryId' => 1, 'query' => Variations::query( null ) ), Variations::blocks( null ) ) ) ); // phpcs:ignore WordPress.Arrays.ArrayDeclarationSpacing -- One list.
+		$html = do_blocks( $list );
+		$this->assertStringContainsString( 'There is nothing new for you at the moment.', $html );
+		$this->assertStringNotContainsString( 'Log in', $html );
+
+		wp_delete_post( $this->item, true );
+		$this->assertSame( $with, $show(), 'The same page without any news.' );
+		$_SERVER['HTTP_HOST'] = $host;
 	}
 
 	/**

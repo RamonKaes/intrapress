@@ -215,6 +215,44 @@ final class Term_Store {
 	}
 
 	/**
+	 * Asks once for all contents of a list what `term_ids()` would ask for each of them: whether those without a term have none. What was begun and not finished has neither sender nor audience, and there can be many of them.
+	 *
+	 * @since 0.1.0
+	 *
+	 * @param int[] $post_ids IDs of the contents.
+	 */
+	public static function prime( array $post_ids ): void {
+		$stamp = wp_cache_get_last_changed( 'posts' );
+		$asked = array();
+		foreach ( array_unique( $post_ids ) as $post_id ) {
+			foreach ( self::names() as $taxonomy ) {
+				if ( array() === get_object_term_cache( $post_id, $taxonomy ) && wp_cache_get( "without:$taxonomy:$post_id", self::GROUP ) !== $stamp ) {
+					$asked[ $post_id ][ $taxonomy ] = true;
+				}
+			}
+		}
+		if ( array() === $asked ) {
+			return;
+		}
+		$wpdb = DB::wpdb();
+		$rows = DB::rows( (string) $wpdb->prepare( 'SELECT relation.object_id AS id, kind.taxonomy FROM %i AS relation INNER JOIN %i AS kind ON kind.term_taxonomy_id = relation.term_taxonomy_id WHERE kind.taxonomy IN ( %s, %s ) AND relation.object_id IN ( ', $wpdb->term_relationships, $wpdb->term_taxonomy, ...self::names() ) . DB::numbers( array_keys( $asked ) ) . ' )' ); // phpcs:ignore WordPress.DB.PreparedSQLPlaceholders.ReplacementsWrongNumber -- The names are two.
+		if ( null === $rows ) {
+			// Each content is asked again, and says that it could not be read.
+			return;
+		}
+		foreach ( $rows as $row ) {
+			$post_id  = is_numeric( $row['id'] ?? null ) ? (int) $row['id'] : 0;
+			$taxonomy = is_string( $row['taxonomy'] ?? null ) ? $row['taxonomy'] : '';
+			unset( $asked[ $post_id ][ $taxonomy ] );
+		}
+		foreach ( $asked as $post_id => $taxonomies ) {
+			foreach ( array_keys( $taxonomies ) as $taxonomy ) {
+				wp_cache_set( "without:$taxonomy:$post_id", $stamp, self::GROUP, DAY_IN_SECONDS );
+			}
+		}
+	}
+
+	/**
 	 * Returns the keys for which a condition holds, also those no content has any more.
 	 *
 	 * @since 0.1.0

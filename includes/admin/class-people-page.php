@@ -97,11 +97,15 @@ final class People_Page {
 	 *
 	 * @since 0.1.0
 	 *
-	 * @param People_List_Table     $table   List.
-	 * @param array<string, string> $buttons Text of each button to its address.
-	 * @param string                $message What was done, or an empty text.
+	 * After a change the list is limited to the person it was about. So the buttons beside the heading never take a person from the list, or whoever wants to go on with the
+	 * next one would change the last one again. What is added for the person of the list stands below, with their name.
+	 *
+	 * @param People_List_Table     $table      List.
+	 * @param array<string, string> $buttons    Text of each button to its address.
+	 * @param string                $message    What was done, or an empty text.
+	 * @param array<string, string> $for_person Text of each link for the person the list is limited to, to its address.
 	 */
-	public static function begin( People_List_Table $table, array $buttons, string $message ): void {
+	public static function begin( People_List_Table $table, array $buttons, string $message, array $for_person = array() ): void {
 		echo '<div class="wrap"><h1 class="wp-heading-inline">' . esc_html( get_admin_page_title() ) . '</h1>';
 		foreach ( $buttons as $text => $address ) {
 			printf( ' <a href="%1$s" class="page-title-action">%2$s</a>', esc_url( $address ), esc_html( $text ) );
@@ -122,6 +126,13 @@ final class People_Page {
 		}
 		if ( '' !== $table->error() ) {
 			wp_admin_notice( esc_html( $table->error() ), array( 'type' => 'error' ) );
+		}
+		if ( array() !== $for_person ) {
+			$links = array();
+			foreach ( $for_person as $text => $address ) {
+				$links[] = sprintf( '<a href="%1$s">%2$s</a>', esc_url( $address ), esc_html( $text ) );
+			}
+			echo '<p>' . implode( ' | ', $links ) . '</p>'; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Escaped above.
 		}
 	}
 

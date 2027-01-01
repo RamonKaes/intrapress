@@ -10,7 +10,6 @@ namespace IntraPress\Blocks;
 
 use IntraPress\News\Post_Type;
 use WP_Block;
-use WP_Block_Supports;
 use WP_Post;
 use WP_Query;
 
@@ -35,13 +34,22 @@ final class Theme_Details {
 	private static int $shown = 0;
 
 	/**
-	 * Each text that is being made, the innermost last: the same as it was before it, the item that gets the details above it, or null, the list of the page with the place in it, and the block the text stands in.
+	 * Each text that is being made, the innermost last: the same as it was before it, the item that gets the details above it, or null, and the list of the page with the place in it.
 	 *
 	 * @since 0.1.0
 	 *
-	 * @var list<array{shown: int, post: WP_Post|null, query: mixed, place: int, block: mixed}>
+	 * @var list<array{shown: int, post: WP_Post|null, query: mixed, place: int}>
 	 */
 	private static array $before_text = array();
+
+	/**
+	 * Whether the block for the text of an item is rendered and has not taken its text yet.
+	 *
+	 * @since 0.1.0
+	 *
+	 * @var bool
+	 */
+	private static bool $is_awaited = false;
 
 	/**
 	 * Query whose loop has gone on to an item last.
@@ -94,6 +102,36 @@ final class Theme_Details {
 		add_filter( 'render_block_core/post-excerpt', array( self::class, 'add_to_excerpt_block' ), 20, 3 );
 		add_filter( 'render_block_intrapress/sender', array( self::class, 'note_block' ), PHP_INT_MAX, 3 );
 		add_action( 'the_post', array( self::class, 'go_on' ), 10, 2 );
+		// Behind all others, so that it is around what they make of the block.
+		add_filter( 'register_block_type_args', array( self::class, 'await_text' ), PHP_INT_MAX, 2 );
+	}
+
+	/**
+	 * Has the block for the text of an item say that the next text is its own. WordPress sends that through the same filter as any other text and does not hand over the block.
+	 *
+	 * @since 0.1.0
+	 *
+	 * @param mixed $arguments Arguments of the block type; another plugin may have made something else of them.
+	 * @param mixed $name      Name of the block type.
+	 * @return mixed
+	 */
+	public static function await_text( mixed $arguments, mixed $name = '' ): mixed {
+		$render = is_array( $arguments ) ? $arguments['render_callback'] ?? null : null;
+		if ( 'core/post-content' !== $name || ! is_array( $arguments ) || ! is_callable( $render ) ) {
+			return $arguments;
+		}
+		$arguments['render_callback'] = static function ( mixed ...$given ) use ( $render ): mixed {
+			$before           = self::$is_awaited;
+			self::$is_awaited = true;
+			try {
+				return $render( ...$given );
+			} finally {
+				// Without a text, such as for an item in itself, nobody has taken it.
+				self::$is_awaited = $before;
+			}
+		};
+
+		return $arguments;
 	}
 
 	/**
@@ -167,8 +205,8 @@ final class Theme_Details {
 	 * @return mixed
 	 */
 	public static function begin_content( mixed $text ): mixed {
-		$block    = WP_Block_Supports::$block_to_render;
-		$is_block = is_array( $block ) && 'core/post-content' === ( $block['blockName'] ?? '' ) && ( end( self::$before_text )['block'] ?? null ) !== $block;
+		$is_block         = self::$is_awaited;
+		self::$is_awaited = false;
 		// This block takes the text that was set up last. After a list in a list it is that of another item than the one WordPress names, and no loop is left.
 		$post = $is_block ? self::$last ?? get_post() : get_post();
 
@@ -179,7 +217,6 @@ final class Theme_Details {
 			'post'  => $is_block || self::is_in_list() ? $post : null,
 			'query' => $query,
 			'place' => $query instanceof WP_Query ? $query->current_post : -1,
-			'block' => $block,
 		);
 		// Shortcodes for boxes and tabs send what is in them through the same filter. The sender stands above the whole text already.
 		self::$shown = $post->ID ?? 0;

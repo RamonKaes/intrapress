@@ -149,13 +149,24 @@ final class Grants_Screen {
 			return;
 		}
 
-		$buttons = array();
-		$areas   = Access::areas( get_current_user_id(), Module::Grants, Right::Edit );
+		$buttons    = array();
+		$for_person = array();
+		$areas      = Access::areas( get_current_user_id(), Module::Grants, Right::Edit );
 		if ( is_array( $areas ) && array() !== $areas ) {
+			$buttons[ __( 'Grant Role', 'intrapress' ) ] = self::url( array( 'do' => 'add' ) );
 			$user_id                                     = self::$table->user_id();
-			$buttons[ __( 'Grant Role', 'intrapress' ) ] = self::url( array( 'do' => 'add' ) + ( 0 === $user_id ? array() : array( 'user' => $user_id ) ) );
+			// The form takes a person from the address only for those who may see all of their roles.
+			if ( 0 !== $user_id && current_user_can( Capabilities::READ_GRANTS, $user_id ) && is_user_member_of_blog( $user_id ) ) {
+				/* translators: %s: name of a person. */
+				$for_person[ sprintf( __( 'Grant role to %s', 'intrapress' ), People_List_Table::name( $user_id ) ) ] = self::url(
+					array(
+						'do'   => 'add',
+						'user' => $user_id,
+					)
+				);
+			}
 		}
-		People_Page::begin( self::$table, $buttons, self::message() );
+		People_Page::begin( self::$table, $buttons, self::message(), $for_person );
 		self::$table->say_areas();
 		People_Page::show( self::$table, self::PAGE );
 	}

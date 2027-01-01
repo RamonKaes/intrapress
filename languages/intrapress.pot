@@ -1,4 +1,4 @@
-# Copyright (C) 2026 Ramon Kaes
+# Copyright (C) 2027 Ramon Kaes
 # This file is distributed under the GPL-2.0-or-later.
 msgid ""
 msgstr ""
@@ -8,7 +8,7 @@ msgstr ""
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "MIME-Version: 1.0\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
-"POT-Creation-Date: 2026-12-31T18:49:51+00:00\n"
+"POT-Creation-Date: 2027-01-01T08:34:37+00:00\n"
 "Project-Id-Version: IntraPress 0.1.0\n"
 "Report-Msgid-Bugs-To: https://wordpress.org/support/plugin/intrapress\n"
 "X-Domain: intrapress\n"
@@ -304,6 +304,16 @@ msgstr ""
 #. translators: %s: name of a role.
 #, php-format
 msgid "The role %s that comes with the position was declined. The person is assigned without it."
+msgstr ""
+
+#. translators: %s: name of a person.
+#, php-format
+msgid "Add assignment for %s"
+msgstr ""
+
+#. translators: %s: name of a person.
+#, php-format
+msgid "Add main location for %s"
 msgstr ""
 
 msgid "Overview"
@@ -868,6 +878,11 @@ msgstr ""
 msgid "Role withdrawn."
 msgstr ""
 
+#. translators: %s: name of a person.
+#, php-format
+msgid "Grant role to %s"
+msgstr ""
+
 msgid "A role says what somebody may do in the intranet, in which area, and from when to when. It has nothing to do with the role of their account in WordPress."
 msgstr ""
 
@@ -989,6 +1004,12 @@ msgid "Info page scheduled for %1$s, %2$s."
 msgstr ""
 
 msgid "Info page updated."
+msgstr ""
+
+msgid "Custom field updated."
+msgstr ""
+
+msgid "Custom field deleted."
 msgstr ""
 
 msgid "Info page restored to an earlier revision."
@@ -2137,6 +2158,9 @@ msgstr ""
 msgid "You are not allowed to know how many people this audience has."
 msgstr ""
 
+msgid "Reaches nobody now. Whoever belongs to the audience later will see it."
+msgstr ""
+
 #. translators: %s: number.
 #, php-format
 msgid "Reaches fewer than %s people now, or nobody."
@@ -2529,6 +2553,9 @@ msgid "WP-CLI"
 msgstr ""
 
 msgid "Scheduled task"
+msgstr ""
+
+msgid "Log in to see the news that is meant for you."
 msgstr ""
 
 #. translators: %s: name of a list, such as "News for Everybody".

@@ -196,7 +196,7 @@ final class Assignments_Screen {
 			return;
 		}
 
-		People_Page::begin( self::$table, self::buttons( self::$table->user_id() ), self::message() );
+		People_Page::begin( self::$table, self::buttons(), self::message(), self::links_for( self::$table->user_id() ) );
 		self::$table->say_areas();
 		People_Page::show( self::$table, self::PAGE );
 	}
@@ -206,24 +206,52 @@ final class Assignments_Screen {
 	 *
 	 * @since 0.1.0
 	 *
-	 * @param int $user_id ID of the person the list is limited to, or 0.
 	 * @return array<string, string> Text of each button to its address.
 	 */
-	private static function buttons( int $user_id ): array {
-		$is_everywhere = current_user_can( Capabilities::EDIT_ASSIGNMENTS, $user_id );
+	private static function buttons(): array {
+		$is_everywhere = current_user_can( Capabilities::EDIT_ASSIGNMENTS, 0 );
 		$areas         = Access::areas( get_current_user_id(), Module::Assignments, Right::Edit );
 		$types         = array_diff( $areas instanceof WP_Error ? array() : array_column( array_column( $areas, 'type' ), 'value' ), array( Scope_Type::Organization->value ) );
 		if ( ! $is_everywhere && array() === $types ) {
 			return array();
 		}
-		// The form takes a person from the address only for those who may change all of their assignments.
-		$parameters = array( 'do' => 'add' ) + ( $is_everywhere && 0 !== $user_id ? array( 'user' => $user_id ) : array() );
-		$buttons    = array( __( 'Add Assignment', 'intrapress' ) => self::url( $parameters ) );
+		$buttons = array( __( 'Add Assignment', 'intrapress' ) => self::url( array( 'do' => 'add' ) ) );
 		if ( $is_everywhere || in_array( Scope_Type::Location->value, $types, true ) ) {
-			$buttons[ __( 'Add Main Location', 'intrapress' ) ] = self::url( $parameters + array( 'kind' => 'main_location' ) );
+			$buttons[ __( 'Add Main Location', 'intrapress' ) ] = self::url(
+				array(
+					'do'   => 'add',
+					'kind' => 'main_location',
+				)
+			);
 		}
 
 		return $buttons;
+	}
+
+	/**
+	 * Returns the links to add something for the person the list is limited to. The form takes a person from the address only for those who may change all of their assignments.
+	 *
+	 * @since 0.1.0
+	 *
+	 * @param int $user_id ID of the person, or 0.
+	 * @return array<string, string> Text of each link to its address.
+	 */
+	private static function links_for( int $user_id ): array {
+		if ( 0 === $user_id || ! current_user_can( Capabilities::EDIT_ASSIGNMENTS, $user_id ) || ! is_user_member_of_blog( $user_id ) ) {
+			return array();
+		}
+		$name       = People_List_Table::name( $user_id );
+		$parameters = array(
+			'do'   => 'add',
+			'user' => $user_id,
+		);
+
+		return array(
+			/* translators: %s: name of a person. */
+			sprintf( __( 'Add assignment for %s', 'intrapress' ), $name )    => self::url( $parameters ),
+			/* translators: %s: name of a person. */
+			sprintf( __( 'Add main location for %s', 'intrapress' ), $name ) => self::url( $parameters + array( 'kind' => 'main_location' ) ),
+		);
 	}
 
 	/**

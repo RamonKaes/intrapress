@@ -10,6 +10,7 @@ namespace IntraPress\Admin;
 
 use IntraPress\Assignments\Labels;
 use IntraPress\Audience\Audiences;
+use IntraPress\Audience\Publication;
 use IntraPress\Audience\Reach;
 use IntraPress\Audience\Rule;
 use IntraPress\Audience\Senders;
@@ -42,12 +43,48 @@ final class Audience_Box {
 	private const FORM = 'intrapress_audience';
 
 	/**
-	 * Registers the hook.
+	 * Registers the hooks.
 	 *
 	 * @since 0.1.0
 	 */
 	public static function register(): void {
 		add_action( 'add_meta_boxes', array( self::class, 'add' ) );
+		add_action( 'admin_notices', array( self::class, 'warn' ) );
+	}
+
+	/**
+	 * Says above the form that what was just saved is out and reaches nobody. WordPress asks nothing before it publishes from this form, and on a narrow screen the box is far below. The block editor says it before.
+	 *
+	 * @since 0.1.0
+	 */
+	public static function warn(): void {
+		$screen = get_current_screen();
+		$post   = get_post();
+		// phpcs:ignore WordPress.Security.NonceVerification.Recommended -- Nothing is changed; WordPress puts it into the address after it has saved.
+		if ( ! isset( $_GET['message'] ) || 'post' !== $screen?->base || $screen->is_block_editor() || ! $post instanceof WP_Post || ! in_array( $post->post_type, Audiences::types(), true ) || ! Publication::is_out( $post->post_status ) || ! current_user_can( 'edit_post', $post->ID ) ) {
+			return;
+		}
+		$rules = Audiences::of( $post->ID );
+		$reach = $rules instanceof WP_Error ? $rules : self::reach( $rules, $post );
+		// Without a rule there is nobody who could belong to it later.
+		if ( array() !== $rules && $reach instanceof Reach && $reach->is_nobody() ) {
+			wp_admin_notice( esc_html( Reach::warning() ), array( 'type' => 'warning' ) );
+		}
+	}
+
+	/**
+	 * Returns how many people the rules of a content reach, as far as whoever is logged in may know it.
+	 *
+	 * @since 0.1.0
+	 *
+	 * @param Rule[]  $rules Rules.
+	 * @param WP_Post $post  Content.
+	 * @return Reach|WP_Error
+	 *
+	 * @phpstan-param list<Rule> $rules
+	 */
+	private static function reach( array $rules, WP_Post $post ): Reach|WP_Error {
+		return Reach::for_user( get_current_user_id(), $rules, Capabilities::may_change_audience( $post->ID ) );
 	}
 
 	/**
@@ -184,8 +221,16 @@ final class Audience_Box {
 			);
 		}
 		echo '</fieldset>';
-		$reach = Reach::for_user( get_current_user_id(), $rules, Capabilities::may_change_audience( $post->ID ) );
-		if ( $reach instanceof Reach ) {
+		$reach = self::reach( $rules, $post );
+		if ( $reach instanceof Reach && $reach->is_nobody() ) {
+			wp_admin_notice(
+				esc_html( Reach::warning() ),
+				array(
+					'type'               => 'warning',
+					'additional_classes' => array( 'inline' ),
+				)
+			);
+		} elseif ( $reach instanceof Reach ) {
 			echo '<p>' . esc_html( $reach->text() ) . '</p>';
 		}
 		self::show_offer( $post );
