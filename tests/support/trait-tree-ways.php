@@ -227,6 +227,16 @@ trait Tree_Ways {
 				$GLOBALS['post'] = get_post( $id ); // phpcs:ignore WordPress.WP.GlobalVariablesOverride.Prohibited -- As in the loop.
 				return do_blocks( self::block( 'core/breadcrumbs' ) );
 			};
+			// With each number that somebody can send along.
+			foreach ( array( 'page', 'cpage', 'paged' ) as $number ) {
+				$ways[ "tree, breadcrumbs of $place, $number" ] = static function () use ( $id, $number ): string {
+					$GLOBALS['post'] = get_post( $id ); // phpcs:ignore WordPress.WP.GlobalVariablesOverride.Prohibited -- As in the loop.
+					set_query_var( $number, 2 );
+					$html = do_blocks( self::block( 'core/breadcrumbs' ) . self::block( 'core/breadcrumbs', array( 'showHomeItem' => false, 'showCurrentItem' => false ) ) ); // phpcs:ignore WordPress.Arrays.ArrayDeclarationSpacing -- A pair.
+					set_query_var( $number, 0 );
+					return $html;
+				};
+			}
 		}
 		if ( Info_Pages::NAME !== $type ) {
 			return $ways;

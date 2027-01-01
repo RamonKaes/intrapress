@@ -139,10 +139,17 @@ final class Breadcrumbs {
 		}
 		// The questions of the block, in its order. Only after them does it look at the post.
 		$page = is_home() || is_front_page() || is_search() || is_404() || is_archive() ? null : self::page( $block['postId'] );
-		$end  = ( self::number() > 1 ? 2 : 1 ) - ( empty( $block['showCurrentItem'] ) ? 1 : 0 );
-		if ( null !== $page && count( $items ) > $start + $end ) {
-			array_splice( $items, $start, count( $items ) - $start - $end, self::before( $page ) );
+		if ( null === $page ) {
+			return $items;
 		}
+		// The items for the page itself have its address or none. To count them instead would leave one of the pages above as soon as WordPress counts in another way, and a gap would say that it is hidden.
+		$items = array_values( $items );
+		$own   = get_permalink( $page );
+		$end   = count( $items );
+		while ( $end > $start && is_array( $items[ $end - 1 ] ) && ( $items[ $end - 1 ]['url'] ?? $own ) === $own ) {
+			--$end;
+		}
+		array_splice( $items, $start, $end - $start, self::before( $page ) );
 
 		return $items;
 	}
@@ -162,16 +169,15 @@ final class Breadcrumbs {
 	}
 
 	/**
-	 * Returns the number of the part that is shown, of a list or of a long text.
+	 * Returns the number of the part that is shown, of a list or of a long text and its comments. WordPress asks for them by different names.
 	 *
 	 * @since 0.1.0
 	 *
+	 * @param bool $is_list Whether a list is shown.
 	 * @return int
 	 */
-	private static function number(): int {
-		$number = static fn ( mixed $value ): int => is_numeric( $value ) ? (int) $value : 0;
-
-		return max( $number( get_query_var( 'page' ) ), $number( get_query_var( 'cpage' ) ), $number( get_query_var( 'paged' ) ) );
+	private static function number( bool $is_list ): int {
+		return max( array_map( static fn ( string $name ): int => is_numeric( get_query_var( $name ) ) ? (int) get_query_var( $name ) : 0, $is_list ? array( 'paged' ) : array( 'page', 'cpage' ) ) );
 	}
 
 	/**
@@ -190,7 +196,7 @@ final class Breadcrumbs {
 			return '';
 		}
 		$items   = self::before( $page );
-		$number  = self::number();
+		$number  = self::number( null === $page );
 		$last    = null === $page ? array( 'label' => Senders::name( $area ) ) : array( 'label' => Places::title( $page ) );
 		$address = null === $page && null !== $area ? Area_Page::link( Senders::key( $area ) ) : (string) get_permalink( $id );
 		if ( $number > 1 ) {

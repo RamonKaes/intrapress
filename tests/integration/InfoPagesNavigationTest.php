@@ -472,6 +472,11 @@ final class InfoPagesNavigationTest extends WP_UnitTestCase {
 		$this->go_to( get_permalink( $below ) . '2/' );
 		$this->assertSame( array( 'Home', 'Info Pages', 'Sales', 'First', 'Below', '[Page 2]' ), $way() );
 		$this->assertSame( array( 'Home', 'Info Pages', 'Sales', 'First', 'Below' ), $way( array( 'showCurrentItem' => false ) ) );
+		// The number of a page of a list is none of a page. WordPress leads to another address then, but not if it was sent by a form.
+		$this->go_to( add_query_arg( 'paged', 2, get_permalink( $below ) ) );
+		$this->assertSame( array( 'Home', 'Info Pages', 'Sales', 'First', '[Below]' ), $way() );
+		$this->assertSame( array( 'Info Pages', 'Sales', 'First' ), $way( array( 'showHomeItem' => false, 'showCurrentItem' => false ) ) ); // phpcs:ignore WordPress.Arrays.ArrayDeclarationSpacing -- A pair.
+		$this->assertSame( array( 'Info Pages', 'Sales', 'First', '[Below]' ), self::way( self::show( 0, array(), 'intrapress/breadcrumbs' ) ) );
 		$this->go_to( Area_Page::link( $this->key( 'sales' ) ) );
 		$this->assertSame( array( 'Home', 'Info Pages', '[Sales]' ), $way() );
 		$this->assertSame( array( 'Info Pages' ), $way( array( 'showHomeItem' => false, 'showCurrentItem' => false ) ) ); // phpcs:ignore WordPress.Arrays.ArrayDeclarationSpacing -- A pair.
