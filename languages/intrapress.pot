@@ -8,7 +8,7 @@ msgstr ""
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "MIME-Version: 1.0\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
-"POT-Creation-Date: 2027-01-02T06:18:15+00:00\n"
+"POT-Creation-Date: 2027-01-02T08:55:47+00:00\n"
 "Project-Id-Version: IntraPress 0.1.0\n"
 "Report-Msgid-Bugs-To: https://wordpress.org/support/plugin/intrapress\n"
 "X-Domain: intrapress\n"
@@ -2739,6 +2739,9 @@ msgid "Info pages: %s"
 msgstr ""
 
 msgid "An info page can only stand below another info page."
+msgstr ""
+
+msgid "The page above has an area that this version does not know. Nothing can be put below it."
 msgstr ""
 
 msgid "Several areas are stored for the page above. Nothing can be put below it until one of them is chosen there."

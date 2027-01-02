@@ -33,21 +33,30 @@ stores the rest. The page above is asked for under the lock, see [visibility.md]
 
 If a page gets another area, the pages below it stay in the old one. They and the page itself then go where they belong, on every way:
 
-- **The pages below it move up,** as if the page had been deleted: below the one above it if that has their area or none, otherwise to the top. Those in the Trash as well, or one could come out of it below a page of another area. Their date stays, since nobody has changed them.
+- **The pages below it move up,** as if the page had been deleted: below the next one above it that has their area or none, or to the top if there is none. Those in the Trash as well, or one could come out of it below a page of another area. Their date stays, since nobody has changed them.
 - **The page itself goes to the top,** or below a page of the new area if one is chosen in the same step. The REST API refuses a page above that does not fit; the form puts the page at the top then, and says so. The parent that was shown and is sent back is no choice.
 - **A page that fits already stays,** and so does one below it. That is so if the page had no area before.
-- **What somebody sees above the page counts,** as everywhere in a [tree with hidden contents](visibility.md#contents-below-others): the page stays below that one or leaves it, as the form and the panel say.
+- **What somebody sees counts,** as everywhere in a [tree with hidden contents](visibility.md#contents-below-others). The page stays below the one that is shown above it or leaves it, as the form and the panel say, and each page below it goes below the next one above that is shown and fits. Only pages that are hidden from them go by all pages above.
 
-Nothing is moved before area and audience are both stored. **If one of them is refused, the page keeps its place,** and so do those below it. A page that had no area has none again then. If a request dies in between, the next one that saves the page, or one right above or below it, puts the rest right. What still stands below a page of another area goes below the next one above it that fits, or to the top: where it would be if the page in between were deleted. So nobody finds a page somewhere else after saving because of something they do not see. If it dies while the area itself is stored, the page can have both, see [below](#a-page-with-two-areas). That a page above cannot be seen is no reason to refuse anything, or the answer would tell of it.
+Nothing is moved before area and audience are both stored. **If one of them is refused, the page keeps its place,** and so do those below it. A page that had no area has none again then. That a page above cannot be seen is no reason to refuse anything, or the answer would tell of it.
+
+**What does not fit is put right by the next one who saves.** If a request dies after the area was stored, or a program writes the tables itself, pages of two areas stand below each other. Whoever saves a page puts right that page and everything below it, however far down. Whoever deletes one does the same for the page that was shown above it. If none was, nothing is looked at until somebody saves there: whatever moved then could tell of a hidden one. Each goes below the next one above it that is shown and fits, or to the top. What fits stays where it is, if everything between it and the next one above that is shown fits as well. What moves goes where it would go if all pages that are hidden from whoever saves had been deleted, so nobody can tell from it that there are any. The answer and the [log](audit-log.md) do not say that something has moved.
+
+**A page in the Trash counts as any other above it.** What fits below it stays there and is back in its place if that page is restored, as in WordPress. Until then it is shown at the top, so the form says that it goes there. The block editor sends that it stands at the top, so with it the page stays there.
+
+**A page without an area keeps what stands above and below it together,** also if it is hidden from whoever saves. Nobody has said yet where it belongs, and a tree from an import would fall apart. So does one with two areas, or with an area that only a later version knows. A page can be shown below one of another area until the one in between has got its area.
+
+If the request dies while the area itself is stored, the page can have both, see [below](#a-page-with-two-areas).
 
 #### A page with two areas
 
 Who may change it and what is possible stands in [audiences.md](audiences.md#a-content-with-two-senders). Its place is the same until somebody has chosen one of the two:
 
-- **Saving moves nothing,** neither the page nor those below it. It can go to the top, but not below another page, and no other page below it: nobody can say whether they belong to the same area.
+- **Saving it moves nothing,** neither the page nor those below it. It can go to the top, but not below another page, and no other page below it: nobody can say whether they belong to the same area.
 - **Once one is chosen, the rules above count.** With the old area everything fits and stays. With the new one the page goes to the top and those below it move up, as if the first request had not died. Both editors say so before, and the block editor sends no page above unless somebody has chosen one.
 - It is not among the pages that can be chosen as the one above, nor in the filter of the list. The form of a page below it says where that one stands.
 - **A page below it that gets another area stays as well,** whichever that is, unless it is moved in the same step. If it left with some areas only, it would tell which two are stored above it. The block editor moves it to the top with every other area. What does not fit goes up once one is chosen for the page above.
+- **Nothing is put below it** that was not shown there before, also if somebody saves a page further up and something has to move.
 
 ## What a new page begins with
 
@@ -201,12 +210,12 @@ WordPress shows a page of any type but its own as an entry of a blog: with the d
 ## How readers find their way
 
 Readers go through the pages area by area. Only published pages are part of it, also for those who see drafts: the navigation shows an editor what the others get. Whoever does not see a page finds no trace of it. **Everything below asks one place,** `Info_Pages\Branches`, so the
-navigation, the breadcrumbs and the list of an area cannot say different things.
+navigation, the breadcrumbs and the list of an area say the same.
 
 - **A page stands below the next one above it that is published and that somebody sees,** or at the top. The levels in between are not mentioned, neither one that is hidden nor a draft. See [contents below others](visibility.md#contents-below-others).
 - **The order is that of the pages:** by their number, then by title, then by ID.
 - **If the database does not answer,** the lists are empty and an area answers with 404. The REST API says so.
-- **Pages in a circle are all there.** An import can bring such a circle. The one the order comes to first stands at the top then.
+- **Pages in a circle are all there.** An import can bring such a circle. The one the order comes to first stands at the top then, and the breadcrumbs of each have all the others before it. Whoever saves one of them opens the circle.
 - **A page with two areas is in none of them,** as in every [list of an area](audiences.md#the-sender).
 
 ### The navigation of an area

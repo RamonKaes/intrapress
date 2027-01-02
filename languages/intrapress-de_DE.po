@@ -6,7 +6,7 @@ msgstr ""
 "Language-Team: German\n"
 "Last-Translator: Ramon Kaes\n"
 "MIME-Version: 1.0\n"
-"PO-Revision-Date: 2027-01-02T06:18:17+00:00\n"
+"PO-Revision-Date: 2027-01-02T08:55:50+00:00\n"
 "POT-Creation-Date: 2026-12-22T18:59:36+00:00\n"
 "Plural-Forms: nplurals=2; plural=(n != 1);\n"
 "Project-Id-Version: IntraPress 0.1.0\n"
@@ -2740,6 +2740,9 @@ msgstr "Infoseiten: %s"
 
 msgid "An info page can only stand below another info page."
 msgstr "Eine Infoseite kann nur unter einer anderen Infoseite stehen."
+
+msgid "The page above has an area that this version does not know. Nothing can be put below it."
+msgstr "Die übergeordnete Seite hat einen Bereich, den diese Version nicht kennt. Unter ihr kann nichts stehen."
 
 msgid "Several areas are stored for the page above. Nothing can be put below it until one of them is chosen there."
 msgstr "Für die übergeordnete Seite sind mehrere Bereiche gespeichert. Erst wenn dort einer davon gewählt ist, kann etwas unter ihr stehen."
