@@ -129,7 +129,7 @@ final class InfoPagesTreesTest extends WP_UnitTestCase {
 				$next = $above[ $next ];
 			}
 			$status = 1 === preg_match( '/^h?t/', explode( ' ', $tree )[ $number ] ) ? 'trash' : 'publish';
-			$wpdb->update( $wpdb->posts, array( 'post_parent' => $ids[ $next ] ?? 0, 'post_status' => $status ), array( 'ID' => $id ) ); // phpcs:ignore WordPress.Arrays.ArrayDeclarationSpacing -- One statement.
+			$wpdb->update( $wpdb->posts, array( 'post_parent' => null === $next ? 0 : $ids[ $next ], 'post_status' => $status ), array( 'ID' => $id ) ); // phpcs:ignore WordPress.Arrays.ArrayDeclarationSpacing -- One statement.
 		}
 		array_map( 'clean_post_cache', $ids );
 
