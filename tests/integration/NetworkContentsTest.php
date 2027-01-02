@@ -12,12 +12,16 @@ use IntraPress\Audience\Audiences;
 use IntraPress\Audience\Term_Store;
 use IntraPress\Database\Installer;
 use IntraPress\Database\Term_Map;
+use IntraPress\Info_Pages\Page_Areas;
+use IntraPress\Info_Pages\Post_Type as Info_Page;
+use IntraPress\Options;
 use IntraPress\Permissions\Grants;
 use IntraPress\Tests\Support\Assignments;
 use IntraPress\Tests\Support\Departments;
 use IntraPress\Tests\Support\Locations;
 use IntraPress\Tests\Support\Notices;
 use WP_Error;
+use WP_REST_Request;
 use WP_UnitTest_Factory;
 use WP_UnitTestCase;
 
@@ -131,6 +135,50 @@ final class NetworkContentsTest extends WP_UnitTestCase {
 		$this->assertSame( $own, $all() );
 		wp_set_current_user( 0 );
 		Notices::unregister();
+	}
+
+	/**
+	 * Two sites with info pages of the same IDs in the same area, of which another one is hidden on each. A program can ask both in one request.
+	 */
+	public function test_the_lists_of_info_pages_are_those_of_the_site(): void {
+		$person = self::factory()->user->create();
+		$author = self::factory()->user->create( array( 'role' => 'administrator' ) );
+		$add    = static function ( string $site, int $hidden ) use ( $author ): void {
+			// Whoever is logged in would be asked for the right, and would get a draft of their own.
+			wp_set_current_user( 0 );
+			foreach ( array( 710001, 710002, 710003, 710004 ) as $level => $id ) {
+				wp_insert_post( array( 'import_id' => $id, 'post_type' => Info_Page::NAME, 'post_title' => "$site " . ( $level + 1 ), 'post_status' => 'publish', 'post_author' => $author, 'post_parent' => 0 === $level ? 0 : $id - 1 ) ); // phpcs:ignore WordPress.Arrays.ArrayDeclarationSpacing -- One page.
+				Notices::send_as( $id, 'organization' );
+				wp_set_object_terms( $id, $id === $hidden ? 'committee-4' : 'organization', Audiences::TAXONOMY );
+			}
+		};
+		$show   = static function () use ( $person ): array {
+			wp_set_current_user( $person );
+			$GLOBALS['post'] = get_post( 710004 ); // phpcs:ignore WordPress.WP.GlobalVariablesOverride.Prohibited -- As in the loop.
+			$shown           = array();
+			foreach ( array( 'info-pages {"hasAllLevels":true}', 'breadcrumbs', 'info-pages {"area":"organization"}' ) as $block ) {
+				$shown[] = trim( (string) preg_replace( '/\s+/', ' ', wp_strip_all_tags( str_replace( '<', ' <', do_blocks( "<!-- wp:intrapress/$block /-->" ) ) ) ) );
+			}
+			unset( $GLOBALS['post'] );
+
+			return array( ...$shown, array_keys( Page_Areas::names() ), array_column( rest_do_request( new WP_REST_Request( 'GET', '/intrapress/v1/info-page-areas' ) )->get_data(), 'key' ) );
+		};
+		Assignments::add( $person, array( 'location' => Locations::add() ) );
+		$add( 'Own', 710002 );
+		$own = array( 'Own 1 Own 3 Own 4', 'Info Pages › Organization › Own 1 › Own 3 › Own 4', 'Own 1 Own 3 Own 4', array( 'organization' ), array( 'organization' ) );
+		$this->assertSame( $own, $show() );
+		switch_to_blog( self::$other );
+		update_option( Options::MODULE_INFO_PAGES, '1' );
+		$add( 'Other', 710003 );
+		add_user_to_blog( self::$other, $person, 'subscriber' );
+		$this->assertSame( array( '', '', '', array(), array() ), $show(), 'Without an assignment there.' );
+		Assignments::add( $person, array( 'location' => Locations::add() ) );
+		$this->assertSame( array( 'Other 1 Other 2 Other 4', 'Info Pages › Organization › Other 1 › Other 2 › Other 4', 'Other 1 Other 2 Other 4', array( 'organization' ), array( 'organization' ) ), $show() );
+		update_option( Options::MODULE_INFO_PAGES, '0' );
+		$this->assertSame( array( '', '', '', array() ), array_slice( $show(), 0, 4 ), 'The module is off there.' );
+		restore_current_blog();
+		$this->assertSame( $own, $show() );
+		wp_set_current_user( 0 );
 	}
 
 	/**

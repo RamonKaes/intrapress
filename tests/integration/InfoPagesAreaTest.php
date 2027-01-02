@@ -12,6 +12,7 @@ use IntraPress\Info_Pages\Area_Page;
 use IntraPress\Info_Pages\Page_Areas;
 use IntraPress\Info_Pages\Post_Type;
 use IntraPress\Options;
+use IntraPress\Organization\Archive;
 use IntraPress\Permissions\Module;
 use IntraPress\Permissions\Scope;
 use IntraPress\Tests\Support\Assignments;
@@ -232,6 +233,39 @@ final class InfoPagesAreaTest extends WP_UnitTestCase {
 		foreach ( array( 'location-999999', $this->keys['it'], $this->keys['hamburg'] ) as $key ) {
 			$this->assertSame( $missing, $this->open( home_url( $address( $key ) ) ), $key );
 		}
+	}
+
+	/**
+	 * Contents keep an area that is archived, and the plugin deletes none that has contents. A program that writes into the tables can.
+	 */
+	public function test_an_archived_area_and_a_deleted_one_are_areas_as_any_other(): void {
+		$gone = Departments::add( 'Gone' );
+		$left = Departments::add( 'Gone as well' );
+		$shut = Departments::add( 'Closed' );
+		$this->page( 'it', 'Hidden', false );
+		$this->page( "department-$gone", 'Hidden as well', false );
+		$this->page( "department-$left", 'Left behind' );
+		$this->page( "department-$shut", 'Closed page' );
+		$this->page( 'hamburg', 'Page at a closed place' );
+		foreach ( array( $shut, (int) substr( $this->keys['it'], strlen( 'department-' ) ) ) as $department ) {
+			update_term_meta( $department, Archive::KEY, '1' );
+		}
+		wp_update_post( array( 'ID' => (int) substr( $this->keys['hamburg'], strlen( 'location-' ) ), 'post_status' => 'draft' ) ); // phpcs:ignore WordPress.Arrays.ArrayDeclarationSpacing -- A pair.
+		foreach ( array( $gone, $left ) as $department ) {
+			$GLOBALS['wpdb']->delete( $GLOBALS['wpdb']->terms, array( 'term_id' => $department ) );
+			$GLOBALS['wpdb']->delete( $GLOBALS['wpdb']->term_taxonomy, array( 'term_id' => $department ) );
+		}
+		wp_cache_flush();
+		$missing = $this->open( home_url( '/info/department-999999/' ) );
+		$this->assertTrue( $missing['is_404'] );
+		foreach ( array( $this->keys['it'], "department-$gone" ) as $key ) {
+			$this->assertSame( $missing, $this->open( home_url( "/info/$key/" ) ), $key );
+			$this->assertSame( '', do_blocks( "<!-- wp:intrapress/info-pages {\"area\":\"$key\"} /-->" ) );
+		}
+		$this->assertSame( array( "department-$shut", "department-$left", $this->keys['hamburg'] ), array_keys( Page_Areas::names() ) );
+		$this->assertSame( array( 'Closed page' ), $this->open( home_url( "/info/department-$shut/" ) )['titles'] );
+		$shown = $this->open( home_url( "/info/department-$left/" ) );
+		$this->assertSame( array( array( 'Left behind' ), "Info Pages: <span>Deleted department (ID $left)</span>" ), array( $shown['titles'], $shown['archive'] ) );
 	}
 
 	/**
