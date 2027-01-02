@@ -681,23 +681,57 @@ final class InfoPagesSavingTest extends WP_UnitTestCase {
 	}
 
 	/**
-	 * Such a page is left behind by a request that died. The one below it is put right as if that one had been deleted.
+	 * A page of another area between two others is left behind by a request that died, or by a program that writes the areas itself. Whoever does not see it must not find a page somewhere else after saving, as if it had been deleted.
+	 *
+	 * @testWith [["sales", "hidden it", "sales"], 2, {}, 0]
+	 *           [["sales", "hidden it", "sales"], 0, {}, 0]
+	 *           [["sales", "hidden it", "hidden it", "sales"], 3, {}, 0]
+	 *           [["sales", "hidden it", "hidden it", "sales"], 0, {}, 0]
+	 *           [["it", "hidden it", "sales"], 2, {}, null]
+	 *           [["sales", "it", "hidden it", "sales"], 3, {}, 0]
+	 *           [["sales", "sales", "hidden it", "sales"], 1, {"parent": 0}, 1]
+	 *           [["sales", "sales", "hidden it", "sales"], 1, {"sender": "it"}, 0]
+	 *           [["sales", "sales", "hidden sales", "sales"], 1, {"sender": "it"}, 0]
+	 *           [["none", "sales", "sales"], 2, {"sender": "it"}, null]
+	 *           [["none", "hidden sales", "sales"], 2, {"sender": "it"}, 0]
+	 *
+	 * @param string[]             $areas  Areas from the top down, each page below the one before. Whoever saves does not see a hidden one.
+	 * @param int                  $saved  Which one is saved.
+	 * @param array<string, mixed> $values What is changed.
+	 * @param int|null             $place  Below which one the last page is shown then, or null for the top.
 	 */
-	public function test_a_page_below_a_hidden_one_of_another_area_goes_where_it_is_shown(): void {
-		$this->log_in( 'head_of_department', Scope::department( $this->sales ) );
+	public function test_a_page_below_a_hidden_one_of_another_area_goes_where_it_is_shown( array $areas, int $saved, array $values, ?int $place ): void {
+		$this->log_in();
+		if ( isset( $values['sender'] ) ) {
+			$values['sender'] = "department-$this->it";
+		}
 		foreach ( array( 'REST API', 'WordPress' ) as $way ) {
-			foreach ( array( $this->sales, $this->it ) as $area ) {
-				$above  = $this->page( $area, 0, array(), array( 'organization' ) );
-				$hidden = $this->page( $this->it, $above );
-				$page   = $this->page( $this->sales, $hidden );
-				$this->assertFalse( current_user_can( 'read_post', $hidden ) );
-				if ( 'REST API' === $way ) {
-					$this->assertSame( 200, $this->send( array( 'title' => 'Beta 2' ), "/$page" )[0] );
-				} else {
-					wp_update_post( array( 'ID' => $page, 'post_title' => 'Beta 2' ) ); // phpcs:ignore WordPress.Arrays.ArrayDeclarationSpacing -- One page.
-				}
-				$this->assertSame( $area === $this->sales ? $above : 0, $this->above( $page ), "$way, $area" );
+			if ( 'WordPress' === $way && array() !== $values ) {
+				continue;
 			}
+			$ids = array();
+			foreach ( $areas as $area ) {
+				$id = $this->page( str_ends_with( $area, 'it' ) ? $this->it : $this->sales, 0, array(), array( 'organization' ) );
+				if ( 'none' === $area ) {
+					wp_set_object_terms( $id, array(), Senders::TAXONOMY );
+				}
+				if ( str_starts_with( $area, 'hidden' ) ) {
+					wp_set_object_terms( $id, 'committee-4', Audiences::TAXONOMY );
+					$this->assertFalse( current_user_can( 'read_post', $id ) );
+				}
+				$ids[] = $id;
+			}
+			// Saving would put them right at once.
+			foreach ( array_slice( $ids, 1 ) as $level => $id ) {
+				$GLOBALS['wpdb']->update( $GLOBALS['wpdb']->posts, array( 'post_parent' => $ids[ $level ] ), array( 'ID' => $id ) );
+				clean_post_cache( $id );
+			}
+			if ( 'REST API' === $way ) {
+				$this->assertSame( 200, $this->send( array( 'title' => 'Beta 2' ) + $values, "/$ids[$saved]" )[0] );
+			} else {
+				wp_update_post( array( 'ID' => $ids[ $saved ], 'post_title' => 'Beta 2' ) ); // phpcs:ignore WordPress.Arrays.ArrayDeclarationSpacing -- One page.
+			}
+			$this->assertSame( null === $place ? 0 : $ids[ $place ], Tree::above( get_post( end( $ids ) ) ), $way );
 		}
 	}
 

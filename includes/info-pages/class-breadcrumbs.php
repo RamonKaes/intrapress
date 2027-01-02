@@ -11,7 +11,6 @@ namespace IntraPress\Info_Pages;
 use IntraPress\Audience\Place_Of_Block;
 use IntraPress\Audience\Senders;
 use IntraPress\Permissions\Scope;
-use IntraPress\Visibility\Reader;
 use IntraPress\Visibility\Single;
 use WP_Block_Type_Registry;
 use WP_Post;
@@ -163,7 +162,7 @@ final class Breadcrumbs {
 	}
 
 	/**
-	 * Returns the page with an ID if whoever is logged in sees it.
+	 * Returns the info page with an ID. Whoever calls it has asked before whether it is hidden.
 	 *
 	 * @since 0.1.0
 	 *
@@ -173,7 +172,7 @@ final class Breadcrumbs {
 	private static function page( mixed $post_id ): ?WP_Post {
 		$page = is_numeric( $post_id ) && (int) $post_id > 0 ? get_post( (int) $post_id ) : null;
 
-		return $page instanceof WP_Post && Post_Type::NAME === $page->post_type && Reader::of( get_current_user_id() )->may_read( $page ) ? $page : null;
+		return $page instanceof WP_Post && Post_Type::NAME === $page->post_type ? $page : null;
 	}
 
 	/**

@@ -8,6 +8,7 @@
 
 namespace IntraPress\Visibility;
 
+use IntraPress\Audience\Senders;
 use IntraPress\Database\DB;
 use IntraPress\Database\Lock;
 use Throwable;
@@ -373,10 +374,10 @@ final class Tree_Changes {
 	/**
 	 * Puts a content where it can stand after its area was stored, by the function its type has for that. What stands below it and does not fit moves up, as if the content had been deleted. The content itself goes to the top, unless something that fits was chosen above it.
 	 *
-	 * Whoever gives a content its area can see another one above it than the one that is stored, with a hidden one in between. What they see counts then: the content goes to the top if that does not fit, and stays below it if it does. Somebody who only saves it moves nothing that fits. If the stored one does not fit, what they see counts as well, or the content would leave its place only because of something hidden.
+	 * Whoever gives a content its area can see another one above it than the one that is stored, with a hidden one in between. What they see counts then: the content goes to the top if that does not fit, and stays below it if it does. Somebody who only saves it moves nothing that fits.
 	 *
-	 * It goes by what is stored, so it moves nothing if everything fits, and whatever a request has left behind is put right by the next one. The content itself comes last: until then it says where the others have to go.
-	 * The caller has the lock.
+	 * It goes by what is stored, so it moves nothing if everything fits, and whatever a request has left behind is put right by the next one. What was left behind further down belongs to it: otherwise it would leave together with something hidden in between, and that would tell of it.
+	 * The content itself comes last: until then it says where the others have to go. The caller has the lock.
 	 *
 	 * @since 0.1.0
 	 *
@@ -391,19 +392,15 @@ final class Tree_Changes {
 		if ( null === $above || $above < 0 ) {
 			return;
 		}
-		$wpdb = DB::wpdb();
-		// Those in the Trash as well, or one would come out of it below a content of another area.
-		$rows = DB::rows( (string) $wpdb->prepare( 'SELECT ID FROM %i WHERE post_parent = %d AND post_type = %s', $wpdb->posts, $post_id, $type ) );
-		if ( null === $rows ) {
+		$left = self::left_below( $type, $post_id );
+		if ( null === $left ) {
 			return;
 		}
 		$places = array();
 		// The one above can be gone, or still to come with an import.
-		$is_there = false !== get_post_type( $above );
-		foreach ( array_map( 'intval', array_filter( array_column( $rows, 'ID' ), 'is_numeric' ) ) as $id ) {
-			if ( ! self::fits( $type, $id, $post_id ) ) {
-				$places[ $is_there && self::fits( $type, $id, $above ) ? $above : 0 ][] = $id;
-			}
+		$possible = false !== get_post_type( $above ) ? array( $post_id, $above ) : array( $post_id );
+		foreach ( $left as $id ) {
+			$places[ self::first_that_fits( $type, $id, $possible ) ][] = $id;
 		}
 		foreach ( $places as $place => $ids ) {
 			if ( ! self::put( $ids, $place ) ) {
@@ -413,17 +410,95 @@ final class Tree_Changes {
 		$is_possible = null !== $chosen && ( 0 === $chosen || ( null === self::refusal( $type, $post_id, $chosen ) && ! self::is_circle( $post_id, self::way_up( $chosen ) ?? array( $post_id ) ) ) );
 		$is_staying  = self::fits( $type, $post_id, $above );
 		$post        = get_post( $post_id );
-		$shown       = ( $is_new || ! $is_staying ) && $above > 0 && $post instanceof WP_Post ? (int) Tree::above( $post ) : 0;
+		$shown       = $is_new && $above > 0 && $post instanceof WP_Post ? (int) Tree::above( $post ) : 0;
 		$is_other    = $shown > 0 && $shown !== $above && 'trash' !== get_post_status( $shown );
 		$place       = match ( true ) {
 			$is_possible                                         => $chosen,
 			$is_other && ! self::fits( $type, $post_id, $shown ) => 0,
 			$is_staying                                          => $above,
-			default                                              => $is_other ? $shown : 0,
+			$is_new                                              => $is_other ? $shown : 0,
+			// Left behind by the one above, so it goes where that one would have put it, as far as somebody sees it.
+			default                                              => $post instanceof WP_Post ? self::first_that_fits( $type, $post_id, Tree::all_above( $post ) ) : 0,
 		};
 		if ( $place !== $above ) {
 			self::put( array( $post_id ), $place );
 		}
+	}
+
+	/**
+	 * Finds what cannot stay where it is among all that stands below a content.
+	 *
+	 * Right below the content that is everything that does not fit. Further down nobody has changed anything, so there the type is asked only about what has another sender than the one above it.
+	 *
+	 * @since 0.1.0
+	 *
+	 * @param string $type    Name of the type.
+	 * @param int    $post_id ID of the content.
+	 * @return list<int>|null IDs, those in the Trash as well, or one would come out of it below a content of another area. Null if the database does not answer.
+	 */
+	private static function left_below( string $type, int $post_id ): ?array {
+		$wpdb = DB::wpdb();
+		$left = array();
+		$seen = array( $post_id => true );
+		$next = array( $post_id );
+		while ( array() !== $next ) {
+			$rows = DB::rows(
+				(string) $wpdb->prepare(
+					'SELECT below.ID, below.post_parent, EXISTS (
+						SELECT 1 FROM %i AS own
+						INNER JOIN %i AS own_kind ON own_kind.term_taxonomy_id = own.term_taxonomy_id AND own_kind.taxonomy = %s
+						INNER JOIN %i AS theirs ON theirs.term_taxonomy_id <> own.term_taxonomy_id
+						INNER JOIN %i AS their_kind ON their_kind.term_taxonomy_id = theirs.term_taxonomy_id AND their_kind.taxonomy = %s
+						WHERE own.object_id = below.ID AND theirs.object_id = below.post_parent
+					) AS is_other FROM %i AS below WHERE below.post_type = %s',
+					$wpdb->term_relationships,
+					$wpdb->term_taxonomy,
+					Senders::TAXONOMY,
+					$wpdb->term_relationships,
+					$wpdb->term_taxonomy,
+					Senders::TAXONOMY,
+					$wpdb->posts,
+					$type
+				) . ' AND below.post_parent IN ( ' . DB::numbers( $next ) . ' )'
+			);
+			if ( null === $rows ) {
+				return null;
+			}
+			$next = array();
+			foreach ( $rows as $row ) {
+				list( $id, $above, $is_other ) = array_map( static fn ( string $name ): int => is_numeric( $row[ $name ] ?? null ) ? (int) $row[ $name ] : 0, array( 'ID', 'post_parent', 'is_other' ) );
+				if ( $id <= 0 || isset( $seen[ $id ] ) ) {
+					continue;
+				}
+				$seen[ $id ] = true;
+				$next[]      = $id;
+				if ( ( $above === $post_id || 1 === $is_other ) && ! self::fits( $type, $id, $above ) ) {
+					$left[] = $id;
+				}
+			}
+		}
+
+		return $left;
+	}
+
+	/**
+	 * Returns the first one of several contents below which another one can stand.
+	 *
+	 * @since 0.1.0
+	 *
+	 * @param string $type    Name of the type.
+	 * @param int    $post_id ID of the content.
+	 * @param int[]  $above   IDs of those that are possible.
+	 * @return int ID, 0 if it fits nowhere.
+	 */
+	private static function first_that_fits( string $type, int $post_id, array $above ): int {
+		foreach ( $above as $id ) {
+			if ( self::fits( $type, $post_id, $id ) ) {
+				return $id;
+			}
+		}
+
+		return 0;
 	}
 
 	/**
