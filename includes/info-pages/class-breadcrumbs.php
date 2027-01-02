@@ -110,6 +110,11 @@ final class Breadcrumbs {
 			$type        = WP_Block_Type_Registry::get_instance()->get_registered( self::CORE );
 			$given       = is_array( $block['attrs'] ?? null ) ? $block['attrs'] : array();
 			self::$block = array( 'postId' => is_array( $context ) ? $context['postId'] ?? 0 : 0 ) + ( null === $type ? $given : $type->prepare_attributes_for_render( $given ) );
+			$page        = self::page( self::$block['postId'] );
+			if ( null !== $page ) {
+				// WordPress asks for title and address of each page above before the plugin gets its turn.
+				Branches::load_above( $page );
+			}
 		}
 
 		return $context;
@@ -162,7 +167,7 @@ final class Breadcrumbs {
 	}
 
 	/**
-	 * Returns the info page with an ID. Whoever calls it has asked before whether it is hidden.
+	 * Returns the info page with an ID. It can be a hidden one: whoever shows something of it asks before.
 	 *
 	 * @since 0.1.0
 	 *

@@ -27,6 +27,7 @@ use IntraPress\Tests\Support\News;
 use IntraPress\Tests\Support\Query_Count;
 use WP_Block_Type_Registry;
 use WP_Post;
+use WP_Query;
 use WP_UnitTestCase;
 
 /**
@@ -238,10 +239,11 @@ final class InfoPagesNavigationTest extends WP_UnitTestCase {
 		$private = $this->page( 'Private', 0, 'sales', array( 'post_status' => 'private' ) );
 		$all     = array( 'hasAllLevels' => true );
 		$names   = array( 'First+', '-Below', '-Below the Trash' );
-		$look    = static fn (): array => array( self::outline( self::show( $first, $all ) ), self::outline( self::show( $below ) ), self::way( self::show( $below, array(), 'intrapress/breadcrumbs' ) ), self::way( self::show( $later, array(), 'intrapress/breadcrumbs' ) ) );
+		$look    = static fn (): array => array( self::outline( self::show( $first, $all ) ), self::show( $below ), self::show( $later, $all ), self::way( self::show( $below, array(), 'intrapress/breadcrumbs' ) ), self::way( self::show( $later, array(), 'intrapress/breadcrumbs' ) ) );
 		$this->assertSame( array( 'First*+', '-Below', '-Below the Trash' ), $look()[0] );
-		$reader  = $look();
-		$head    = Grants::person( 'head_of_department', Scope::department( $this->places['sales'] ) );
+		$this->assertStringContainsString( 'current_page_ancestor current_page_parent', $look()[1] );
+		$reader = $look();
+		$head   = Grants::person( 'head_of_department', Scope::department( $this->places['sales'] ) );
 		// Without an assignment nobody belongs to the whole organization, and the head would not see the published pages.
 		Assignments::add( $head, array( 'department' => $this->places['sales'] ) );
 		foreach ( array( $head, Grants::person( 'administrator', Scope::organization() ) ) as $user_id ) {
@@ -305,10 +307,33 @@ final class InfoPagesNavigationTest extends WP_UnitTestCase {
 		$below = $this->page( 'Below', $two );
 		wp_set_object_terms( $two, $this->key( 'it' ), Senders::TAXONOMY, true );
 		$this->assertSame( array( 'First+', '-Below*' ), self::outline( self::show( $below ) ) );
+		$this->assertStringContainsString( 'current_page_parent', self::show( $below ) );
 		$this->assertSame( array( 'Info Pages', 'Sales', 'First', '[Below]' ), self::way( self::show( $below, array(), 'intrapress/breadcrumbs' ) ) );
 		$this->assertSame( '', self::show( $two ) );
 		$this->assertSame( '', self::show( $two, array( 'area' => $this->key( 'it' ) ) ) );
 		$this->assertSame( array( 'Info Pages', 'First', '[Two areas]' ), self::way( self::show( $two, array(), 'intrapress/breadcrumbs' ) ), 'No area is named.' );
+	}
+
+	/**
+	 * Such pages come from an import, or from a program that writes the pages above by itself. Each of them is there once, and nobody waits for a list without an end.
+	 */
+	public function test_pages_in_a_circle_are_found(): void {
+		$first = $this->page( 'First' );
+		$a     = $this->page( 'A', $first );
+		$b     = $this->page( 'B', $a );
+		$c     = $this->page( 'C', $b );
+		$self  = $this->page( 'Self' );
+		$below = $this->page( 'Below self', $self );
+		$this->page( '0 below', $c );
+		foreach ( array( $a => $c, $self => $self ) as $id => $above ) { // phpcs:ignore WordPress.Arrays.ArrayDeclarationSpacing -- A pair.
+			$GLOBALS['wpdb']->update( $GLOBALS['wpdb']->posts, array( 'post_parent' => $above ), array( 'ID' => $id ) );
+			clean_post_cache( $id );
+		}
+		$all = self::outline( self::show( 0, array( 'area' => $this->key( 'sales' ), 'hasAllLevels' => true ) ) ); // phpcs:ignore WordPress.Arrays.ArrayDeclarationSpacing -- One block.
+		$this->assertSame( array( 'C+', '-0 below', '-A+', '--B', 'First', 'Self+', '-Below self' ), $all );
+		$this->assertCount( 7, Branches::of( Scope::department( $this->places['sales'] ) )->ids() );
+		$this->assertContains( '-Below self*', self::outline( self::show( $below ) ) );
+		$this->assertSame( array( 'Info Pages', 'Sales', 'Self', '[Below self]' ), self::way( self::show( $below, array(), 'intrapress/breadcrumbs' ) ) );
 	}
 
 	/**
@@ -385,6 +410,22 @@ final class InfoPagesNavigationTest extends WP_UnitTestCase {
 		$this->assertEqualSets( array( array( 'From hamburg*' ), array( 'From sales*' ) ), $found, 'In the loop each page has the list of its own area.' );
 		$this->assertSame( array( 'Hamburg', 'Sales' ), $show(), 'After the loop.' );
 		$this->assertStringContainsString( 'aria-label="Areas with info pages"', self::show() );
+		// Another list on the page of an area, and one with a page without an area.
+		$none  = Info_Pages::add( '', array( 'organization' ), array( 'post_title' => 'No area' ) );
+		$found = array();
+		foreach ( array( Area_Page::link( $this->key( 'hamburg' ) ), get_post_type_archive_link( Post_Type::NAME ) ) as $address ) {
+			$this->go_to( $address );
+			$loop = new WP_Query( array( 'post_type' => Post_Type::NAME, 'post__in' => array( $none, $sales ), 'orderby' => 'post__in' ) ); // phpcs:ignore WordPress.Arrays.ArrayDeclarationSpacing -- One query.
+			while ( $loop->have_posts() ) {
+				$loop->the_post();
+				$found[] = $show();
+			}
+			wp_reset_postdata();
+		}
+		$this->assertSame( array( array(), array( 'From sales*' ), array(), array( 'From sales*' ) ), $found );
+		$this->go_to( Area_Page::link( $this->key( 'hamburg' ) ) );
+		the_post();
+		$this->assertSame( array( 'Hamburg+', '-From hamburg*', 'Sales+' ), array_slice( self::outline( self::show( 0, array( 'area' => 'own' ) ) ), 0, 3 ), 'A page is the current one, and not its area.' );
 		$this->assertSame( array(), $at( Area_Page::link( $this->key( 'munich' ) ) ), 'Not found.' );
 		// The page of a content somebody does not see names no area.
 		$this->assertSame( '', self::show( $hidden ) );
@@ -417,6 +458,13 @@ final class InfoPagesNavigationTest extends WP_UnitTestCase {
 		}
 		$this->assertSame( '', self::show( $page, array(), 'intrapress/breadcrumbs' ) );
 		$this->assertSame( 'A  B', do_shortcode( 'A [intrapress_info_pages] B' ) );
+	}
+
+	/**
+	 * The plugin asks WordPress for its block before it offers the own one, so it has to come later. WordPress registers its blocks with the usual priority. The environment of the tests takes these hooks away, so they cannot be asked.
+	 */
+	public function test_the_blocks_come_after_those_of_wordpress(): void {
+		$this->assertGreaterThan( 10, has_action( 'init', array( Info_Page_Blocks::class, 'register_types' ) ) );
 	}
 
 	public function test_the_breadcrumbs_of_the_plugin(): void {
@@ -482,6 +530,14 @@ final class InfoPagesNavigationTest extends WP_UnitTestCase {
 		$this->assertSame( array( 'Info Pages' ), $way( array( 'showHomeItem' => false, 'showCurrentItem' => false ) ) ); // phpcs:ignore WordPress.Arrays.ArrayDeclarationSpacing -- A pair.
 		$this->go_to( home_url( '/info/' ) );
 		$this->assertSame( array( 'Home', '[Info Pages]' ), $way() );
+		// Another plugin gets what is shown, and whoever asks that hook without the block gets its own items back.
+		$this->go_to( get_permalink( $below ) );
+		$last = static fn ( array $items ): array => array_slice( $items, -3, 1 );
+		add_filter( 'block_core_breadcrumbs_items', $last, 1 );
+		$this->assertSame( array( 'Sales' ), $way() );
+		remove_filter( 'block_core_breadcrumbs_items', $last, 1 );
+		$mine = array( array( 'label' => 'Mine' ), array( 'label' => 'Last' ) ); // phpcs:ignore WordPress.Arrays.ArrayDeclarationSpacing -- Two items.
+		$this->assertSame( $mine, apply_filters( 'block_core_breadcrumbs_items', $mine ) ); // phpcs:ignore WordPress.NamingConventions.PrefixAllGlobals -- A hook of WordPress.
 		$page  = self::factory()->post->create( array( 'post_type' => 'page', 'post_title' => 'Page' ) ); // phpcs:ignore WordPress.Arrays.ArrayDeclarationSpacing -- A pair.
 		$child = self::factory()->post->create( array( 'post_type' => 'page', 'post_title' => 'Child', 'post_parent' => $page ) ); // phpcs:ignore WordPress.Arrays.ArrayDeclarationSpacing -- One page.
 		$this->go_to( get_permalink( $child ) );
@@ -531,6 +587,36 @@ final class InfoPagesNavigationTest extends WP_UnitTestCase {
 			$this->page( "Below $i", $this->page( "More $i" ) );
 		}
 		$this->assertSame( array(), Query_Count::grown( $before, $count() ) );
+	}
+
+	/**
+	 * With more levels above a page only WordPress asks more often: it reads each of them on its own, by its ID.
+	 *
+	 * @testWith ["intrapress/info-pages"]
+	 *           ["intrapress/breadcrumbs"]
+	 *           ["core/breadcrumbs"]
+	 *
+	 * @param string $name Name of a block.
+	 */
+	public function test_more_levels_need_one_read_each( string $name ): void {
+		if ( ! WP_Block_Type_Registry::get_instance()->is_registered( $name ) ) {
+			$this->assertSame( Breadcrumbs::CORE, $name );
+			return;
+		}
+		$pages = array();
+		for ( $i = 0; $i < 9; $i++ ) {
+			$pages[] = $this->page( "Level $i", $pages[ $i - 1 ] ?? 0 );
+		}
+		$count = function ( int $page ) use ( $name ): array {
+			$this->go_to( get_permalink( $page ) );
+			wp_set_current_user( $this->reader );
+
+			return Query_Count::of( static fn (): string => self::show( 0, array(), $name ) );
+		};
+		$grown = Query_Count::grown( $count( $pages[3] ), $count( $pages[8] ) );
+		$this->assertCount( 1, $grown, implode( "\n", $grown ) );
+		$this->assertSame( 1, preg_match( "/^([0-9]+) to ([0-9]+): SELECT \* FROM {$GLOBALS['wpdb']->posts} WHERE ID = \? LIMIT \?$/", $grown[0], $found ), $grown[0] );
+		$this->assertSame( 5, (int) $found[2] - (int) $found[1] );
 	}
 
 	/**

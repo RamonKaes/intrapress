@@ -206,6 +206,7 @@ navigation, the breadcrumbs and the list of an area cannot say different things.
 - **A page stands below the next one above it that is published and that somebody sees,** or at the top. The levels in between are not mentioned, neither one that is hidden nor a draft. See [contents below others](visibility.md#contents-below-others).
 - **The order is that of the pages:** by their number, then by title, then by ID.
 - **If the database does not answer,** the lists are empty and an area answers with 404. The REST API says so.
+- **Pages in a circle are all there.** An import can bring such a circle. The one the order comes to first stands at the top then.
 - **A page with two areas is in none of them,** as in every [list of an area](audiences.md#the-sender).
 
 ### The navigation of an area
@@ -224,7 +225,7 @@ The block **Info Pages** and the shortcode `[intrapress_info_pages]` show the pa
 
 **An area without a page for somebody, one that does not exist and one this version does not know give the same: nothing,** no heading and no empty list. In the editor a note stands there, the same in all three cases.
 
-The list has no styles and no script. It is made by `walk_page_tree()`, so it has the classes of `wp_list_pages()` and `aria-current="page"`, and a theme that styles one styles the other. It stands in a `nav` with the name of the area, so that a screen reader can tell several of them apart.
+The list has no styles and no script. It is made by `walk_page_tree()`, so it has the classes of `wp_list_pages()` and `aria-current="page"`, and a theme that styles one styles the other. Its hooks for the items work as well. What another plugin leaves out of `wp_list_pages()` with `wp_list_pages_excludes` is not left out here: the audience of a page says who finds it. It stands in a `nav` with the name of the area, so that a screen reader can tell several of them apart.
 
 ### Breadcrumbs
 
@@ -236,8 +237,8 @@ of its own, in a theme that knows nothing of it, and the plugin brings no styles
 ### The areas and their lists
 
 - **`/info/`** is the archive of the type. Its description has the list of the areas with a page for whoever reads, and below it a theme shows all pages with the newest first, as WordPress does it. A theme with blocks has no place for that description: WordPress has a block for that of a term only. There the block **Info Pages** shows the areas, and the template that has it is not part of the module yet. The organization and human resources stand first, then departments and locations by name.
-- **`/info/location-3/`** is the list of one area, `/info/location-3/page/2/` its second page, and without pretty addresses `/?post_type=intrapress_page&intrapress_area=location-3`. The part after `/info/` is the key of the area and nothing else, so a page of WordPress with the address `info` can still have pages below it. The pages come in the order of
-  the navigation, each followed by those below it. The title is the name of the area. It has no description, as that of the type is about all of them.
+- **`/info/location-3/`** is the list of one area, `/info/location-3/page/2/` its second page, and without pretty addresses `/?post_type=intrapress_page&intrapress_area=location-3`. The part after `/info/` is the key of the area and nothing else, so a page of WordPress with the address `info` can still have pages below it, except for one whose address is such a key: a page `/info/organization/` cannot be reached, just as WordPress keeps `/info/feed/` for itself. The pages come in the order of
+  the navigation, each followed by those below it. The title is the name of the area. It has no description, as that of the type is about all of them. A search in an area, with `?s=`, is a search for WordPress: it has that title and that template, and finds only pages of the area.
 - **An area without a published page for somebody answers with 404,** whether it has hidden pages, only drafts, or does not exist. There is one question for all of them, which is whether somebody finds a page there, so the answer cannot differ. `/info/` itself is there also without any page, as every archive is.
 
 `Info_Pages\Page_Areas` knows which areas have a page for somebody, `Info_Pages\Area_Page` has the addresses, the title and the 404.

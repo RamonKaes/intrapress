@@ -23,6 +23,15 @@ defined( 'ABSPATH' ) || exit;
 final class Tree_Views {
 
 	/**
+	 * Argument of a list of pages with the ID of the one it has above the current page, 0 for none. For a list that leaves out more than what is hidden.
+	 *
+	 * @since 0.1.0
+	 *
+	 * @var string
+	 */
+	public const ABOVE = 'intrapress_above';
+
+	/**
 	 * Registers the hooks.
 	 *
 	 * @since 0.1.0
@@ -45,13 +54,17 @@ final class Tree_Views {
 	 * @param mixed $classes    CSS classes of an item.
 	 * @param mixed $page       Post of the item.
 	 * @param mixed $depth      Not used.
-	 * @param mixed $arguments  Not used.
+	 * @param mixed $arguments  Arguments of the list. `ABOVE` says what the list has above the current page, if that can be another one.
 	 * @param mixed $current_id ID of the current page.
 	 * @return mixed
 	 */
 	public static function mark_parent( mixed $classes, mixed $page = null, mixed $depth = 0, mixed $arguments = array(), mixed $current_id = 0 ): mixed {
 		$current = is_numeric( $current_id ) && (int) $current_id > 0 ? get_post( (int) $current_id ) : null;
-		if ( is_array( $classes ) && $page instanceof WP_Post && Tree::has( $current ) && Tree::above( $current ) === $page->ID && ! in_array( 'current_page_parent', $classes, true ) ) {
+		if ( ! Tree::has( $current ) ) {
+			return $classes;
+		}
+		$above = is_array( $arguments ) ? $arguments[ self::ABOVE ] ?? null : null;
+		if ( is_array( $classes ) && $page instanceof WP_Post && ( $above ?? Tree::above( $current ) ) === $page->ID && ! in_array( 'current_page_parent', $classes, true ) ) {
 			$classes[] = 'current_page_parent';
 		}
 

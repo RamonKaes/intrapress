@@ -149,17 +149,28 @@ final class Info_Page_Blocks {
 			self::SHORTCODE
 		);
 
-		return render_block(
-			array(
-				'blockName'    => 'intrapress/info-pages',
-				'attrs'        => array(
-					'area'         => is_string( $asked['area'] ) ? $asked['area'] : '',
-					'hasAllLevels' => 'all' === $asked['levels'],
-				),
-				'innerBlocks'  => array(),
-				'innerHTML'    => '',
-				'innerContent' => array(),
-			)
+		return render_block( self::navigation( is_string( $asked['area'] ) ? $asked['area'] : '', 'all' === $asked['levels'] ) );
+	}
+
+	/**
+	 * Returns the block for the navigation as WordPress reads it from a text.
+	 *
+	 * @since 0.1.0
+	 *
+	 * @param string $area    Area, as in the attribute.
+	 * @param bool   $has_all Whether to show all levels.
+	 * @return array{blockName: string, attrs: array<string, mixed>, innerBlocks: array{}, innerHTML: string, innerContent: array{}}
+	 */
+	private static function navigation( string $area = '', bool $has_all = false ): array {
+		return array(
+			'blockName'    => 'intrapress/info-pages',
+			'attrs'        => array(
+				'area'         => $area,
+				'hasAllLevels' => $has_all,
+			),
+			'innerBlocks'  => array(),
+			'innerHTML'    => '',
+			'innerContent' => array(),
 		);
 	}
 
@@ -179,6 +190,7 @@ final class Info_Page_Blocks {
 			return $description;
 		}
 
-		return null === Area_Page::current() ? $description . self::render_shortcode( array() ) : '';
+		// Without a place. A theme can ask for the description when WordPress takes the first page of the list for the current one.
+		return null === Area_Page::current() ? $description . ( new WP_Block( self::navigation() ) )->render() : '';
 	}
 }

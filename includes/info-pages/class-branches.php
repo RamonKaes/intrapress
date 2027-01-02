@@ -73,7 +73,32 @@ final class Branches {
 			$above[ $id ] = array_values( array_filter( $all_above, static fn ( int $id ): bool => isset( $above[ $id ] ) ) )[0] ?? 0;
 		}
 
-		return new self( $above );
+		return new self( self::without_circles( $above ) );
+	}
+
+	/**
+	 * Puts one page of each circle at the top, or nobody would find any of them. An import can bring a circle, or a program that writes the pages above by itself.
+	 *
+	 * @since 0.1.0
+	 *
+	 * @param array<int, int> $above For the ID of each page that of the one above it.
+	 * @return array<int, int>
+	 */
+	private static function without_circles( array $above ): array {
+		$passed = array();
+		foreach ( array_keys( $above ) as $start ) {
+			$id = $start;
+			while ( $id > 0 && ! isset( $passed[ $id ] ) ) {
+				$passed[ $id ] = $start;
+				$id            = $above[ $id ] ?? 0;
+			}
+			// It has come back to where it was on this way, and not to a page of an earlier one.
+			if ( $id > 0 && $passed[ $id ] === $start ) {
+				$above[ $id ] = 0;
+			}
+		}
+
+		return $above;
 	}
 
 	/**
@@ -86,15 +111,11 @@ final class Branches {
 	 * @return list<int> IDs, the next one first.
 	 */
 	public static function above( WP_Post $page, ?Scope $area ): array {
-		// So the database says once for all of them whether somebody sees them, and not for one level after the other.
-		$stored = array( $page->ID, ...get_post_ancestors( $page->ID ) );
-		Tree::shown( array_combine( $stored, $stored ) );
-		$all_above = Tree::all_above( $page );
-		_prime_post_caches( $all_above, null !== $area, false );
+		self::load_above( $page );
 
 		return array_values(
 			array_filter(
-				$all_above,
+				Tree::all_above( $page ),
 				static function ( int $id ) use ( $area ): bool {
 					$sender = null === $area ? null : Senders::of( $id );
 
@@ -102,6 +123,19 @@ final class Branches {
 				}
 			)
 		);
+	}
+
+	/**
+	 * Loads all pages the database has above one, with their audiences, and asks once for all of them whether somebody sees them, not for one level after the other. WordPress reads each of them on its own, by its ID.
+	 *
+	 * @since 0.1.0
+	 *
+	 * @param WP_Post $page Page.
+	 */
+	public static function load_above( WP_Post $page ): void {
+		$stored = array( $page->ID, ...get_post_ancestors( $page->ID ) );
+		_prime_post_caches( $stored, true, false );
+		Tree::shown( array_combine( $stored, $stored ) );
 	}
 
 	/**

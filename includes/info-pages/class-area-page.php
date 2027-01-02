@@ -108,9 +108,14 @@ final class Area_Page {
 		if ( ! is_string( $archive ) || '' === $archive ) {
 			return '';
 		}
-
 		// As `get_post_type_archive_link()` decides it.
-		return get_option( 'permalink_structure' ) ? user_trailingslashit( trailingslashit( $archive ) . $key, 'post_type_archive' ) : add_query_arg( self::VARIABLE, $key, $archive );
+		if ( ! get_option( 'permalink_structure' ) || ! is_array( get_post_type_object( Post_Type::NAME )?->rewrite ) ) {
+			return add_query_arg( self::VARIABLE, $key, $archive );
+		}
+		// Another plugin can add something to the address, such as the language.
+		list( $path, $rest ) = explode( '?', $archive, 2 ) + array( '', '' );
+
+		return user_trailingslashit( trailingslashit( $path ) . $key, 'post_type_archive' ) . ( '' === $rest ? '' : "?$rest" );
 	}
 
 	/**
@@ -130,10 +135,11 @@ final class Area_Page {
 	 *
 	 * @since 0.1.0
 	 *
-	 * @return Scope|null Null everywhere else, also where the answer is 404.
+	 * @return Scope|null Null everywhere else, also where the answer is 404, and for a search in the area, which WordPress names and shows as a search.
 	 */
 	public static function current(): ?Scope {
-		$key = self::asked( $GLOBALS['wp_query'] ?? null );
+		$query = $GLOBALS['wp_query'] ?? null;
+		$key   = $query instanceof WP_Query && $query->is_search() ? '' : self::asked( $query );
 
 		return is_string( $key ) ? Senders::from_key( $key ) : null;
 	}
@@ -152,7 +158,6 @@ final class Area_Page {
 		}
 		$area = is_string( $key ) ? Senders::from_key( $key ) : null;
 		$ids  = null === $area ? array() : Branches::of( $area )->ids();
-		$query->set( 'post_status', 'publish' );
 		$query->set( 'post__in', array() === $ids ? self::NOTHING : $ids );
 		$query->set( 'orderby', 'post__in' );
 	}

@@ -21,6 +21,7 @@ use IntraPress\Tests\Support\Info_Pages;
 use IntraPress\Tests\Support\Locations;
 use IntraPress\Tests\Support\Query_Count;
 use WP_Post;
+use WP_Query;
 use WP_REST_Request;
 use WP_REST_Response;
 use WP_UnitTestCase;
@@ -256,6 +257,62 @@ final class InfoPagesAreaTest extends WP_UnitTestCase {
 	}
 
 	/**
+	 * WordPress shows a search in an archive as a search, with that template and that title.
+	 */
+	public function test_a_search_in_an_area_is_a_search(): void {
+		$this->page( 'hamburg', 'One page' );
+		$this->page( 'sales', 'Another page' );
+		$shown = $this->open( add_query_arg( 's', 'page', Area_Page::link( $this->keys['hamburg'] ) ) );
+		$this->assertSame( array( 'One page' ), $shown['titles'] );
+		$this->assertStringStartsWith( 'Search Results for &#8220;page&#8221;', $shown['document'] );
+		$this->assertStringNotContainsString( 'Hamburg', $shown['archive'] );
+		$this->assertSame( '', do_blocks( '<!-- wp:intrapress/breadcrumbs /-->' ) );
+	}
+
+	/**
+	 * Only the page somebody opens is limited, and not each list on it, nor one in the admin.
+	 */
+	public function test_other_lists_are_left_alone(): void {
+		$this->page( 'hamburg', 'One' );
+		$this->page( 'sales', 'Two' );
+		$draft = $this->page( 'hamburg', 'Draft', true, array( 'post_status' => 'draft' ) );
+		$this->open( Area_Page::link( $this->keys['hamburg'] ) );
+		$list = array( 'post_type' => Post_Type::NAME, Area_Page::VARIABLE => $this->keys['hamburg'], 'orderby' => 'title', 'order' => 'ASC' ); // phpcs:ignore WordPress.Arrays.ArrayDeclarationSpacing -- One query.
+		$this->assertSame( array( 'One', 'Two' ), wp_list_pluck( ( new WP_Query( $list ) )->posts, 'post_title' ) );
+		wp_set_current_user( 1 );
+		set_current_screen( 'edit-' . Post_Type::NAME );
+		$GLOBALS['wp_query']->query( $list + array( 'post_status' => 'draft' ) );
+		$this->assertSame( array( $draft ), wp_list_pluck( $GLOBALS['wp_query']->posts, 'ID' ) );
+		$this->assertSame( 'title', $GLOBALS['wp_query']->get( 'orderby' ) );
+		set_current_screen( 'front' );
+	}
+
+	/**
+	 * The address is right also if the type has no pretty one, and if another plugin adds something to it.
+	 */
+	public function test_the_address_follows_that_of_the_archive(): void {
+		$this->page( 'hamburg', 'Page' );
+		$language = static fn ( string $link ): string => add_query_arg( 'lang', 'de', $link );
+		add_filter( 'post_type_archive_link', $language );
+		$this->assertSame( home_url( "/info/{$this->keys['hamburg']}/?lang=de" ), Area_Page::link( $this->keys['hamburg'] ) );
+		$this->assertSame( array( 'Page' ), $this->open( Area_Page::link( $this->keys['hamburg'] ) )['titles'] );
+		remove_filter( 'post_type_archive_link', $language );
+		get_post_type_object( Post_Type::NAME )->rewrite = false;
+		$this->assertSame( home_url( "/?post_type=intrapress_page&intrapress_area={$this->keys['hamburg']}" ), Area_Page::link( $this->keys['hamburg'] ) );
+	}
+
+	/**
+	 * Names are written by people. The title of an archive is HTML.
+	 */
+	public function test_the_name_is_escaped_in_the_title(): void {
+		wp_update_post( array( 'ID' => (int) substr( $this->keys['hamburg'], strlen( 'location-' ) ), 'post_title' => 'Hafen <i>1</i> & "Co"' ) ); // phpcs:ignore WordPress.Arrays.ArrayDeclarationSpacing -- A pair.
+		$this->page( 'hamburg', 'Page' );
+		$shown = $this->open( Area_Page::link( $this->keys['hamburg'] ) );
+		$this->assertSame( 'Info Pages: <span>Hafen &lt;i&gt;1&lt;/i&gt; &amp; &quot;Co&quot;</span>', $shown['archive'] );
+		$this->assertStringNotContainsString( '<i>', $shown['document'] . implode( '', $shown['head'] ) );
+	}
+
+	/**
 	 * Every key a page can have leads somewhere, and everything else below `info` is left to WordPress.
 	 */
 	public function test_the_addresses_fit_the_keys(): void {
@@ -293,6 +350,12 @@ final class InfoPagesAreaTest extends WP_UnitTestCase {
 		$this->assertStringContainsString( get_post_type_object( Post_Type::NAME )->description, wp_strip_all_tags( $shown['description'] ) );
 		$this->assertCount( 4, $shown['titles'] );
 		$this->assertStringStartsWith( 'Info Pages &#8211; ', $shown['document'] );
+		// Older themes do that before they ask for title and text, and WordPress takes the first page of the list for the current one then.
+		$this->go_to( home_url( '/info/' ) );
+		the_post();
+		rewind_posts();
+		$this->assertSame( $shown['description'], get_the_archive_description() );
+		$this->assertStringEndsWith( '</ul></nav>', $shown['description'], 'WordPress makes paragraphs of the text and not of the list.' );
 		foreach ( array_keys( array_flip( $links[1] ) ) as $address ) {
 			$this->assertSame( '', $this->open( $address )['description'], 'The text is about all areas.' );
 		}
@@ -378,7 +441,7 @@ final class InfoPagesAreaTest extends WP_UnitTestCase {
 		$this->page( 'it', 'Hidden', false );
 		$first = $this->page( 'hamburg', 'First' );
 		$this->page( 'hamburg', 'Second', true, array( 'post_parent' => $first ) );
-		$this->page( 'sales', 'Third' );
+		$third = $this->page( 'sales', 'Third' );
 		wp_set_object_terms( $this->page( 'sales', 'Two areas' ), $this->keys['hamburg'], Senders::TAXONOMY, true );
 		$answer = static function ( array $query ): array {
 			$answer = self::ask( 'info-pages', $query );
@@ -395,6 +458,33 @@ final class InfoPagesAreaTest extends WP_UnitTestCase {
 		$this->assertSame( array( 200, array(), 0, 0 ), $answer( $list + array( 'area' => $this->keys['it'], 'include' => array( $first ) ) ) ); // phpcs:ignore WordPress.Arrays.ArrayDeclarationSpacing -- A pair.
 		$this->assertSame( array( 200, array(), 0, 0 ), $answer( $list + array( 'area' => 'no area', 'include' => array( $first ) ) ) ); // phpcs:ignore WordPress.Arrays.ArrayDeclarationSpacing -- A pair.
 		$this->assertSame( 400, self::ask( 'info-pages', array( 'area' => array( 'x' ) ) )->get_status() );
+		// What another plugin asks for holds as well.
+		register_taxonomy( 'test_topic', Post_Type::NAME );
+		wp_set_object_terms( $first, 'Topic', 'test_topic' );
+		wp_set_object_terms( $third, 'Topic', 'test_topic' );
+		add_filter( 'rest_' . Post_Type::NAME . '_query', static fn ( array $query ): array => array( 'tax_query' => array( 'relation' => 'OR', array( 'taxonomy' => 'test_topic', 'field' => 'slug', 'terms' => 'topic' ) ) ) + $query ); // phpcs:ignore WordPress.Arrays.ArrayDeclarationSpacing, WordPress.DB.SlowDBQuery -- One condition.
+		$this->assertSame( array( 200, array( 'First', 'Third' ), 2, 1 ), $answer( $list ) );
+		$this->assertSame( array( 200, array( 'First' ), 1, 1 ), $answer( $list + array( 'area' => $this->keys['hamburg'] ) ) );
+		unregister_taxonomy( 'test_topic' );
+	}
+
+	/**
+	 * Without an answer of the database nobody gets a list that says something wrong, and with the next one everything is there again.
+	 */
+	public function test_without_the_database_nothing_is_there(): void {
+		$page   = $this->page( 'hamburg', 'Page' );
+		$link   = Area_Page::link( $this->keys['hamburg'] );
+		$block  = sprintf( '<!-- wp:intrapress/info-pages {"area":"%s"} /-->', $this->keys['hamburg'] );
+		$before = array( $this->open( $link ), do_blocks( $block ) );
+		$this->assertStringContainsString( '>Page</a>', $before[1] );
+		$break = static fn ( string $query ): string => str_contains( $query, Post_Type::NAME ) ? 'SELECT NOTHING FROM' : $query;
+		$quiet = $GLOBALS['wpdb']->suppress_errors();
+		wp_cache_flush();
+		add_filter( 'query', $break );
+		$this->assertSame( array( true, '' ), array( $this->open( $link )['is_404'], do_blocks( $block ) ) );
+		remove_filter( 'query', $break );
+		$GLOBALS['wpdb']->suppress_errors( $quiet );
+		$this->assertSame( $before, array( $this->open( $link ), do_blocks( $block ) ) );
 	}
 
 	/**

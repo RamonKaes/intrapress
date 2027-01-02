@@ -11,6 +11,7 @@ namespace IntraPress\Info_Pages;
 use IntraPress\Audience\Place_Of_Block;
 use IntraPress\Audience\Senders;
 use IntraPress\Permissions\Scope;
+use IntraPress\Visibility\Tree_Views;
 use WP_Post;
 
 defined( 'ABSPATH' ) || exit;
@@ -140,6 +141,8 @@ final class Navigation {
 				'item_spacing'        => 'discard',
 				'link_before'         => '',
 				'link_after'          => '',
+				// Somebody can see a draft in between, which the list leaves out.
+				Tree_Views::ABOVE     => $open[1] ?? 0,
 			)
 		);
 	}
