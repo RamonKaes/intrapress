@@ -149,10 +149,17 @@ final class InfoPagesSavingTest extends WP_UnitTestCase {
 		$news  = News::add( "department-$this->sales" );
 		$two   = $this->page( $this->sales );
 		wp_set_object_terms( $two, array( "department-$this->it" ), Senders::TAXONOMY, true );
+		$later = $this->page( $this->sales );
+		wp_set_object_terms( $later, array( 'project_group-4' ), Senders::TAXONOMY );
+		$unknown = array(
+			$two   => array( 409, 'intrapress_sender_several' ),
+			$later => array( 409, 'intrapress_sender_unclear' ),
+		);
 
-		foreach ( array( $other, $news, $two ) as $above ) {
+		foreach ( array( $other, $news, $two, $later ) as $above ) {
 			list( $status, $answer ) = $this->send( array( 'parent' => $above ), "/$page" );
-			$this->assertSame( $two === $above ? array( 409, 'intrapress_sender_several' ) : array( 400, 'intrapress_parent_refused' ), array( $status, $answer['code'] ) );
+			$this->assertSame( $unknown[ $above ] ?? array( 400, 'intrapress_parent_refused' ), array( $status, $answer['code'] ) );
+			$this->assertSame( isset( $unknown[ $above ] ), str_contains( $answer['message'], 'Nothing can be put below it' ), $answer['message'] );
 			$this->assertSame( 0, $this->above( $page ) );
 			// Any other way cannot say why. The page stays where it is, and the rest is stored.
 			$this->assertSame( $page, wp_update_post( array( 'ID' => $page, 'post_parent' => $above, 'post_title' => "Not below $above" ) ) ); // phpcs:ignore WordPress.Arrays.ArrayDeclarationSpacing -- One page.
