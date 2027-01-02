@@ -25,6 +25,7 @@ use IntraPress\Tests\Support\Ways;
 use IntraPress\Tests\Support\Widening;
 use IntraPress\Visibility\Addresses;
 use IntraPress\Visibility\Tree_Queries;
+use IntraPress\Visibility\Tree_Views;
 use WP_UnitTestCase;
 
 /**
@@ -707,6 +708,8 @@ final class LeakTest extends WP_UnitTestCase {
 
 	/**
 	 * Takes away every hook that limits what somebody sees. Contents have no embed for anybody, so the hook for that one stays. WordPress keeps the note that there is none with the page, which hid the difference as long as nothing took the note away.
+	 *
+	 * The navigation of an area passes over a draft, also for somebody who sees it. WordPress marks the one above as it is stored, which is not in the list then. So for that list, and no other, the hook that marks the one it shows stays.
 	 */
 	private function leave_it_to_wordpress(): void {
 		$count = 0;
@@ -725,6 +728,7 @@ final class LeakTest extends WP_UnitTestCase {
 			}
 		}
 		$this->assertGreaterThan( 50, $count );
+		add_filter( 'page_css_class', static fn ( array $classes, mixed $page, mixed $depth, array $arguments, mixed $current_id ): mixed => isset( $arguments[ Tree_Views::ABOVE ] ) ? Tree_Views::mark_parent( $classes, $page, $depth, $arguments, $current_id ) : $classes, 10, 5 );
 	}
 
 	/**
