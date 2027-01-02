@@ -34,7 +34,7 @@ final class Tree_Changes {
 
 	/**
 	 * Argument of a content type: a function `( int $post_id, int $above ): ?WP_Error` that says why a content cannot stand below another one. It is asked under the lock when a content is moved and when it gets an area, and with the ID 0 while a new one is stored.
-	 * An error with another status than 400 says that the answer is not known.
+	 * An error with another status than 400 says that the answer is not known. What stands below a content is asked about once for all that have the same sender, so nothing else of a content may decide.
 	 *
 	 * @since 0.1.0
 	 *
@@ -371,103 +371,83 @@ final class Tree_Changes {
 	}
 
 	/**
-	 * Puts a content where it can stand after its area was stored, by the function its type has for that. What stands below it and does not fit moves up, as if the content had been deleted. The content itself goes to the top, unless something that fits was chosen above it.
+	 * Puts a content where it can stand after its area was stored, and what stands below it where that belongs then, see `Tree_Places`. The caller has the lock.
 	 *
-	 * Whoever gives a content its area can see another one above it than the one that is stored, with a hidden one in between. What they see counts then: the content goes to the top if that does not fit, and stays below it if it does. Somebody who only saves it moves nothing that fits.
-	 *
-	 * It goes by what is stored, so it moves nothing if everything fits, and whatever a request has left behind is put right by the next one. The content itself comes last: until then it says where the others have to go.
-	 * The caller has the lock.
+	 * The content itself goes to the top, unless something that fits was chosen above it, or what is shown above it fits. Everything below it moves before that and at once, so a request that dies leaves nothing behind that nobody finds any more.
 	 *
 	 * @since 0.1.0
 	 *
-	 * @param int $post_id ID of the content.
+	 * @param int  $post_id ID of the content.
+	 * @param bool $is_new  Whether it has another area now. Otherwise only what was left behind is put right.
 	 */
-	public static function settle( int $post_id ): void {
-		$is_new = self::is_awaited( $post_id );
+	public static function settle( int $post_id, bool $is_new = false ): void {
+		$is_new = $is_new || self::is_awaited( $post_id );
 		$chosen = self::$changing[ self::key( $post_id ) ] ?? null;
 		self::forget_area( $post_id );
-		$type  = (string) get_post_type( $post_id );
-		$above = in_array( $type, Tree::types(), true ) ? self::stored( $post_id ) : null;
-		if ( null === $above || $above < 0 ) {
-			return;
+		if ( $chosen > 0 && ( null !== self::refusal( (string) get_post_type( $post_id ), $post_id, $chosen ) || self::is_circle( $post_id, self::way_up( $chosen ) ?? array( $post_id ) ) ) ) {
+			$chosen = null;
 		}
-		$wpdb = DB::wpdb();
-		// Those in the Trash as well, or one would come out of it below a content of another area.
-		$rows = DB::rows( (string) $wpdb->prepare( 'SELECT ID FROM %i WHERE post_parent = %d AND post_type = %s', $wpdb->posts, $post_id, $type ) );
-		if ( null === $rows ) {
-			return;
-		}
-		$places = array();
-		// The one above can be gone, or still to come with an import.
-		$is_there = false !== get_post_type( $above );
-		foreach ( array_map( 'intval', array_filter( array_column( $rows, 'ID' ), 'is_numeric' ) ) as $id ) {
-			if ( ! self::fits( $type, $id, $post_id ) ) {
-				$places[ $is_there && self::fits( $type, $id, $above ) ? $above : 0 ][] = $id;
-			}
-		}
-		foreach ( $places as $place => $ids ) {
-			if ( ! self::put( $ids, $place ) ) {
-				return;
-			}
-		}
-		$is_possible = null !== $chosen && ( 0 === $chosen || ( null === self::refusal( $type, $post_id, $chosen ) && ! self::is_circle( $post_id, self::way_up( $chosen ) ?? array( $post_id ) ) ) );
-		$is_staying  = self::fits( $type, $post_id, $above );
-		$post        = get_post( $post_id );
-		$shown       = $is_new && $above > 0 && $post instanceof WP_Post ? (int) Tree::above( $post ) : 0;
-		$is_other    = $shown > 0 && $shown !== $above && 'trash' !== get_post_status( $shown );
-		$place       = match ( true ) {
-			$is_possible                                         => $chosen,
-			$is_other && ! self::fits( $type, $post_id, $shown ) => 0,
-			$is_staying                                          => $above,
-			default                                              => $is_other ? $shown : 0,
-		};
-		if ( $place !== $above ) {
-			self::put( array( $post_id ), $place );
+		$moves = self::moves( $post_id, $is_new, $chosen );
+		$own   = array_intersect_key( $moves, array( $post_id => 0 ) );
+		if ( self::put( array_diff_key( $moves, $own ) ) ) {
+			self::put( $own );
 		}
 	}
 
 	/**
-	 * Does the same for a content that was saved, unless it is about to get another area or somebody else has the lock.
+	 * Does the same for a content that was saved, unless it is about to get another area or somebody else has the lock. Almost always nothing has to move, and then nobody waits for the lock.
 	 *
 	 * @since 0.1.0
 	 *
 	 * @param int $post_id ID of the content.
 	 */
 	public static function repair( int $post_id ): void {
-		if ( ! self::is_awaited( $post_id ) && Lock::take() ) {
+		if ( self::is_awaited( $post_id ) || array() === self::moves( $post_id ) || ! Lock::take() ) {
+			return;
+		}
+		try {
 			self::settle( $post_id );
+		} finally {
 			Lock::release();
 		}
 	}
 
 	/**
-	 * Tells whether a content can stay below another one. Without an answer it can, so that nothing is moved by mistake.
+	 * Returns what has to move after a content was saved.
 	 *
 	 * @since 0.1.0
 	 *
-	 * @param string $type    Name of the type.
-	 * @param int    $post_id ID of the content.
-	 * @param int    $above   ID of the one above, 0 for none.
-	 * @return bool
+	 * @param int      $post_id ID of the content.
+	 * @param bool     $is_new  Whether it has another area now.
+	 * @param int|null $chosen  ID of what was chosen to stand above it, 0 for the top, null if nothing was.
+	 * @return array<int, int> ID of the new one above by the ID of each. Nothing if the database does not answer.
 	 */
-	private static function fits( string $type, int $post_id, int $above ): bool {
-		$data = $above > 0 ? self::refusal( $type, $post_id, $above )?->get_error_data() : null;
+	private static function moves( int $post_id, bool $is_new = false, ?int $chosen = null ): array {
+		$type = (string) get_post_type( $post_id );
+		$way  = in_array( $type, Tree::types(), true ) ? self::way_up( $post_id ) : null;
 
-		return ! is_array( $data ) || 400 !== ( $data['status'] ?? 0 );
+		return null === $way ? array() : Tree_Places::moves( $type, $way, $is_new, $chosen ) ?? array();
 	}
 
 	/**
-	 * Puts contents below another one, as WordPress does with those below a page that is deleted: nobody has changed them, so their date stays.
+	 * Puts contents below others in one statement, as WordPress does with those below a page that is deleted: nobody has changed them, so their date stays.
 	 *
 	 * @since 0.1.0
 	 *
-	 * @param int[] $ids   IDs of the contents.
-	 * @param int   $above ID of the one above, 0 for none.
+	 * @param array<int, int> $places ID of the new one above, 0 for the top, by the ID of each.
 	 * @return bool Whether it is stored.
 	 */
-	private static function put( array $ids, int $above ): bool {
+	private static function put( array $places ): bool {
+		if ( array() === $places ) {
+			return true;
+		}
 		$wpdb    = DB::wpdb();
-		$is_done = false !== $wpdb->query( $wpdb->prepare( 'UPDATE %i SET post_parent = %d', $wpdb->posts, $above ) . ' WHERE ID IN ( ' . DB::numbers( $ids ) . ' )' ); // phpcs:ignore WordPress.DB.DirectDatabaseQuery, WordPress.DB.PreparedSQL, PluginCheck.Security.DirectDB.UnescapedDBParameter -- WordPress has no function for it, the cache is cleaned below, and the IDs are numbers.
+		$ids     = array_keys( $places );
+		$cases   = implode( ' ', array_map( static fn ( int $id, int $above ): string => (string) $wpdb->prepare( 'WHEN %d THEN %d', $id, $above ), $ids, $places ) );
+		$is_done = false !== $wpdb->query( $wpdb->prepare( 'UPDATE %i SET post_parent = CASE ID', $wpdb->posts ) . " $cases END WHERE ID IN ( " . DB::numbers( $ids ) . ' )' ); // phpcs:ignore WordPress.DB.DirectDatabaseQuery, WordPress.DB.PreparedSQL, PluginCheck.Security.DirectDB.UnescapedDBParameter -- WordPress has no function for it, the cache is cleaned below, and the IDs are numbers.
+		// WordPress reads each one before it cleans its cache. What is read before that is what is stored now, so an exception of another plugin leaves nothing old there.
+		wp_cache_delete_multiple( $ids, 'posts' );
+		_prime_post_caches( $ids, false, false );
 		array_map( 'clean_post_cache', $ids );
 
 		return $is_done;
@@ -483,7 +463,7 @@ final class Tree_Changes {
 	 * @param int    $above   ID of the one above.
 	 * @return WP_Error|null
 	 */
-	private static function refusal( string $type, int $post_id, int $above ): ?WP_Error {
+	public static function refusal( string $type, int $post_id, int $above ): ?WP_Error {
 		$check  = get_object_vars( get_post_type_object( $type ) ?? new \stdClass() )[ self::ARGUMENT ] ?? null;
 		$answer = is_callable( $check ) ? $check( $post_id, $above ) : null;
 

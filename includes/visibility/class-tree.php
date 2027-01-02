@@ -160,6 +160,18 @@ final class Tree {
 	}
 
 	/**
+	 * Returns those of several contents that whoever is logged in sees.
+	 *
+	 * @since 0.1.0
+	 *
+	 * @param int[] $ids IDs of the contents.
+	 * @return int[]|null IDs, or null if the database does not answer.
+	 */
+	public static function seen( array $ids ): ?array {
+		return self::look_up( $ids ) ? array_filter( $ids, static fn ( int $id ): bool => self::$known[ $id ]['is_seen'] ?? false ) : null;
+	}
+
+	/**
 	 * Returns for several contents what stands above each of them, as whoever is logged in sees it. The database is asked once for each level that is hidden, however many contents there are.
 	 *
 	 * @since 0.1.0

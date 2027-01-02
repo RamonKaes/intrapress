@@ -12,11 +12,11 @@ use IntraPress\Audience\Audiences;
 use IntraPress\Audience\Contents;
 use IntraPress\Audience\Rule;
 use IntraPress\Audience\One_Area;
+use IntraPress\Audience\Place_Of_Block;
 use IntraPress\Audience\Senders;
 use IntraPress\Database\DB;
 use IntraPress\Permissions\Module;
 use IntraPress\Permissions\Scope;
-use IntraPress\Visibility\Known_Ids;
 use WP_Block;
 use WP_Error;
 use WP_Post;
@@ -284,7 +284,7 @@ final class Sections {
 			$vars[ self::CHANNELS ] = self::channels( $asked['channels'] ?? null );
 		}
 		if ( Section::Area->value === $section ) {
-			$vars[ self::AREA ] = self::area_of( $block instanceof WP_Block ? $block->context['postId'] ?? 0 : 0 );
+			$vars[ self::AREA ] = Place_Of_Block::area( $block instanceof WP_Block ? $block->context['postId'] ?? 0 : 0 );
 		}
 		if ( Section::Urgent->value !== $section ) {
 			$vars['post__not_in'] = array_values( array_unique( array( ...wp_parse_id_list( (array) ( $vars['post__not_in'] ?? array() ) ), ...self::shown() ) ) ); // phpcs:ignore WordPressVIPMinimum.Performance.WPQueryParams.PostNotIn_post__not_in -- The few items of an urgent list, measured in docs/data-model.md.
@@ -350,37 +350,6 @@ final class Sections {
 			'terms'            => array_values( array_filter( array_map( static fn ( mixed $id ): int => is_numeric( $id ) ? (int) $id : 0, $terms ) ) ),
 			'include_children' => wp_validate_boolean( $asked['include_children'] ?? false ),
 		);
-	}
-
-	/**
-	 * Returns the area of a content, for the news of that area on its page.
-	 *
-	 * @since 0.1.0
-	 *
-	 * @param mixed $post_id ID of the content.
-	 * @return string Key as in `Senders`. Empty if it has none, if it only happens to be the first of a list, and if the reader does not see it: the list would tell which area it has.
-	 */
-	private static function area_of( mixed $post_id ): string {
-		$id   = is_numeric( $post_id ) ? Known_Ids::post( (int) $post_id ) : 0;
-		$area = $id > 0 && ! self::is_leftover( $id ) ? Senders::of( $id ) : null;
-
-		return $area instanceof Scope ? Senders::key( $area ) : '';
-	}
-
-	/**
-	 * Tells whether a content is only the first or the last item of an archive or a search. Outside of its loop WordPress keeps one of them as the current post, and tells each block that it stands there.
-	 *
-	 * @since 0.1.0
-	 *
-	 * @param int $post_id ID of the content.
-	 * @return bool
-	 */
-	private static function is_leftover( int $post_id ): bool {
-		$main = $GLOBALS['wp_query'] ?? null;
-		$post = $GLOBALS['post'] ?? null;
-
-		// An item of another loop is an object of its own, also if it is the same content.
-		return $main instanceof WP_Query && ! $main->is_singular() && ! $main->in_the_loop && $post instanceof WP_Post && $post->ID === $post_id && in_array( $post, (array) $main->posts, true );
 	}
 
 	/**

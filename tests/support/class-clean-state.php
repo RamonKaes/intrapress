@@ -23,6 +23,8 @@ use WP_Rewrite;
  * - `WP_Rewrite` collects the rules for addresses. Those of a content type that stood below none before come first, and an address with two parts leads nowhere then.
  * - The lists of scripts and styles are filled once, when WordPress starts. A test that begins with an empty one leaves none of ours for the next.
  * - The address in `$_SERVER` stays, and the list of a screen looks for a page with that name if there are permalinks.
+ * - Types, taxonomies, blocks, patterns and templates stay as the last test registered them, also without what goes with a module that it has switched off.
+ *   To register them again after a test is no way out: until the cache is empty, each option still has the value of the test.
  * - The server of the REST API stays, and what the plugin registers when one is made goes with the hooks of the test. The next test would get answers no filter of the plugin has seen.
  * - WordPress notes which sidebar it renders and never takes the note back. A group of widgets reads it, and where there was no sidebar yet, PHP 8.5 reports a fault of WordPress.
  *   So each test begins as in a sidebar, which is where these groups stand.
@@ -33,6 +35,30 @@ final class Clean_State implements AfterTestHook, BeforeFirstTestHook {
 	 * ID of the sidebar that each test begins in, as most themes call their first one.
 	 */
 	private const SIDEBAR = 'sidebar-1';
+
+	/**
+	 * Global variables in which WordPress keeps types and taxonomies.
+	 */
+	private const TYPES = array( 'wp_post_types', '_wp_post_type_features', 'post_type_meta_caps', 'wp_taxonomies' );
+
+	/**
+	 * Classes with one object each that keeps blocks and what belongs to them.
+	 */
+	private const REGISTRIES = array( \WP_Block_Type_Registry::class, \WP_Block_Patterns_Registry::class, \WP_Block_Pattern_Categories_Registry::class, \WP_Block_Templates_Registry::class );
+
+	/**
+	 * Types and taxonomies as they are before the first test, by the name of their global variable.
+	 *
+	 * @var array<string, array<string, mixed>>
+	 */
+	private array $types = array();
+
+	/**
+	 * Blocks and what belongs to them as they are before the first test, by the name of the class.
+	 *
+	 * @var array<class-string, object>
+	 */
+	private array $registries = array();
 
 	/**
 	 * Rules for addresses as they are before the first test.
@@ -57,7 +83,23 @@ final class Clean_State implements AfterTestHook, BeforeFirstTestHook {
 			'wp_scripts' => self::copy( wp_scripts() ),
 			'wp_styles'  => self::copy( wp_styles() ),
 		);
+		foreach ( self::TYPES as $name ) {
+			$this->types[ $name ] = self::copy_each( $GLOBALS[ $name ] );
+		}
+		foreach ( self::REGISTRIES as $name ) {
+			$this->registries[ $name ] = clone $name::get_instance();
+		}
 		note_sidebar_being_rendered( self::SIDEBAR );
+	}
+
+	/**
+	 * Copies a list with the objects in it. A test can change a type without registering it again.
+	 *
+	 * @param array<string, mixed> $values List.
+	 * @return array<string, mixed>
+	 */
+	private static function copy_each( array $values ): array {
+		return array_map( static fn ( mixed $value ): mixed => is_object( $value ) ? clone $value : $value, $values );
 	}
 
 	/**
@@ -91,6 +133,12 @@ final class Clean_State implements AfterTestHook, BeforeFirstTestHook {
 		$GLOBALS['wp_rewrite']     = clone $this->rewrite; // phpcs:ignore WordPress.WP.GlobalVariablesOverride.Prohibited -- As before.
 		foreach ( $this->files as $name => $files ) {
 			$GLOBALS[ $name ] = self::copy( $files );
+		}
+		foreach ( $this->types as $name => $types ) {
+			$GLOBALS[ $name ] = self::copy_each( $types );
+		}
+		foreach ( $this->registries as $name => $registry ) {
+			( new \ReflectionProperty( $name, 'instance' ) )->setValue( null, clone $registry );
 		}
 		tests_reset__SERVER();
 		note_sidebar_being_rendered( self::SIDEBAR );

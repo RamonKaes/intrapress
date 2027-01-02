@@ -2,7 +2,7 @@
 
 An info page holds what stays right for a long time: how to book a holiday, what the canteen offers, who to call when the heating fails. Like a news item it is meant for certain people. It belongs to an area, and one page can stand below another one.
 
-**This part is being built.** The module is off and has no switch yet, see [modules.md](modules.md). What stands here is there already: the type, its rights, its addresses, saving with the REST API, the forms of both editors, the list in the admin, and the pages an area can begin with.
+**This part is being built.** The module is off and has no switch yet, see [modules.md](modules.md). What stands here is there already: the type, its rights, its addresses, saving with the REST API, the forms of both editors, the list in the admin, the pages an area can begin with, and how readers find their way.
 
 What info pages share with news is described once: sender and audience in [audiences.md](audiences.md), who sees a page in [visibility.md](visibility.md), who may publish it in [permissions.md](permissions.md#sender-and-audience), how it goes live in
 [news.md](news.md#going-live), and who may change which one in [news.md](news.md#who-may-do-what).
@@ -33,21 +33,30 @@ stores the rest. The page above is asked for under the lock, see [visibility.md]
 
 If a page gets another area, the pages below it stay in the old one. They and the page itself then go where they belong, on every way:
 
-- **The pages below it move up,** as if the page had been deleted: below the one above it if that has their area or none, otherwise to the top. Those in the Trash as well, or one could come out of it below a page of another area. Their date stays, since nobody has changed them.
+- **The pages below it move up,** as if the page had been deleted: below the next one above it that has their area or none, or to the top if there is none. Those in the Trash as well, or one could come out of it below a page of another area. Their date stays, since nobody has changed them.
 - **The page itself goes to the top,** or below a page of the new area if one is chosen in the same step. The REST API refuses a page above that does not fit; the form puts the page at the top then, and says so. The parent that was shown and is sent back is no choice.
 - **A page that fits already stays,** and so does one below it. That is so if the page had no area before.
-- **What somebody sees above the page counts,** as everywhere in a [tree with hidden contents](visibility.md#contents-below-others): the page stays below that one or leaves it, as the form and the panel say.
+- **What somebody sees counts,** as everywhere in a [tree with hidden contents](visibility.md#contents-below-others). The page stays below the one that is shown above it or leaves it, as the form and the panel say, and each page below it goes below the next one above that is shown and fits. Only pages that are hidden from them go by all pages above.
 
-Nothing is moved before area and audience are both stored. **If one of them is refused, the page keeps its place,** and so do those below it. A page that had no area has none again then. If a request dies in between, the next one that saves the page puts the rest right. If it dies while the area itself is stored, the page can have both, see [below](#a-page-with-two-areas). That a page above cannot be seen is no reason to refuse anything, or the answer would tell of it.
+Nothing is moved before area and audience are both stored. **If one of them is refused, the page keeps its place,** and so do those below it. A page that had no area has none again then. That a page above cannot be seen is no reason to refuse anything, or the answer would tell of it.
+
+**What does not fit is put right by the next one who saves.** If a request dies after the area was stored, or a program writes the tables itself, pages of two areas stand below each other. Whoever saves a page puts right that page and everything below it, however far down. Whoever deletes one does the same for the page that was shown above it. If none was, nothing is looked at until somebody saves there: whatever moved then could tell of a hidden one. Each goes below the next one above it that is shown and fits, or to the top. What fits stays where it is, if everything between it and the next one above that is shown fits as well. What moves goes where it would go if all pages that are hidden from whoever saves had been deleted, so nobody can tell from it that there are any. The answer and the [log](audit-log.md) do not say that something has moved.
+
+**A page in the Trash counts as any other above it.** What fits below it stays there and is back in its place if that page is restored, as in WordPress. Until then it is shown at the top, so the form says that it goes there. The block editor sends that it stands at the top, so with it the page stays there.
+
+**A page without an area keeps what stands above and below it together,** also if it is hidden from whoever saves. Nobody has said yet where it belongs, and a tree from an import would fall apart. So does one with two areas, or with an area that only a later version knows. A page can be shown below one of another area until the one in between has got its area.
+
+If the request dies while the area itself is stored, the page can have both, see [below](#a-page-with-two-areas).
 
 #### A page with two areas
 
 Who may change it and what is possible stands in [audiences.md](audiences.md#a-content-with-two-senders). Its place is the same until somebody has chosen one of the two:
 
-- **Saving moves nothing,** neither the page nor those below it. It can go to the top, but not below another page, and no other page below it: nobody can say whether they belong to the same area.
+- **Saving it moves nothing,** neither the page nor those below it. It can go to the top, but not below another page, and no other page below it: nobody can say whether they belong to the same area.
 - **Once one is chosen, the rules above count.** With the old area everything fits and stays. With the new one the page goes to the top and those below it move up, as if the first request had not died. Both editors say so before, and the block editor sends no page above unless somebody has chosen one.
 - It is not among the pages that can be chosen as the one above, nor in the filter of the list. The form of a page below it says where that one stands.
 - **A page below it that gets another area stays as well,** whichever that is, unless it is moved in the same step. If it left with some areas only, it would tell which two are stored above it. The block editor moves it to the top with every other area. What does not fit goes up once one is chosen for the page above.
+- **Nothing is put below it** that was not shown there before, also if somebody saves a page further up and something has to move.
 
 ## What a new page begins with
 
@@ -198,6 +207,51 @@ WordPress shows a page of any type but its own as an entry of a blog: with the d
 - **The template for pages comes before the one for entries,** in classic themes (`page.php` before `single.php`) and in block themes (`page` before `single`). A template of the theme that is made for info pages, `single-intrapress_page`, or one that was chosen for this page, stays before both.
 - **There is no page before or after it.** WordPress takes the one that was written before, of any area. That leads nowhere, so `get_previous_post()` and `get_next_post()` find nothing.
 
+## How readers find their way
+
+Readers go through the pages area by area. Only published pages are part of it, also for those who see drafts: the navigation shows an editor what the others get. Whoever does not see a page finds no trace of it. **Everything below asks one place,** `Info_Pages\Branches`, so the
+navigation, the breadcrumbs and the list of an area say the same.
+
+- **A page stands below the next one above it that is published and that somebody sees,** or at the top. The levels in between are not mentioned, neither one that is hidden nor a draft. See [contents below others](visibility.md#contents-below-others).
+- **The order is that of the pages:** by their number, then by title, then by ID.
+- **If the database does not answer,** the lists are empty and an area answers with 404. The REST API says so.
+- **Pages in a circle are all there.** An import can bring such a circle. The one the order comes to first stands at the top then, and the breadcrumbs of each have all the others before it. Whoever saves one of them opens the circle.
+- **A page with two areas is in none of them,** as in every [list of an area](audiences.md#the-sender).
+
+### The navigation of an area
+
+The block **Info Pages** and the shortcode `[intrapress_info_pages]` show the pages of an area as a nested list, with a link for each.
+
+| Setting | In the shortcode | What it shows |
+| --- | --- | --- |
+| Of this place | nothing | The pages of the area to which the page belongs. On a news item it is the area in whose name it is written, on the list of an area that one, and on `/info/` the list of all areas. Nothing where no area is known. |
+| The areas of the reader | `area="own"` | The departments and locations of whoever reads, each with its pages: those of all assignments that hold now, with the departments above and the local team. The organization and human resources are not among them, as they are the same for everybody. |
+| One area | `area="location-3"` | That area, by its key as in the [REST API](#with-the-rest-api) |
+| All levels | `levels="all"` | Every page with everything below it |
+
+**Without all levels, the branch of the page is open.** The list has the first level, and below the page itself and each page above it what stands directly below that one. So on every page the ones beside it can be reached, and the ones below. Without those beside it, whoever reads the rules for one kind of leave would have to go up first to get to the next one. Whether something stands below a page that is not open is said by the class
+`page_item_has_children`.
+
+**An area without a page for somebody, one that does not exist and one this version does not know give the same: nothing,** no heading and no empty list. In the editor a note stands there, the same in all three cases.
+
+The list has no styles and no script. It is made by `walk_page_tree()`, so it has the classes of `wp_list_pages()` and `aria-current="page"`, and a theme that styles one styles the other. Its hooks for the items work as well. What another plugin leaves out of `wp_list_pages()` with `wp_list_pages_excludes` is not left out here: the audience of a page says who finds it. It stands in a `nav` with the name of the area, so that a screen reader can tell several of them apart.
+
+### Breadcrumbs
+
+They lead from **Info Pages** to the area, the pages above, and the page itself. The area is missing as long as there is no list for it, as with the first draft of an area, and so it is for a page with two areas or without one.
+
+WordPress has a block for breadcrumbs since 7.0. There it is used, and gets the area and the pages above from the plugin. For older versions the plugin has the block **Breadcrumbs of an Info Page**, which is not offered where WordPress has its own, but still works in a page that has it. It is a line of links in a `nav`. A list would stand there with numbers, each item on a line
+of its own, in a theme that knows nothing of it, and the plugin brings no styles.
+
+### The areas and their lists
+
+- **`/info/`** is the archive of the type. Its description has the list of the areas with a page for whoever reads, and below it a theme shows all pages with the newest first, as WordPress does it. A theme with blocks has no place for that description: WordPress has a block for that of a term only. There the block **Info Pages** shows the areas, and the template that has it is not part of the module yet. The organization and human resources stand first, then departments and locations by name.
+- **`/info/location-3/`** is the list of one area, `/info/location-3/page/2/` its second page, and without pretty addresses `/?post_type=intrapress_page&intrapress_area=location-3`. The part after `/info/` is the key of the area and nothing else, so a page of WordPress with the address `info` can still have pages below it, except for one whose address is such a key: a page `/info/organization/` cannot be reached, just as WordPress keeps `/info/feed/` for itself. The pages come in the order of
+  the navigation, each followed by those below it. The title is the name of the area. It has no description, as that of the type is about all of them. A search in an area, with `?s=`, is a search for WordPress: it has that title and that template, and finds only pages of the area. A menu item for `/info/` is marked as the current one on the list of an area too. WordPress does so for every part of an archive, such as its second page.
+- **An area without a published page for somebody answers with 404,** whether it has hidden pages, only drafts, or does not exist. There is one question for all of them, which is whether somebody finds a page there, so the answer cannot differ. `/info/` itself is there also without any page, as every archive is.
+
+`Info_Pages\Page_Areas` knows which areas have a page for somebody, `Info_Pages\Area_Page` has the addresses, the title and the 404.
+
 ## With the REST API
 
 `/intrapress/v1/info-pages` works as `/intrapress/v1/news`, without what only news have. `parent` is the ID of the page above. It names the one somebody sees, and one they do not see is refused like one that does not exist.
@@ -205,6 +259,10 @@ WordPress shows a page of any type but its own as an entry of a blog: with the d
 `menu_order` is the place in the order, in the context `edit` only. Everybody can ask for the list in that order with `orderby=menu_order`, but not for the pages with one number.
 
 `responsible` is the ID of an account, 0 for nobody, and `review_date` a day such as `2027-12-31`, both in the context `edit` only. `responsible_name` is for everybody and cannot be written.
+
+`area` limits the list to one area by its key, as in the field `sender`: `/intrapress/v1/info-pages?area=location-3`. The list is empty for an area without a page for somebody and for one that does not exist.
+
+`GET /intrapress/v1/info-page-areas` returns the areas with a published page for whoever asks: `key`, `name` and `link`, in the order of `/info/` and all at once. Whoever may read the list of the pages may read it.
 
 ### What an editor asks before saving
 
@@ -243,6 +301,10 @@ The model is the type `page`. `InfoPagesTest` compares the arguments of both and
 | Its address can be written as `/?intrapress_page=123` as well | `/?page_id=123` |
 | An excerpt, for lists and the search | None |
 | An archive, `/info/` | None |
+| The navigation, by area and with the levels of whoever reads | Block **Page List** and `wp_list_pages()`. The block knows only the type `page`. The function takes any type, but it shows all areas at once and puts a page whose parent is missing at the end, without what stands below it |
+| `/info/location-3/`, with rules of its own for the address, as `register_post_type()` makes them for an archive | The archive of a term. The area is a term, but of a hidden taxonomy, which also has the areas of hidden pages |
+| 404 for an area without a page for somebody | The archive of a term without posts is there and says that nothing was found |
+| Breadcrumbs: the block of WordPress since 7.0, before that one of its own | The block **Breadcrumbs** |
 | The ID in the address | The titles of all pages above |
 | No comments | Closed at first, can be opened |
 | Suggestions for a kind of area, and a screen that makes several pages at once | Starter patterns, one for each new page |

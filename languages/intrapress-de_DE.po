@@ -6,7 +6,7 @@ msgstr ""
 "Language-Team: German\n"
 "Last-Translator: Ramon Kaes\n"
 "MIME-Version: 1.0\n"
-"PO-Revision-Date: 2027-01-01T11:38:28+00:00\n"
+"PO-Revision-Date: 2027-01-02T08:55:50+00:00\n"
 "POT-Creation-Date: 2026-12-22T18:59:36+00:00\n"
 "Plural-Forms: nplurals=2; plural=(n != 1);\n"
 "Project-Id-Version: IntraPress 0.1.0\n"
@@ -2569,6 +2569,10 @@ msgstr "WP-CLI"
 msgid "Scheduled task"
 msgstr "Geplante Aufgabe"
 
+msgctxt "aria label"
+msgid "Breadcrumbs"
+msgstr "Navigationspfad"
+
 msgid "Log in to see the news that is meant for you."
 msgstr "Melde dich an, um die News zu sehen, die für dich bestimmt sind."
 
@@ -2682,6 +2686,23 @@ msgstr "Aus diesem Bereich gibt es im Moment nichts Neues für dich."
 msgid "Somebody else is changing the organization right now, so nothing was changed. Please try again."
 msgstr "Jemand anderes ändert gerade die Organisation, deshalb wurde nichts geändert. Bitte versuche es noch einmal."
 
+msgid "Info Pages:"
+msgstr "Infoseiten:"
+
+#. translators: %s: name of an area, such as "Sales, Hamburg".
+#, php-format
+msgid "Info Pages: %s"
+msgstr "Infoseiten: %s"
+
+#. translators: %s: number of a page of a list, or of a part of a long text.
+#, php-format
+msgid "Page %s"
+msgstr "Seite %s"
+
+#. translators: Separator between the titles of a page and the one below it.
+msgid " › "
+msgstr " › "
+
 msgid "A page you have chosen is not suggested any more, so it was not created."
 msgstr "Eine Seite, die du ausgewählt hast, wird nicht mehr vorgeschlagen und wurde deshalb nicht angelegt."
 
@@ -2706,18 +2727,28 @@ msgstr[1] "%s Seiten direkt unter dieser erreichen Personen, die diese hier nich
 msgid "You may not edit the page above, so nothing is said here about whether this page has more readers."
 msgstr "Du darfst die Seite darüber nicht bearbeiten. Deshalb steht hier nicht, ob diese Seite mehr Personen erreicht."
 
+msgid "Info pages of your areas"
+msgstr "Infoseiten deiner Bereiche"
+
+msgid "Areas with info pages"
+msgstr "Bereiche mit Infoseiten"
+
+#. translators: %s: name of an area, such as "Sales, Hamburg".
+#, php-format
+msgid "Info pages: %s"
+msgstr "Infoseiten: %s"
+
 msgid "An info page can only stand below another info page."
 msgstr "Eine Infoseite kann nur unter einer anderen Infoseite stehen."
+
+msgid "The page above has an area that this version does not know. Nothing can be put below it."
+msgstr "Die übergeordnete Seite hat einen Bereich, den diese Version nicht kennt. Unter ihr kann nichts stehen."
 
 msgid "Several areas are stored for the page above. Nothing can be put below it until one of them is chosen there."
 msgstr "Für die übergeordnete Seite sind mehrere Bereiche gespeichert. Erst wenn dort einer davon gewählt ist, kann etwas unter ihr stehen."
 
 msgid "The page above belongs to another area. Choose one of the same area, or none."
 msgstr "Die Seite darüber gehört zu einem anderen Bereich. Wähle eine aus demselben Bereich oder keine."
-
-#. translators: Separator between the titles of a page and the one below it.
-msgid " › "
-msgstr " › "
 
 #. translators: %s: number of pages.
 #, php-format
@@ -4056,6 +4087,15 @@ msgstr "Für Rollen gibt es keinen Papierkorb. Setze zum Entziehen „%s“ oder
 msgid "Limit results to roles that hold now, later or no longer."
 msgstr "Ergebnisse auf Rollen beschränken, die jetzt, später oder nicht mehr gelten."
 
+msgid "Key of the area, as in the field sender of a page, such as location-3."
+msgstr "Schlüssel des Bereichs wie im Feld sender einer Seite, etwa location-3."
+
+msgid "Name of the area."
+msgstr "Name des Bereichs."
+
+msgid "URL of the list of its pages."
+msgstr "URL der Liste seiner Seiten."
+
 msgid "Area of the page, as key."
 msgstr "Bereich der Seite, als Schlüssel."
 
@@ -4112,6 +4152,9 @@ msgstr "Der Name der verantwortlichen Person, leer für niemanden."
 
 msgid "The day from which the page is due for review, as 2027-12-31. Empty for none."
 msgstr "Der Tag, ab dem die Seite geprüft werden soll, in der Form 2027-12-31. Leer für keinen."
+
+msgid "Limit the result to the pages of an area, by its key as in the field sender, such as location-3. With one that has no pages for the current user the result is empty."
+msgstr "Das Ergebnis auf die Seiten eines Bereichs beschränken, mit seinem Schlüssel wie im Feld sender, etwa location-3. Hat der Bereich für den aktuellen Benutzer keine Seiten, ist das Ergebnis leer."
 
 msgid "This person cannot be chosen. Choose yourself, or somebody whose assignments you see."
 msgstr "Diese Person kann nicht gewählt werden. Wähle dich selbst oder jemanden, dessen Zuordnungen du siehst."
@@ -4310,6 +4353,41 @@ msgstr "Auf einer Seite, die zu einem Bereich gehört, erscheinen an dieser Stel
 msgid "No area is chosen here yet. As soon as there is one, its news appears in this place."
 msgstr "Hier ist noch kein Bereich gewählt. Sobald es einen gibt, erscheinen seine News an dieser Stelle."
 
+msgid "The area of this page"
+msgstr "Der Bereich dieser Seite"
+
+msgid "The areas of whoever reads"
+msgstr "Die Bereiche der Person, die liest"
+
+msgid "The area chosen before"
+msgstr "Der bisher gewählte Bereich"
+
+msgid "Loading…"
+msgstr "Wird geladen …"
+
+msgid "The areas could not be loaded. Select the block again to retry."
+msgstr "Die Bereiche konnten nicht geladen werden. Wähle den Block erneut aus, um es noch einmal zu versuchen."
+
+msgid "You can choose the areas with published info pages that are meant for you."
+msgstr "Zur Auswahl stehen die Bereiche mit veröffentlichten Infoseiten, die für dich bestimmt sind."
+
+msgid "Show all levels"
+msgstr "Alle Ebenen anzeigen"
+
+msgid "Without this, the list shows the first level and the pages around the one that is open."
+msgstr "Sonst zeigt die Liste die erste Ebene und die Seiten rund um die geöffnete Seite."
+
+msgid "Info pages: nothing to show for you here."
+msgstr "Infoseiten: Hier gibt es für dich nichts anzuzeigen."
+
+msgid "The info pages of the area appear here, on a page that belongs to one."
+msgstr "Hier stehen die Infoseiten des Bereichs, wenn die Seite zu einem gehört."
+
+#. translators: %s: name of a block, such as "Breadcrumbs of an Info Page".
+#, js-format
+msgid "%s: shown on info pages"
+msgstr "%s: wird auf Infoseiten angezeigt"
+
 msgid "Choose an area first. Then you can choose a page of it that stands above."
 msgstr "Wähle zuerst einen Bereich. Dann kannst du eine Seite daraus wählen, die darüber steht."
 
@@ -4379,6 +4457,38 @@ msgstr "News"
 msgctxt "block keyword"
 msgid "recipients"
 msgstr "Empfänger"
+
+msgctxt "block title"
+msgid "Breadcrumbs of an Info Page"
+msgstr "Navigationspfad einer Infoseite"
+
+msgctxt "block description"
+msgid "The way to an info page: its area and the pages above it."
+msgstr "Der Weg zu einer Infoseite: ihr Bereich und die Seiten darüber."
+
+msgctxt "block keyword"
+msgid "navigation"
+msgstr "Navigation"
+
+msgctxt "block keyword"
+msgid "path"
+msgstr "Pfad"
+
+msgctxt "block title"
+msgid "Info Pages"
+msgstr "Infoseiten"
+
+msgctxt "block description"
+msgid "The info pages of an area as a list, each with those below it. Everybody sees only the ones meant for them."
+msgstr "Die Infoseiten eines Bereichs als Liste, jede mit den Seiten darunter. Alle sehen nur, was für sie bestimmt ist."
+
+msgctxt "block keyword"
+msgid "menu"
+msgstr "Menü"
+
+msgctxt "block keyword"
+msgid "area"
+msgstr "Bereich"
 
 msgctxt "block title"
 msgid "Channels of a News Item"

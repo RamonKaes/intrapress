@@ -64,8 +64,6 @@ final class NewsPagesTest extends WP_UnitTestCase {
 	public function tear_down(): void {
 		$this->use_theme( 'default' );
 		parent::tear_down();
-		wp_cache_flush();
-		Post_Type::register_type();
 		unset( $GLOBALS['_wp_current_template_content'], $GLOBALS['_wp_current_template_id'] );
 		Sections::forget();
 	}

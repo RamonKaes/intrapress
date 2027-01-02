@@ -9,12 +9,12 @@
 namespace IntraPress\Admin;
 
 use IntraPress\Assignments\Days;
-use IntraPress\Assignments\Labels;
 use IntraPress\Audience\One_Area;
 use IntraPress\Audience\Senders;
 use IntraPress\Info_Pages\Details;
 use IntraPress\Info_Pages\Field;
 use IntraPress\Info_Pages\More_Readers;
+use IntraPress\Info_Pages\Page_Areas;
 use IntraPress\Info_Pages\Places;
 use IntraPress\Info_Pages\Post_Type;
 use IntraPress\Permissions\Scope;
@@ -240,7 +240,8 @@ final class Info_Page_List {
 		}
 		$chosen = self::chosen();
 		$chosen = null === $chosen ? '' : Senders::key( $chosen );
-		$areas  = self::areas();
+		// The Trash is a list of its own.
+		$areas = Page_Areas::names( 'trash' === ( $_GET['post_status'] ?? '' ) ? 'trash' : 'any' ); // phpcs:ignore WordPress.Security.NonceVerification.Recommended, WordPress.Security.ValidatedSanitizedInput -- Nothing is changed, and it is only compared.
 		if ( count( $areas ) < 2 && '' === $chosen ) {
 			return;
 		}
@@ -254,45 +255,6 @@ final class Info_Page_List {
 		}
 		// phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- `Choices::option()` escapes the options.
 		printf( '<label for="intrapress-area" class="screen-reader-text">%1$s</label><select name="%2$s" id="intrapress-area">%3$s</select>', esc_html__( 'Filter by area', 'intrapress' ), esc_attr( self::FILTER ), $options );
-	}
-
-	/**
-	 * Returns the areas of the pages that whoever is logged in sees. An area with hidden pages only is not named: it would tell that there are some.
-	 *
-	 * @since 0.1.0
-	 *
-	 * @return array<string, string> Names by the keys. What is no department or location stands first.
-	 */
-	private static function areas(): array {
-		$pages = new WP_Query(
-			array(
-				'post_type'        => Post_Type::NAME,
-				// The Trash is a list of its own.
-				'post_status'      => 'trash' === ( $_GET['post_status'] ?? '' ) ? 'trash' : 'any', // phpcs:ignore WordPress.Security.NonceVerification.Recommended, WordPress.Security.ValidatedSanitizedInput -- Nothing is changed, and it is only compared.
-				'posts_per_page'   => -1,
-				'fields'           => 'ids',
-				'orderby'          => 'none',
-				'no_found_rows'    => true,
-				One_Area::VARIABLE => true,
-			)
-		);
-		$ids   = array_values( array_filter( (array) $pages->posts, 'is_int' ) );
-		$keys  = array() === $ids ? array() : wp_get_object_terms( $ids, Senders::TAXONOMY, array( 'fields' => 'slugs' ) );
-		$areas = array_filter( array_map( static fn ( mixed $key ): ?Scope => is_string( $key ) ? Senders::from_key( $key ) : null, $keys instanceof WP_Error ? array() : array_unique( $keys ) ) );
-		Labels::load( array_map( static fn ( Scope $area ): int => $area->is_in_department() ? $area->id : 0, $areas ), array_column( $areas, 'location_id' ), array() );
-		$whole = array();
-		$parts = array();
-		foreach ( $areas as $area ) {
-			if ( $area->is_in_department() || $area->location_id > 0 ) {
-				$parts[ Senders::key( $area ) ] = Senders::name( $area );
-			} else {
-				$whole[ Senders::key( $area ) ] = Senders::name( $area );
-			}
-		}
-		natcasesort( $whole );
-		natcasesort( $parts );
-
-		return $whole + $parts;
 	}
 
 	/**

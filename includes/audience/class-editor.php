@@ -147,7 +147,7 @@ final class Editor {
 			$error = $stored instanceof WP_Error ? $stored : null;
 			if ( null !== $sender && ( null === $error || ! Tree_Changes::is_awaited( $post_id ) ) ) {
 				// Not before both are stored. If one of them is refused, an `Exchange` gives the content the old ones back, and it has to be where it was.
-				Tree_Changes::settle( $post_id );
+				Tree_Changes::settle( $post_id, array( Senders::key( $sender ) ) !== $senders );
 			}
 
 			return $error;

@@ -274,6 +274,7 @@ trait REST_Ways {
 			'displayPostDate' => true,
 			'showTitle'       => true,
 			'isLink'          => true,
+			'hasAllLevels'    => true,
 			'label'           => $this->secret->words['title'],
 			'taxonomy'        => Audiences::TAXONOMY,
 			'termQuery'       => array( 'taxonomy' => Audiences::TAXONOMY, 'perPage' => 50, 'hideEmpty' => false ), // phpcs:ignore WordPress.Arrays.ArrayDeclarationSpacing -- One line.

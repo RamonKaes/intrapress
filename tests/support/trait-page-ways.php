@@ -130,7 +130,10 @@ trait Page_Ways {
 			. self::block( 'core/query', array( 'query' => array( 'inherit' => true ) ), self::block( 'core/post-template', array(), self::block( 'core/post-title' ) . self::block( 'core/post-excerpt' ) ) . self::block( 'core/query-pagination', array(), self::block( 'core/query-pagination-numbers' ) ) . self::block( 'core/query-total' ) )
 			. self::block( 'core/post-navigation-link', array( 'type' => 'previous', 'showTitle' => true ) ) . self::block( 'core/post-navigation-link', array( 'showTitle' => true ) ) // phpcs:ignore WordPress.Arrays.ArrayDeclarationSpacing -- A pair.
 			. self::block( 'core/comments', array(), self::block( 'core/comments-title' ) . self::block( 'core/comment-template', array(), self::block( 'core/comment-content' ) ) );
-		$parts[]  = do_blocks( $template );
+		if ( Info_Pages::NAME === $this->secret->type ) {
+			$template .= self::block( 'intrapress/info-pages' ) . self::block( 'intrapress/info-pages', array( 'area' => 'own' ) ) . self::block( 'intrapress/breadcrumbs' );
+		}
+		$parts[] = do_blocks( $template );
 
 		return (string) wp_json_encode( $parts, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE );
 	}

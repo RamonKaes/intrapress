@@ -10,6 +10,7 @@ namespace IntraPress\Tests\Integration;
 use IntraPress\Audience\Audiences;
 use IntraPress\Audience\Numbered_Addresses;
 use IntraPress\Audience\Term_Store;
+use IntraPress\Info_Pages\Area_Page;
 use IntraPress\Info_Pages\Post_Type as Info_Pages;
 use IntraPress\News\Post_Type;
 use IntraPress\Options;
@@ -22,7 +23,9 @@ use IntraPress\Tests\Support\Notices;
 use IntraPress\Tests\Support\Secret;
 use IntraPress\Tests\Support\Ways;
 use IntraPress\Tests\Support\Widening;
+use IntraPress\Visibility\Addresses;
 use IntraPress\Visibility\Tree_Queries;
+use IntraPress\Visibility\Tree_Views;
 use WP_UnitTestCase;
 
 /**
@@ -71,7 +74,6 @@ final class LeakTest extends WP_UnitTestCase {
 		'/feed| by other comments$/'              => 'A feed has no login, so no content is in it, nor the date of its last comment.',
 		'/^(sitemaps|last changes)$/'             => 'They are made for everybody at once.',
 		'/^calendar of the type$/'                => 'WordPress keeps one for everybody.',
-		'/oembed|parse-embed/'                    => 'WordPress keeps an embed for everybody.',
 		'/getTrackbackPings/'                     => 'It asks without a login.',
 		'/dim-comment|comments\/\d+ with parent/' => 'The number of a post, but as that of a comment that does not exist.',
 		'/^tree, parent.*, nothing/'              => 'A number of nothing is written as that of something hidden.',
@@ -259,9 +261,12 @@ final class LeakTest extends WP_UnitTestCase {
 			$places = array_combine( array( 'above', 'below_two', 'below_one', 'deeper', 'below_top' ), $visible );
 			$GLOBALS['wpdb']->update( $GLOBALS['wpdb']->posts, array( 'post_parent' => $places['below_two'] ), array( 'ID' => $places['deeper'] ) );
 			$secret->stand_among( $places['above'], $places['below_one'], $places['below_two'], $places['below_top'] );
+			foreach ( $visible as $id ) {
+				Notices::send_as( $id, "department-$this->sales" );
+			}
 		}
 
-		return array( $secret, new Ways( $secret, $visible[1], $page, $places, "department-$this->sales" ) );
+		return array( $secret, new Ways( $secret, $visible[1], $page, $places, "department-$this->sales", "department-$it" ) );
 	}
 
 	/**
@@ -274,6 +279,9 @@ final class LeakTest extends WP_UnitTestCase {
 		create_initial_taxonomies();
 		Post_Type::register_type();
 		Info_Pages::register_type();
+		// The rules of a test with the module on would stay.
+		$GLOBALS['wp_rewrite']->extra_rules_top = array_filter( $GLOBALS['wp_rewrite']->extra_rules_top, static fn ( string $query ): bool => ! str_contains( $query, Area_Page::VARIABLE ) );
+		Area_Page::add_address();
 		Notices::register();
 		flush_rewrite_rules();
 	}
@@ -420,11 +428,15 @@ final class LeakTest extends WP_UnitTestCase {
 	 */
 	public function insiders(): array {
 		$list = array( 'tree, list, 2 on a page, page 1' => array( 'title', 'draft_title' ), 'change: tree, form of below_one' => array( 'title' ), 'change: tree, form of below_one without a sender' => array( 'title' ), 'change: tree, Suggested Info Pages, by the mark' => array( 'title', 'draft_title' ) ); // phpcs:ignore WordPress.Arrays.ArrayDeclarationSpacing -- A pair.
-		$rest = array( 'tree, parent, the one above' => array( 'title' ), 'tree, parent, the top' => array( 'top_title' ), 'tree, parent_exclude, the top' => array( 'title' ) ); // phpcs:ignore WordPress.Arrays.ArrayDeclarationSpacing -- One line.
+		$rest = array( 'tree, parent, the one above' => array( 'title' ), 'tree, parent, the top' => array( 'top_title' ), 'tree, parent_exclude, the top' => array( 'title' ), 'change: tree, pages of an area with most of them' => array( 'title' ), 'change: tree, pages of an area with one page' => array( 'top_title' ), 'change: tree, pages of an area with one page in the editor' => array( 'top_title' ) ); // phpcs:ignore WordPress.Arrays.ArrayDeclarationSpacing -- One line.
 		$all  = array(
-			'info pages in a tree, parts: member' => array( Info_Pages::NAME, 'member', 'parts', array_fill_keys( array( 'tree, all', 'tree, under the one above', 'tree, query below the one above', 'tree, children of the one above', 'tree, block below the one above', ...( is_wp_version_compatible( '7.0' ) ? array( 'tree, breadcrumbs of below_one' ) : array() ) ), array( 'title' ) ) ),
-			'info pages in a tree, pages: member' => array( Info_Pages::NAME, 'member', 'pages', array( 'tree, next to below_one' => array( 'title', 'top_title' ) ) ),
-			'info pages in a tree, rest: author'  => array( Info_Pages::NAME, 'author', 'rest', $rest ),
+			'info pages in a tree, parts: member'        => array( Info_Pages::NAME, 'member', 'parts', array_fill_keys( array( 'tree, all', 'tree, under the one above', 'tree, query below the one above', 'tree, children of the one above', 'tree, block below the one above', ...( is_wp_version_compatible( '7.0' ) ? array( 'tree, breadcrumbs of below_one' ) : array() ), 'change: tree, navigation of an area with most of them', 'change: tree, navigation of below_one, divided' ), array( 'title' ) ) + array( 'tree, navigation of above' => array( 'title', 'top_title' ), 'change: tree, navigation of an area with one page' => array( 'top_title' ) ) ), // phpcs:ignore WordPress.Arrays.ArrayDeclarationSpacing -- One line.
+			'info pages in a tree, parts: administrator of the intranet' => array( Info_Pages::NAME, 'administrator of the intranet', 'parts', array_fill_keys( array( 'change: tree, navigation of above, at home', 'change: tree, navigation of deeper, one area' ), array( 'title', 'top_title' ) ) ),
+			'info pages in a tree, pages: member'        => array( Info_Pages::NAME, 'member', 'pages', array( 'tree, next to below_one' => array( 'title', 'top_title' ), 'change: tree, area with most of them' => array( 'title' ), 'change: tree, area with one page' => array( 'top_title' ) ) ), // phpcs:ignore WordPress.Arrays.ArrayDeclarationSpacing -- One line.
+			'info pages in a tree, pretty pages: member' => array( Info_Pages::NAME, 'member', 'pretty_pages', array( 'change: tree, area with most of them, pretty' => array( 'title' ), 'change: tree, area with one page, pretty' => array( 'top_title' ) ) ), // phpcs:ignore WordPress.Arrays.ArrayDeclarationSpacing -- One line.
+			'info pages in a tree, rest: author'         => array( Info_Pages::NAME, 'author', 'rest', $rest ),
+			// The editor shows a block for a page only to those who may edit that one.
+			'info pages in a tree, rest: administrator of the intranet' => array( Info_Pages::NAME, 'administrator of the intranet', 'rest', array( 'tree, info-pages of above in the editor' => array( 'title', 'top_title' ), 'tree, breadcrumbs of below_one in the editor' => array( 'title' ) ) ), // phpcs:ignore WordPress.Arrays.ArrayDeclarationSpacing -- One line.
 			'info pages in a tree, admin: administrator of the intranet' => array( Info_Pages::NAME, 'administrator of the intranet', 'admin', $list ),
 		);
 		foreach ( self::TYPES as $kind => $type ) {
@@ -695,13 +707,18 @@ final class LeakTest extends WP_UnitTestCase {
 	}
 
 	/**
-	 * Takes away every hook that limits what somebody sees.
+	 * Takes away every hook that limits what somebody sees. Contents have no embed for anybody, so the hook for that one stays. WordPress keeps the note that there is none with the page, which hid the difference as long as nothing took the note away.
+	 *
+	 * The navigation of an area passes over a draft, also for somebody who sees it. WordPress marks the one above as it is stored, which is not in the list then. So for that list, and no other, the hook that marks the one it shows stays.
 	 */
 	private function leave_it_to_wordpress(): void {
 		$count = 0;
 		foreach ( $GLOBALS['wp_filter'] as $name => $hook ) {
 			foreach ( $hook->callbacks as $priority => $callbacks ) {
 				foreach ( $callbacks as $callback ) {
+					if ( array( Addresses::class, 'refuse_embed' ) === $callback['function'] ) {
+						continue;
+					}
 					$class = is_array( $callback['function'] ) ? $callback['function'][0] : '';
 					if ( str_starts_with( is_object( $class ) ? $class::class : $class, 'IntraPress\\Visibility\\' ) ) {
 						remove_filter( $name, $callback['function'], $priority );
@@ -711,6 +728,7 @@ final class LeakTest extends WP_UnitTestCase {
 			}
 		}
 		$this->assertGreaterThan( 50, $count );
+		add_filter( 'page_css_class', static fn ( array $classes, mixed $page, mixed $depth, array $arguments, mixed $current_id ): mixed => isset( $arguments[ Tree_Views::ABOVE ] ) ? Tree_Views::mark_parent( $classes, $page, $depth, $arguments, $current_id ) : $classes, 10, 5 );
 	}
 
 	/**

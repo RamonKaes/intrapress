@@ -11,6 +11,7 @@ namespace IntraPress\REST;
 use IntraPress\Assignments\Days;
 use IntraPress\Audience\Audiences;
 use IntraPress\Audience\Field;
+use IntraPress\Audience\One_Area;
 use IntraPress\Audience\Rule;
 use IntraPress\Audience\Senders;
 use IntraPress\Audience\Term_Store;
@@ -86,7 +87,7 @@ final class Info_Pages_Controller extends Contents_Controller {
 	}
 
 	/**
-	 * Returns the parameters of the list, which can come in the order of the pages. A list of the pages with one number is not offered, as it would tell the number.
+	 * Returns the parameters of the list, which can be limited to an area and come in the order of the pages. A list of the pages with one number is not offered, as it would tell the number.
 	 *
 	 * @since 0.1.0
 	 *
@@ -98,7 +99,40 @@ final class Info_Pages_Controller extends Contents_Controller {
 			$parameters['orderby']['enum'][] = self::ORDER;
 		}
 
-		return $parameters;
+		return $parameters + array(
+			'area' => array(
+				'description' => __( 'Limit the result to the pages of an area, by its key as in the field sender, such as location-3. With one that has no pages for the current user the result is empty.', 'intrapress' ),
+				'type'        => 'string',
+			),
+		);
+	}
+
+	/**
+	 * Returns the arguments of the query, limited to an area if one is named.
+	 *
+	 * @since 0.1.0
+	 *
+	 * @param array<mixed>                               $prepared_args Arguments.
+	 * @param WP_REST_Request<array<string, mixed>>|null $request       Request.
+	 * @return array<mixed>
+	 */
+	protected function prepare_items_query( $prepared_args = array(), $request = null ) {
+		$arguments = parent::prepare_items_query( $prepared_args, $request );
+		$key       = $request['area'] ?? '';
+		if ( '' === $key ) {
+			return $arguments;
+		}
+		$area = is_string( $key ) ? Senders::from_key( $key ) : null;
+		if ( null === $area ) {
+			return array( 'post__in' => array( 0 ) ) + $arguments;
+		}
+		$ours   = One_Area::arguments( $area );
+		$others = $arguments['tax_query'] ?? array();
+		if ( is_array( $others ) && array() !== $others ) {
+			$ours['tax_query'] = array( 'relation' => 'AND', $others, ...$ours['tax_query'] ); // phpcs:ignore WordPress.Arrays.ArrayDeclarationSpacing, WordPress.DB.SlowDBQuery -- One line, for the pages of one area.
+		}
+
+		return $ours + $arguments;
 	}
 
 	/**

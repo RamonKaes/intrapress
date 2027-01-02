@@ -779,7 +779,7 @@ final class InfoPagesFormTest extends WP_UnitTestCase {
 			'of another area, below one without'    => array( $hidden( $board, $loose ), $loose, $loose ),
 			'without an area, below one that fits'  => array( $hidden( 0, $prices ), $prices, null ),
 			'without an area, below one of another' => array( $hidden( 0, $tools ), $tools, 0 ),
-			'without an area, below one in Trash'   => array( $hidden( 0, $gone ), 0, null ),
+			'without an area, below one in Trash'   => array( $hidden( 0, $gone ), 0, 0 ),
 			'of another area, below none'           => array( $hidden( $board, 0 ), 0, 0 ),
 			'without an area, below none'           => array( $hidden( 0, 0 ), 0, null ),
 		);

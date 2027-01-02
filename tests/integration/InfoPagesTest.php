@@ -47,17 +47,6 @@ use WP_UnitTestCase;
  */
 final class InfoPagesTest extends WP_UnitTestCase {
 
-	public function tear_down(): void {
-		foreach ( array( Options::MODULE_INFO_PAGES, Options::MODULE_NEWS ) as $option ) {
-			delete_option( $option );
-		}
-		Post_Type::register_type();
-		News_Type::register_type();
-		$this->set_permalink_structure( '' );
-		$GLOBALS['wp_rest_server'] = null;
-		parent::tear_down();
-	}
-
 	/**
 	 * Switches on addresses with names, as at the beginning of a request.
 	 */

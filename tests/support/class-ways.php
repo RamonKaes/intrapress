@@ -47,8 +47,9 @@ final class Ways {
 	 * @param int    $page    ID of a page with blocks that name the content.
 	 * @param int[]  $places  If contents stand below each other, the ID of a visible one for each of the places `above`, `below_one`, `below_two`, `below_top` and `deeper`, see `Secret::stand_among()`.
 	 * @param string $sender  Key of the sender all of them have in a form, since that one can offer only contents of the same sender.
+	 * @param string $home    Key of the area in which most of those work who ask.
 	 */
-	public function __construct( private readonly Secret $secret, private readonly int $visible, private readonly int $page, private readonly array $places = array(), private readonly string $sender = '' ) {}
+	public function __construct( private readonly Secret $secret, private readonly int $visible, private readonly int $page, private readonly array $places = array(), private readonly string $sender = '', private readonly string $home = '' ) {}
 
 	/**
 	 * Asks on every way of a group.

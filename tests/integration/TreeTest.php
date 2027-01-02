@@ -39,7 +39,6 @@ final class TreeTest extends WP_UnitTestCase {
 
 	public function tear_down(): void {
 		Notices::unregister();
-		Info_Pages::register_type();
 		parent::tear_down();
 	}
 

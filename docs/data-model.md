@@ -377,6 +377,34 @@ chains of ten. An employee sees some of them only, so hidden ones stand in betwe
 - **The admin list takes as long as in WordPress.** For a hierarchical type WordPress reads all contents for each page of the list, sorted by title. With some thousand contents in one such type the list is slow, with the plugin or without.
 - The other questions of the same run took as long as on 2026-12-28.
 
+### The pages of an area
+
+What readers need to find their way through the info pages, see [info-pages.md](info-pages.md#how-readers-find-their-way). Measured on 2027-01-02 with the same people and 50,000 contents, of which 10,000 are info pages in 1,478 areas. In one location there are 323 of them, in another
+2,964, five at the top and five below each. In a third one 85 stand in a single chain, each below the one before. An employee sees some of them only. Each time is that of the finished list with everything that is needed before, such as what somebody may see.
+
+| Median / 95 % | An employee, MariaDB 12.3 | An employee, MySQL 8.4 | An administrator, MariaDB | An administrator, MySQL |
+| --- | --- | --- | --- | --- |
+| **323 pages:** navigation next to one | 36.5 / 45.7 ms | 44.7 / 56.2 ms | 63.4 / 68.1 ms | 94.6 / 100.0 ms |
+| … all levels | 39.3 / 49.5 ms | 47.9 / 60.3 ms | 284.5 / 292.0 ms | 318.7 / 327.6 ms |
+| … breadcrumbs | 12.6 / 18.3 ms | 15.8 / 22.6 ms | 39.6 / 41.4 ms | 71.1 / 73.7 ms |
+| … list of the area, page 1 with the total | 18.9 / 24.9 ms | 22.6 / 30.1 ms | 50.1 / 52.2 ms | 82.6 / 86.7 ms |
+| **2,964 pages:** navigation next to one | 166.4 / 231.0 ms | 211.1 / 234.5 ms | 217.2 / 259.2 ms | 157.3 / 164.0 ms |
+| … all levels | 246.3 / 321.8 ms | 290.8 / 351.3 ms | 2,281 / 2,320 ms | 2,366 / 2,392 ms |
+| … breadcrumbs | 14.4 / 20.4 ms | 16.0 / 22.7 ms | 41.5 / 43.4 ms | 72.1 / 74.7 ms |
+| … list of the area, page 1 with the total | 30.9 / 39.5 ms | 45.7 / 54.7 ms | 205.1 / 214.0 ms | 186.9 / 195.5 ms |
+| **A chain of 85 pages:** navigation next to one | 86.1 / 96.2 ms | 99.7 / 108.8 ms | 166.0 / 173.0 ms | 199.1 / 205.8 ms |
+| … breadcrumbs | 25.3 / 77.1 ms | 29.2 / 81.0 ms | 142.5 / 146.6 ms | 173.5 / 178.9 ms |
+| **The names of the areas** for `/info/` | 43.1 / 50.7 ms | 59.5 / 70.6 ms | 202.3 / 210.7 ms | 267.0 / 270.8 ms |
+
+- **An area with some hundred pages meets the target of 50 ms for employees.** For an administrator 40 to 70 ms of each time go into finding out what somebody may see. Every page with contents needs that once, so it is not added again for a second list.
+- **The length of the list decides, not the size of the area.** Each line costs about a millisecond, since WordPress asks for its address and its title, and the plugin each time whether somebody may see it. That is why the navigation opens only the way to the page, and why all levels of 2,964 pages take an administrator over two
+  seconds. The setting **Show all levels** is for areas with few pages.
+- **`/info/` stays below 50 ms for an employee up to about 10,000 info pages on MariaDB and somewhat fewer on MySQL.** With 4,445 pages it took 20 ms on MariaDB before, with 40,000 in 4,837 areas 170 ms. An administrator sees all of them: 115 ms with 4,445, 202 ms with 10,000, 547 ms with 40,000. From some
+  thousand pages on it is noticeable for them.
+- **What an area has beside info pages counts as well.** The database takes the contents of an area first and looks at each to see whether it is an info page. The organization, with 4,790 contents of which 341 are info pages, took 15 to 54 ms on 2027-01-01, and up to 600 ms when the contents did not fit into the memory of the
+  database, which is 128 MB as it is delivered. Other forms of the statement did not help.
+- **Nothing else may run on the database server while this is measured.** An open transaction, such as that of a test, keeps the database from answering out of an index alone, and the same questions take several times as long.
+
 ### News
 
 Measured on 2026-12-28 with the same people and contents: 40,000 news, of which 35,000 are published. 2,000 of them are urgent, 40 at the moment, 400 are pinned, and 7,500 have an end. That is far more than an organization has. Each time contains the

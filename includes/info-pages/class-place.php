@@ -10,7 +10,7 @@ namespace IntraPress\Info_Pages;
 
 use IntraPress\Audience\Senders;
 use IntraPress\Audience\Term_Store;
-use IntraPress\Database\DB;
+use IntraPress\Visibility\Tree;
 use IntraPress\Visibility\Tree_Changes;
 use WP_Error;
 use WP_Post;
@@ -48,31 +48,7 @@ final class Place {
 	 * @param mixed $post    Page that was saved, or another post.
 	 */
 	public static function repair( mixed $post_id, mixed $post = null ): void {
-		if ( ! $post instanceof WP_Post || Post_Type::NAME !== $post->post_type ) {
-			return;
-		}
-		$wpdb = DB::wpdb();
-		$rows = DB::rows(
-			(string) $wpdb->prepare(
-				'SELECT other.ID FROM %i AS page
-				INNER JOIN %i AS other ON other.post_type = page.post_type AND ( other.ID = page.post_parent OR other.post_parent = page.ID )
-				INNER JOIN %i AS own ON own.object_id = page.ID
-				INNER JOIN %i AS own_kind ON own_kind.term_taxonomy_id = own.term_taxonomy_id AND own_kind.taxonomy = %s
-				INNER JOIN %i AS theirs ON theirs.object_id = other.ID AND theirs.term_taxonomy_id <> own.term_taxonomy_id
-				INNER JOIN %i AS their_kind ON their_kind.term_taxonomy_id = theirs.term_taxonomy_id AND their_kind.taxonomy = %s
-				WHERE page.ID = %d LIMIT 1',
-				$wpdb->posts,
-				$wpdb->posts,
-				$wpdb->term_relationships,
-				$wpdb->term_taxonomy,
-				Senders::TAXONOMY,
-				$wpdb->term_relationships,
-				$wpdb->term_taxonomy,
-				Senders::TAXONOMY,
-				$post->ID
-			)
-		);
-		if ( array() !== ( $rows ?? array() ) ) {
+		if ( $post instanceof WP_Post && Post_Type::NAME === $post->post_type ) {
 			Tree_Changes::repair( $post->ID );
 		}
 	}
@@ -80,14 +56,17 @@ final class Place {
 	/**
 	 * Looks at what WordPress has moved up from below a deleted page. If that had no area, pages of two areas can meet now.
 	 *
+	 * It begins with the page that was shown above it. Another one, or none at all, would tell of a hidden page in between.
+	 *
 	 * @since 0.1.0
 	 *
 	 * @param mixed $post_id Not used.
 	 * @param mixed $post    Page that was deleted, or another post.
 	 */
 	public static function close_gap( mixed $post_id, mixed $post = null ): void {
-		if ( $post instanceof WP_Post && Post_Type::NAME === $post->post_type && $post->post_parent > 0 ) {
-			self::repair( $post->post_parent, get_post( $post->post_parent ) );
+		if ( $post instanceof WP_Post && Post_Type::NAME === $post->post_type ) {
+			$above = (int) ( is_user_logged_in() ? Tree::above( $post ) : $post->post_parent );
+			self::repair( $above, $above > 0 ? get_post( $above ) : null );
 		}
 	}
 
@@ -111,7 +90,7 @@ final class Place {
 	 *
 	 * @param string[]|WP_Error $area  Keys of the area of the page. There is one, or none yet.
 	 * @param int               $above ID of the one above.
-	 * @return WP_Error|null With the status 500 if it is not known, since one of them has several areas, or one this version does not know.
+	 * @return WP_Error|null With the status 409 if nobody can say it, since one of them has several areas, or one this version does not know, and 500 if the database does not answer.
 	 *
 	 * @phpstan-param list<string>|WP_Error $area
 	 */
@@ -124,8 +103,12 @@ final class Place {
 		foreach ( array( $area, Term_Store::stored( $above, Senders::TAXONOMY ) ) as $keys ) {
 			$known = $keys instanceof WP_Error ? $keys : Senders::from_keys( $keys );
 			if ( $known instanceof WP_Error ) {
-				return array() === $areas || 'intrapress_sender_several' !== $known->get_error_code() ? $known
-					: new WP_Error( 'intrapress_sender_several', __( 'Several areas are stored for the page above. Nothing can be put below it until one of them is chosen there.', 'intrapress' ), array( 'status' => 409 ) );
+				return match ( $known->get_error_code() . count( $areas ) ) {
+					'intrapress_sender_unclear0' => new WP_Error( 'intrapress_sender_unclear', $known->get_error_message(), array( 'status' => 409 ) ),
+					'intrapress_sender_unclear1' => new WP_Error( 'intrapress_sender_unclear', __( 'The page above has an area that this version does not know. Nothing can be put below it.', 'intrapress' ), array( 'status' => 409 ) ),
+					'intrapress_sender_several1' => new WP_Error( 'intrapress_sender_several', __( 'Several areas are stored for the page above. Nothing can be put below it until one of them is chosen there.', 'intrapress' ), array( 'status' => 409 ) ),
+					default => $known,
+				};
 			}
 			$areas[] = $known;
 		}

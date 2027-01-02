@@ -62,11 +62,8 @@ final class ContentBlocksTest extends WP_UnitTestCase {
 	}
 
 	public function tear_down(): void {
-		$this->reset( array() );
 		Sections::forget();
 		parent::tear_down();
-		wp_cache_flush();
-		$this->reset( array() );
 	}
 
 	/**

@@ -73,6 +73,7 @@ final class RestGuardTest extends WP_UnitTestCase {
 		// Of everything. That heads read what is in their area, and everybody their own, holds RolesControllerTest.
 		'GET /intrapress/v1/grants'                        => array( 'administrator' ),
 		'GET /intrapress/v1/grants/(?P<id>[\d]+)'          => array( 'head_of_department', 'administrator' ),
+		'GET /intrapress/v1/info-page-areas'               => array( 'editor', 'team_lead', 'head_of_department', 'head_of_location', 'human_resources', 'auditor', 'administrator' ),
 		'GET /intrapress/v1/info-page-places'              => array( 'editor', 'team_lead', 'head_of_department', 'administrator' ),
 		'GET /intrapress/v1/info-pages'                    => array( 'editor', 'team_lead', 'head_of_department', 'head_of_location', 'human_resources', 'auditor', 'administrator' ),
 		'GET /intrapress/v1/info-pages/(?P<id>[\d]+)'      => array( 'editor', 'team_lead', 'head_of_department', 'administrator' ),
@@ -521,12 +522,13 @@ final class RestGuardTest extends WP_UnitTestCase {
 		// Also not the administrator of WordPress.
 		$people += $this->people_of_wordpress();
 		// Heads get the list of assignments in their own area, which has nothing of the objects here. So do all with the news, and whoever writes them somewhere can add one.
-		$expected                                   = array_fill_keys( array_keys( self::ROLES ), array() );
-		$expected['GET /intrapress/v1/assignments'] = array( 'team_lead', 'head_of_department' );
-		$everybody                                  = array( 'editor', 'team_lead', 'head_of_department', 'head_of_location', 'administrator', 'author', 'contributor', 'subscriber' );
-		$expected['GET /intrapress/v1/news']        = $everybody;
-		$expected['GET /intrapress/v1/info-pages']  = $everybody;
-		$expected['GET /intrapress/v1/channels']    = $everybody;
+		$expected                                       = array_fill_keys( array_keys( self::ROLES ), array() );
+		$expected['GET /intrapress/v1/assignments']     = array( 'team_lead', 'head_of_department' );
+		$everybody                                      = array( 'editor', 'team_lead', 'head_of_department', 'head_of_location', 'administrator', 'author', 'contributor', 'subscriber' );
+		$expected['GET /intrapress/v1/news']            = $everybody;
+		$expected['GET /intrapress/v1/info-pages']      = $everybody;
+		$expected['GET /intrapress/v1/info-page-areas'] = $everybody;
+		$expected['GET /intrapress/v1/channels']        = $everybody;
 		$expected['GET /intrapress/v1/channels/(?P<id>[\d]+)'] = $everybody;
 		$expected['POST /intrapress/v1/info-pages']            = array( 'editor', 'team_lead', 'head_of_department', 'head_of_location' );
 		$expected['POST /intrapress/v1/news']                  = array( 'editor', 'team_lead', 'head_of_department', 'head_of_location' );

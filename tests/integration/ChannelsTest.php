@@ -65,9 +65,6 @@ final class ChannelsTest extends WP_UnitTestCase {
 		$GLOBALS['wp_rest_server'] = null;
 		$GLOBALS['current_screen'] = null; // phpcs:ignore WordPress.WP.GlobalVariablesOverride.Prohibited -- As before the test.
 		parent::tear_down();
-		// With the settings as they were, which are not in the cache.
-		wp_cache_flush();
-		Post_Type::register_type();
 	}
 
 	/**
