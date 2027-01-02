@@ -8,7 +8,7 @@ msgstr ""
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "MIME-Version: 1.0\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
-"POT-Creation-Date: 2027-01-01T18:22:39+00:00\n"
+"POT-Creation-Date: 2027-01-02T06:18:15+00:00\n"
 "Project-Id-Version: IntraPress 0.1.0\n"
 "Report-Msgid-Bugs-To: https://wordpress.org/support/plugin/intrapress\n"
 "X-Domain: intrapress\n"
@@ -4356,7 +4356,13 @@ msgstr ""
 msgid "The areas of whoever reads"
 msgstr ""
 
+msgid "The area chosen before"
+msgstr ""
+
 msgid "Loading…"
+msgstr ""
+
+msgid "The areas could not be loaded. Select the block again to retry."
 msgstr ""
 
 msgid "You can choose the areas with published info pages that are meant for you."

@@ -6,7 +6,7 @@ msgstr ""
 "Language-Team: German\n"
 "Last-Translator: Ramon Kaes\n"
 "MIME-Version: 1.0\n"
-"PO-Revision-Date: 2027-01-01T18:22:42+00:00\n"
+"PO-Revision-Date: 2027-01-02T06:18:17+00:00\n"
 "POT-Creation-Date: 2026-12-22T18:59:36+00:00\n"
 "Plural-Forms: nplurals=2; plural=(n != 1);\n"
 "Project-Id-Version: IntraPress 0.1.0\n"
@@ -4356,8 +4356,14 @@ msgstr "Der Bereich dieser Seite"
 msgid "The areas of whoever reads"
 msgstr "Die Bereiche der Person, die liest"
 
+msgid "The area chosen before"
+msgstr "Der bisher gewählte Bereich"
+
 msgid "Loading…"
 msgstr "Wird geladen …"
+
+msgid "The areas could not be loaded. Select the block again to retry."
+msgstr "Die Bereiche konnten nicht geladen werden. Wähle den Block erneut aus, um es noch einmal zu versuchen."
 
 msgid "You can choose the areas with published info pages that are meant for you."
 msgstr "Zur Auswahl stehen die Bereiche mit veröffentlichten Infoseiten, die für dich bestimmt sind."
