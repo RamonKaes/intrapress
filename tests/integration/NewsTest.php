@@ -78,13 +78,6 @@ final class NewsTest extends WP_UnitTestCase {
 		);
 	}
 
-	public function tear_down(): void {
-		delete_option( Options::MODULE_NEWS );
-		Post_Type::register_type();
-		$this->set_permalink_structure( '' );
-		parent::tear_down();
-	}
-
 	/**
 	 * Returns a sender or rule for a department.
 	 *

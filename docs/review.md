@@ -50,8 +50,10 @@ The leak test takes most of the time, and as long again for each content type. I
 pages and for news in two processes with a database each, beside all other tests: `tests/in-parts.sh`.
 
 The integration tests run in random order. After each one `Clean_State` brings back what a request keeps in its memory and the
-database cannot roll back: the lock and the roles of WordPress. Until the cross-check after step 8 one of about ten runs on a network
-was red without a reason in the code. To repeat an order, take the seed from its output: `--random-order-seed`.
+database cannot roll back, such as the lock, the roles of WordPress, and the types and blocks that are registered. So a test that
+switches a module off needs no `tear_down()` for it. `CleanStateTest` holds types and blocks: if one stayed as a test has left it,
+another test would be red, and only in some orders. Until the cross-check after step 8 one of about ten runs on a network was red
+without a reason in the code. To repeat an order, take the seed from its output: `--random-order-seed`.
 
 ## Matrix
 

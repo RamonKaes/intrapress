@@ -101,8 +101,6 @@ final class NewsSectionsTest extends WP_UnitTestCase {
 		$GLOBALS['wp_rest_server'] = null;
 		Sections::forget();
 		parent::tear_down();
-		wp_cache_flush();
-		Post_Type::register_type();
 	}
 
 	/**

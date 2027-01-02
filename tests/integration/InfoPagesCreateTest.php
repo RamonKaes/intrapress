@@ -86,13 +86,6 @@ final class InfoPagesCreateTest extends WP_UnitTestCase {
 	 */
 	private int $head;
 
-	/**
-	 * Names of the patterns that were registered here.
-	 *
-	 * @var string[]
-	 */
-	private array $patterns = array();
-
 	public function set_up(): void {
 		parent::set_up();
 		require_once ABSPATH . 'wp-admin/includes/admin.php';
@@ -111,8 +104,6 @@ final class InfoPagesCreateTest extends WP_UnitTestCase {
 		$GLOBALS['hook_suffix'] = null; // phpcs:ignore WordPress.WP.GlobalVariablesOverride.Prohibited -- As before the test.
 		$GLOBALS['title']       = null; // phpcs:ignore WordPress.WP.GlobalVariablesOverride.Prohibited -- As before the test.
 		set_current_screen( 'front' );
-		delete_option( Options::MODULE_INFO_PAGES );
-		array_map( 'unregister_block_pattern', $this->patterns );
 		parent::tear_down();
 	}
 
@@ -710,7 +701,6 @@ final class InfoPagesCreateTest extends WP_UnitTestCase {
 	private function pattern( string $name, array $values, bool $is_suggested = true ): void {
 		$usual = $is_suggested ? array( 'categories' => array( Page_Set::Department->category() ), 'blockTypes' => array( 'core/post-content' ) ) : array(); // phpcs:ignore WordPress.Arrays.ArrayDeclarationSpacing -- One line.
 		register_block_pattern( $name, $values + $usual + array( 'title' => 'Of a theme', 'content' => '<!-- wp:paragraph --><p>Text</p><!-- /wp:paragraph -->' ) ); // phpcs:ignore WordPress.Arrays.ArrayDeclarationSpacing -- One line.
-		$this->patterns[] = $name;
 	}
 
 	public function test_an_area_without_suggestions_says_so(): void {

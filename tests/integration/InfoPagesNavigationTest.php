@@ -73,12 +73,6 @@ final class InfoPagesNavigationTest extends WP_UnitTestCase {
 		wp_set_current_user( $this->reader );
 	}
 
-	public function tear_down(): void {
-		parent::tear_down();
-		// The options are back, and the blocks go by the module.
-		$this->register_blocks();
-	}
-
 	/**
 	 * Registers the blocks again, as the next request does it.
 	 */

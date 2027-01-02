@@ -24,13 +24,6 @@ use WP_UnitTestCase;
  */
 final class InfoPagesSuggestionsTest extends WP_UnitTestCase {
 
-	public function tear_down(): void {
-		delete_option( Options::MODULE_NEWS );
-		delete_option( Options::MODULE_INFO_PAGES );
-		$this->reset();
-		parent::tear_down();
-	}
-
 	/**
 	 * Registers the patterns again, as in another request.
 	 */

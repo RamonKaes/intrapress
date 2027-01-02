@@ -15,7 +15,6 @@ use IntraPress\News\Lists;
 use IntraPress\News\Post_Type;
 use IntraPress\News\Section;
 use IntraPress\News\Sections;
-use IntraPress\Options;
 use IntraPress\Permissions\Scope;
 use IntraPress\Rewrite_Rules;
 use IntraPress\Tests\Support\Assignments;
@@ -78,10 +77,7 @@ final class NewsListsTest extends WP_UnitTestCase {
 	}
 
 	public function tear_down(): void {
-		delete_option( Options::MODULE_NEWS );
 		unset( $_GET['intrapress_ended'], $GLOBALS['current_screen'] );
-		$this->set_permalink_structure( '' );
-		Post_Type::register_type();
 		parent::tear_down();
 	}
 
